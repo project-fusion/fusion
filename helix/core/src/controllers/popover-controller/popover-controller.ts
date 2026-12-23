@@ -76,6 +76,11 @@ export interface PopoverOptions {
    * exactly what such a panel needs, and they are what this bundles. What it
    * gives up is the measuring pass, and the surface's own stylesheet says where
    * it goes.
+   *
+   * **Read again after each update while the surface shows**, so a panel that
+   * turns into a sheet lets go of its anchor, and one that turns back is placed
+   * again. A surface its own stylesheet places is `data-placed` as it shows,
+   * so an entrance gated on that attribute runs for it too.
    */
   place?: boolean | (() => boolean)
 
@@ -278,13 +283,54 @@ export class PopoverController implements ReactiveController {
   /** Puts the surface where the host's `open` says, however it got there. */
   hostUpdated(): void {
     const wanted = this.options.open?.()
-    if (wanted === undefined) {
+    if (wanted === true) {
+      this.show()
+    } else if (wanted === false) {
+      this.hide()
+    }
+    this.replace()
+  }
+
+  /** Whether the surface shown now is placed against its anchor. */
+  private placing = false
+
+  /** Counts the surfaces its own sheet places, so a frame waiting to mark an earlier one marks nothing. */
+  private marking = 0
+
+  /**
+   * Places the surface as `place` says now: against its anchor, or by its own
+   * sheet, which marks it `data-placed` a frame after it shows, so an
+   * entrance runs from where the sheet starts it, and at once where it was
+   * already showing.
+   */
+  private settle(surface: HTMLElement, showing: boolean): void {
+    this.placing = this.places
+    this.marking += 1
+    if (this.placing) {
+      surface.removeAttribute('data-placed')
+      this.floating.start()
       return
     }
-    if (wanted) {
-      this.show()
+    this.floating.stop()
+    this.floating.release()
+    const marking = this.marking
+    const mark = (): void => {
+      if (this.shown && !this.placing && marking === this.marking) {
+        surface.setAttribute('data-placed', '')
+      }
+    }
+    if (showing || typeof requestAnimationFrame !== 'function') {
+      mark()
     } else {
-      this.hide()
+      requestAnimationFrame(mark)
+    }
+  }
+
+  /** Places a shown surface again where `place` has turned since it was placed. */
+  private replace(): void {
+    const surface = this.options.surface()
+    if (this.shown && surface && this.places !== this.placing) {
+      this.settle(surface, true)
     }
   }
 
@@ -331,11 +377,7 @@ export class PopoverController implements ReactiveController {
       }
       surface.showPopover()
     }
-    if (this.places) {
-      this.floating.start()
-    } else {
-      this.floating.release()
-    }
+    this.settle(surface, false)
     this.dismisser.activate()
     if (this.options.hints !== 'keep') {
       const panels = openPanels()

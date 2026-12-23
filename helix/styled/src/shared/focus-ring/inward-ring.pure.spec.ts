@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
@@ -12,7 +12,16 @@ import { join } from 'node:path'
  * the decision, and a row sliding back to the outward ring is the regression.
  */
 const SRC = join(import.meta.dir, '..', '..')
-const read = (path: string): string => readFileSync(join(SRC, path), 'utf8')
+/**
+ * A family written as a neutral source has no hand-written sheet, only the one
+ * `helix system stylesheets` generates beside it, which wraps a state in
+ * `:where()`; that wrapper is unwrapped so one selector reads both.
+ */
+const read = (path: string): string => {
+  const written = join(SRC, path)
+  const sheet = existsSync(written) ? written : written.replace(/\.css$/, '.generated.css')
+  return readFileSync(sheet, 'utf8').replace(/:where\((:focus-visible)\)/g, '$1')
+}
 const bare = (sheet: string): string => sheet.replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The body of the first rule whose selector list holds `selector`. */

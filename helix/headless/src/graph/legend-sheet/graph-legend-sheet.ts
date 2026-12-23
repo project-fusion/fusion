@@ -1,6 +1,6 @@
 import { presentAsSheet } from '@fusion.dev/helix-core'
 import type { CSSResult } from 'lit'
-import { startsSwipe } from '../../drawer/swipe-start.js'
+import { listAt, startsSwipe } from '../../drawer/swipe-start.js'
 import type { HelixHeadlessGraph } from '../root/graph-root.js'
 
 /** What of the frame the sheet reads, which the frame keeps to itself rather than publish for one entry. */
@@ -43,7 +43,11 @@ export const sheetGraphLegend = (
         backdrop.style.setProperty('--graph-legend-drag-progress', progress),
       open: () => held(graph).legendOpen,
       presentation: () => graph.legendPresentation,
-      start: (target, event) => startsSwipe(target, event.pointerType, 'y', surfaceOf(graph)),
+      /* The entries scroll where the panel holds more of them than fit, and a
+         drag on them there scrolls. */
+      start: (target, event) =>
+        startsSwipe(target, event.pointerType) &&
+        listAt(event.composedPath(), 'y', surfaceOf(graph)) === undefined,
       surface: () => surfaceOf(graph),
       timing: () => {
         const style = getComputedStyle(graph)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /* A control that sits on glass or clear without carrying it presses as glass
@@ -12,8 +12,14 @@ import { join } from 'node:path'
    swell; on a solid Card inside it and on a frosted Card, the control's own
    press as before. Held here as written. */
 
+/* A family written once in `helix/neutral` draws a generated sheet beside its element. */
 const read = (path: string): string =>
-  readFileSync(join(import.meta.dir, path), 'utf8')
+  readFileSync(
+    ((path) => (existsSync(path) ? path : path.replace(/\.css$/, '.generated.css')))(
+      join(import.meta.dir, path),
+    ),
+    'utf8',
+  )
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ')
     .replace(/\( /g, '(')
@@ -24,9 +30,11 @@ const modes = read('../../../../styles/src/_modes.css')
 
 describe('the press of a control on glass', () => {
   test('is nothing of its own by default', () => {
-    expect(tokens).toMatch(/'material-inner-press-ink',\s*'100%'/)
-    expect(tokens).toMatch(/'material-inner-press-wash',\s*'inset 0 0 0 0 transparent'/)
-    expect(tokens).toMatch(/'material-inner-press-scale',\s*'1'/)
+    expect(tokens).toMatch(/'material-inner-press-ink',\s*percent\(100\)/)
+    expect(tokens).toMatch(
+      /'material-inner-press-wash',\s*inset\(shadow\(\[0, 0, 0, 0\], transparent\)\)/,
+    )
+    expect(tokens).toMatch(/'material-inner-press-scale',\s*1,/)
   })
 
   test('is the glass press on glass and on clear', () => {
@@ -54,10 +62,10 @@ describe('the press of a control on glass', () => {
 
   test('draws on Button and on an Icon Button that carries no material, solid and raised aside', () => {
     expect(read('button-root.css')).toContain(
-      ':host(:not(:disabled):not([emphasis="solid"])) [part="button"]:active { box-shadow: var(--helix-material-inner-press-wash); scale: var(--helix-material-inner-press-scale); }',
+      ':host(:where(:not(:disabled):not([emphasis="solid"]))) [part="button"]:where(:active) { box-shadow: var(--helix-material-inner-press-wash); scale: var(--helix-material-inner-press-scale); }',
     )
     expect(read('../../icon-button/root/icon-button-root.css')).toContain(
-      ':host(:not(:disabled):not([emphasis="solid"]):not([material]):not([raised])) [part="button"]:active { box-shadow: var(--helix-material-inner-press-wash); scale: var(--helix-material-inner-press-scale); }',
+      ':host(:where(:not(:disabled):not([emphasis="solid"]):not([material]):not([raised]))) [part="button"]:where(:active) { box-shadow: var(--helix-material-inner-press-wash); scale: var(--helix-material-inner-press-scale); }',
     )
   })
 })

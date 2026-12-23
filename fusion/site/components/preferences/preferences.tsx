@@ -7,6 +7,7 @@ import { useSiteTheme } from '@/hooks/use-site-theme/use-site-theme'
 import { type ColorMode, COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mode/color-mode'
 
 import { MOTION_KEY, type Motion } from '@/utils/motion/motion'
+import { applyPlatform, PLATFORM_KEY, type Platform } from '@/utils/platform/platform'
 import { PREFERENCES_EVENT } from '@/utils/preferences-event/preferences-event'
 import { BOUNDS, SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
 import styles from './preferences.module.css'
@@ -61,6 +62,7 @@ interface Props {
 export function PreferencesDrawer({ onOpenChange, open }: Props) {
   const [mode, setMode] = useState<ColorMode>('system')
   const [motion, setMotion] = useState<Motion>('on')
+  const [platform, setPlatform] = useState<Platform>('web')
 
   // Read after mount. The server has no localStorage, so choosing a mode during
   // render would make the first paint disagree with the stored choice.
@@ -72,6 +74,11 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
     }
     if (window.localStorage.getItem(MOTION_KEY) === 'off') {
       setMotion('off')
+    }
+    /* The pre-paint script has already put it on the document, as it does the
+       motion choice, so this only sets the control to match. */
+    if (window.localStorage.getItem(PLATFORM_KEY) === 'native') {
+      setPlatform('native')
     }
   }, [])
 
@@ -117,6 +124,12 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
     setMotion(next)
     applyMotion(next)
     window.localStorage.setItem(MOTION_KEY, next)
+  }
+
+  const choosePlatform = (next: Platform) => {
+    setPlatform(next)
+    applyPlatform(document.documentElement, next)
+    window.localStorage.setItem(PLATFORM_KEY, next)
   }
 
   return (
@@ -223,6 +236,20 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
         >
           <helix-toggle value="on">On</helix-toggle>
           <helix-toggle value="off">Off</helix-toggle>
+        </helix-toggle-group>
+
+        {/* **The other axis of the reference**, beside the API tier its tables
+            choose. A family Helix does not draw natively keeps its web
+            reference under Native. */}
+        <helix-toggle-group
+          hint="Native shows the React Native API."
+          label="Platform"
+          layout="even"
+          onChange={(event) => choosePlatform(event.currentTarget.value as Platform)}
+          value={platform}
+        >
+          <helix-toggle value="web">Web</helix-toggle>
+          <helix-toggle value="native">Native</helix-toggle>
         </helix-toggle-group>
       </helix-flex>
     </helix-drawer>

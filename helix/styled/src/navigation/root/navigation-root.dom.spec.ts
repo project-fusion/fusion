@@ -1,6 +1,13 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { hasLayout, idle, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import {
+  hasLayout,
+  idle,
+  mount,
+  part,
+  registerDom,
+  unweighted,
+} from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
@@ -13,14 +20,24 @@ beforeAll(async () => {
    and are tested there. */
 const sheet = (): string => {
   const declared = (customElements.get('helix-navigation') as unknown as { styles: unknown }).styles
-  return (Array.isArray(declared) ? declared : [declared])
-    .flat(Number.POSITIVE_INFINITY)
-    .map((one) => String((one as { cssText?: string }).cssText ?? ''))
-    .join('\n')
+  return unweighted(
+    (Array.isArray(declared) ? declared : [declared])
+      .flat(Number.POSITIVE_INFINITY)
+      .map((one) => String((one as { cssText?: string }).cssText ?? ''))
+      .join('\n'),
+  )
 }
 
 /** The declarations of the first rule written for `selector`. */
 const rule = (selector: string): string => sheet().split(`${selector} {`)[1]?.split('}')[0] ?? ''
+
+/** The declarations of every rule written for `selector`, in order. */
+const rules = (selector: string): string =>
+  sheet()
+    .split(`${selector} {`)
+    .slice(1)
+    .map((one) => one.split('}')[0] ?? '')
+    .join('')
 
 const bar = `<helix-navigation label="Sections">
   <a aria-current="page" href="#one">One</a>
@@ -68,7 +85,7 @@ describe('navigation', () => {
   })
 
   test('a vertical bar draws no edge fade, so nothing past its edge is cut', () => {
-    const column = rule(':host([orientation="vertical"]) [part="nav"]')
+    const column = rules(':host([orientation="vertical"]) [part="nav"]')
     expect(column).toContain('mask-image: none')
     expect(column).toContain('animation: none')
   })
@@ -385,7 +402,7 @@ describe('a row too narrow for its destinations', () => {
    the words sit on the navigation's edge and a fill hangs 12px past it. */
 describe('navigation with `bleed`', () => {
   test('writes the rule that pulls it out by its inset', () => {
-    expect(sheet()).toContain(':host([bleed]:not([marker], [collapsed]))')
+    expect(sheet()).toContain(':host([bleed]:not([collapsed]):not([marker]))')
     expect(sheet()).toContain('--navigation-item-padding-inline: var(--helix-space-fill-outdent)')
   })
 

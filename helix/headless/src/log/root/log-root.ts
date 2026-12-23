@@ -27,6 +27,22 @@ import {
   whenHydrated,
   words,
 } from '@fusion.dev/helix-core'
+import {
+  LOG_FORMATS,
+  LogBuffer,
+  type LogGroup,
+  type LogLevel,
+  type LogLine,
+  type LogParser,
+  type LogRow,
+  type LogRows,
+  type LogStatus,
+  lineRuns,
+  logRows,
+  loudEnough,
+  stripAnsi,
+  timeOf,
+} from '@fusion.dev/helix-core/log'
 import { arrowDown } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
@@ -34,22 +50,8 @@ import { keyed } from 'lit/directives/keyed.js'
 /* `static-html`'s `html`, because a row is drawn with the tier's own line and
    group tags, and an interpolated tag is a static value. */
 import { html } from 'lit/static-html.js'
-import { lineRuns } from '../../code-block/lines.js'
-import { stripAnsi } from '../ansi.js'
-import {
-  LogBuffer,
-  type LogGroup,
-  type LogLevel,
-  type LogLine,
-  type LogParser,
-  type LogStatus,
-  loudEnough,
-  timeOf,
-} from '../buffer.js'
 import type { HelixHeadlessLogGroup } from '../group/log-group.js'
 import type { HelixHeadlessLogLine, LogTimes } from '../line/log-line.js'
-import { LOG_FORMATS } from '../parsers.js'
-import { type LogRow, type LogRows, logRows } from '../rows.js'
 
 /** A line the log draws from data, as the log finds it in its own shadow root. */
 type HTMLHeadlessLine = HelixHeadlessLogLine & HTMLElement
@@ -200,6 +202,7 @@ interface Heard {
  * @csspart before - The space the rows above the drawn ones would take. Only for lines drawn from data.
  * @csspart dropped - The line above the log that says how many earlier lines `limit` let go.
  * @csspart empty - Shown when the log has no lines and no steps.
+ * @csspart group - A step drawn from `groups`.
  * @csspart group-content - Not drawn: a group drawn from data stands for its heading, and its lines are rows beside it.
  * @csspart group-duration - How long a step drawn from `groups` took.
  * @csspart group-heading - The heading of a step drawn from `groups`.
@@ -1566,6 +1569,7 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
       return html`<${group}
         exportparts="content: group-content, duration: group-duration, heading: group-heading,
           mark: group-mark, status: group-status, summary: group-summary${secondNames(STATUS_NAMES, status)}"
+        part="group"
         data-group=${id}
         duration=${duration ?? nothing}
         heading=${heading}

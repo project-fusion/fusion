@@ -11,7 +11,7 @@ test('a family that fades its whole host draws its hint in the full ink', async 
   for await (const path of new Glob('*/root/*.css').scan(root)) {
     const sheet = await Bun.file(root + path).text()
     const rule = sheet.match(
-      /:host\(:disabled\) \{[^}]*?[\s;]opacity: var\(--helix-opacity-disabled\)[^}]*\}/,
+      /:host\((?::where\(:disabled\)|:disabled)\) \{[^}]*?[\s;]opacity: var\(--helix-opacity-disabled\)[^}]*\}/,
     )
     if (!rule) {
       continue
@@ -23,5 +23,5 @@ test('a family that fades its whole host draws its hint in the full ink', async 
   }
   expect(faded.length).toBeGreaterThan(4)
   /* A calendar shows its message and no hint. */
-  expect(missing).toEqual(['date-picker/root/date-picker-root.css'])
+  expect(missing).toEqual(['date-picker/root/date-picker-root.generated.css'])
 })

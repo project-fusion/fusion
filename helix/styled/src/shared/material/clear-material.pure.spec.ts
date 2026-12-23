@@ -29,7 +29,9 @@ const solid = (): string => {
 
 describe('the clear material', () => {
   test('dims 45% by default, the figure that holds 3:1 over white', () => {
-    expect(readFileSync(join(styles, 'tokens.ts'), 'utf8')).toMatch(/'material-clear-dim',\s*'45%'/)
+    expect(readFileSync(join(styles, 'tokens.ts'), 'utf8')).toMatch(
+      /'material-clear-dim',\s*percent\(45\)/,
+    )
   })
 
   test('works its ground out from the dim on the surface, and sets light ink', () => {

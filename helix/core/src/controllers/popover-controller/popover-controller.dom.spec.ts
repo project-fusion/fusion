@@ -32,6 +32,8 @@ afterEach(() => {
 interface Scene {
   anchor: HTMLElement
   asked: string[]
+  /** What the host was given to drive, in the order it was given them. */
+  controllers: { hostDisconnected?: () => void }[]
   dismissed: number
   popover: PopoverController
   surface: HTMLElement
@@ -44,13 +46,17 @@ const scene = (
   document.body.innerHTML =
     '<div id="host"><button id="anchor">open</button><div id="surface"></div></div>'
   const host = document.getElementById('host') as HTMLElement
-  Object.assign(host, { addController: () => {}, requestUpdate: () => {} })
+  const controllers: (Scene['controllers'][number] & { hostConnected?: () => void })[] = []
+  Object.assign(host, {
+    addController: (one: Scene['controllers'][number]) => controllers.push(one),
+    requestUpdate: () => {},
+  })
   const anchor = document.getElementById('anchor') as HTMLElement
   const surface = document.getElementById('surface') as HTMLElement
   if (attribute) {
     surface.setAttribute('popover', 'manual')
   }
-  const made = { anchor, asked: [] as string[], dismissed: 0, surface } as Scene
+  const made = { anchor, asked: [] as string[], controllers, dismissed: 0, surface } as Scene
   if (api) {
     Object.assign(surface, {
       hidePopover: () => made.asked.push('hide'),
@@ -231,6 +237,35 @@ describe('a surface whose position is a fact about the page', () => {
   })
 })
 
+describe('a surface its own stylesheet places', () => {
+  /* Such as a sheet on the window's bottom edge: nothing measures it, and its
+     entrance runs from the frame after it shows. */
+  test('is never measured, and is placed a frame after it shows', async () => {
+    const one = scene({ place: () => false })
+    one.popover.show()
+    expect(one.asked.includes('measure')).toBe(false)
+    expect(one.surface.hasAttribute('data-placed')).toBe(false)
+    await new Promise((done) => setTimeout(done, 40))
+    expect(one.surface.hasAttribute('data-placed')).toBe(true)
+  })
+
+  /* `place` is read again after each update while it shows. */
+  test('is placed against its anchor once `place` turns, and let go of as it turns back', async () => {
+    const placing = { now: false }
+    const one = scene({ place: () => placing.now })
+    one.popover.show()
+    placing.now = true
+    one.popover.hostUpdated()
+    expect(one.asked).toContain('measure')
+    await new Promise((done) => setTimeout(done, 0))
+    expect(one.surface.style.getPropertyValue('left')).toBe('0px')
+    placing.now = false
+    one.popover.hostUpdated()
+    expect(one.surface.style.getPropertyValue('left')).toBe('')
+    expect(one.surface.hasAttribute('data-placed')).toBe(true)
+  })
+})
+
 describe('hiding', () => {
   test('takes it out of the top layer and stops everything watching', () => {
     const one = scene()
@@ -278,10 +313,19 @@ describe('what closing means', () => {
 })
 
 describe('a host that has left the page', () => {
+  /* Every controller the host was given hears it go, as a Lit host tells
+     them, so the dismisser stops listening on the document. Disconnecting the
+     popover alone left an Escape listener there that canceled the key in every
+     spec after this one, which failed `webKeys` on CI on October 11, 2026. */
   test('is no longer showing anything', () => {
     const one = scene()
     one.popover.show()
-    one.popover.hostDisconnected()
+    for (const controller of one.controllers) {
+      controller.hostDisconnected?.()
+    }
     expect(one.popover.open).toBe(false)
+    const press = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })
+    document.dispatchEvent(press)
+    expect([one.dismissed, press.defaultPrevented]).toEqual([0, false])
   })
 })

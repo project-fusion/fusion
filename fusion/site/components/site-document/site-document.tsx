@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { API_TIER_KEY } from '@/utils/api-tier/api-tier'
 import { COLOR_MODE_KEY } from '@/utils/color-mode/color-mode'
 import { MOTION_KEY } from '@/utils/motion/motion'
+import { PLATFORM_KEY } from '@/utils/platform/platform'
 import { SITE_THEME_KEY, THEME_STYLE_ID, THEME_VERSION } from '@/utils/site-theme/site-theme'
 import { INITIAL, SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
 
@@ -67,9 +68,9 @@ export function SiteDocument({ children }: { children: ReactNode }) {
         {/*
          * *What the reader chose, applied before the first pixel.**
          *
-         * Four things: the color mode, whether the light behind a page may
-         * move, the tier of the API the Helix documentation shows, and the
-         * theme they made in Preferences. One script, because they are one
+         * Five things: the color mode, whether the light behind a page may
+         * move, the platform and the tier of the API the Helix documentation
+         * shows, and the theme they made in Preferences. One script, because they are one
          * concern: appearance restored from storage.
          *
          * **A plain script tag, which the browser runs as it reads the head.**
@@ -91,7 +92,7 @@ export function SiteDocument({ children }: { children: ReactNode }) {
         <script
           // biome-ignore lint/security/noDangerouslySetInnerHtml: the text is built here from constants, and holds nothing a reader wrote
           dangerouslySetInnerHTML={{
-            __html: `try{var d=document.documentElement;var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if(m==='light'||m==='dark')d.dataset.colorMode=m;if(localStorage.getItem(${JSON.stringify(MOTION_KEY)})==='off')d.dataset.motion='off';var a=new URLSearchParams(location.search).get('tier');if(a!=='headless'&&a!=='styled')a=localStorage.getItem(${JSON.stringify(API_TIER_KEY)});if(a==='headless')d.dataset.apiTier='headless';var t=JSON.parse(localStorage.getItem(${JSON.stringify(SITE_THEME_KEY)})||'null');var s=t&&t.settings;if(s&&typeof t.css==='string'&&(t.version===${THEME_VERSION}||t.version===3)){var e=document.createElement('style');e.id=${JSON.stringify(THEME_STYLE_ID)};e.textContent=${UNPICKED}?':root:root{--helix-seed-radii:'+Number(s.radius)/100+'rem}':t.css;document.head.appendChild(e);if(s.brand&&!${UNPICKED})d.dataset.helixTheme=''}}catch(e){}`,
+            __html: `try{var d=document.documentElement;var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if(m==='light'||m==='dark')d.dataset.colorMode=m;if(localStorage.getItem(${JSON.stringify(MOTION_KEY)})==='off')d.dataset.motion='off';if(localStorage.getItem(${JSON.stringify(PLATFORM_KEY)})==='native')d.dataset.platform='native';var a=new URLSearchParams(location.search).get('tier');if(a!=='headless'&&a!=='styled')a=localStorage.getItem(${JSON.stringify(API_TIER_KEY)});if(a==='headless')d.dataset.apiTier='headless';var t=JSON.parse(localStorage.getItem(${JSON.stringify(SITE_THEME_KEY)})||'null');var s=t&&t.settings;if(s&&typeof t.css==='string'&&(t.version===${THEME_VERSION}||t.version===3)){var e=document.createElement('style');e.id=${JSON.stringify(THEME_STYLE_ID)};e.textContent=${UNPICKED}?':root:root{--helix-seed-radii:'+Number(s.radius)/100+'rem}':t.css;document.head.appendChild(e);if(s.brand&&!${UNPICKED})d.dataset.helixTheme=''}}catch(e){}`,
           }}
           id="site-appearance"
         />

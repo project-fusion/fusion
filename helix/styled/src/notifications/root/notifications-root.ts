@@ -2,12 +2,10 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessNotifications } from '@fusion.dev/helix-headless/notifications'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
-import { styles as collectionErrorStyles } from '../../shared/collection/error.css.js'
 import { styles as collectionStateStyles } from '../../shared/collection/state.css.js'
-import { styles as densityStyles } from '../../shared/density/density-sm.css.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
 import { HelixNotification } from '../notification/notification.js'
-import { styles } from './notifications-root.css.js'
+import { styles } from './notifications-root.generated.css.js'
 
 /**
  * @summary A feed of notifications, each marked read or unread.
@@ -72,13 +70,7 @@ export class HelixNotifications extends HelixHeadlessNotifications {
   @property({ reflect: true })
   separation?: 'filled' | 'outlined' | 'plain'
 
-  static override styles: CSSResultGroup = [
-    densityStyles,
-    liveStyles,
-    collectionStateStyles,
-    collectionErrorStyles,
-    styles,
-  ]
+  static override styles: CSSResultGroup = [liveStyles, collectionStateStyles, styles]
 
   /** Tells each row the feed's `separation`, which a row that sets none takes. */
   protected override updated(changed: PropertyValues): void {

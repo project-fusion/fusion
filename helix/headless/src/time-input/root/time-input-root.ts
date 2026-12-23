@@ -2,9 +2,14 @@ import {
   AriaForwardController,
   valueAsTime as asTime,
   clockLocale,
+  committedTimes,
+  committedValue,
   composing,
   customElement,
+  draftFault,
+  draftKey,
   drawIcon,
+  exampleTime,
   formatWords,
   timeAsValue as fromTime,
   type HelixBeforeChangeEvent,
@@ -12,8 +17,8 @@ import {
   HelixFormElement,
   type HourCycle,
   handedLocale,
+  heldValues,
   hostWords,
-  isClockValue,
   LayoutMotionController,
   MixinControllerOpen,
   MixinControllerValue,
@@ -23,10 +28,18 @@ import {
   MixinSegmentedField,
   MixinTokens,
   numberConverter,
-  readWrittenTime,
+  type PickerKind,
+  type PickerMode,
+  pickedValues,
+  pickerAnswers,
+  pickerDisplay,
   repeat,
+  shownValues,
   slottedWords,
-  timeFault,
+  timeFieldFault,
+  timeKind,
+  typedValue,
+  withoutValue,
   words,
   wordsLocale,
   writeClock,
@@ -205,9 +218,12 @@ import '../../time-picker/index.js'
  * @csspart trigger - The control that opens the list.
  * @csspart trigger-icon - The icon on the button that opens the clock.
  *
+ * @cssstate aligned-start - While the clock lines up with the start of the field.
  * @cssstate blank - The field holds no time.
  * @cssstate invalid - The control has an error to show, from the browser's validation or from your `feedback`.
  * @cssstate open - While the clock is open.
+ * @cssstate placed-bottom - While the clock sits below the field.
+ * @cssstate placed-top - While the clock sits above the field, where there was no room below.
  */
 @customElement('helix-headless-time-input')
 export class HelixHeadlessTimeInput extends MixinSegmentedField(
@@ -457,17 +473,14 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
   @property({ attribute: 'unavailable-message' })
   unavailableMessage = 'Choose a time that is available.'
 
-  /** Every time in the value, which may hold more than one. */
-  private get held(): string[] {
-    /* The en dash and the spaced hyphen both mean "to", because a range is shown
-       that way and what is shown is what gets typed back. A time carries a colon
-       rather than a hyphen, so unlike a date there is no ambiguity to guard
-       against, and the guard is kept anyway for the sake of one reading. */
-    return this.value
-      .replace(/\s+[–-]\s+/g, ',')
-      .split(',')
-      .map((one) => one.trim())
-      .filter(Boolean)
+  /** How this field tells, writes, and reads back one time, which core's picker text reads. */
+  private get kind(): PickerKind {
+    return timeKind(this.timeStyle, this.language, this.hourCycle, this.seconds)
+  }
+
+  /** One, a range, or several, as core's picker text names them. */
+  private get held(): PickerMode {
+    return this.mode ?? 'single'
   }
 
   /**
@@ -495,58 +508,44 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
     return { hourCycle: this.hourCycle, seconds: this.seconds }
   }
 
-  /** Whether a typed time is one this field holds, to the second where it holds seconds. */
-  private isTime(at: string): boolean {
-    return isClockValue(at, this.seconds)
-  }
-
   /** One time, written the way `time-style` asks for. */
   private written(at: string): string {
-    return this.timeStyle === 'iso' || !this.isTime(at)
-      ? at
-      : writeClock(at, clockLocale(this.language, this.hourCycle), this.seconds)
+    return this.kind.written(at)
   }
 
   /** What the field shows: the value while it is being edited, a reading when not. */
   protected override get display(): string {
-    if (this.mode === 'multiple') {
-      return this.draft
-    }
-    const held = this.held
-    if (this.editing || this.timeStyle === 'iso') {
-      return this.mode === 'range' && held.length === 2 ? held.join(' – ') : this.value
-    }
-    const written = held.map((one) => this.written(one))
-    return this.mode === 'range' ? written.join(' – ') : written.join(', ')
+    return pickerDisplay(
+      {
+        draft: this.draft,
+        editing: this.editing,
+        iso: this.timeStyle === 'iso',
+        mode: this.held,
+        value: this.value,
+      },
+      this.kind,
+    )
   }
 
-  /** The times that get a tag, which is all of them until the cap says not. */
+  /**
+   * The times that get a tag, which is all of them until the cap says not:
+   * `shownLimit` rather than `maxTags`, since the mixin returns zero while
+   * expanded, so the cap lifts.
+   */
   private get shownTimes(): string[] {
-    const held = this.held
-    /* `shownLimit` rather than `maxTags`, which is the whole of what
-       expanding does: the mixin returns zero while expanded, so the cap
-       lifts and every time gets a tag. */
-    return this.shownLimit > 0 ? held.slice(0, this.shownLimit) : held
+    return shownValues(this.value, this.shownLimit).shown
   }
 
   /** How many are held beyond the ones shown. */
   private get restCount(): number {
-    return Math.max(0, this.held.length - this.shownTimes.length)
+    return shownValues(this.value, this.shownLimit).rest
   }
 
   /**
-   * A time as the reader wrote it, as the value writes one: `HH:mm` as it
-   * is, and `2:30 PM`, `2.30pm`, `14h30`, or `1430` read back, with the half
-   * of the day in the locale's words. Empty where it is no time.
-   */
-  private read(text: string): string {
-    return this.isTime(text) ? text : readWrittenTime(text, this.language, this.seconds)
-  }
-
-  /**
-   * The text the reader leaves, read: a time written as a reader writes one
-   * becomes the value as the field commits. Not on each key, where `2:3` is
-   * a time a moment before it is `2:30`.
+   * The text the reader leaves, read: a time written as a reader writes one,
+   * `2:30 PM`, `2.30pm`, `14h30`, or `1430`, becomes the value as the field
+   * commits, with the half of the day in the locale's words. Not on each key,
+   * where `2:3` is a time a moment before it is `2:30`.
    */
   private readonly handleTextCommit = (event: Event): void => {
     /* In `multiple` the text is a time being added, so leaving it adds it, and
@@ -556,10 +555,9 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
       return
     }
     if (this.mode !== 'multiple') {
-      const held = this.held
-      const read = held.map((one) => this.read(one))
-      if (held.length > 0 && !held.every((one) => this.isTime(one)) && read.every(Boolean)) {
-        this.requestValue(read.join(','))
+      const read = committedValue(committedTimes(this.value), this.kind)
+      if (read !== undefined) {
+        this.requestValue(read)
       }
     }
     this.handleCommit(event)
@@ -570,16 +568,23 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
    * was one. Text that is not stays as it was typed, and `validate` reports it.
    */
   private takeDraft(): boolean {
-    const draft = this.read(this.draft.trim())
-    if (draft === '') {
-      return false
+    return this.answerDraft('Enter')
+  }
+
+  /**
+   * What a key does to the text of several: Enter adds the time typed, and
+   * Backspace in an empty field takes the last one back, the convention every
+   * tag field has. Returns whether the text was taken into the set.
+   */
+  private answerDraft(key: string): boolean {
+    const answer = draftKey(key, { draft: this.draft, sorts: true, value: this.value }, this.kind)
+    if (answer?.cleared) {
+      this.draft = ''
     }
-    const held = this.held
-    this.draft = ''
-    if (!held.includes(draft)) {
-      this.requestPicked([...held, draft].sort().join(','))
+    if (answer?.value !== undefined) {
+      this.requestPicked(answer.value)
     }
-    return true
+    return answer?.cleared === true
   }
 
   /** Adds what was typed to the set, or takes the last one back out. */
@@ -587,17 +592,14 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
     if (this.mode !== 'multiple' || composing(event)) {
       return
     }
-    const held = this.held
-    if (event.key === 'Enter' && this.takeDraft()) {
+    if (this.answerDraft(event.key)) {
       event.preventDefault()
-    } else if (event.key === 'Backspace' && this.draft === '' && held.length > 0) {
-      this.requestPicked(held.slice(0, -1).join(','))
     }
   }
 
   /** Takes one time back out of the set. */
   private readonly removeTime = (at: string): void => {
-    this.requestPicked(this.held.filter((one) => one !== at).join(','))
+    this.requestPicked(withoutValue(this.value, at))
   }
 
   /**
@@ -608,8 +610,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
    * reason Date Input withholds a half-typed date from its calendar.
    */
   private get picked(): string {
-    const held = this.held
-    return held.length > 0 && held.every((one) => this.isTime(one)) ? held.join(',') : ''
+    return pickedValues(this.value, this.kind)
   }
 
   private readonly handleInput = (event: Event): void => {
@@ -626,13 +627,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
        until then, which is the same rule Date Input follows: a form should
        submit `09:00,17:00` however the dash was written, and half-typed text
        must survive so the caret does not move mid-entry. */
-    const held = typed
-      .replace(/\s+[–-]\s+/g, ',')
-      .split(',')
-      .map((one) => one.trim())
-      .filter(Boolean)
-    const whole = held.length > 0 && held.every((one) => this.isTime(one))
-    this.requestValue(whole ? held.join(',') : typed)
+    this.requestValue(typedValue(typed, this.kind))
     this.restore()
   }
 
@@ -686,73 +681,55 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
    * range written `09:00/10:30` was invalid and submitted the text.
    */
   protected override get answers(): readonly string[] | undefined {
-    if (this.mode !== undefined) {
-      const held = this.held
-      return held.every((one) => this.isTime(one)) ? held : ['']
-    }
-    const text = this.value.trim()
-    return text === '' || this.isTime(text) ? undefined : ['']
+    return pickerAnswers(this.held, this.value, this.kind)
   }
-  /** What is wrong with the times, which the text input cannot say. */
-  protected override validate(): string | readonly [keyof ValidityStateFlags, string] {
-    /* Checked here rather than left to the input, which is `text` and has no
-       idea what a time is.
 
-       **Every time in the value, not the value itself**, which is what Date
-       Input's own note says and what this was missing. A range holds two and a
-       multiple holds any number, joined by commas, so `isClockValue` on the whole
-       string answered false for every range that had been filled in: two times
-       chosen from the picker reported "Enter a time as HH:mm" and the field went
-       invalid on being used correctly. */
-    const held = this.held
-    const draft = this.mode === 'multiple' ? this.draft.trim() : ''
-    if (
-      (held.length > 0 && !held.every((one) => this.isTime(one))) ||
-      (draft !== '' && this.read(draft) === '')
-    ) {
-      return (
-        this.badInputMessage ||
-        formatWords(this, 'unreadableMessage', {
-          example: this.written(this.seconds ? '14:30:15' : '14:30'),
-          mode: this.mode ?? 'single',
-          shape: this.seconds ? 'HH:mm:ss' : 'HH:mm',
-        })
+  /**
+   * What is wrong with the times, which the text input cannot say: core's
+   * `timeFieldFault` over every time in the value, each bound written on the
+   * field's clock.
+   */
+  protected override validate(): string | readonly [keyof ValidityStateFlags, string] {
+    const clock = clockLocale(this.language, this.hourCycle)
+    const bad = () =>
+      this.badInputMessage ||
+      formatWords(this, 'unreadableMessage', {
+        example: this.written(exampleTime(this.seconds)),
+        mode: this.held,
+        shape: this.seconds ? 'HH:mm:ss' : 'HH:mm',
+      })
+    return (
+      this.unadded(bad) ||
+      timeFieldFault(
+        this.held,
+        this.value,
+        { disableTimes: this.disableTimes, max: this.max, min: this.min },
+        this.seconds,
+        {
+          bad,
+          length: this.rangeLengthMessage,
+          over: () =>
+            formatWords(this, 'rangeOverflowMessage', {
+              max: writeClock(this.max, clock, this.seconds),
+            }),
+          unavailable: this.unavailableMessage,
+          under: () =>
+            formatWords(this, 'rangeUnderflowMessage', {
+              min: writeClock(this.min, clock, this.seconds),
+            }),
+        },
       )
-    }
-    /* Text the reader has not left yet satisfies the browser's own `required`,
-       and the form would be sent with no time in it. */
-    if (this.required && held.length === 0 && draft !== '') {
-      return ['valueMissing', this.valueMissingMessage || 'Please fill out this field.']
-    }
-    /* Each fault across every time, in the order the messages take, so a
-       range with one end early and the other late says it is early. */
-    const rules = { disableTimes: this.disableTimes, max: this.max, min: this.min }
-    const faults = held.map((one) => timeFault(one, rules))
-    /* With the flag a native time input sets, as Time Picker reports them; a
-       time barred by name is `badInput`, there being no native flag for one. */
-    if (faults.includes('rangeUnderflow')) {
-      return [
-        'rangeUnderflow',
-        formatWords(this, 'rangeUnderflowMessage', {
-          min: writeClock(this.min, clockLocale(this.language, this.hourCycle), this.seconds),
-        }),
-      ]
-    }
-    if (faults.includes('rangeOverflow')) {
-      return [
-        'rangeOverflow',
-        formatWords(this, 'rangeOverflowMessage', {
-          max: writeClock(this.max, clockLocale(this.language, this.hourCycle), this.seconds),
-        }),
-      ]
-    }
-    if (faults.includes('unavailable')) {
-      return this.unavailableMessage
-    }
-    if (this.mode === 'range' && held.length > 2) {
-      return this.rangeLengthMessage
-    }
-    return ''
+    )
+  }
+
+  /** What is wrong with a time typed in `multiple` and not yet added to the set. */
+  private unadded(bad: () => string): string | readonly ['valueMissing', string] {
+    return this.mode === 'multiple'
+      ? draftFault({ draft: this.draft, required: this.required, value: this.value }, this.kind, {
+          bad,
+          missing: this.valueMissingMessage || 'Please fill out this field.',
+        })
+      : ''
   }
 
   /**
@@ -915,7 +892,9 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
       .value=${this.display}
       name=${this.name || nothing}
       placeholder=${
-        this.mode === 'multiple' && this.held.length > 0 ? nothing : this.placeholder || nothing
+        this.mode === 'multiple' && heldValues(this.value).length > 0
+          ? nothing
+          : this.placeholder || nothing
       }
       role="combobox"
       aria-controls="surface"

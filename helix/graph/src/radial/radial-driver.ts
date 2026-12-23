@@ -1,8 +1,8 @@
 import type { ViewportGestureMode } from '@fusion.dev/helix-core'
+import type { GraphPoint } from '@fusion.dev/helix-core/graph'
 import type { GraphDriver, GraphGroup } from '../connect-graph/connect-graph.js'
 import { type DrawnLink, type DrawnNode, linkKey } from '../connect-graph/diff.js'
 import type { GraphLooks, NodeLook } from '../connect-graph/looks.js'
-import type { GraphPoint } from '../connect-graph/seed.js'
 import { type Box, chromeOver, clearOf, ease, gesturesHeld } from '../overlay/overlay.js'
 import { bowFrom, HUB, OUTER, PER_NOTE, type Point, polar, RING, radialLayout } from './geometry.js'
 

@@ -22,6 +22,7 @@ const SUPPLIED = [
   ['oxc_index', 'MIT', 'oxc-index-vec.txt'],
   ['oxc_*', 'MIT', 'oxc.txt'],
   ['pulley-interpreter', 'Apache-2.0 WITH LLVM-exception', 'wasmtime.txt'],
+  ['ts-rs', 'MIT', 'ts-rs.txt'],
   ['uuid-simd', 'MIT', 'simd.txt'],
   ['vsimd', 'MIT', 'simd.txt'],
   ['wasmtime-internal-*', 'Apache-2.0 WITH LLVM-exception', 'wasmtime.txt'],

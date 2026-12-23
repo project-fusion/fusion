@@ -1,18 +1,26 @@
 import {
   AriaForwardController,
   valueAsDate as asDate,
-  barredBy,
-  calendarLocale,
+  committedDates,
+  committedValue,
   composing,
   customElement,
   type DateCalendar,
+  dateFault,
+  dateKind,
+  dateSegmentLocale,
+  dateSegmentSystem,
+  draftFault,
+  draftKey,
   drawIcon,
+  EXAMPLE_DATE,
   formatWords,
   dateAsValue as fromDate,
   type HelixBeforeChangeEvent,
   HelixClearEvent,
   HelixFormElement,
   handedLocale,
+  heldValues,
   isDateValue,
   LayoutMotionController,
   MixinControllerOpen,
@@ -22,15 +30,21 @@ import {
   MixinPickerField,
   MixinSegmentedField,
   MixinTokens,
-  MONTH_CALENDARS,
   type MonthCalendar,
   type MonthSystem,
-  monthSystem,
   numberConverter,
-  readWrittenDate,
+  type PickerKind,
+  type PickerMode,
+  pickedValues,
+  pickerAnswers,
+  pickerDisplay,
   repeat,
+  shownValues,
+  typedValue,
+  withoutValue,
   words,
   wordsLocale,
+  writtenDate,
 } from '@fusion.dev/helix-core'
 import { calendarBlank, x } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
@@ -39,31 +53,6 @@ import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html } from 'lit/static-html.js'
 import '../../date-picker/index.js'
 import '../../tag/root/index.js'
-
-/**
- * The date the bad-input message names, its day past twelve so no order of day
- * and month misreads it.
- */
-const EXAMPLE = '2026-08-24'
-
-/**
- * The dates in a value, which may hold more than one.
- *
- * A range is two and a multiple is any number, comma separated, which is what
- * the calendar announces and what a form field can carry as one string. Empty
- * entries are dropped so a trailing comma while typing is not a date.
- */
-const dates = (value: string): string[] =>
-  /* The en dash and the spaced hyphen both mean "to", because a range is shown
-     that way and what is shown is what gets typed back. An ISO date holds
-     hyphens of its own, so only a spaced one separates: `2026-08-04-2026-08-11`
-     is not a thing anybody writes, and treating a bare hyphen as a separator
-     would take `2026-08-04` apart into three numbers. */
-  value
-    .replace(/\s+[–-]\s+/g, ',')
-    .split(',')
-    .map((one) => one.trim())
-    .filter(Boolean)
 
 /**
  * @summary A date, typed or picked from a calendar.
@@ -211,9 +200,12 @@ const dates = (value: string): string[] =>
  * @csspart trigger - The control that opens the calendar.
  * @csspart trigger-icon - The icon on the button that opens the calendar.
  *
+ * @cssstate aligned-start - While the calendar lines up with the start of the field.
  * @cssstate blank - The field holds no date.
  * @cssstate invalid - The field has an error to show, from the browser's validation or from your `feedback`.
  * @cssstate open - The calendar is open.
+ * @cssstate placed-bottom - While the calendar sits below the field.
+ * @cssstate placed-top - While the calendar sits above the field, where there was no room below.
  */
 @customElement('helix-headless-date-input')
 export class HelixHeadlessDateInput extends MixinSegmentedField(
@@ -662,8 +654,17 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * complete.
    */
   private get picked(): string {
-    const held = dates(this.value)
-    return held.length > 0 && held.every(isDateValue) ? held.join(',') : ''
+    return pickedValues(this.value, this.kind)
+  }
+
+  /** How this field tells, writes, and reads back one date, which core's picker text reads. */
+  private get kind(): PickerKind {
+    return dateKind(this.dateStyle, this.language, this.calendar)
+  }
+
+  /** One, a range, or several, as core's picker text names them. */
+  private get held(): PickerMode {
+    return this.mode ?? 'single'
   }
 
   /**
@@ -691,30 +692,17 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * out and named in it.
    */
   protected override get segmentLocale(): string {
-    const tag = calendarLocale(this.language, this.calendar)
-    return tag.includes('-ca-iso8601') || this.segmentSystem ? tag : calendarLocale(tag, 'gregory')
+    return dateSegmentLocale(this.language, this.calendar)
   }
 
   /** The calendar the segments count in, where it has months of its own. */
   protected override get segmentSystem(): MonthSystem | undefined {
-    return MONTH_CALENDARS.includes(this.calendar ?? '') ? monthSystem(this.calendar) : undefined
+    return dateSegmentSystem(this.calendar)
   }
 
   /** One date, written the way `dateStyle` asks for. */
   private written(date: string): string {
-    if (this.dateStyle === 'iso' || !isDateValue(date)) {
-      return date
-    }
-    /* UTC, because the dates are UTC throughout: a date parsed in a zone behind
-       Greenwich renders as the day before, which is the classic off-by-one that
-       makes a calendar disagree with the field beside it. */
-    const at = new Date(`${date}T00:00:00Z`)
-    return Number.isNaN(at.getTime())
-      ? date
-      : new Intl.DateTimeFormat(calendarLocale(this.language, this.calendar) || undefined, {
-          dateStyle: this.dateStyle,
-          timeZone: 'UTC',
-        }).format(at)
+    return writtenDate(date, this.dateStyle, this.language, this.calendar)
   }
 
   /*
@@ -730,18 +718,16 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * and the input is a draft.
    */
   protected override get display(): string {
-    if (this.mode === 'multiple') {
-      return this.draft
-    }
-    const held = dates(this.value)
-    /* Being edited, the field is the value. The rendering is what it shows when
-       nobody is in it, so there is never a moment where what is on screen is
-       something this element could not read back. */
-    if (this.editing || this.dateStyle === 'iso') {
-      return this.mode === 'range' && held.length === 2 ? held.join(' – ') : this.value
-    }
-    const written = held.map((one) => this.written(one))
-    return this.mode === 'range' ? written.join(' – ') : written.join(', ')
+    return pickerDisplay(
+      {
+        draft: this.draft,
+        editing: this.editing,
+        iso: this.dateStyle === 'iso',
+        mode: this.held,
+        value: this.value,
+      },
+      this.kind,
+    )
   }
 
   /** Relayed under this element's name, so a consumer hears one control. */
@@ -761,9 +747,7 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
        shape to support. Half-typed text stays verbatim, for the reason the class
        gives about a document being edited: normalizing `2026-08-0` would take
        the caret away mid-date. */
-    const held = dates(typed)
-    const whole = held.length > 0 && held.every(isDateValue)
-    this.requestValue(whole ? held.join(',') : typed)
+    this.requestValue(typedValue(typed, this.kind))
     this.restore()
   }
 
@@ -773,16 +757,6 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * read back, so `8/4/2026` in `en-US` is August 4, 2026. Empty where it is
    * no date.
    */
-  private read(text: string): string {
-    return isDateValue(text) ? text : readWrittenDate(text, this.segmentLocale, this.segmentSystem)
-  }
-
-  /**
-   * The text the reader leaves, read in the field's locale: a date written as
-   * the locale writes one becomes the value, as ISO, when the field commits.
-   * Not on each key, where `8/4/202` is a date in the year 202 and taking it
-   * would move the caret mid-year.
-   */
   private readonly handleTextCommit = (event: Event): void => {
     /* In `multiple` the text is a date being added, so leaving it adds it, and
        the pick says `change` itself. */
@@ -791,18 +765,9 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
       return
     }
     if (this.mode !== 'multiple') {
-      /* A range written with a dash keeps the commas inside each end, as in
-         `Aug 4, 2026 – Aug 11, 2026`, and one date is the whole text, as in
-         `Aug 4, 2026`, the way en-US writes the date the field shows. */
-      const held =
-        this.mode !== 'range'
-          ? [this.value.trim()].filter(Boolean)
-          : /\s[–-]\s/.test(this.value)
-            ? this.value.split(/\s+[–-]\s+/).map((one) => one.trim())
-            : dates(this.value)
-      const read = held.map((one) => this.read(one))
-      if (held.length > 0 && !held.every(isDateValue) && read.every(Boolean)) {
-        this.requestValue(read.join(','))
+      const read = committedValue(committedDates(this.held, this.value), this.kind)
+      if (read !== undefined) {
+        this.requestValue(read)
       }
     }
     this.handleCommit(event)
@@ -813,16 +778,23 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * was one. Text that is not stays as it was typed, and `validate` reports it.
    */
   private takeDraft(): boolean {
-    const draft = this.read(this.draft.trim())
-    if (draft === '') {
-      return false
+    return this.answerDraft('Enter')
+  }
+
+  /**
+   * What a key does to the text of several: Enter adds the date typed, and
+   * Backspace in an empty field takes the last one back, the convention every
+   * tag field has. Returns whether the text was taken into the set.
+   */
+  private answerDraft(key: string): boolean {
+    const answer = draftKey(key, { draft: this.draft, sorts: false, value: this.value }, this.kind)
+    if (answer?.cleared) {
+      this.draft = ''
     }
-    const held = dates(this.value)
-    this.draft = ''
-    if (!held.includes(draft)) {
-      this.requestPicked([...held, draft].join(','))
+    if (answer?.value !== undefined) {
+      this.requestPicked(answer.value)
     }
-    return true
+    return answer?.cleared === true
   }
 
   /** Adds what was typed to the set, or takes the last one back out. */
@@ -830,38 +802,28 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
     if (this.mode !== 'multiple' || composing(event)) {
       return
     }
-    const held = dates(this.value)
-    if (event.key === 'Enter' && this.takeDraft()) {
+    if (this.answerDraft(event.key)) {
       event.preventDefault()
-    } else if (event.key === 'Backspace' && this.draft === '' && held.length > 0) {
-      /* The convention every tag field has: an empty field and a backspace takes
-         the last one back, so a mistake costs one key rather than a hunt for a
-         small control. */
-      this.requestPicked(held.slice(0, -1).join(','))
     }
   }
 
-  /** The dates that get a tag, which is all of them until the cap says not. */
+  /**
+   * The dates that get a tag, which is all of them until the cap says not:
+   * `shownLimit` rather than `maxTags`, since the mixin returns zero while
+   * expanded, so the cap lifts.
+   */
   private get shownDates(): string[] {
-    const held = dates(this.value)
-    /* `shownLimit` rather than `maxTags`, which is the whole of what
-       expanding does: the mixin returns zero while expanded, so the cap
-       lifts and every date gets a tag. */
-    return this.shownLimit > 0 ? held.slice(0, this.shownLimit) : held
+    return shownValues(this.value, this.shownLimit).shown
   }
 
   /** How many are held beyond the ones shown. */
   private get restCount(): number {
-    return Math.max(0, dates(this.value).length - this.shownDates.length)
+    return shownValues(this.value, this.shownLimit).rest
   }
 
   /** Takes one date back out of the set. */
   private readonly removeDate = (date: string): void => {
-    this.requestPicked(
-      dates(this.value)
-        .filter((one) => one !== date)
-        .join(','),
-    )
+    this.requestPicked(withoutValue(this.value, date))
   }
 
   private readonly handleCalendarChange = (event: Event): void => {
@@ -894,91 +856,45 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * a native date field sends a date it cannot read, in every mode.
    */
   protected override get answers(): readonly string[] | undefined {
-    if (this.mode !== undefined) {
-      const held = dates(this.value)
-      return held.every(isDateValue) ? held : ['']
-    }
-    const text = this.value.trim()
-    return text === '' || isDateValue(text) ? undefined : ['']
+    return pickerAnswers(this.held, this.value, this.kind)
   }
 
-  /** What is wrong with the dates, which the text input cannot say. */
+  /**
+   * What is wrong with the dates, which the text input cannot say: core's
+   * `dateFault` over every date in the value, each bound written as the field
+   * writes a date, so a reader who sees "4 Aug 2026" is told about the same day
+   * in the same words. What the calendar bars, a typed or seeded date is barred
+   * from too.
+   */
   protected override validate(): string | readonly [keyof ValidityStateFlags, string] {
-    /* Bounds are checked here rather than left to the input, which is `text`
-       and has no idea what a date is: `min` and `max` on a text input do
-       nothing, and `type="date"` is what was given up to own the calendar.
-       String comparison is enough because ISO dates sort lexically, which is
-       the whole reason the value is that shape. */
-    /* Every date in the value, not the value itself: a range is two of them and
-       a multiple is any number, so a string comparison against `min` would be
-       comparing a bound to a list. */
-    const held = dates(this.value)
-    const draft = this.mode === 'multiple' ? this.draft.trim() : ''
-    if (
-      (held.length > 0 && !held.every(isDateValue)) ||
-      (draft !== '' && this.read(draft) === '')
-    ) {
-      return (
-        this.badInputMessage ||
-        formatWords(this, 'unreadableMessage', {
-          example: this.written(EXAMPLE),
-          mode: this.mode ?? 'single',
+    const bad = () =>
+      this.badInputMessage ||
+      formatWords(this, 'unreadableMessage', {
+        example: this.written(EXAMPLE_DATE),
+        mode: this.held,
+      })
+    return (
+      this.unadded(bad) ||
+      dateFault(this.held, this.value, this, {
+        bad,
+        length: this.rangeLengthMessage,
+        order: (start) => formatWords(this, 'rangeOrderMessage', { start: this.written(start) }),
+        over: (max) => formatWords(this, 'rangeOverflowMessage', { max: this.written(max) }),
+        step: this.stepMismatchMessage,
+        unavailable: this.unavailableMessage,
+        under: (min) => formatWords(this, 'rangeUnderflowMessage', { min: this.written(min) }),
+      })
+    )
+  }
+
+  /** What is wrong with a date typed in `multiple` and not yet added to the set. */
+  private unadded(bad: () => string): string | readonly ['valueMissing', string] {
+    return this.mode === 'multiple'
+      ? draftFault({ draft: this.draft, required: this.required, value: this.value }, this.kind, {
+          bad,
+          missing: this.valueMissingMessage || 'Please fill out this field.',
         })
-      )
-    }
-    /* Text the reader has not left yet satisfies the browser's own `required`,
-       and the form would be sent with no date in it. */
-    if (this.required && held.length === 0 && draft !== '') {
-      return ['valueMissing', this.valueMissingMessage || 'Please fill out this field.']
-    }
-    /* The bound as the field writes a date, the way Time Input writes its
-       own: a reader who sees "4 Aug 2026" in the field is told about the same
-       day in the same words. */
-    /* Each with the flag a native date input sets for it, as Date Picker
-       reports them: `rangeUnderflow`, `rangeOverflow` and `stepMismatch`. A
-       date the calendar bars by name is `badInput`, React Aria's choice for an
-       unavailable date, there being no native flag for one. */
-    if (this.min !== '' && held.some((one) => one < this.min)) {
-      return [
-        'rangeUnderflow',
-        formatWords(this, 'rangeUnderflowMessage', { min: this.written(this.min) }),
-      ]
-    }
-    if (this.max !== '' && held.some((one) => one > this.max)) {
-      return [
-        'rangeOverflow',
-        formatWords(this, 'rangeOverflowMessage', { max: this.written(this.max) }),
-      ]
-    }
-    /* What the calendar bars, a typed or seeded date is barred from too.
-       Measured before this: a weekend typed into a field that disables
-       weekends reported valid and was submitted. */
-    const why = held.map((one) => {
-      const date = asDate(one)
-      return date ? barredBy(date, this) : null
-    })
-    if (why.includes('listed')) {
-      return this.unavailableMessage
-    }
-    if (why.includes('step')) {
-      return ['stepMismatch', this.stepMismatchMessage]
-    }
-    if (this.mode === 'range' && held.length > 2) {
-      return this.rangeLengthMessage
-    }
-    /* An end before its start, as Date Picker reports one. Measured before
-       this: a segmented range stepped to 2026-06-03 to 2026-05-09 reported
-       valid and was submitted, where React Aria's DateRangePicker reports it
-       invalid. `rangeUnderflow`, since the end is under the bound its start
-       sets. */
-    const [start, end] = held
-    if (this.mode === 'range' && start !== undefined && end !== undefined && end < start) {
-      return [
-        'rangeUnderflow',
-        formatWords(this, 'rangeOrderMessage', { start: this.written(start) }),
-      ]
-    }
-    return ''
+      : ''
   }
 
   /**
@@ -1212,7 +1128,7 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
       .value=${this.display}
       name=${this.name || nothing}
       placeholder=${
-        this.mode === 'multiple' && dates(this.value).length > 0
+        this.mode === 'multiple' && heldValues(this.value).length > 0
           ? nothing
           : this.placeholder || nothing
       }

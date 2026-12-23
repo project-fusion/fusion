@@ -1,13 +1,13 @@
-import { MarkdownStream } from './stream.js'
 import {
   blockNode,
   type MarkdownElement,
   type MarkdownFilled,
   type MarkdownNode,
   type MarkdownOptions,
+  MarkdownStream,
   nodeHtml,
   withDefaults,
-} from './tree.js'
+} from '@fusion.dev/helix-core/markdown'
 
 /** A node the writer drew, the node it was drawn from, and its children. */
 interface Drawn {

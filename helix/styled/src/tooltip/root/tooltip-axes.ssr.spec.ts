@@ -28,7 +28,7 @@ describe('tooltip visual axes', () => {
     // material: what the bubble is made of.
     const served = ssr(html`<helix-tooltip .material=${'glass'}></helix-tooltip>`)
     expect(hostTag(served, TAG)).toContain('material="glass"')
-    expect(styles(served)).toContain(':host([material="glass"])')
+    expect(styles(served)).toMatch(/:host\([^{]*\[material="glass"\]/)
   })
 
   test('and one that asked for no axis carries none', () => {
