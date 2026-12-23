@@ -1,7 +1,7 @@
 # Tiles
 
 The basemap tile server at `tiles.fusion.dev`. It serves OpenMapTiles-schema
-vector tiles read by range from a planet PMTiles in Tigris, an S3 store, so the
+vector tiles read by range from a planet PMTiles in an S3 store, so the
 Map's tiles come from Fusion's own domain.
 
 | Route | Answer |
@@ -29,6 +29,10 @@ functions read it through the store's S3 endpoint with signed range requests,
 never whole: a planet is about 88 GB. Any S3 store works, with the bucket in
 the path. Each instance keeps the archive's header and directories in memory,
 so a tile the edge has not cached usually costs one range read.
+
+A read takes exactly the bytes it asked for: any status but 206 is refused
+before its body is read, so a store that ignored `Range` could not send the
+whole planet. Each read has 5 seconds, and one that fails is tried twice more.
 
 ## Environment
 
