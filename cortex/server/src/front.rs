@@ -307,9 +307,13 @@ pub struct Front {
     requests_unknown: usize,
     headers_within: Duration,
     taken_within: Duration,
+    not_accepted: Option<NotAccepted>,
     requests: Held,
     addresses: Held,
 }
+
+/// What a host does about a connection that could not be accepted.
+type NotAccepted = Arc<dyn Fn(&io::Error) + Send + Sync>;
 
 impl Front {
     /// The loop in front of `server`, with no proxy before it.
@@ -324,6 +328,7 @@ impl Front {
             requests_unknown: REQUESTS_UNKNOWN,
             headers_within: HEADERS_WITHIN,
             taken_within: TAKEN_WITHIN,
+            not_accepted: None,
             requests: Held::default(),
             addresses: Held::default(),
         }
@@ -346,6 +351,17 @@ impl Front {
     #[must_use]
     pub fn headers_within(mut self, within: Duration) -> Self {
         self.headers_within = within;
+        self
+    }
+
+    /// The same, calling `tell` with the error each time a connection could
+    /// not be accepted, in place of a line on the service's own log: a host
+    /// with logs or alerts of its own reports it there. It runs in the loop
+    /// that takes connections, and as often as [`Front::serve`] tries again,
+    /// so it returns at once.
+    #[must_use]
+    pub fn not_accepted(mut self, tell: impl Fn(&io::Error) + Send + Sync + 'static) -> Self {
+        self.not_accepted = Some(Arc::new(tell));
         self
     }
 
@@ -418,7 +434,10 @@ impl Front {
             let (stream, peer) = match listener.accept().await {
                 Ok((stream, peer)) => (stream, peer.ip()),
                 Err(error) => {
-                    crate::logged::error(&error);
+                    match &self.not_accepted {
+                        Some(tell) => tell(&error),
+                        None => crate::logged::error(&error),
+                    }
                     tokio::time::sleep(ACCEPT_AGAIN).await;
                     continue;
                 }
@@ -562,6 +581,35 @@ mod tests {
             Some(Client::Address(address("198.51.100.4"))),
             "a header nobody was told to read is the client's own word"
         );
+    }
+
+    /// Taking a connection from a socket that takes none fails each time, as
+    /// it does where the process has no files left to open.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_host_hears_of_each_connection_that_could_not_be_accepted() {
+        let datagrams = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let address = datagrams.local_addr().unwrap();
+        let broken = std::net::TcpListener::from(std::os::fd::OwnedFd::from(datagrams));
+        broken.set_nonblocking(true).unwrap();
+        let broken = TcpListener::from_std(broken).unwrap();
+        // Something to read is what wakes the loop to try.
+        let sender = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        sender.send_to(b"x", address).unwrap();
+
+        let (_, server) = staged();
+        let (told, mut errors) = tokio::sync::mpsc::unbounded_channel();
+        let front = Front::new(server).not_accepted(move |error| {
+            let _ = told.send(error.raw_os_error());
+        });
+        let serving = tokio::spawn(front.serve(broken, |_| async {
+            Response::new(Full::new(Bytes::new()).boxed_unsync())
+        }));
+        for time in ["the first", "and the loop goes on"] {
+            let heard = tokio::time::timeout(Duration::from_secs(5), errors.recv()).await;
+            assert!(heard.expect(time).expect(time).is_some(), "{time}");
+        }
+        serving.abort();
     }
 
     #[test]
