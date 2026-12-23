@@ -305,10 +305,12 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
    * All three answers are right, for different trees, which is why this is
    * asked rather than decided. `peer` is a file explorer: every row is the same
    * kind of thing, a name that may hold more names, and the indent alone says
-   * where one sits. `subordinate` is side navigation or a categorization: a
+   * where one sits. It is a documentation sidebar too, wherever a group and a
+   * page stand at one level: any difference between the two there reads as a
+   * fault. `subordinate` is side navigation or a categorization: a
    * section holds pages and a facet holds values, so a step inward is a change
-   * of kind and the rows say so. `heading` is a documentation sidebar, where
-   * the change is at the *parent*: "Getting started" is not a lesser page than
+   * of kind and the rows say so. `heading` is a list in titled sections, where
+   * the change is at the *parent*: "Installation" is not a lesser page than
    * the pages under it and not a page at all, it is the name of the list, so
    * the branch takes the rail-heading treatment and its children stay at the
    * size every other row is.

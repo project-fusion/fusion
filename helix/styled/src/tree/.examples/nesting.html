@@ -48,29 +48,31 @@
   >
     <helix-tree-item
       default-open
-      value="start"
+      value="install"
     >
-      Getting started
-      <helix-tree-item
-        default-open
-        slot="children"
-        value="install"
-      >
-        Installation
-        <helix-tree-item
-          slot="children"
-          value="any-framework"
-        >Windows</helix-tree-item>
-        <helix-tree-item
-          slot="children"
-          value="react"
-        >macOS</helix-tree-item>
-      </helix-tree-item>
+      Installation
       <helix-tree-item
         slot="children"
-        value="theming"
+        value="windows"
+      >Windows</helix-tree-item>
+      <helix-tree-item
+        slot="children"
+        value="macos"
+      >macOS</helix-tree-item>
+    </helix-tree-item>
+    <helix-tree-item
+      default-open
+      value="reference"
+    >
+      Reference
+      <helix-tree-item
+        slot="children"
+        value="commands"
+      >Commands</helix-tree-item>
+      <helix-tree-item
+        slot="children"
+        value="configuration"
       >Configuration</helix-tree-item>
     </helix-tree-item>
-    <helix-tree-item value="changelog">Changelog</helix-tree-item>
   </helix-tree>
 </helix-flex>

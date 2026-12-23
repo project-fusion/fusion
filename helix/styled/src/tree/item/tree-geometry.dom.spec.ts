@@ -103,7 +103,7 @@ describe('tree item geometry', () => {
 /* What depth means, which the tree answers once for every row under it. The
    default is a file explorer, where every row is the same kind of thing;
    `subordinate` is a categorization, where a step inward is a change of kind;
-   and `heading` is a documentation sidebar, where the branch is the name of the
+   and `heading` is a list in titled sections, where the branch is the name of the
    list under it. All three are the sheet's to draw, so all three are measured
    here. */
 describe('depth and the type scale', () => {
@@ -222,6 +222,18 @@ describe('depth and the type scale', () => {
         expect(ink(item)).toBe(muted)
       }
     }
+  })
+
+  /* A branch and a leaf can stand side by side, where any difference shows. */
+  geometry('a peer tree sets every row in the same type', async () => {
+    const type = items(await mount(deep('nesting="peer"'))).map((item) => {
+      const { fontSize, fontWeight, letterSpacing } = getComputedStyle(
+        part(item, 'row') as HTMLElement,
+      )
+      return [fontSize, fontWeight, letterSpacing].join(' ')
+    })
+    expect(type.length).toBe(4)
+    expect(new Set(type).size).toBe(1)
   })
 
   geometry("a page's row color still wins in a heading tree", async () => {

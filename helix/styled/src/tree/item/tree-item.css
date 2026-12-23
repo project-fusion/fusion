@@ -109,8 +109,7 @@
    the type scale holds one step below a row while a tree holds any number of
    depths, so a step per level runs out. Nothing runs out here: a heading is a
    role and not a rung, and a branch three deep names what is under it exactly
-   as a branch at the top does. A sidebar with a heading inside a heading is the
-   shape this value was asked for.
+   as a branch at the top does.
 
    **And a leaf keeps the row, wherever it is.** The other two values key on
    depth; this one keys on holding children, so a top-level leaf beside a
@@ -133,7 +132,9 @@
   );
   font-size: var(--_tree-heading-text, var(--_tree-text, var(--helix-text-control)));
   font-weight: var(--helix-weight-medium);
-  letter-spacing: var(--_tree-heading-tracking, var(--helix-tracking-normal));
+  /* Inherited where there is no heading, as a leaf's is: a token resolved here
+     at the row's own size left a branch 0.011px off the leaf beside it. */
+  letter-spacing: var(--_tree-heading-tracking, inherit);
 }
 
 /* And a leaf carries the same weight, not a lighter one. */
