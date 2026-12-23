@@ -17,11 +17,15 @@
  * re-export cannot be unused, and `export type` keeps a type-only import a type.
  * A renamed or removed export, value or type, fails this.
  *
+ * **The READMEs too**: the repository's own and each published package's, which
+ * is its page on npm. The repository's imported `@fusion.dev/helix/helix.css`,
+ * which no package has, for ten weeks.
+ *
  * Under `.local`, the per-machine scratch, where the workspace's packages
  * resolve as they would for a reader who installed them.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -30,11 +34,29 @@ const CONTENT = resolve(HERE, '../content')
 const ROOT = resolve(HERE, '../../..')
 const OUT = join(ROOT, '.local/docs-snippets')
 
-const FENCE = /```(?:ts|tsx|typescript|js|javascript|jsx)\n([\s\S]*?)```/g
+const FENCE = /```(?:css|ts|tsx|typescript|js|javascript|jsx)\n([\s\S]*?)```/g
 /* A clause never holds a quote, which is what keeps one import from running
    on into the next where a block opens with an import of a stylesheet. */
 const IMPORT =
-  /import\s+(type\s+)?([^'";]*?)\s+from\s+'(@fusion\.dev\/[^']+)'|import\s+'(@fusion\.dev\/[^']+)'/g
+  /import\s+(type\s+)?([^'";]*?)\s+from\s+'(@fusion\.dev\/[^']+)'|@?import\s+'(@fusion\.dev\/[^']+)'/g
+/* A file a bundler serves, under any query, such as `?url`. */
+const FILE = /\.(?:css|json|wasm)(?:\?\w+)?$/
+
+/** The pages of the documentation, and the READMEs a person reads on GitHub and npm. */
+const pages = () => {
+  const readmes = readdirSync(join(ROOT, 'helix'))
+    .flatMap((name) => [`helix/${name}`, `helix/${name}/npm`])
+    .filter((folder) => existsSync(join(ROOT, folder, 'README.md')))
+    .filter((folder) => {
+      const manifest = join(ROOT, folder, 'package.json')
+      return existsSync(manifest) && !JSON.parse(readFileSync(manifest, 'utf8')).private
+    })
+    .map((folder) => `${folder}/README.md`)
+  const content = readdirSync(CONTENT)
+    .filter((name) => name.endsWith('.mdx'))
+    .map((name) => `helix/docs/content/${name}`)
+  return [...content, 'README.md', 'helix/README.md', ...readmes]
+}
 
 /** One import, written as the re-export that checks it. */
 const reexport = (typeOnly, clause, from) => {
@@ -66,23 +88,24 @@ rmSync(OUT, { force: true, recursive: true })
 mkdirSync(OUT, { recursive: true })
 
 const written = new Map()
-/* A stylesheet has no declarations for a compiler to check, so it is asked
-   whether it resolves through the package's exports, which is what a bundler
-   asks. */
+/* A stylesheet, or another file, has no declarations for a compiler to check,
+   so it is asked whether it resolves through the package's exports, which is
+   what a bundler asks. */
 const missing = []
-for (const page of readdirSync(CONTENT).filter((name) => name.endsWith('.mdx'))) {
-  const text = readFileSync(join(CONTENT, page), 'utf8')
+for (const page of pages()) {
+  const text = readFileSync(join(ROOT, page), 'utf8')
   let block = 0
   for (const fence of text.matchAll(FENCE)) {
     block += 1
     const line = text.slice(0, fence.index).split('\n').length
     const lines = []
     for (const found of (fence[1] ?? '').matchAll(IMPORT)) {
-      if (found[4]?.endsWith('.css')) {
+      const from = found[3] ?? found[4] ?? ''
+      if (FILE.test(from)) {
         try {
-          Bun.resolveSync(found[4], ROOT)
+          Bun.resolveSync(from.replace(/\?.*$/, ''), ROOT)
         } catch {
-          missing.push(`helix/docs/content/${page}:${line}: '${found[4]}' does not resolve`)
+          missing.push(`${page}:${line}: '${from}' does not resolve`)
         }
       } else if (found[4]) {
         lines.push(`import '${found[4]}'`)
@@ -93,9 +116,9 @@ for (const page of readdirSync(CONTENT).filter((name) => name.endsWith('.mdx')))
     if (lines.length === 0) {
       continue
     }
-    const file = `${page.replace(/\.mdx$/, '')}-${block}.ts`
+    const file = `${page.replace(/\.mdx?$/, '').replaceAll('/', '-')}-${block}.ts`
     writeFileSync(join(OUT, file), `${lines.join('\n')}\n`)
-    written.set(file, `helix/docs/content/${page}:${line}`)
+    written.set(file, `${page}:${line}`)
   }
 }
 

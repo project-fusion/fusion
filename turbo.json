@@ -144,8 +144,27 @@
       "outputs": []
     },
     "@fusion.dev/helix-docs#typecheck": {
-      "dependsOn": ["^build", "^analyze", "analyze", "docs"],
-      "inputs": ["$TURBO_DEFAULT$"]
+      "dependsOn": [
+        "^build",
+        "^analyze",
+        "analyze",
+        "docs",
+        "@fusion.dev/helix-code-editor#build",
+        "@fusion.dev/helix-core#build",
+        "@fusion.dev/helix-diagnostics#build",
+        "@fusion.dev/helix-editor#build",
+        "@fusion.dev/helix-sandbox#build",
+        "@fusion.dev/helix-speech#build"
+      ],
+      // The snippet check reads the READMEs, and resolves what they import from
+      // every published package.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/helix/README.md",
+        "$TURBO_ROOT$/helix/*/README.md",
+        "$TURBO_ROOT$/helix/*/npm/README.md"
+      ]
     },
     // The two tiers generate `element-events.generated.ts` from their own
     // manifest before `tsc` reads it, so it is a build output and has to be

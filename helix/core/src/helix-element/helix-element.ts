@@ -306,8 +306,7 @@ export class HelixElement extends LitElement {
    * instead.
    *
    * Separate from `updateComplete`, which resolves in the microtask checkpoint
-   * the suppression is still active in. That is the distinction `readyToMove`
-   * in `@fusion.dev/helix-testing` is written around.
+   * the suppression is still active in.
    *
    * It never resolves where `requestAnimationFrame` never fires, which is a
    * server, a hidden tab, and happy-dom. Callers that must not hang there race
