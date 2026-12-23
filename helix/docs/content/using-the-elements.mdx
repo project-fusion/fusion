@@ -177,15 +177,112 @@ await page.locator('helix-dialog').getByRole('button', { name: 'Delete all' }).c
 
 Two cases need the tag:
 
-- **Options, table rows, and table cells you write as elements.** Each one has
-  its role in the browser's accessibility tree, set without a `role` attribute.
-  Playwright reads the attribute, so `getByRole('option')` finds nothing. Use
-  `helix-option`, `helix-table-row`, or `helix-table-cell`.
+- **An element that sets its own role**, such as an option, a table row, a table
+  cell, or a radio group. The browser's accessibility tree has the role, and
+  the element has no `role` attribute. Playwright reads the attribute, so
+  `getByRole('option')` finds nothing. Use `helix-option`, `helix-table-row`,
+  `helix-table-cell`, or `helix-radio-group`, or
+  [copy the roles in your tests](#copy-the-roles-in-your-tests).
 - **What you put inside a dialog.** It stays a child of `helix-dialog`, so a
   search inside `getByRole('dialog')` does not reach it. Search inside
   `helix-dialog`.
 
 We checked this with Playwright in Chromium on December 23, 2026.
+
+### Copy the Roles in Your Tests
+
+This fixture copies each element's role and states into attributes, in your
+tests only. `getByRole` then finds the elements, with `selected`, `checked`,
+`disabled`, and `expanded`:
+
+```ts
+// fixtures.ts
+import { test as base } from '@playwright/test'
+
+export { expect } from '@playwright/test'
+
+/** Runs in the page, before its own scripts. */
+const copyRoles = () => {
+  const attributes = {
+    ariaChecked: 'aria-checked',
+    ariaDisabled: 'aria-disabled',
+    ariaExpanded: 'aria-expanded',
+    ariaSelected: 'aria-selected',
+    role: 'role',
+  }
+  const hosts = new WeakMap<ElementInternals, HTMLElement>()
+  const { attachInternals } = HTMLElement.prototype
+  HTMLElement.prototype.attachInternals = function () {
+    const internals = attachInternals.call(this)
+    hosts.set(internals, this)
+    return internals
+  }
+
+  // React compares the page with the server's markup first.
+  const settled = new Promise<void>((done) => {
+    addEventListener('load', () => setTimeout(done, 1000))
+  })
+
+  for (const [property, attribute] of Object.entries(attributes)) {
+    const native = Object.getOwnPropertyDescriptor(ElementInternals.prototype, property)
+    if (!native?.get || !native.set) {
+      continue
+    }
+    const { get, set } = native
+    const copied = new WeakMap<HTMLElement, string | null>()
+    Object.defineProperty(ElementInternals.prototype, property, {
+      ...native,
+      set(this: ElementInternals, value: string | null) {
+        set.call(this, value)
+        void settled.then(() => {
+          const host = hosts.get(this)
+          const written = host?.getAttribute(attribute) ?? null
+          // An attribute you wrote yourself stays.
+          if (!host || (written !== null && written !== copied.get(host))) {
+            return
+          }
+          const now: string | null = get.call(this)
+          copied.set(host, now)
+          if (now === null) {
+            host.removeAttribute(attribute)
+          } else {
+            host.setAttribute(attribute, now)
+          }
+        })
+      },
+    })
+  }
+}
+
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    await page.addInitScript(copyRoles)
+    await use(page)
+  },
+})
+```
+
+Import `test` and `expect` from this file in your tests:
+
+```ts
+import { expect, test } from './fixtures'
+
+test('chooses a plan', async ({ page }) => {
+  await page.goto('/plans')
+  await page.getByRole('option', { name: 'Pro' }).click()
+  await expect(page.getByRole('option', { name: 'Pro', selected: true })).toBeVisible()
+})
+```
+
+The attributes appear one second after the page loads, once React has hydrated
+it. Playwright waits for a locator, so your tests need no wait of their own.
+
+The fixture copies no names. An option, a row, and a cell take theirs from their
+text. For a group named by its `label`, find the tag:
+`page.locator('helix-radio-group[label="Size"]')`.
+
+We checked the fixture with Playwright 1.66.1 in Chromium and WebKit, on a page
+React 19 hydrates, on December 23, 2026.
 
 ## Declarative Shadow DOM Is Opt-In
 
