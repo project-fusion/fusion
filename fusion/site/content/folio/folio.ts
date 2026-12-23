@@ -28,7 +28,7 @@ export const HOME: Shot = {
 
 export const PROOFS: readonly Proof[] = [
   {
-    body: 'Each kind of content has its own list and its own form: sessions, people, questions, and pages.',
+    body: 'Each kind of content has its own list and its own form: people, questions, services, and pages.',
     claim: 'A list and a form for each kind of content.',
     id: 'content',
     name: 'Content',
