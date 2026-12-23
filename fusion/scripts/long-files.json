@@ -33,6 +33,7 @@
     "cortex/provider/src/ollama.rs",
     "cortex/provider/src/responses.rs",
     "cortex/recall/src/lib.rs",
+    "cortex/server/src/front.rs",
     "cortex/server/src/http.rs",
     "cortex/server/src/kept.rs",
     "cortex/server/src/requests.rs",
