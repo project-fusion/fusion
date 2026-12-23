@@ -30,7 +30,7 @@ product are drafted in a change, and written to Shopify when the change
 publishes.
 
 If your store already has a custom app made in its own Shopify admin, choose
-**Use an Admin API Access Token**, and paste the app's token.
+**Use Access Token**, and paste the app's token.
 
 ## Turn On Your Site's Cart
 

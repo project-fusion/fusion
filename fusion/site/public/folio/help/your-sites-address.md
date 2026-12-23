@@ -26,17 +26,15 @@ Your own domain comes with the Site and Team plans, which are not open yet.
 admins add a domain that you have registered, such as `www.example.com`.
 
 1. In Folio's **Settings**, open **Domains**.
-2. Under **Add a Domain**, type the domain in **Domain**, then choose **Add
-   a Domain**.
+2. Under **Add a Domain**, type the domain in **Domain**, then choose **Add**.
 3. Folio lists the records the domain needs, each with its **Type**,
    **Name**, and **Value**. Add them where your domain is registered. Each
    value has a button to copy it.
-4. The domain shows **Waiting for DNS** until the records are found, then
+4. The domain shows **Waiting** until the records are found, then
    **Live**.
 
-New records can take some time to be found. If a domain stays on **Waiting
-for DNS**, write to [support@fusion.dev](mailto:support@fusion.dev) with the
-domain's name.
+New records can take some time to be found. If a domain stays on **Waiting**,
+write to [support@fusion.dev](mailto:support@fusion.dev) with the domain's name.
 
 ## Remove a Domain
 
