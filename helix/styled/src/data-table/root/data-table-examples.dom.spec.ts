@@ -480,6 +480,8 @@ describe('a data table that serves its first page, before it upgrades', () => {
     expect(before).toEqual(upgraded)
     runInline(String(script).replace('</script>', ''))
     await idle()
+    /* An inline script that throws leaves the served rows, which stand still too. */
+    expect(rows(files).length).toBeGreaterThan(0)
     expect(layout(files)).toEqual(upgraded)
   })
 
