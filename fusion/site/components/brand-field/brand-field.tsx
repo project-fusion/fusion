@@ -3,37 +3,43 @@
 import type { HelixColorInput, HelixColorPicker } from '@fusion.dev/helix'
 import { parseColor } from '@fusion.dev/helix-core'
 import { type RefObject, useEffect, useId, useRef, useState } from 'react'
+import { SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
 import styles from './brand-field.module.css'
 import { brandFrom } from './brand-from'
 
 /** Brands to start from, far apart on the wheel. */
 const PRESETS = '#3b82f6, #0b6e4f, #c2410c, #7c3aed, #be123c, #0f766e'
 
-/**
- * Where the square opens with no brand: a blue near Fusion's. The page does not
- * take it. Not one of the presets, since a press on the color the picker
- * already holds is no change and would pick nothing.
- */
-const START = '#2563eb'
-
 /** A hex still being typed that already reads as a shorter one, as `#3b8` does on the way to `#3b82f6`. */
 const isPartial = (value: string): boolean => /^#?[\da-f]{3,4}$/i.test(value.trim())
+
+/** Whether an event came from one of a picker's presets. */
+const isPreset = (event: Event): boolean =>
+  event.composedPath().some((node) => node instanceof Element && node.part.contains('swatch'))
 
 /**
  * The brand color, typed, pasted, or picked.
  *
- * **Empty until a reader picks one**, since the site has none to show: its
- * actions are ink.
+ * **Fusion's own blue until a reader picks one, and what it shows is not a
+ * pick**: the page stays as it ships, its actions ink. `brand` is empty then,
+ * and never compared with the blue, so a reader who picks that same blue gets
+ * it. The two ways to pick it change nothing in the field, so the element sends
+ * no event for either, and this listens for them itself: a press on its preset,
+ * and the same color pasted over it.
  */
 export function BrandField({
   brand,
+  entered,
   field,
   inline,
   onBrand,
   onEntered,
 }: {
+  /** The brand a reader picked, and empty before they pick one. */
   brand: string
-  /** The field, for Reset to clear and hand focus to. */
+  /** Whether the field holds something other than what it rests on. */
+  entered: boolean
+  /** The field, for Reset to put back and hand focus to. */
   field: RefObject<HelixColorInput | null>
   /**
    * Opens the picker under the field, in the panel, where the field's own
@@ -42,13 +48,14 @@ export function BrandField({
    */
   inline: boolean
   onBrand: (brand: string) => void
-  /** Told whether the field holds anything, a color or not. */
+  /** Told whether the field holds something other than Fusion's blue, a color or not. */
   onEntered: (entered: boolean) => void
 }) {
   const picker = useRef<HelixColorPicker | null>(null)
   const panel = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
   const panelId = useId()
+  const chip = brand || (entered ? undefined : SITE_BRAND)
 
   /* The element owns its value once a reader is in it, so this writes only when
      the brand came from somewhere else: a kept theme, or a reset. */
@@ -56,7 +63,7 @@ export function BrandField({
     const el = field.current
     /* No value at all until the element's definition has loaded. */
     if (el && brandFrom(el.value ?? '') !== brand) {
-      el.value = brand
+      el.value = brand || SITE_BRAND
       onEntered(brand !== '')
     }
   }, [brand, field, onEntered])
@@ -67,7 +74,14 @@ export function BrandField({
       return
     }
     const read = (settled: boolean) => () => {
-      onEntered(el.value !== '')
+      /* Emptied and left, the field rests on the blue again, unpicked. */
+      if (settled && el.value.trim() === '') {
+        el.value = SITE_BRAND
+        onEntered(false)
+        onBrand('')
+        return
+      }
+      onEntered(el.value !== SITE_BRAND)
       const next = brandFrom(el.value)
       if (next !== undefined && (settled || !isPartial(el.value))) {
         onBrand(next)
@@ -75,11 +89,27 @@ export function BrandField({
     }
     const moving = read(false)
     const settled = read(true)
+    const preset = (event: Event) => {
+      if (isPreset(event)) {
+        settled()
+      }
+    }
+    /* On the way in, before the element drops a value it already holds. */
+    const pasted = (event: Event) => {
+      const [typed] = event.composedPath()
+      if (typed instanceof HTMLInputElement && typed.value.trim() === el.value) {
+        settled()
+      }
+    }
     el.addEventListener('input', moving)
     el.addEventListener('change', settled)
+    el.addEventListener('click', preset)
+    el.addEventListener('input', pasted, true)
     return () => {
       el.removeEventListener('input', moving)
       el.removeEventListener('change', settled)
+      el.removeEventListener('click', preset)
+      el.removeEventListener('input', pasted, true)
     }
   }, [field, onBrand, onEntered])
 
@@ -102,7 +132,7 @@ export function BrandField({
       return
     }
     const show = () => {
-      const next = parseColor(host.value ?? '') ? host.value : START
+      const next = parseColor(host.value ?? '') ? host.value : SITE_BRAND
       if (el.value !== next) {
         el.value = next
       }
@@ -110,17 +140,24 @@ export function BrandField({
     show()
     const pick = () => {
       host.value = el.value
-      onEntered(true)
+      onEntered(el.value !== SITE_BRAND)
       const next = brandFrom(el.value)
       if (next !== undefined) {
         onBrand(next)
       }
     }
+    const preset = (event: Event) => {
+      if (isPreset(event)) {
+        pick()
+      }
+    }
     host.addEventListener('input', show)
+    el.addEventListener('click', preset)
     el.addEventListener('input', pick)
     el.addEventListener('change', pick)
     return () => {
       host.removeEventListener('input', show)
+      el.removeEventListener('click', preset)
       el.removeEventListener('input', pick)
       el.removeEventListener('change', pick)
     }
@@ -130,7 +167,14 @@ export function BrandField({
     <>
       <helix-color-input
         class={inline ? styles.field : undefined}
-        hint={inline && open ? undefined : 'Paste or type a color, or pick one.'}
+        default-value={SITE_BRAND}
+        hint={
+          inline && open
+            ? undefined
+            : brand || entered
+              ? 'Paste or type a color, or pick one.'
+              : 'Fusion’s own color. Paste, type, or pick another.'
+        }
         label="Brand color"
         no-format
         onhelix-before-open={(event) => {
@@ -157,8 +201,8 @@ export function BrandField({
           >
             <span
               className={styles.chip}
-              data-empty={brand ? undefined : ''}
-              style={{ backgroundColor: brand || undefined }}
+              data-empty={chip ? undefined : ''}
+              style={{ backgroundColor: chip }}
             />
           </button>
         ) : null}
