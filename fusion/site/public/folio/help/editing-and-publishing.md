@@ -32,6 +32,9 @@ button with three dots:
 
 Choose **Publish**. Publish puts the change on your site at once.
 
+When you publish a page with a new **Page address**, its old addresses send
+visitors to the new one, until another page takes them.
+
 When your draft matches your site, there is no **Publish** button, and Folio
 says **Nothing left to publish**.
 
