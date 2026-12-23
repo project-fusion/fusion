@@ -759,6 +759,21 @@ export const radialDriver = (
   }
 
   /**
+   * How far an opened group's notes stand from their hub, in pixels: past the
+   * end of its pill, whatever its name comes to, with room for the spokes.
+   */
+  const acrossOf = (group: string): number =>
+    isNarrow()
+      ? Math.max(
+          64,
+          pillOf(group, countOf(group), group === options.center, shrink()).width / 2 + 24,
+        )
+      : Math.max(
+          84,
+          pillOf(group, countOf(group), group === options.center, shrink()).width / 2 + 36,
+        )
+
+  /**
    * **A focused group opens as a column**: its hub at the start and its notes
    * one under another beside it, a row apiece, so each name has the width
    * after its dot and none crowds another. A fan's names crowded one another
@@ -789,7 +804,7 @@ export const radialDriver = (
     const scale = rowOf(
       sides ? Math.ceil(members.length / 2) : members.length + (extra ? extra + GUEST_GAP : 0),
     )
-    const across = (isNarrow() ? 64 : 84) / scale
+    const across = acrossOf(focus) / scale
     const left = sides ? Math.ceil(members.length / 2) : 0
     members.forEach((node, index) => {
       const onLeft = index < left
@@ -900,7 +915,8 @@ export const radialDriver = (
   /**
    * The room the frame's legend takes along the top or bottom of the
    * drawing, in pixels, so the ring is framed in what is left. The zoom
-   * controls take a corner, not a column: names keep clear of them instead.
+   * controls take a corner on a wide drawing, where names keep clear of them
+   * instead, and room of their own on a phone, with a legend or without.
    */
   const clearing = (): { bottom: number; left: number; right: number; top: number } => {
     const room = { bottom: 0, left: 0, right: 0, top: 0 }
@@ -910,18 +926,17 @@ export const radialDriver = (
     }
     const frame = container.closest('helix-graph, helix-headless-graph')
     const origin = container.getBoundingClientRect()
-    const legend = frame?.shadowRoot?.querySelector('[part="legend"]')
-    if (!legend || origin.width < 2) {
+    if (origin.width < 2) {
       return room
     }
-    const at = legend.getBoundingClientRect()
-    if (at.width === 0 || at.height === 0 || at.bottom <= origin.top || at.top >= origin.bottom) {
-      return room
-    }
-    if (at.top - origin.top > origin.height / 2) {
-      room.bottom = origin.bottom - at.top + 8
-    } else {
-      room.top = Math.max(room.top, at.bottom - origin.top + 8)
+    /* No legend, or one off the drawing, takes no room, and the controls below still do. */
+    const at = frame?.shadowRoot?.querySelector('[part="legend"]')?.getBoundingClientRect()
+    if (at && at.width > 0 && at.height > 0 && at.bottom > origin.top && at.top < origin.bottom) {
+      if (at.top - origin.top > origin.height / 2) {
+        room.bottom = origin.bottom - at.top + 8
+      } else {
+        room.top = Math.max(room.top, at.bottom - origin.top + 8)
+      }
     }
     /* **On a phone the zoom controls keep a column**, so the ring is framed
        in the width beside them and its dots never sit under a button: in a
@@ -1610,6 +1625,8 @@ export const radialDriver = (
       strong: boolean,
       font = size,
       faint = false,
+      /* The note a press on the name selects, where a name is as much the note as its dot is. */
+      presses?: string,
     ): void => {
       /* **A halo of the ground behind the glyphs, and no plate**, so a line
          that passes under a name never crosses its text, and on a glass or
@@ -1619,7 +1636,7 @@ export const radialDriver = (
       const left = anchor === 'start' ? x : anchor === 'end' ? x - wide : x - wide / 2
       drawn.push({ bottom: y + font * 0.32, left, right: left + wide, top: y - font * 0.92 })
       marks.push(
-        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.7 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.7 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}"${presses === undefined ? '' : ` data-id="${escaped(presses)}" pointer-events="all" style="cursor:pointer"`}>${escaped(text)}</text>`,
       )
     }
     /* Each hub's pill is taken space: a name never covers one. */
@@ -1751,7 +1768,16 @@ export const radialDriver = (
         }
         const strong = look.selected || look.raised || node.id === hovered
         rows.forEach((row, index) => {
-          name(row, x, top + index * line + big * 0.35, onLeft ? 'end' : 'start', strong, big)
+          name(
+            row,
+            x,
+            top + index * line + big * 0.35,
+            onLeft ? 'end' : 'start',
+            strong,
+            big,
+            false,
+            node.id,
+          )
         })
       }
       /* Above the first guest of each other group, that group's name in its color, so a note from another group says which. */
@@ -2142,7 +2168,7 @@ export const radialDriver = (
     /* Either side of the hub, the hub in the middle; in one column, the hub
        and its names centered across, the pill clear of the start where they
        do not fit. */
-    const across = isNarrow() ? 64 : 84
+    const across = acrossOf(group)
     const block = pill / 2 + across + 14 + named
     const atX = sides ? width / 2 : Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
     return {
@@ -2157,11 +2183,7 @@ export const radialDriver = (
      A press that did not move is a press, on a note or on a hub. */
   let dragging: { id: number; moved: boolean; x: number; y: number } | undefined
   const onDown = (event: PointerEvent): void => {
-    if (
-      event.button !== 0 ||
-      mode === 'off' ||
-      (mode === 'cooperative' && event.pointerType === 'touch')
-    ) {
+    if (event.button !== 0 || mode === 'off') {
       dragging = undefined
       return
     }
@@ -2193,6 +2215,11 @@ export const radialDriver = (
     }
     if (!dragging.moved) {
       dragging.moved = true
+      /* **One finger's drag is the page's in cooperative mode, and its tap is still a press**: the whole touch was dropped, so on a phone a tap opened no group. */
+      if (mode === 'cooperative' && event.pointerType === 'touch') {
+        dragging = undefined
+        return
+      }
       try {
         svg.setPointerCapture?.(event.pointerId)
       } catch {
