@@ -10,7 +10,7 @@ import message from './headless.js'
  * against the trailing edge, in a wash of the brand. A bubble is a wash of the
  * foreground and never a rung on the surface ladder, so it holds its contrast on
  * whatever ground it sits on. 8%, because at 14% a bubble was the heaviest fill on
- * the screen, decided by the owner on November 1, 2026.
+ * the screen.
  *
  * **`plain` takes the ground away and leaves the words**, for an assistant's side of
  * a conversation, and the width goes with the bubble.

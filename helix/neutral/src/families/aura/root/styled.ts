@@ -13,8 +13,7 @@ import root from './headless.js'
  * **The four stops of the ramp are hooks.** On a light page the glow is the
  * brand's subtle wash, the haze half of that into the page, and the peak a
  * third of the brand in the wash, so the field is a sheen and never a smear.
- * Dark keeps the brand at full strength, which reads as light on black
- * (owner, November 4, 2026).
+ * Dark keeps the brand at full strength, which reads as light on black.
  *
  * **The ramp is carried on color properties a canvas never paints**, because
  * a color property is resolved by the engine before a script or a phone's

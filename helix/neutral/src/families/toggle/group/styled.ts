@@ -27,8 +27,7 @@ import group from './headless.js'
  * through private values, `toggle-height` and `toggle-radius`, which each
  * toggle reads.
  *
- * **Joined segments are the resting form** (the owner's pick, December 14,
- * 2026): one hairline frames the group with the field's corners, a hairline
+ * **Joined segments are the resting form**: one hairline frames the group with the field's corners, a hairline
  * parts each segment from the next, and the marker is a quiet fill with an ink
  * underline, so the choice is told by the fill, the underline, and the label
  * at full strength, and never by hue. `marker="segmented"` draws the groove

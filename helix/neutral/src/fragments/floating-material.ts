@@ -3,9 +3,8 @@ import { fragment } from '../table.js'
 
 /**
  * The material a floating panel is drawn in, for every family that takes in
- * `floating-panel` and has a `material` of its own (the owner, December 18,
- * 2026: a Select's list drew solid under a Glass theme, so the workbench
- * painted it by hand). `glass` is the page's translucent ground over the
+ * `floating-panel` and has a `material` of its own, so a Select's list under a
+ * Glass theme is glass too. `glass` is the page's translucent ground over the
  * theme's blur, `frosted` the same pair turned up, and `clear` draws `glass`
  * because a list holds text. Taken in after `floating-panel`.
  */
