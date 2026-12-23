@@ -35,6 +35,14 @@
   --icon-size: var(--trend-icon-size, round(1em, 2px));
 }
 
+/* **The figure is never broken inside itself**, whatever the column it is in
+   says of its words. A Stat breaks a long word where it has to, which broke
+   "12.4%" into "12." and "4%" beside a label. The label still breaks. */
+[part="value"],
+slot:not([name]) {
+  overflow-wrap: normal;
+}
+
 /* A glyph of the page's own takes the arrow's size, so swapping it moves
    nothing, and its color from the host like the arrow. */
 slot[name$="icon"]::slotted(*) {
