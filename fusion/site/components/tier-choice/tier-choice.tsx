@@ -27,6 +27,7 @@ export function TierChoice({
   return (
     <>
       <helix-toggle-group
+        class="siteEven"
         label="API Reference"
         label-placement={placement}
         onChange={(event) => chooseApiTier(event.currentTarget.value as ApiTier)}

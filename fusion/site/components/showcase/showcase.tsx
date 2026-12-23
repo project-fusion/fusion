@@ -205,7 +205,7 @@ export function Showcase(): React.ReactElement {
       </helix-card>
 
       <helix-toggle-group
-        class={styles.showcaseSwitch}
+        class={`siteEven ${styles.showcaseSwitch}`}
         label="Showing"
         label-placement="start"
         onChange={(event) => {
