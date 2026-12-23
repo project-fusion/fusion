@@ -34,8 +34,13 @@ pub(crate) const READS_KEPT_DAYS: i32 = 400;
 /// each item keeps its own batch.
 pub(crate) const WRITES_KEPT_DAYS: i32 = 30;
 
+/// How long a source request stays after it was asked, once it is decided,
+/// expired, or passed over: as long as the reads, for the same look back.
+pub(crate) const REQUESTS_KEPT_DAYS: i32 = READS_KEPT_DAYS;
+
 /// Deletes the rows nothing reads any more: reads and sources' writes past
-/// their time, and the contest checks of facts that are gone.
+/// their time, source requests long closed, and the contest checks of
+/// facts that are gone.
 ///
 /// # Errors
 ///
@@ -50,6 +55,13 @@ pub(crate) async fn prune(held: &Database) -> fusion_cortex_core::Result<()> {
         (
             "DELETE FROM source_writes WHERE written_at < now() - make_interval(days => $1)",
             WRITES_KEPT_DAYS,
+        ),
+        // An open one stays, whatever its age, for the ask or the decision
+        // that closes it.
+        (
+            "DELETE FROM source_requests
+             WHERE state <> 'open' AND asked_at < now() - make_interval(days => $1)",
+            REQUESTS_KEPT_DAYS,
         ),
     ] {
         sqlx::query(sql)
