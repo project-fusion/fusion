@@ -58,6 +58,13 @@ describe('the gate and a skipped job', () => {
     expect(judge({ plan, skipped: ['browser', 'site', 'typings'] }).status).toBe(1)
   })
 
+  test('an answer `plan` never gave explains no skip', () => {
+    for (const plan of [{}, { browser: '', typings: '' }]) {
+      expect(judge({ plan, skipped: ['browser'] }).status).toBe(1)
+      expect(judge({ plan, skipped: ['typings'] }).status).toBe(1)
+    }
+  })
+
   test('every job may be skipped once a run verified the tree', () => {
     const skipped = jobs.filter((job) => job !== 'proven')
     expect(judge({ proven: 'true', skipped }).status).toBe(0)
