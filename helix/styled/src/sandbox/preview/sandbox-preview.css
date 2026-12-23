@@ -43,6 +43,17 @@
   position: absolute;
 }
 
+/* Over the example and outside its document, so nothing in the frame can cover
+   it. */
+[part="dictation-status"] {
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-xs);
+  inset-block-start: var(--helix-space-xs);
+  inset-inline-end: var(--helix-space-xs);
+  position: absolute;
+}
+
+[part="dictation"],
 [part="reload"],
 [part="open"] {
   background-color: var(--helix-color-surface);
@@ -54,11 +65,13 @@
   padding: var(--helix-space-2xs) var(--helix-space-xs);
 }
 
+[part="dictation"]:hover,
 [part="reload"]:hover,
 [part="open"]:hover {
   background-color: var(--helix-color-surface-sunken);
 }
 
+[part="dictation"]:focus-visible,
 [part="reload"]:focus-visible,
 [part="open"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);

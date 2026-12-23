@@ -8,10 +8,21 @@ beforeAll(async () => {
   await import('../index.js')
 })
 
-type Preview = HTMLElement & { updateComplete: Promise<boolean> }
+type Preview = HTMLElement & {
+  layout?: string
+  reload: () => void
+  restricted: boolean
+  source: string
+  updateComplete: Promise<boolean>
+}
 
 /** Puts back a method a case replaced. */
 let restore: (() => void) | undefined
+
+/** How far a spec has moved the clock, in milliseconds. */
+let ahead = 0
+const now = performance.now.bind(performance)
+performance.now = () => now() + ahead
 
 afterEach(() => {
   restore?.()
@@ -20,6 +31,15 @@ afterEach(() => {
 
 const preview = async (attributes = 'src="/frame.html"'): Promise<Preview> =>
   (await mount(`<helix-sandbox-preview ${attributes}></helix-sandbox-preview>`)) as Preview
+
+/** Presses the button outside the frame that starts dictation, and stops it, once its words have stood a second. */
+const dictate = async (host: Preview): Promise<void> => {
+  await host.updateComplete
+  ahead += 1000
+  const button = part(host, 'dictation') as HTMLButtonElement
+  button.click()
+  await host.updateComplete
+}
 
 /** A recognizer that settles on one phrase the moment it starts. */
 class FakeRecognition {
@@ -101,8 +121,8 @@ describe('the preview pane', () => {
   })
 
   /* The frame's origin is opaque, so the recognizer there never starts. The
-     page listens and sends the phrase back. */
-  test('listens on this page when the frame asks, and sends the phrase back', async () => {
+     page listens, once its own button is pressed, and sends the phrase back. */
+  test('listens on this page after a press on its button, and sends the phrase back', async () => {
     const host = await preview()
     const frame = part(host, 'frame') as HTMLIFrameElement
     const stand = document.createElement('iframe')
@@ -137,6 +157,7 @@ describe('the preview pane', () => {
         source: target,
       }),
     )
+    await dictate(host)
     /* The recognizer starts once the page has asked whether the device can listen. */
     await new Promise((settle) => setTimeout(settle, 0))
     /* The recognizer has no on-device check here, so the page says the
@@ -148,6 +169,169 @@ describe('the preview pane', () => {
       ['final', 'hello'],
       ['end', undefined],
     ])
+  })
+
+  /** A preview whose frame is a window of the test's own, and an engine that says when it is started and stopped. */
+  const listening = async (attributes?: string) => {
+    const { registerSpeechEngine } = await import('@fusion.dev/helix-core')
+    const host = await preview(attributes)
+    const frame = part(host, 'frame') as HTMLIFrameElement
+    const stand = document.createElement('iframe')
+    document.body.append(stand)
+    const target = stand.contentWindow as Window
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
+    const heard: (string | undefined)[] = []
+    target.postMessage = ((message: { kind?: string; type?: string }) => {
+      if (message.type === 'helix-speech-heard') {
+        heard.push(message.kind)
+      }
+    }) as Window['postMessage']
+    const calls: string[] = []
+    registerSpeechEngine({
+      available: () => true,
+      listen: ({ listener }) => {
+        calls.push('start')
+        return {
+          stop: () => {
+            calls.push('stop')
+            listener.final('late')
+            listener.end('stopped')
+          },
+        }
+      },
+    })
+    restore = () => {
+      registerSpeechEngine(undefined)
+      delete (frame as { contentWindow?: Window | null }).contentWindow
+      stand.remove()
+    }
+    const ask = async (type = 'helix-speech-start') => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { id: 1, lang: 'en-US', type },
+          origin: 'null',
+          source: target,
+        }),
+      )
+      await host.updateComplete
+    }
+    return { ask, calls, heard, host }
+  }
+
+  test('starts nothing when the frame asks, until its own button is pressed', async () => {
+    const { ask, calls, host } = await listening()
+    await ask()
+    expect(calls).toEqual([])
+    expect(part(host, 'dictation')?.textContent).toBe('Start dictation')
+
+    await dictate(host)
+    expect(calls).toEqual(['start'])
+    expect(part(host, 'dictation')?.textContent).toBe('Listening. Stop dictation')
+
+    await dictate(host)
+    expect(calls).toEqual(['start', 'stop'])
+    expect(part(host, 'dictation')).toBeNull()
+  })
+
+  test('counts a press once the words of the button have stood a second', async () => {
+    const { ask, calls, host } = await listening()
+    const press = () => (part(host, 'dictation') as HTMLButtonElement).click()
+    await ask()
+    press()
+    ahead += 800
+    press()
+    expect(calls).toEqual([])
+    /* A second ask is a second button to read. */
+    await ask()
+    ahead += 800
+    press()
+    expect(calls).toEqual([])
+    await dictate(host)
+    press()
+    expect(calls).toEqual(['start'])
+    await dictate(host)
+    expect(calls).toEqual(['start', 'stop'])
+  })
+
+  test('takes its button away when the frame stops before it is pressed', async () => {
+    const { ask, calls, heard, host } = await listening()
+    await ask()
+    await ask('helix-speech-stop')
+    expect([calls, heard]).toEqual([[], ['stopped']])
+    expect(part(host, 'dictation')).toBeNull()
+  })
+
+  /* Each of these puts something else in the frame, or over the button that
+     says the page is listening. */
+  test('stops, and sends no more, when what is in the frame changes', async () => {
+    for (const change of [
+      (host: Preview) => host.reload(),
+      (host: Preview) => part(host, 'frame')?.dispatchEvent(new Event('load')),
+      (host: Preview) => {
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: host })
+        document.dispatchEvent(new Event('fullscreenchange'))
+        delete (document as { fullscreenElement?: Element }).fullscreenElement
+      },
+      (host: Preview) => host.remove(),
+    ]) {
+      const { ask, calls, heard, host } = await listening()
+      await ask()
+      await dictate(host)
+      change(host)
+      await host.updateComplete
+      expect([calls, heard]).toEqual([['start', 'stop'], []])
+      expect(part(host, 'dictation')).toBeNull()
+      restore?.()
+      restore = undefined
+    }
+  })
+
+  test('stops when a new example is sent, and not for a setting', async () => {
+    const { ask, calls, host } = await listening()
+    part(host, 'frame')?.dispatchEvent(new Event('load'))
+    await ask()
+    await dictate(host)
+    host.layout = 'centered'
+    await host.updateComplete
+    expect(calls).toEqual(['start'])
+    host.source = '<p>Another</p>'
+    await new Promise((settle) => setTimeout(settle, 200))
+    expect(calls).toEqual(['start', 'stop'])
+  })
+
+  describe('restricted', () => {
+    test('grants the frame nothing, refuses dictation, and says so to the document', async () => {
+      const { ask, calls, heard, host } = await listening('src="/frame.html" restricted')
+      expect(part(host, 'frame')?.getAttribute('allow')).toBe('')
+      await ask()
+      expect([calls, heard]).toEqual([[], ['error']])
+      expect(part(host, 'dictation')).toBeNull()
+
+      const sent: { restricted?: boolean }[] = []
+      const target = (part(host, 'frame') as HTMLIFrameElement).contentWindow as Window
+      target.postMessage = ((message: object) =>
+        sent.push(message)) as unknown as Window['postMessage']
+      part(host, 'frame')?.dispatchEvent(new Event('load'))
+      expect(sent.map((one) => one.restricted)).toEqual([true])
+    })
+
+    /* A document keeps the features and the scripts it was loaded with, so the
+       next has a frame of its own. */
+    test('draws a new frame when it changes, and hears nothing more from the last', async () => {
+      const { ask, host } = await listening('src="/frame.html" restricted')
+      const last = part(host, 'frame')
+      host.restricted = false
+      await host.updateComplete
+      const next = part(host, 'frame')
+      expect(next).not.toBe(last)
+      expect(next?.getAttribute('allow')).not.toBe('')
+      await ask()
+      expect(part(host, 'dictation')).toBeNull()
+      host.restricted = true
+      await host.updateComplete
+      expect(part(host, 'frame')).not.toBe(next)
+      expect(part(host, 'frame')?.getAttribute('allow')).toBe('')
+    })
   })
 
   /* A page that registered an engine for its own fields listens through it for
@@ -190,6 +374,7 @@ describe('the preview pane', () => {
         source: target,
       }),
     )
+    await dictate(host)
     window.dispatchEvent(
       new MessageEvent('message', {
         data: { id: 8, type: 'helix-speech-stop' },
@@ -685,6 +870,13 @@ describe('the error, and the controls', () => {
         source: target,
       }),
     )
+    const button = tabDocument.querySelector('button') as HTMLButtonElement
+    expect(heard).toEqual([])
+    expect([button.hidden, button.textContent]).toEqual([false, 'Start dictation'])
+    button.click()
+    expect(heard).toEqual([])
+    ahead += 1000
+    button.click()
     await new Promise((settle) => setTimeout(settle, 0))
     /* The recognizer has no on-device check here, so the page says the
        phrase goes to the browser's service before it listens. */
