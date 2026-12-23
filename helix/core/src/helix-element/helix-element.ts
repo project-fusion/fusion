@@ -334,7 +334,7 @@ export class HelixElement extends LitElement {
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     this.fromServer = this.shadowRoot !== null
     const root = super.createRenderRoot()
-    root.addEventListener('keydown', dropHeldPress, true)
+    this.shadowRoot?.addEventListener('keydown', dropHeldPress, true)
     return root
   }
 

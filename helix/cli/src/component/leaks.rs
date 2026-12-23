@@ -8,7 +8,8 @@
 //! **Events the element owns by construction are not this.** A `slotchange` or
 //! an `input` is fired by something inside the element's own shadow root, which
 //! is discarded with it, so listening without removing is the ordinary way a
-//! component hears from its own markup rather than a leak.
+//! component hears from its own markup rather than a leak. So is any listener on
+//! the element's own shadow root, whatever the event.
 //!
 //! **What this deliberately cannot see.** Whether an add runs more often than
 //! its remove is a run-time argument that no count of source text can make, and
@@ -37,7 +38,8 @@ const OWNED: [&str; 6] = [
 ];
 
 static ADDED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"addEventListener\(\s*'([a-zA-Z-]+)'").expect("a literal pattern compiles")
+    Regex::new(r"(this\.(?:renderRoot|shadowRoot)[?!]?\.)?addEventListener\(\s*'([a-zA-Z-]+)'")
+        .expect("a literal pattern compiles")
 });
 
 static REMOVED: LazyLock<Regex> = LazyLock::new(|| {
@@ -68,7 +70,13 @@ pub fn run(context: &Context) -> Report {
                 .collect();
             let mut seen: BTreeSet<&str> = BTreeSet::new();
             for found in ADDED.captures_iter(&text) {
-                let event = found.get(1).expect("the name always matches").as_str();
+                let event = found.get(2).expect("the name always matches").as_str();
+                /* Before `seen`, so the same event on `window` further down is
+                still read. */
+                if found.get(1).is_some() {
+                    checked += 1;
+                    continue;
+                }
                 if !seen.insert(event) {
                     continue;
                 }
