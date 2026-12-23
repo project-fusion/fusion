@@ -1,0 +1,74 @@
+# **Known vulnerabilities, once a week**, over what the lockfiles pin.
+# osv-scanner reads `Cargo.lock` and `bun.lock` against OSV, which holds the
+# RustSec and GitHub advisories. Dependabot (`dependabot.yml`) opens the pull
+# requests that move a dependency past what this finds.
+#
+# **A scheduled or manual run fails on a finding**, and `tell` opens one issue
+# for the owner, or adds to the one that is open. A finding we accept for now
+# goes in `osv-scanner.toml` with its reason and a date to look again. A pull
+# request that changes this workflow or that file runs the scan and reports
+# what it finds without failing, so the change is tested without holding it on
+# findings it did not bring.
+
+name: security
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/security.yml
+      - osv-scanner.toml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  scan:
+    name: osv-scanner (Cargo.lock, bun.lock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osv-scanner
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: osv-scanner
+      - name: Scan
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        run: osv-scanner scan source --lockfile Cargo.lock --lockfile bun.lock
+
+  # **Tells the owner when the scan fails on `main`**, through an issue, since a
+  # failed scheduled run tells nobody. A scan that passes closes the issue. This
+  # job alone can write, only to issues, and it runs no tool it installs.
+  tell:
+    needs: scan
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Open, add to, or close the issue
+        env:
+          ASSIGNEE: irontitan76
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PASSED: ${{ needs.scan.result == 'success' }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/scan-issue.sh "$PASSED" "$RUN"
