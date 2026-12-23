@@ -568,9 +568,8 @@ is a map type, which the frame's `map-type` attribute chooses:
 - Absent, the Standard map: your themed map, without the imagery.
 - `hybrid`: the imagery in place of the map's land, under its roads and names.
 - `satellite`: the imagery alone, without the map's roads and names. Layers you
-  add with `addLayer` stay as they are. Layers in the style you pass to
-  `setStyle`, or that its `transformStyle` adds, count as part of the map. So do
-  layers you add to a style with nothing in it but a background.
+  add with `addLayer` stay as they are, unless the map's style is empty or only
+  a background. Layers in the style itself are part of the map.
 
 With `layers` in the frame's `controls`, the layers menu opens with a card for
 each map type, showing a picture of the map in it. Choosing a card sends
