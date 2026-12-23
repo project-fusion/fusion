@@ -7,6 +7,16 @@ import { INCIDENT_SOURCE } from '@/utils/site/site'
  * console, and those written in `content/status/incidents.ts`.
  */
 
+/** What the console answers with. */
+export type Posted = {
+  /**
+   * Whether people may ask for outage emails, which staff turn on at
+   * console.fusion.dev/incidents. The page has the feed's link while it is off.
+   */
+  emails: boolean
+  incidents: Incident[]
+}
+
 const iso = (at: string) => new Date(at).toISOString()
 
 /**
@@ -14,7 +24,7 @@ const iso = (at: string) => new Date(at).toISOString()
  *
  * @param fetcher - `fetch`, or a stub in a spec
  */
-export async function fetchIncidents(fetcher: typeof fetch = fetch): Promise<Incident[]> {
+export async function fetchIncidents(fetcher: typeof fetch = fetch): Promise<Posted> {
   const response = await fetcher(process.env.FUSION_INCIDENTS_URL ?? INCIDENT_SOURCE, {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
@@ -22,13 +32,14 @@ export async function fetchIncidents(fetcher: typeof fetch = fetch): Promise<Inc
   if (!response.ok) {
     throw new Error(`The incidents answered ${response.status}.`)
   }
-  const { incidents } = (await response.json()) as { incidents: Incident[] }
-  return incidents.map(({ resolved, started, updates, ...incident }) => ({
+  const { emails, incidents } = (await response.json()) as Posted
+  const read = incidents.map(({ resolved, started, updates, ...incident }) => ({
     ...incident,
     ...(resolved ? { resolved: iso(resolved) } : {}),
     started: iso(started),
     updates: updates.map(({ at, body }) => ({ at: iso(at), body })),
   }))
+  return { emails: emails === true, incidents: read }
 }
 
 /* **Its last answer stays while the console is down.** A run that throws is
@@ -36,8 +47,8 @@ export async function fetchIncidents(fetcher: typeof fetch = fetch): Promise<Inc
    leave the page because the console failed with everything else. */
 const kept = unstable_cache(() => fetchIncidents(), ['status-incidents'], { revalidate: 60 })
 
-/** The posted incidents, or null when they have never been read. */
-export async function readIncidents(): Promise<Incident[] | null> {
+/** What the console posted, or null when it has never been read. */
+export async function readIncidents(): Promise<Posted | null> {
   try {
     return await kept()
   } catch {
@@ -53,11 +64,11 @@ export async function readIncidents(): Promise<Incident[] | null> {
  * @param written - The repository's own
  */
 export function everyIncident(
-  posted: readonly Incident[] | null,
+  posted: Posted | null,
   written: readonly Incident[] = INCIDENTS,
 ): Incident[] {
   const ids = new Set(written.map(({ id }) => id))
-  return [...written, ...(posted ?? []).filter(({ id }) => !ids.has(id))].sort(
+  return [...written, ...(posted?.incidents ?? []).filter(({ id }) => !ids.has(id))].sort(
     (a, b) => Date.parse(b.started) - Date.parse(a.started),
   )
 }

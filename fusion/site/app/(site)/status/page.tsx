@@ -71,7 +71,15 @@ export default async function Page() {
             We check each service every five minutes.
             {status ? ` Updated ${when(status.at)}.` : ' Try again in a few minutes.'}
           </helix-text>
-          <OutageForm />
+          {posted?.emails ? (
+            <OutageForm />
+          ) : (
+            <helix-flex data-density="lg" gap="sm" wrap>
+              <a data-button="outlined" href="/status/feed.xml">
+                Subscribe in a Feed Reader
+              </a>
+            </helix-flex>
+          )}
         </helix-flex>
       </section>
 
