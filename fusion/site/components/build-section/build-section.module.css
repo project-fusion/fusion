@@ -11,7 +11,7 @@
 .choice {
   border-inline-start: var(--helix-border-thick) solid var(--helix-material-border);
   display: grid;
-  gap: var(--helix-space-2xs);
+  gap: var(--helix-space-xs);
   padding: var(--helix-space-sm) var(--helix-space-md);
 }
 
@@ -34,7 +34,7 @@
 
 .pick:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
-  outline-offset: var(--helix-space-2xs);
+  outline-offset: var(--helix-border-thick);
 }
 
 /* A quiet link with an arrow after it, as the page's other sections draw one. */
@@ -78,6 +78,12 @@
   inset: 0;
   pointer-events: none;
   position: absolute;
+}
+
+/* At its own size, cropped by the map. The page's reset fits a drawing to its
+   box, which shrank the streets under the places. */
+.picture svg {
+  max-inline-size: none;
 }
 
 .chart {
