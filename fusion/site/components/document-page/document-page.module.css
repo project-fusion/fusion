@@ -257,6 +257,11 @@
   min-block-size: 0;
 }
 
+/* The same row before List's definition, where there is no part to reach. */
+.documentBody helix-list-item:not(:defined) {
+  min-block-size: 0;
+}
+
 .documentBody helix-list:not([kind="ordered"]) {
   --list-item-padding: var(--helix-space-2xs) var(--helix-space-none);
 }
