@@ -1,11 +1,13 @@
 /**
- * Every incident the status page reports, newest first.
+ * The second way to report an incident, for when the console cannot be reached.
  *
- * **Written by a person, in the repository.** The probes say that a service
- * stopped answering; only a person can say why, what it affected, and what
- * changed after. Each incident is one entry here, and its updates are added as
- * they are written. The page lists the last 90 days, and `/status/feed.xml`
- * publishes the same entries to anyone subscribed.
+ * **Staff post an incident at console.fusion.dev/incidents**, which the status
+ * page and `/status/feed.xml` read, and which emails the people who asked. An
+ * entry here reaches the page and the feed with a deploy, and emails nobody. It
+ * takes the place of a posted incident with the same `id`.
+ *
+ * Only a person writes one: the probes say that a service stopped answering,
+ * and not why, what it affected, or what changed after.
  *
  * An incident with no `resolved` time is ongoing: the page leads with it.
  */

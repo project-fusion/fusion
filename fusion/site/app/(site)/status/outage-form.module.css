@@ -1,0 +1,43 @@
+/* The outage email form on the status page, and the two pages its emails open. */
+
+.form {
+  display: grid;
+  gap: var(--helix-space-sm);
+  justify-items: start;
+  max-inline-size: 34rem;
+}
+
+/* The button stands on the field's own line, under its label. */
+.fields {
+  align-items: end;
+  display: grid;
+  gap: var(--helix-space-sm);
+  grid-template-columns: minmax(0, 1fr) auto;
+  inline-size: 100%;
+}
+
+.input {
+  inline-size: 100%;
+}
+
+.refused {
+  color: var(--helix-color-danger);
+  font-size: var(--helix-text-sm);
+  margin: 0;
+}
+
+.refused:empty {
+  display: none;
+}
+
+.sent {
+  margin: 0;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

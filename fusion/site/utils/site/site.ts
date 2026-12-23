@@ -30,6 +30,15 @@ export const MAILTO = `mailto:${EMAIL}`
  */
 export const STATUS_SOURCE = 'https://console.fusion.dev/v1/status'
 
+/** Where `/status` and its feed read the incidents staff posted. */
+export const INCIDENT_SOURCE = 'https://console.fusion.dev/v1/incidents'
+
+/**
+ * Where the browser sends an address for outage emails, and the secret in an
+ * email's link: `subscribe`, `confirm` and `leave` under it.
+ */
+export const OUTAGE_EMAILS = 'https://console.fusion.dev/v1/outage-emails'
+
 /**
  * The Fusion app, where a reader signs in and joins the waitlist for a new
  * workspace. Every action on the site that starts in a product leads here,

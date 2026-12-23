@@ -29,6 +29,7 @@ describe('CONTENT_POLICY', () => {
       'https://s3.amazonaws.com/elevation-tiles-prod/',
       'https://basemap.nationalmap.gov',
       'https://app.fusion.dev',
+      'https://console.fusion.dev',
     ])
     expect(directives.get('default-src')).toEqual(["'self'"])
     expect(directives.get('form-action')).toEqual(["'self'"])

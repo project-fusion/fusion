@@ -191,17 +191,21 @@ export function checksBegan(status: Status): string | null {
  *
  * @param status - The whole answer, or null when the console gave none
  * @param now - Milliseconds now
- * @param reported - Whether any incident was ever reported
+ * @param read - Whether the console gave its incidents
  */
-export function emptyHistory(status: Status | null, now: number, reported: boolean): string {
+export function emptyHistory(status: Status | null, now: number, read: boolean): string {
+  if (!read) {
+    return 'The incident reports could not be read. Try again in a few minutes.'
+  }
   const failed = status?.components.some(({ days }) =>
     lastDays(days, now).some((day) => ['down', 'partial'].includes(dayState(day))),
   )
   const began = status ? checksBegan(status) : null
   if (failed || !began) {
-    return reported ? `No incident reports in the last ${WINDOW} days.` : 'No incident reports yet.'
+    return `No incident reports in the last ${WINDOW} days.`
   }
-  return reported
+  const opens = new Date(now - (WINDOW - 1) * 86_400_000).toISOString().slice(0, 10)
+  return began <= opens
     ? `No incidents in the last ${WINDOW} days.`
     : `No incidents since checks began on ${longDay(began)}.`
 }

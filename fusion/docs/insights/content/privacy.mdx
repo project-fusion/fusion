@@ -1,24 +1,39 @@
 ---
-description: This site keeps five preferences in your browser, reads one cookie, and uses no analytics.
+description: This site keeps five preferences in your browser, reads one cookie, uses no analytics, and keeps your email address only if you ask for outage emails.
 kicker: Legal
 path: /legal/privacy
 title: Privacy Policy
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 This page describes what the site does with your data. The site stores very
 little, so the page is short.
 
-## We Do Not Collect What You Type
+## What You Type
 
-The site has no forms. The [contact](/contact) page gives our address as a
+The outage email form on the status page is the only place where something you
+type into the site reaches us. The [contact](/contact) page gives our address as a
 `mailto:` link, with a button that copies it. The link opens your own mail
 client, and the message goes from you to us without passing through this site.
-Nothing you type into the site reaches us.
 
-The same is true of the sandbox. The code you write there runs in your browser
+The sandbox sends us nothing. The code you write there runs in your browser
 with an opaque origin, and it is never sent to a server. The
 [terms](/legal/terms) explain how this works.
+
+## Outage Emails
+
+The [status](/status) page has the site's one form. If you ask for outage
+emails, we keep your email address and when you confirmed it, and we use them
+only to send you emails about incidents. Supabase stores the list, and Resend
+sends the emails. If you do not confirm an address, we delete it after 3 days.
+
+Every email has a link to unsubscribe, which deletes your address from our list
+at once. Copies stay in our database backups for up to 7 days, and Resend keeps
+each email it sent for 30 days.
+
+To stop someone using the form to flood an inbox, we also keep a coded form of
+the email address and of the network address that asked, for 30 days. We cannot
+read either address back from it.
 
 ## Five Preferences in Local Storage
 
@@ -92,8 +107,9 @@ browser of anyone who opens a link to that theme.
 ## Why the Policy Is Short
 
 The site holds almost no data: five preferences in your browser, one cookie that
-does not say who you are, and no analytics. What leaves your device is what a page needs to work, such as
-the map pictures above. A longer policy would claim rights over data we do not
+does not say who you are, and no analytics. We keep your email address only if
+you ask for outage emails. What else leaves your device is what a page needs to
+work, such as the map pictures above. A longer policy would claim rights over data we do not
 hold.
 
 If this changes, this page changes with it, and the previous wording stays in
