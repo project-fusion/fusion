@@ -54,6 +54,7 @@ export default styles(
       tableBleedEnd: null,
       tableBleedFill: null,
       tableBleedStart: null,
+      tableHeadingBackdrop: null,
       tableHeadingBackgroundColor: null,
       tableHeadingBleedRadius: null,
       tableHeadingLayer: null,
@@ -137,6 +138,7 @@ export default styles(
           web: {
             /* A long unbroken word breaks inside its column, and stays off the next one. */
             overflowWrap: 'anywhere',
+            backdropFilter: own.tableHeadingBackdrop('none'),
             insetBlockStart: 0,
             position: own.tableHeadingPosition('relative'),
             zIndex: own.tableHeadingLayer('auto'),

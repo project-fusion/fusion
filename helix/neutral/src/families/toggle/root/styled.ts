@@ -136,6 +136,16 @@ export default styles(
       rule({ minInlineSize: 0, overflow: 'hidden' }),
       web([rule({ textOverflow: 'ellipsis', whiteSpace: 'nowrap' })]),
       native([rule({ flexShrink: 1 })]),
+      /* **An icon alone is centered in its segment.** The label is a line of
+         text, so an icon in it sat on the text's baseline, with the line's room
+         for descenders under it: a 16 pixel icon in a 30 pixel segment had 4.25
+         above and 9.75 below, 2.75 high on every icon-only toggle (December 14,
+         2026). With no words there is nothing to cut short, so the label centers
+         what it holds. */
+      rule(
+        { iconOnly: true },
+        { alignItems: 'center', display: 'inline-flex', justifyContent: 'center' },
+      ),
     ]),
   ],
 )

@@ -10,6 +10,7 @@ export {
   ancestorsOf,
   branchy,
   child,
+  copyText,
   cursorFor,
   entries,
   flatten,
@@ -18,4 +19,5 @@ export {
   seed,
   siblingBranches,
   withAncestors,
+  written,
 } from './rows.js'

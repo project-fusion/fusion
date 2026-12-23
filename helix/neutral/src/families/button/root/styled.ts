@@ -7,6 +7,7 @@ import {
   list,
   mix,
   native,
+  product,
   quotient,
   scheme,
   sum,
@@ -74,6 +75,7 @@ export default styles(
       buttonTurn: null,
     },
     props: {
+      bleed: false,
       emphasis: oneOf(['ghost', 'outlined', 'solid', 'subtle']),
       tone: oneOf(['accent', 'danger', 'info', 'neutral', 'primary', 'success', 'warning']),
       width: oneOf(['auto', 'full']),
@@ -95,6 +97,22 @@ export default styles(
     )
     return [
       on('host', [
+        /* **On the keyline**, under `bleed`, the owner's rule of December 18,
+           2026. A ghost button has no edge to put on the keyline, so its words
+           go there: the inset is the fill outdent less the clear edge, and the
+           button is pulled back by the outdent, so its hover and its press fill
+           start 12px before the words, as a selected row's fill does. An inset of
+           your own moves both together. */
+        rule(
+          { bleed: true, emphasis: 'ghost' },
+          {
+            '--button-padding-inline': difference(
+              token('space-fill-outdent'),
+              token('border-thin'),
+            ),
+            marginInlineStart: product(sum(hook.paddingInline, token('border-thin')), '-1'),
+          },
+        ),
         /* `auto` is the initial value, so an unset hook changes nothing. */
         rule({
           display: 'inline-flex',

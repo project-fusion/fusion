@@ -71,6 +71,7 @@ export default headless('pagination-size', {
         'listbox-voice-level-canvas': true,
         'listbox-voice-listening': true,
         'listbox-voice-status': true,
+        'listbox-voice-where': true,
         live: true,
         surface: true,
         trigger: true,

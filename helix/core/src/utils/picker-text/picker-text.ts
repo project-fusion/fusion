@@ -113,6 +113,29 @@ export const draftKey = (
   return undefined
 }
 
+/**
+ * What is wrong with text typed in a field of several and not yet added: text
+ * that reads as nothing is unreadable, and text beside no value leaves a
+ * required field empty, though the text satisfies a native `required`. The
+ * empty string where nothing is wrong. Ask before the values' own fault.
+ */
+export const draftFault = (
+  state: { readonly draft: string; readonly required: boolean; readonly value: string },
+  kind: Pick<PickerKind, 'read' | 'whole'>,
+  words: { readonly bad: () => string; readonly missing: string },
+): string | readonly ['valueMissing', string] => {
+  const draft = state.draft.trim()
+  if (draft === '') {
+    return ''
+  }
+  if (!kind.whole(draft) && kind.read(draft) === '') {
+    return words.bad()
+  }
+  return state.required && heldValues(state.value).length === 0
+    ? ['valueMissing', words.missing]
+    : ''
+}
+
 /** The value with one taken back out of it. */
 export const withoutValue = (value: string, one: string): string =>
   heldValues(value)

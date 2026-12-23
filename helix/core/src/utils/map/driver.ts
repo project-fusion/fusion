@@ -53,9 +53,9 @@ export interface MapDriver {
   behind?(place: MapPlace): boolean
   /**
    * Calls `unreached` when the renderer cannot reach its tile source, as when
-   * a content blocker cancels the request, and returns what stops the
-   * listening. A source that answered with an error of its own, a tile that
-   * does not exist, is not unreached.
+   * a content blocker cancels the request, or when the last source it can
+   * read turns it away, and returns what stops the listening. A tile that
+   * does not exist is not unreached.
    */
   failed?(unreached: () => void): () => void
   /**

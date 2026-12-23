@@ -138,7 +138,7 @@ export default styles(
         ),
       ]),
     ]),
-    on({ part: 'search-field', selector: '[part="header"] + [part="search-field"]' }, [
+    on({ part: 'search-field', selector: '[part="search-field"]:not(:first-child)' }, [
       web([
         rule({
           borderStartEndRadius: token('radii-none'),
@@ -149,7 +149,7 @@ export default styles(
     on(
       {
         part: 'tree',
-        selector: ':is([part="header"], [part="search-field"]) ~ [part="frame"] [part="tree"]',
+        selector: '[part="frame"]:not(:first-child) [part="tree"]',
       },
       [
         web([
@@ -257,16 +257,19 @@ export default styles(
     on('number', [rule({ color: token('color-syntax-name') })]),
     on('boolean', [rule({ color: token('color-syntax-constant') })]),
     on('null', [rule({ color: token('color-syntax-keyword') })]),
-    on(['summary', 'count'], [rule({ color: token('color-foreground-muted') })]),
-    on('count', [
-      rule({
-        fontFamily: token('font-sans'),
-        fontSize: token('text-xs'),
-        marginInlineStart: token('space-xs'),
-      }),
-      /* The web has a space in the mono face before the count. */
-      native([rule({ marginInlineStart: sum(token('space-xs'), '1ch') })]),
-    ]),
+    on(['circular', 'count', 'summary'], [rule({ color: token('color-foreground-muted') })]),
+    on(
+      ['circular', 'count'],
+      [
+        rule({
+          fontFamily: token('font-sans'),
+          fontSize: token('text-xs'),
+          marginInlineStart: token('space-xs'),
+        }),
+        /* The web has a space in the mono face before the count. */
+        native([rule({ marginInlineStart: sum(token('space-xs'), '1ch') })]),
+      ],
+    ),
     on('copy', [
       rule({
         insetBlockStart: token('space-2xs'),
@@ -297,7 +300,18 @@ export default styles(
     ]),
     /* What a row does not draw, which a phone keeps in its tree. */
     on(
-      ['toggle', 'key', 'colon', 'summary', 'count', 'string', 'number', 'boolean', 'null'],
+      [
+        'toggle',
+        'key',
+        'colon',
+        'summary',
+        'count',
+        'string',
+        'number',
+        'boolean',
+        'null',
+        'circular',
+      ],
       [native([rule({ part: { hidden: true } }, { display: 'none' })])],
     ),
   ],

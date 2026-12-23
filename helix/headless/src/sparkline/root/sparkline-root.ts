@@ -2,7 +2,6 @@ import {
   CHART_PLOT,
   ChartPointerController,
   type Curve,
-  columnPoints,
   customElement,
   formatNumbers,
   formatWords,
@@ -10,10 +9,14 @@ import {
   HelixReadingChangeEvent,
   HelixReadingPressEvent,
   MIRROR_RULE,
+  type OverviewPlaces,
+  overviewOf,
   overviewWords,
   PLOT_WIDTH,
   type SparklinePlaced as Placed,
+  readingId,
   readingWords,
+  rowShape,
   type Series,
   SourceController,
   STRIP_HEIGHT,
@@ -26,28 +29,22 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-
-/** A column of a bar plot, in drawing coordinates. */
-interface Column {
-  height: number
-  width: number
-  x: number
-  y: number
-}
+import { guard } from 'lit/directives/guard.js'
 
 /** Everything a sparkline draws that a pointer moving over it does not change. */
 interface Drawing {
   /** The path of the wash, or `''` where none is drawn. */
   area: string
-  band: [number, number] | undefined
+  /** The band `range` asks for, in drawing coordinates, or `undefined`. */
+  band: { readonly height: number; readonly y: number } | undefined
   /** The columns, as templates, or none where the plot is a line. */
   columns: readonly TemplateResult[]
   /** How many readings the box has room for, blanks included. */
   count: number
-  /** Where the highest and the lowest readings stand. */
-  extremes: Extremes
   /** The marks on readings a line cannot reach, as `renderLone` draws them. */
   lone: unknown
+  /** Where the readings `marks` asks for stand. */
+  marks: { readonly high?: Placed; readonly low?: Placed }
   /** Where the readings `overview-label` names stand. */
   overview: OverviewPlaces | undefined
   /** The line's path, or `''` where none is drawn. */
@@ -55,15 +52,13 @@ interface Drawing {
   /** How many readings hold a number. */
   points: number
   /** The reading at each place, or `undefined` for a blank. */
-  slots: (number | undefined)[]
+  slots: readonly (number | undefined)[]
   /** The table's series this was measured from, or `undefined` for `values`. */
   source: Series | undefined
   /** Where the line ends, as the terminus and the drawing are told it. */
   end: string | undefined
   /** Where a reading stands in the box, as the style that puts a mark on it. */
   place: (index: number, value: number) => string
-  /** The height of a value in the box. */
-  y: (value: number) => number
 }
 
 /**
@@ -540,11 +535,22 @@ export class HelixHeadlessSparkline extends HelixElement {
     const { count, series } = this.drawn()
     const band = this.band
     /* Core draws it, as a phone does: the line, its wash, the columns, the
-       band, and where each mark stands. Two points minimum make a line. */
-    const drawing = sparklinePlot({ band, count, curve: this.curve, plot: this.plot, series })
-    const { area, bars, slots } = drawing
-    const path = drawing.line
-    const points = slots.filter((value): value is number => value !== undefined)
+       band, and where each mark stands. Two points minimum make a line.
+
+       **No more points than the screen has pixels to show them**, as Line Chart
+       draws its series. The screen's width stands for the sparkline's, which
+       is never wider, so a table of hundreds is not measured one by one. All
+       of them while hydrating, since the server knew no screen. */
+    const drawing = sparklinePlot({
+      band,
+      columns: this.hydrating
+        ? 0
+        : Math.round((globalThis.screen?.width ?? 0) * (globalThis.devicePixelRatio || 1)),
+      count,
+      curve: this.curve,
+      plot: this.plot,
+      series,
+    })
 
     /* Where the series ended, as percentages of the box.
      *
@@ -555,11 +561,6 @@ export class HelixHeadlessSparkline extends HelixElement {
      * they inherit down and never sideways, the two elements are siblings, and
      * the host cannot be styled from a template without a wrapper element that
      * carries nothing else. */
-    /* **A line moves to its new shape only through the same number of
-       readings**, so where it has one more or fewer, its terminus is told, and
-       jumps with it rather than gliding away from it. */
-    const jumped = this.drawnCount !== undefined && this.drawnCount !== points.length
-    this.drawnCount = points.length
     const end =
       drawing.terminus === undefined
         ? undefined
@@ -567,7 +568,40 @@ export class HelixHeadlessSparkline extends HelixElement {
     /* Where a reading stands in the box, as percentages from the inline start
        and the top: on the line for a line, and on the top of its column for a
        bar. */
-    const at = (index: number, value: number): string => placed(drawing.place(index, value))
+    return {
+      area: drawing.area,
+      band: drawing.band,
+      columns: drawing.bars.map(
+        (bar) =>
+          svg`<rect
+              height=${bar.height}
+              part="bar"
+              width=${bar.width}
+              x=${bar.x}
+              y=${bar.y}
+            />`,
+      ),
+      count,
+      end,
+      lone: this.renderLone(drawing.lone),
+      marks: sparklineMarks(drawing, writtenList(this.marks)),
+      overview: overviewOf(drawing.slots),
+      path: drawing.line,
+      place: (index, value) => placed(drawing.place(index, value)),
+      points: drawing.placed,
+      slots: drawing.slots,
+      source: this.source.series[0],
+    }
+  }
+
+  protected override render(): TemplateResult {
+    const drawing = this.measure()
+    const { area, columns, count, end, path, place, points, slots } = drawing
+    /* **A line moves to its new shape only through the same number of
+       readings**, so where it has one more or fewer, its terminus is told, and
+       jumps with it rather than gliding away from it. */
+    const jumped = this.drawnCount !== undefined && this.drawnCount !== points
+    this.drawnCount = points
     const name = this.named
     const named = name !== ''
     const overview = named
@@ -666,7 +700,7 @@ export class HelixHeadlessSparkline extends HelixElement {
               part="terminus"
               style=${end ?? nothing}
             ></span>`
-      }${this.renderLone(drawing.lone)}${this.renderMarks(sparklineMarks(drawing, writtenList(this.marks)))}${this.renderReading(slots, at)}${
+      }${guard([drawing.lone], () => drawing.lone)}${this.renderMarks(drawing.marks)}${this.renderReading(slots, place)}${
         named && count > 0 ? this.renderLive(slots) : nothing
       }${
         overview === ''

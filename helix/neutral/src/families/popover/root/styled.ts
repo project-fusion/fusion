@@ -107,7 +107,7 @@ export default styles(
             own.popoverBorder,
             mix(token('color-foreground'), 12, own.popoverGround),
           ),
-          '--helix-radii-md': fn('min', own.popoverMd, token('radii-sm')),
+          '--helix-radii-md': fn('min', own.popoverMd, token('radii-floating')),
         }),
       ]),
       on('surface', [
@@ -116,7 +116,7 @@ export default styles(
           backgroundColor: fill,
           border: [width, 'solid', ink],
           own: { popoverEdge: [width, 'solid', ink] },
-          borderRadius: token('radii-sm'),
+          borderRadius: token('radii-floating'),
           boxShadow: hook.shadow,
           boxSizing: 'border-box',
           color: token('color-foreground'),

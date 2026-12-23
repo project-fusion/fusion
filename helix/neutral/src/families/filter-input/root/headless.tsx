@@ -6,6 +6,7 @@ import {
   cancelable,
   headless,
   Layer,
+  oneOf,
   Pressable,
   property,
   Slot,
@@ -59,6 +60,7 @@ export default headless('filter-input', {
     defaultOpen: false,
     defaultValue: '',
     dictationDeniedLabel: web('Dictation needs the microphone'),
+    dictationDroppedLabel: web('Dropped what was being heard'),
     dictationFailedLabel: web('Dictation stopped with an error'),
     dictationUnreachableLabel: web('Dictation could not reach the speech service'),
     disabled: false,
@@ -93,7 +95,11 @@ export default headless('filter-input', {
     value: string(),
     valueMissingMessage: string(),
     voice: web(boolean()),
+    voiceHold: web(oneOf(['alt', 'off', 'space'], 'space')),
+    voiceHoldDelay: web(250),
     voiceLabel: web('Dictate'),
+    voiceSentLabel: web('Your voice is sent to {company} while you speak.'),
+    voiceShortcut: web('mod+d'),
     voiceStopLabel: web('Stop dictation'),
   },
   events: {
@@ -121,6 +127,7 @@ export default headless('filter-input', {
     'placedBottom',
     'placedTop',
     'settled',
+    'voiceSent',
   ],
   filterInput: {
     busy: 'busy',
@@ -252,6 +259,12 @@ export default headless('filter-input', {
               part="voice-level"
             />
           </Pressable>
+        )}
+        {props.voice && (
+          <View
+            part="voice-where"
+            platform="web"
+          />
         )}
         {props.voice && (
           <Announce

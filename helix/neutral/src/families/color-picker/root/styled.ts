@@ -46,6 +46,7 @@ export default styles(
     },
     own: {
       fieldDisabledOpacity: null,
+      fieldHintColor: null,
       colorPickerAlong: null,
       colorPickerMarkHalf: null,
       colorPickerRing: null,
@@ -861,7 +862,7 @@ export default styles(
       ]),
       on('hint', [
         rule({
-          color: token('color-foreground-muted'),
+          color: own.fieldHintColor(token('color-foreground-muted')),
           fontFamily: token('font-sans'),
           fontSize: token('text-xs'),
           lineHeight: token('leading-normal'),
@@ -882,7 +883,7 @@ export default styles(
         rule(
           { formDisabled: true },
           {
-            own: { fieldDisabledOpacity: 1 },
+            own: { fieldDisabledOpacity: 1, fieldHintColor: token('color-foreground') },
             opacity: token('opacity-disabled'),
             web: { cursor: 'not-allowed' },
           },

@@ -288,6 +288,7 @@ const isOption = (node: Element): node is SuggestionOption => 'active' in node &
  * @cssstate open - The suggestions are open.
  * @cssstate placed-bottom - While the suggestions sit below the field.
  * @cssstate placed-top - While the suggestions sit above the field, where there was no room below.
+ * @cssstate voice-sent - While the field listens through an engine that sends the voice off the device, when `voice-where` shows.
  */
 @customElement('helix-headless-filter-input')
 export class HelixHeadlessFilterInput extends MixinVoice(

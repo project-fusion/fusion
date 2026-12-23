@@ -2,6 +2,7 @@ import {
   Announce,
   headless,
   LinearGradient,
+  number,
   object,
   oneOf,
   Path,
@@ -29,6 +30,11 @@ import {
  */
 export default headless('bar-chart', {
   props: {
+    aboutLabel: web(
+      '{kind, select, area {Area chart} bar {Bar chart} line {Line chart} other {Chart}}, {series, plural, one {# series} other {# series}}. {count, plural, one {# reading} other {# readings}}, {first} to {last}. Values from {low} to {high}.',
+    ),
+    announceChanges: web(false),
+    changedLabel: web('Readings changed. {summary}'),
     /* The readings as data, where no table is named, as a phone's app hands them over. */
     data: property(object()),
     emptyText: 'No readings',
@@ -37,17 +43,23 @@ export default headless('bar-chart', {
     glass: '',
     gridlines: oneOf(['both', 'category', 'none', 'value']),
     highestLabel: 'Highest',
+    keysLabel: web(
+      'The arrow keys move from reading to reading, and Home and End go to the first and the last.',
+    ),
     label: '',
     lines: '',
     loading: false,
     loadingText: 'Loading readings',
     locale: '',
+    max: number(),
+    min: number(),
     nextReadingsLabel: web('Next readings'),
     orientation: oneOf(['horizontal']),
     outlined: '',
     positionLabel: '{position} of {count}',
     previousReadingsLabel: web('Previous readings'),
     readingsLabel: web('Readings {first} to {last} of {count}'),
+    roleDescriptionLabel: web('chart'),
     secondary: '',
     sonify: web(false),
     sonifyDuration: web(3000),
@@ -374,6 +386,11 @@ export default headless('bar-chart', {
             part="tooltip-surface"
           />
         </View>
+        <View
+          part="reading"
+          platform="web"
+          role="img"
+        />
         <Announce
           follows={barChart.live}
           part="live"
@@ -417,6 +434,15 @@ export default headless('bar-chart', {
       />
       <View
         part="table-pages"
+        platform="web"
+      />
+      {/* What a screen reader hears of the chart as it reaches it, in the web's own words. */}
+      <View
+        part="about"
+        platform="web"
+      />
+      <View
+        part="keys"
         platform="web"
       />
     </>

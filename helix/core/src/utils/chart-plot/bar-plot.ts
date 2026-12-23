@@ -12,12 +12,20 @@
  * place, and a phone's column outline are `bar-marks.ts`.
  */
 
-import { byRow, type Series, type SeriesPoint, seriesKey } from '../read-series/read-series.js'
+import {
+  byRow,
+  listsSeries,
+  type Series,
+  type SeriesPoint,
+  seriesKey,
+} from '../read-series/read-series.js'
 import { extent, linear, type Scale } from '../scale/scale.js'
-import { headroom, ticks } from '../scale/ticks.js'
+import { boundedDomain, headroom, ticks } from '../scale/ticks.js'
 import { writtenList } from '../written-list/written-list.js'
 import { type StackEnd, stackedReadings, stackFarEnds, stackSpans } from './bar-stack.js'
+import type { ScaleAsked, ShowsSeries } from './line-plot.js'
 import { PLOT_HEIGHT } from './plot-box.js'
+import { RESTING_LEVELS } from './plot-levels.js'
 
 /**
  * A cell's `data-tone`, where it is a name a custom property can carry, or
@@ -38,8 +46,17 @@ export const BAR_SHOWN_THICKNESS = 2
 export const barNames = (list: string | undefined): Set<string> =>
   new Set(writtenList(list).map(seriesKey))
 
-/** What a bar chart is asked to draw, which sizes its scales. */
-export interface BarAsked {
+/**
+ * What a bar chart is asked to draw, which sizes its scales. `min` and `max`
+ * bound the primary scale only.
+ */
+export interface BarAsked extends ScaleAsked {
+  /**
+   * How many numbers this many characters wide stand side by side across the
+   * plot. Under `sideways` the scale runs across it, and its aim is lowered
+   * until the numbers fit. Absent is unmeasured, with room for any.
+   */
+  readonly fitsAcross?: ((characters: number) => number) | undefined
   /** The series drawn as lines, by `barNames`. */
   readonly lined: ReadonlySet<string>
   /**
@@ -60,6 +77,8 @@ export interface BarAsked {
 
 /** What every render of one set of readings shares: the scales, and what is drawn from them. */
 export interface BarFrame {
+  /** How many levels the scales aim for, fitted to the room the numbers have. */
+  aim: number
   /** The domain of the primary scale, zero at both ends. */
   domain: [number, number]
   /** Where zero is on the primary scale. */
@@ -86,21 +105,25 @@ export interface BarFrame {
  * **The range is inverted for columns and not for bars**: SVG counts down
  * from the top, so a column growing upward needs `[PLOT_HEIGHT, 0]`, and a bar
  * growing rightward is already going the way x counts.
+ *
+ * **Across the plot, the numbers stand side by side**, so under `sideways` the
+ * aim is lowered until each scale's numbers fit along the width, one step
+ * apart. Up the plot, its height already decided the aim, `asked.levels`.
  */
 export const barFrame = (
   series: readonly Series[],
   count: number,
-  shows: (name: string) => boolean,
+  shows: ShowsSeries,
   asked: BarAsked,
   format: (value: number) => string,
 ): BarFrame => {
   const { lined, scaled } = asked
-  const own = (one: Series): boolean => scaled.has(seriesKey(one.name))
-  const shown = series.filter((one) => shows(one.name))
+  const own = (one: Series): boolean => listsSeries(scaled, one)
+  const shown = series.filter((one) => shows(one))
   const values = shown.flatMap((one) => one.points.map((point) => point.value))
   const readingsOf = (group: Series[]): number[] =>
     asked.stacked
-      ? stackedReadings(group, count, (one) => lined.has(seriesKey(one.name)))
+      ? stackedReadings(group, count, (one) => listsSeries(lined, one))
       : group.flatMap((one) => one.points.map((point) => point.value))
   const on = (which: (one: Series) => boolean): number[] => {
     const found = readingsOf(shown.filter(which))
@@ -111,24 +134,35 @@ export const barFrame = (
      second scale too, so its top is a numbered level as well. Columns with no
      axis and no rules keep the whole height. */
   const measured = asked.room === true || scaled.size > 0
-  const room = (span: [number, number]): [number, number] => (measured ? headroom(span) : span)
-  const domain = room([Math.min(0, low), Math.max(0, high)])
   const range: [number, number] = asked.sideways ? [0, PLOT_HEIGHT] : [PLOT_HEIGHT, 0]
+  const [second, top] = extent(scaled.size > 0 ? on(own) : [0])
+
+  /* The scales at an aim, and the widest number on either, in characters, so
+     the axis column is the size of its own contents: its ticks are placed
+     absolutely and give it no width of their own. */
+  const scalesAt = (aim: number) => {
+    const room = (span: [number, number]): [number, number] =>
+      measured ? headroom(span, aim) : span
+    const domain = boundedDomain([Math.min(0, low), Math.max(0, high)], asked.min, asked.max, room)
+    const other = room([Math.min(0, second), Math.max(0, top)])
+    const levels = [ticks(domain, aim), scaled.size > 0 ? ticks(other, aim) : []]
+    const widest =
+      scaled.size === 0 && !asked.valueAxis
+        ? 0
+        : Math.max(1, ...levels.flat().map((level) => format(level).length))
+    return { aim, domain, levels, other, widest }
+  }
+  let scales = scalesAt(asked.levels ?? RESTING_LEVELS)
+  const fits = asked.sideways ? asked.fitsAcross : undefined
+  if (fits !== undefined) {
+    while (scales.aim > 2 && scales.levels.some((one) => one.length > fits(scales.widest))) {
+      scales = scalesAt(scales.aim - 1)
+    }
+  }
+  const { aim, domain, other, widest } = scales
   const y = linear(domain, range)
   const floor = y(0)
-
-  const [second, top] = extent(scaled.size > 0 ? on(own) : [0])
-  const other = room([Math.min(0, second), Math.max(0, top)])
   const z = scaled.size > 0 ? linear(other, range) : undefined
-
-  /* The widest number on either scale, in characters, so the axis column is
-     the size of its own contents: its ticks are placed absolutely and give it
-     no width of their own. */
-  const levels = [...ticks(domain), ...(z === undefined ? [] : ticks(other))]
-  const widest =
-    z === undefined && !asked.valueAxis
-      ? 0
-      : Math.max(1, ...levels.map((level) => format(level).length))
 
   /* The tooltip stands off the far end of a category's columns, measured
      over every series shown, on whichever scale each is drawn. */
@@ -137,7 +171,7 @@ export const barFrame = (
     const [near, far] = extent(readingsOf(shown).concat(0))
     reach = linear([Math.min(0, near), Math.max(0, far)], range)
   }
-  return { domain, floor, other, reach, widest, y, z }
+  return { aim, domain, floor, other, reach, widest, y, z }
 }
 
 /** One series drawn as columns: its place in the slot and its place in the palette. */
@@ -162,13 +196,13 @@ export interface BarColumn {
 export const barColumns = (
   series: readonly Series[],
   count: number,
-  shows: (name: string) => boolean,
+  shows: ShowsSeries,
   lined: ReadonlySet<string>,
   slotsOf: (one: Series, count: number) => (SeriesPoint | undefined)[] = byRow,
 ): BarColumn[] =>
   series
     .map((one, index) => ({ one, slots: slotsOf(one, count), tone: index }))
-    .filter(({ one }) => !lined.has(seriesKey(one.name)) && shows(one.name))
+    .filter(({ one }) => !listsSeries(lined, one) && shows(one))
 
 /** Where a column stands, in the drawing's own units. */
 export interface ColumnBox {

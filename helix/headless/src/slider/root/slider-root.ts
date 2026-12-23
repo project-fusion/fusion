@@ -797,7 +797,7 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
    */
   private readonly handleChange = (event: Event): void => {
     event.stopPropagation()
-    if (!this.readOnly && this.value !== this.committed) {
+    if (!this.readOnly && this.value !== this.committed && this.value !== this.undone) {
       this.announceChange()
     }
   }

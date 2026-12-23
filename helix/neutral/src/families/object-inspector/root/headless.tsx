@@ -57,6 +57,7 @@ import {
 export default headless('object-inspector', {
   props: {
     active: string(),
+    circularLabel: 'Circular',
     copyLabel: 'Copy {name}',
     copyValueLabel: 'Copy value',
     defaultDepth: 1,
@@ -242,6 +243,12 @@ export default headless('object-inspector', {
                 part="null"
               >
                 <Text part="null-words">{entry.nullWords}</Text>
+              </View>
+              <View
+                hidden={entry.notCircular}
+                part="circular"
+              >
+                <Text part="circular-words">{props.circularLabel}</Text>
               </View>
             </Pressable>
             {inspector.blank && (

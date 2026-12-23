@@ -1495,6 +1495,19 @@ export const TOKENS: Token[] = [
   ['space-xl', primitive('scale-8')],
   ['space-2xl', primitive('scale-12')],
   ['space-3xl', primitive('scale-16')],
+  /* **The content keyline, 24px**, decided by the owner on December 18, 2026.
+     Headings, group labels, avatars, icons, and the words of a row start on
+     it, and a bordered control puts its outer edge on it. It is the `lg` step
+     by another name, so a pane inset and the keyline are one number. A region
+     with `data-keyline` takes it as its inline padding. */
+  ['space-keyline', ref('space-lg')],
+  /* **How far a state fill hangs past the keyline, 12px**, decided with the
+     keyline. A selected, hover, or focus fill starts this far before the
+     keyline, with the same padding inside it, so the words stay on the line. A
+     segmented thumb under `bleed` hangs by it too. Fixed: it does not follow
+     the density. Under `data-keyline` it is the bleed of a List, a Tree, a
+     Table, and a Data Table. */
+  ['space-fill-outdent', ref('space-sm')],
   /* ======================================================== radii ======= */
   ['radii-none', 0],
   /* **The corner of a part inset in a track**, such as a toggle group's thumb:
@@ -1515,6 +1528,16 @@ export const TOKENS: Token[] = [
   ['radii-md', primitive('seed-radii')],
   ['radii-lg', times(primitive('seed-radii'), 1.5)],
   ['radii-full', px(9999)],
+  /* **One corner for everything that floats over the page** (the owner,
+     December 17, 2026): a Menu, the list of a Select or Combobox, a Popover
+     and a Megamenu read it, so a theme rounds every overlay in one place
+     where it rounded each family by its own hook. The `sm` corner, which each
+     of them drew before. Tooltip keeps its own: it is a label, not a panel. */
+  [
+    'radii-floating',
+    ref('radii-sm'),
+    'The corner of a surface that floats over content: a menu, the list of a select, a popover, a megamenu.',
+  ],
   /* ======================================================== type ======== */
   ['font-sans', primitive('family-sans'), 'All text except code and display headings.'],
   ['font-mono', primitive('family-mono'), 'Code, and text that needs to line up in columns.'],
@@ -1631,7 +1654,7 @@ export const TOKENS: Token[] = [
      space and fill. */
   [
     'border-separator',
-    'var(--helix-border-thin)',
+    ref('border-thin'),
     'The width of a rule between two parts of one surface, such as a Divider or the rule under a search row. Set it to zero to separate them by space and fill.',
   ],
   /* ======================================================== shadow ====== */
@@ -1700,6 +1723,15 @@ export const TOKENS: Token[] = [
      solid. The glass and frosted fills below take it as well, capped at 100%;
      before November 3, 2026 it reached chart marks and no surface. */
   ['material-opacity', 1, 'How opaque a translucent surface is.'],
+  /* *The material a theme names once for every floating surface* (December
+     17, 2026): a Dialog, Drawer, Menu, Popover or Tooltip that names no
+     material of its own takes it as it opens. None, which is no material,
+     leaves them solid; a theme sets glass, frosted or clear. */
+  [
+    'material-default',
+    none,
+    'The material every floating surface that names none takes: glass, frosted or clear. None leaves them solid.',
+  ],
   /* *How much a glass modal brightens the page it samples*, decided by the
      color mode in `_modes.css`, since a filter takes no `light-dark()`: 1 / 0.6
      in light, which hands the filter the page as it stands under the 40%
@@ -1714,10 +1746,12 @@ export const TOKENS: Token[] = [
      0.72, so glass meant two coverages. A chart reads these to draw the one.
      Frosted came down from 0.88 to 0.8 on December 7, 2026, with the frosted
      surface, so it reads as frosted over a busy ground and a chart still
-     means what a card means. */
+     means what a card means. Glass came down from 0.72 to 0.52 on December
+     17, 2026, the owner's call from the Workbench review, and `material-panel`
+     reads this figure, so a glass panel and a glass mark keep one coverage. */
   [
     'material-glass-opacity',
-    times(0.72, ref('material-opacity')),
+    times(0.52, ref('material-opacity')),
     'How much of a mark a glass material covers.',
   ],
   [
@@ -1807,9 +1841,10 @@ export const TOKENS: Token[] = [
   ],
   [
     'material-panel',
-    lightDark(
-      alpha(primitive('neutral-0'), 72, ref('material-opacity')),
-      ref('material-translucent'),
+    alpha(
+      lightDark(primitive('neutral-0'), primitive('neutral-900')),
+      100,
+      ref('material-glass-opacity'),
     ),
     'The glass of every panel, from a Menu, Popover, or Tooltip to a Dialog or Drawer over its scrim.',
   ],
@@ -1821,7 +1856,7 @@ export const TOKENS: Token[] = [
      what is behind it. */
   [
     'material-border',
-    lightDark(alpha(primitive('neutral-950'), 14), alpha(primitive('neutral-0'), 12)),
+    lightDark(alpha(primitive('neutral-950'), 8), alpha(primitive('neutral-0'), 8)),
 
     'The border a translucent surface needs to keep a visible edge.',
   ],
@@ -1926,6 +1961,22 @@ export const TOKENS: Token[] = [
     'material-thumb-scale',
     1,
     'How far a sliding selection marker grows while it travels, on a glass or clear surface. 1 is no change.',
+  ],
+  /* **A heading that sticks over rows scrolling under it**, such as a
+     windowed Table's. On the page it is the page's background, so the rows
+     pass under it unseen. On a glass or clear surface `_modes.css` sets it to
+     that surface's glass and blur, so the heading reads as part of the panel
+     it sits in; an opaque page color there drew a solid band across the
+     glass. Frosted sets it back. */
+  [
+    'material-sticky-background',
+    ref('color-background'),
+    'The fill of a heading that sticks over scrolling rows: the page background, and the glass of a glass or clear surface it sits in.',
+  ],
+  [
+    'material-sticky-backdrop',
+    none,
+    'The backdrop filter of a heading that sticks over scrolling rows, on a glass or clear surface.',
   ],
   /* ======================================================== motion ====== */
   ['duration-instant', ms(0)],
@@ -2038,7 +2089,9 @@ export const TOKENS: Token[] = [
      selection or the current row is drawn this much wider on each side, by a
      negative margin and the same padding, so nothing moves. A step under the
      control's inset at every density: 2, 4 and 8 pixels at `sm`, `md` and
-     `lg`, so the fill reads as the row's and not as a box around it. */
+     `lg`, so the fill reads as the row's and not as a box around it. Inside
+     a `data-keyline` region the families whose rows sit in a pane take
+     `space-fill-outdent` in its place, through their own hooks. */
   ['space-row-bleed', ref('space-xs')],
   /* *The smallest type a field you type into may take.** iOS Safari zooms the
      page into a focused input, textarea or select whose text is under 16px, so

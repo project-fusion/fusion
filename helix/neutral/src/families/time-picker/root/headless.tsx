@@ -142,6 +142,7 @@ export default headless('time-picker', {
                 'voice-level-canvas': true,
                 'voice-listening': true,
                 'voice-status': true,
+                'voice-where': true,
               }}
               gives={{
                 ariaLabel: entry.label,
@@ -178,6 +179,7 @@ export default headless('time-picker', {
             'voice-level-canvas': true,
             'voice-listening': true,
             'voice-status': true,
+            'voice-where': true,
           }}
           gives={{
             ariaLabel: timePicker.listName,

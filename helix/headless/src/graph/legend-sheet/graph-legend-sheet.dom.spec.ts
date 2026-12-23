@@ -1,7 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import type { GraphNode } from '@fusion.dev/helix-core/graph'
 import { hasState, mount, part, registerDom, settle } from '@fusion.dev/helix-testing/dom'
-import type { GraphNode } from '../root/graph-model.js'
 
 /* happy-dom before the element, for the reason the root's own spec gives. The
    legend's sheet is an entry of its own, imported beside the frame's. */

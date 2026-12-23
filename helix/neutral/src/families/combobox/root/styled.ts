@@ -2,10 +2,12 @@ import field from '../../../fragments/field.js'
 import fieldFrame from '../../../fragments/field-frame.js'
 import fieldStacked from '../../../fragments/field-stacked.js'
 import floatingEntrance from '../../../fragments/floating-entrance.js'
+import floatingMaterial from '../../../fragments/floating-material.js'
 import floatingPanel from '../../../fragments/floating-panel.js'
 import printExact from '../../../fragments/print-exact.js'
 import tags from '../../../fragments/tags.js'
 import visuallyHidden from '../../../fragments/visually-hidden.js'
+import { oneOf } from '../../../render.js'
 import {
   difference,
   fn,
@@ -47,6 +49,7 @@ export default styles(
       borderColor: token('color-border-floating'),
       borderWidth: token('border-floating'),
       controlSize: '4ch',
+      fieldBorderColor: token('color-border'),
       moveDuration: null,
       moveEasing: null,
       panelSize: 'max-content',
@@ -58,6 +61,7 @@ export default styles(
       floatingBorderWidth: null,
       floatingShadow: null,
     },
+    props: { material: oneOf(['clear', 'frosted', 'glass']) },
     stylesheet: 'combobox/root/combobox-root.generated.css',
   },
   ({ hook, include, keyframes, on, own, rule }) => {
@@ -79,6 +83,7 @@ export default styles(
       include(fieldStacked),
       include(tags),
       include(floatingPanel),
+      include(floatingMaterial),
       include(floatingEntrance),
       on('host', [rule({ position: web('relative') })]),
       /* A tag arriving fades in, one leaving fades where it was, and the rest
@@ -98,7 +103,7 @@ export default styles(
           alignItems: 'center',
           backgroundColor: hook.backgroundColor,
           blockSize: token('size-control'),
-          border: [token('border-thin'), 'solid', token('color-border')],
+          border: [token('border-thin'), 'solid', hook.fieldBorderColor],
           borderRadius: token('radii-sm'),
           boxSizing: 'border-box',
           display: 'flex',
@@ -277,7 +282,7 @@ export default styles(
       on('create', [
         rule({
           all: web('unset'),
-          borderBlockStart: [token('border-thin'), 'solid', token('color-border')],
+          borderBlockStart: [token('border-separator'), 'solid', token('color-border')],
           boxSizing: 'border-box',
           color: token('color-foreground'),
           cursor: web('pointer'),

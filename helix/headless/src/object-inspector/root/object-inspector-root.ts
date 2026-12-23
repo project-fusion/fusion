@@ -41,11 +41,12 @@ import {
   seed,
   siblingBranches,
   withAncestors,
+  written,
 } from '@fusion.dev/helix-core/object-inspector'
 import { caretDown } from '@fusion.dev/helix-icons'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
+import { guard } from 'lit/directives/guard.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html as staticHtml } from 'lit/static-html.js'
 import '../../copy-button/index.js'

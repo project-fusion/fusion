@@ -7,6 +7,7 @@ import {
   native,
   product,
   quotient,
+  sum,
   token,
   web,
 } from '../../../style.js'
@@ -42,13 +43,24 @@ export default styles(
     },
     own: {
       navigationFade: null,
+      navigationItemAside: null,
       navigationItemBlockSize: null,
+      navigationItemCorner: null,
       navigationItemDisplay: null,
+      navigationItemEndPosition: null,
       navigationItemFloor: null,
       navigationItemHoverSurface: null,
       navigationItemJustify: null,
+      navigationItemLabelClip: null,
+      navigationItemLabelMax: null,
+      navigationItemLabelPosition: null,
+      navigationItemLabelPush: null,
+      navigationItemPaddingInline: null,
       navigationItemTarget: null,
+      navigationItemTile: null,
+      navigationInset: null,
     },
+    props: { bleed: false },
     stylesheet: 'navigation/root/navigation-root.generated.css',
   },
   ({ hook, keyframes, on, own, rule }) => {
@@ -90,13 +102,54 @@ export default styles(
             own: {
               navigationItemDisplay: 'flex',
               navigationItemJustify: 'start',
+              navigationItemLabelPush: 'auto',
               navigationItemTarget: 'none',
+            },
+          },
+        ),
+        /* **A collapsed column draws its items as square tiles** at a control's
+           size: the icon alone, centered, with the name out of sight but still
+           the link's name, a count over the tile's corner, and anything else at
+           the end hidden. */
+        rule(
+          { collapsed: true, orientation: 'vertical' },
+          {
+            own: {
+              navigationItemAside: 'hidden',
+              navigationItemCorner: token('space-2xs'),
+              navigationItemEndPosition: 'absolute',
+              navigationItemFloor: token('size-control'),
+              navigationItemJustify: 'center',
+              navigationItemLabelClip: fn('inset', '50%'),
+              navigationItemLabelMax: '1px',
+              navigationItemLabelPosition: 'absolute',
+              navigationItemPaddingInline: 0,
+              navigationItemTile: token('size-control'),
             },
           },
         ),
         /* Inside a segmented track the items take the track's height, which
            is under the floor an item keeps in a bar. */
         rule({ marker: 'segmented' }, { own: { navigationItemFloor: '0px' } }),
+        /* **On the keyline**, under `bleed`, the owner's rule of December 18,
+           2026: each destination's inset is the fill outdent and the navigation
+           is pulled out by its inset, so the words sit on the navigation's edge
+           and a fill hangs past it. The margin reads the hook, so an inset of
+           your own moves both together. */
+        rule(
+          { bleed: true, collapsed: false, marker: false },
+          {
+            '--navigation-item-padding-inline': token('space-fill-outdent'),
+            marginInline: product(hookOf('navigation-item', 'padding-inline'), '-1'),
+          },
+        ),
+        /* A segmented track hangs as Toggle Group's does: the thumb is the
+           state fill, so it starts the outdent before the edge, and each
+           destination's inset is the outdent. */
+        rule(
+          { bleed: true, marker: 'segmented' },
+          { '--navigation-item-padding-inline': token('space-fill-outdent') },
+        ),
         /* The gliding highlight draws the hover wash, so an item draws none. */
         rule({ gliding: true }, { own: { navigationItemHoverSurface: 'transparent' } }),
         /* On a touch screen a column's rows grow to the target, and a row of
@@ -104,6 +157,17 @@ export default styles(
         rule(
           { coarsePointer: true, orientation: 'vertical' },
           { own: { navigationItemFloor: token('size-target') } },
+        ),
+        /* A collapsed tile grows to the target as well: the collapsed rule above
+           kept the tile at a control's size. */
+        rule(
+          { coarsePointer: true, collapsed: true, orientation: 'vertical' },
+          {
+            own: {
+              navigationItemFloor: token('size-target'),
+              navigationItemTile: token('size-target'),
+            },
+          },
         ),
         rule(
           { coarsePointer: true, marker: { not: 'segmented' }, orientation: { not: 'vertical' } },
@@ -202,7 +266,29 @@ export default styles(
             },
           ),
           rule({ reducedMotion: true }, { animation: 'none' }),
+          /* **A column has no edge fade.** It never scrolls, and a mask image
+             hides everything outside the box it covers, so the row's fade, opaque
+             with nothing to scroll, still cut what reached past the column's
+             edge: a focus ring, a badge, and a pixel off each 40px item in a
+             39px rail. */
+          rule({ orientation: 'vertical' }, { animation: 'none', maskImage: 'none' }),
         ]),
+        /* The track under `bleed` keeps its edge, drawn clear, and its padding,
+           so the thumb sits the same inset in on every side, and the track starts
+           the outdent and that inset before the edge. The thumb and the hover wash
+           take a row fill's corner and the track that corner plus the inset, so the
+           two nest at every density. The cap counts the hang: at `100%` the track
+           came out narrower than its destinations by the hang. */
+        rule(
+          { bleed: true, marker: 'segmented' },
+          {
+            own: { navigationInset: sum(token('border-thin'), token('space-2xs')) },
+            borderColor: 'transparent',
+            borderRadius: sum(hook.indicatorRadius(token('radii-sm')), own.navigationInset),
+            marginInlineStart: product(sum(token('space-fill-outdent'), own.navigationInset), '-1'),
+            maxInlineSize: sum('100%', token('space-fill-outdent'), own.navigationInset),
+          },
+        ),
         /* The rule is a background, which has no logical position, so it
            moves to the left by hand in a right-to-left column. */
         rule(
@@ -426,6 +512,12 @@ export default styles(
             boxShadow: hook.indicatorShadow(token('shadow-sm')),
           },
         ),
+        /* Under `bleed` the thumb takes a row fill's corner, which the track's
+           corner is derived from. */
+        rule(
+          { bleed: true, marker: 'segmented' },
+          { borderRadius: hook.indicatorRadius(token('radii-sm')) },
+        ),
         /* Down a column the bar stands along the inline end, which logical
            insets carry to the left in a right-to-left document. */
         rule(
@@ -474,6 +566,10 @@ export default styles(
             translate: [measured('indicator-x', 0), '-50%'],
             zIndex: token('layer-base'),
           }),
+          rule(
+            { bleed: true, marker: 'segmented' },
+            { borderRadius: hookOf('navigation-item', 'radius', token('radii-sm')) },
+          ),
           rule({ part: { 'data-placed': true } }, { opacity: 1 }),
           /* **It follows a pointer or a key, so it leaves at full speed and does not
              overshoot.** A sweep across the strip restarts it on every item, and on

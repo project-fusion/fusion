@@ -79,6 +79,7 @@ export default styles(
           flexWrap: 'wrap',
           fontSize: hook.fontSize,
           gap: hook.gap,
+          position: 'relative',
         }),
         rule({ empty: true }, { display: 'none' }),
         rule({ print: true }, { display: 'none' }),

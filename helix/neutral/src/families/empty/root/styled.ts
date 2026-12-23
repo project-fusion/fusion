@@ -19,6 +19,7 @@ export default styles(
   {
     prefix: 'empty',
     hooks: {
+      actionMinInlineSize: '8rem',
       actionsGap: token('space-sm'),
       gap: token('space-sm'),
       headingColor: token('color-foreground'),
@@ -37,7 +38,14 @@ export default styles(
   },
   ({ hook, include, on, rule }) => [
     on('host', [
+      /* **An action is at least a set width, and as wide as its words above
+         it**, so a short label such as "Start a Task" does not sit stubby under
+         a line twice its width. A Button reads it as its least width. Set on the
+         host and inherited, so a page that sets `--button-inline-size` on the
+         Empty, such as to `--helix-size-button`, keeps its own: set on the
+         slotted button, it overrode that and drew the example's 200 at 128. */
       rule({
+        '--button-inline-size': hook.actionMinInlineSize,
         alignItems: 'center',
         display: 'flex',
         flexDirection: 'column',
@@ -45,6 +53,7 @@ export default styles(
         /* A long unbroken word breaks inside the block. */
         web: { overflowWrap: 'anywhere' },
         padding: hook.padding,
+        position: 'relative',
         textAlign: 'center',
       }),
     ]),

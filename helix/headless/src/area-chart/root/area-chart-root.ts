@@ -1,5 +1,7 @@
 import {
+  type AreaBand,
   type AreaStack,
+  type AxisScales,
   areaBand,
   areaDomain,
   areaStack,
@@ -11,7 +13,6 @@ import {
   CHART_KEYS,
   CHART_PLOT,
   type Curve,
-  columnPoints,
   customElement,
   drawTooltip,
   drawValueAxis,
@@ -29,12 +30,13 @@ import {
   overviewOf,
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  PlotLevelsController,
   percentIn,
   type Row,
-  type RowCell,
-  type RowHeading,
   repeat,
   reportRuntime,
+  rowLabels,
+  rowValues,
   ScaleMemory,
   seriesIndex,
   words,
@@ -42,7 +44,6 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import '../../tooltip/index.js'
 
 /** The table as parts of a total, as core reads it: which columns, what each holds, and the running sums. */
@@ -189,6 +190,7 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart gridline - One rule across the plot, unless `gridlines` is `none`.
  * @csspart gridline-leaving - A rule at a level the scale no longer has, kept hidden at its place on the new scale, so a stylesheet can fade it out as it moves. Set alongside `gridline`.
  * @csspart guide - A rule down the reading a pointer is resting on, moved to it with `translate`, so a stylesheet can glide it from one to the next.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart label - One reading's name, placed along the row by `--chart-label-start` and `--chart-label-size` with its text centered. Only the names that fit are drawn, the first and the last always.
  * @csspart labels - The row of reading names, which the names share: lay it out as one grid cell they all stand in.
  * @csspart line - The top edge of one part's band.
@@ -485,17 +487,63 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
       return html`${this.renderEmpty()}${LABELS_KEPT}`
     }
     const domain = areaDomain(stack, {
+      levels: this.levels.count,
+      max: this.max,
+      min: this.min,
       overlap: this.overlap,
       room: this.drawsAxis || this.rulesValue,
       share: this.share,
     })
+    const { x, y } = this.scalesOf(domain, rows.length)
+    this.domainBefore = this.scaleBefore.before(domain)
+    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(stack, rows.length, x, y, domain)}
+      ${this.renderLabels(this.labelsOf(rows))} ${this.renderSummary(stack, rows)}${
+        /* A share's axis is the whole, which the summary already says. */
+        this.share
+          ? nothing
+          : this.renderAbout({
+              count: rows.length,
+              first: this.labelsOf(rows)[0] ?? '',
+              high: domain[1],
+              last: this.labelsOf(rows).at(-1) ?? '',
+              low: domain[0],
+              series: stack.names.filter((name) => this.showsSeries(name)).length,
+            })
+      }${this.renderOverview(stack, rows)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+  }
+
+  /** The reading names, held by rows, which a render the pointer asks for would map again. */
+  private labeled: { labels: string[]; rows: Row[] } | undefined
+
+  private labelsOf(rows: Row[]): string[] {
+    if (this.labeled?.rows !== rows) {
+      this.labeled = { labels: rowLabels(rows), rows }
+    }
+    return this.labeled.labels
+  }
+
+  /**
+   * The two scales, held while the domain and the count are the same, so a
+   * render the pointer asks for draws with the scales the bands were made
+   * with and every band's path is held.
+   */
+  private scales: (AxisScales & { count: number; domain: [number, number] }) | undefined
+
+  private scalesOf(domain: [number, number], count: number): AxisScales {
+    const held = this.scales
+    if (
+      held &&
+      held.count === count &&
+      held.domain[0] === domain[0] &&
+      held.domain[1] === domain[1]
+    ) {
+      return held
+    }
     /* In the middle of each reading's slot, for the reason `LineChart` gives:
        the names underneath are a row of equal columns, and a reading at the
        edge of the box sits half a slot away from its own name. */
-    const { x, y } = axisScales(domain, rows.length)
-    this.domainBefore = this.scaleBefore.before(domain)
-    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(stack, rows.length, x, y, domain)}
-      ${this.renderLabels(rows.map((row) => row.label))} ${this.renderSummary(stack, rows)}${this.renderSonify()}${this.renderTable()}`
+    this.scales = { count, domain, ...axisScales(domain, count) }
+    return this.scales
   }
 
   /**
@@ -512,6 +560,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
       this.share ? (value) => percent.format(value) : formatNumbers(locale),
       (widest) => `--area-chart-axis: ${widest}ch`,
       this.domainBefore,
+      this.levels.count,
     )
   }
 
@@ -588,7 +637,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     y: (value: number) => number,
     hidden = false,
   ): TemplateResult | typeof nothing {
-    const band = areaBand(layer, { x, y }, this.curve ?? 'straight')
+    const band = this.edgeOf(layer, x, y)
     if (band === undefined) {
       return nothing
     }
@@ -617,21 +666,14 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
    */
   private readonly edges = new WeakMap<
     number[],
-    {
-      columns: number
-      curve: Curve
-      path: string
-      wash: string
-      x: (value: number) => number
-      y: (value: number) => number
-    }
+    AxisScales & { band: AreaBand | undefined; columns: number; curve: Curve }
   >()
 
   /**
    * A band's top edge as a path, and the wash under it closed along the floor.
    *
    * **Through the readings the plot's pixels can show**, as `LineChart`'s
-   * lines are: `columnPoints` keeps the first, the last, the highest and the
+   * lines are: `areaBand` keeps the first, the last, the highest and the
    * lowest reading of each pixel column, so the edge looks the same and a
    * band of 100,000 readings is a path of a few thousand points.
    */
@@ -639,7 +681,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     layer: number[],
     x: (value: number) => number,
     y: (value: number) => number,
-  ): { path: string; wash: string } {
+  ): AreaBand | undefined {
     const curve = this.curve ?? 'straight'
     /* The device's pixels across the plot, or the window's before the plot
        is measured, for the reason `LineChart` gives. */
@@ -647,18 +689,11 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     const columns = Math.round(across * (globalThis.devicePixelRatio || 1))
     const held = this.edges.get(layer)
     if (held && held.x === x && held.y === y && held.curve === curve && held.columns === columns) {
-      return held
+      return held.band
     }
-    const points: Point[] = layer.map((value, index) => [x(index), y(value)])
-    const path = linePath(columnPoints(points, columns, PLOT_WIDTH), curve)
-    const first = points[0]
-    const last = points.at(-1)
-    const wash =
-      path === '' || !first || !last
-        ? ''
-        : `${path}L${last[0]},${PLOT_HEIGHT}L${first[0]},${PLOT_HEIGHT}Z`
-    this.edges.set(layer, { columns, curve, path, wash, x, y })
-    return { path, wash }
+    const band = areaBand(layer, { x, y }, curve, columns)
+    this.edges.set(layer, { band, columns, curve, x, y })
+    return band
   }
 
   /** The grid, or nothing, at the levels `ticks` picks and through each reading whose name is drawn. */
@@ -686,7 +721,9 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
        for its fade. */
     const across = this.rulesValue
       ? repeat(
-          levelsOf(domain, this.domainBefore).filter(({ level }) => level > domain[0]),
+          levelsOf(domain, this.domainBefore, this.levels.count).filter(
+            ({ level }) => level > domain[0],
+          ),
           (one) => one.level,
           ({ leaving, level }) =>
             svg`<line

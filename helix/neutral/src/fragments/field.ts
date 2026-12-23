@@ -13,7 +13,10 @@ import visuallyHidden from './visually-hidden.js'
  */
 export default fragment(
   'field',
-  { parts: ['label', 'hint', 'feedback'], own: { fieldDisabledOpacity: null } },
+  {
+    parts: ['label', 'hint', 'feedback'],
+    own: { fieldDisabledOpacity: null, fieldHintColor: null },
+  },
   ({ on, own, rule }) => [
     on('label', [
       rule({
@@ -54,11 +57,21 @@ export default fragment(
         }),
       ],
     ),
-    on('hint', [rule({ color: token('color-foreground-muted') })]),
+    /* A family that fades its whole host sets this while disabled, so the hint
+       stays readable through the fade. */
+    on('hint', [rule({ color: own.fieldHintColor(token('color-foreground-muted')) })]),
     /* Instead of the hint, never beside it, a step heavier. */
     on('feedback', [rule({ color: token('color-danger'), fontWeight: token('weight-medium') })]),
-    /* A family that fades its whole host sets this to 1, so a label fades once. */
-    on('host', [rule({ own: { fieldDisabledOpacity: token('opacity-disabled') } })]),
+    /* A family that fades its whole host sets the first to 1, so a label fades
+       once, and the second to the page's ink, as the hint above says. */
+    on('host', [
+      rule({
+        own: {
+          fieldDisabledOpacity: token('opacity-disabled'),
+          fieldHintColor: token('color-foreground-muted'),
+        },
+      }),
+    ]),
     on(
       ['label', 'hint'],
       [rule({ disabled: true }, { opacity: own.fieldDisabledOpacity(token('opacity-disabled')) })],

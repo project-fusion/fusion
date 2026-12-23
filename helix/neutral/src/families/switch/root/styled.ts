@@ -48,6 +48,7 @@ export default styles(
       fieldControlBlockSize: null,
       fieldControlInlineSize: null,
       fieldDisabledOpacity: null,
+      fieldHintColor: null,
       switchHeight: null,
       switchInset: null,
       switchWidth: null,
@@ -81,7 +82,10 @@ export default styles(
         rule({ display: 'inline-flex', flexDirection: 'column', gap: token('space-2xs') }),
         rule(
           { formDisabled: true },
-          { opacity: token('opacity-disabled'), own: { fieldDisabledOpacity: 1 } },
+          {
+            opacity: token('opacity-disabled'),
+            own: { fieldDisabledOpacity: 1, fieldHintColor: token('color-foreground') },
+          },
         ),
       ]),
       on('field', [

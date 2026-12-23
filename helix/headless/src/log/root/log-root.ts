@@ -27,7 +27,6 @@ import {
   whenHydrated,
   words,
 } from '@fusion.dev/helix-core'
-import { type TailStanding, tailTurn } from '@fusion.dev/helix-core/follow-tail'
 import {
   LOG_FORMATS,
   LogBuffer,
@@ -451,8 +450,6 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
 
   set lines(next: readonly LogLine[]) {
     const previous = this.buffer.lines
-    /* What `limit` and `collapse` say holds for lines set in the same breath. */
-    this.buffer.collapse = this.collapse
     this.buffer.replace(next ?? [])
     this.fresh = true
     this.requestUpdate('lines', previous)
@@ -1083,9 +1080,13 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
     }
   }
 
-  /** Where the box stands, as the follow-tail arithmetic reads it. */
-  private standing(log: HTMLElement): TailStanding {
-    return { content: log.scrollHeight, frame: log.clientHeight, offset: log.scrollTop }
+  /** Whether the reader is within `threshold` of the newest line right now. */
+  private get atBottom(): boolean {
+    const log = this.log
+    if (!log) {
+      return true
+    }
+    return log.scrollHeight - log.scrollTop - log.clientHeight <= Math.max(0, this.threshold)
   }
 
   /** Whether the log is kept at its newest line: pinned, and the reader has not scrolled up from it. */
@@ -1523,14 +1524,13 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
    * `Chat` carries the measurement.
    */
   private readonly handleScroll = (): void => {
-    const log = this.log
-    const turn = log
-      ? tailTurn(this.standing(log), this.pinned, this.stuckAt, this.threshold)
-      : 'stay'
-    if (turn === 'stick') {
-      this.stick()
-    } else if (turn !== 'stay') {
-      this.requestPinned(turn === 'follow')
+    const nearer = this.end.scrolled()
+    if (this.pinned) {
+      if (!this.atBottom) {
+        this.follow()
+      }
+    } else if (nearer && this.atBottom) {
+      this.requestPinned(true)
     }
   }
 

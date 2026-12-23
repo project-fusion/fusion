@@ -9,6 +9,7 @@
  * with no `max` no ceiling, as a native number field has none.
  */
 
+import { decimals } from '../decimals/decimals.js'
 import { formatNumber, parseNumber } from '../number-format/number-format.js'
 import { numberOf, numberOptions, textOf } from '../number-format/props.js'
 
@@ -110,23 +111,6 @@ export const formatGrain = (locale: string, options: Intl.NumberFormatOptions): 
  */
 export const strideOf = (options: Intl.NumberFormatOptions | undefined): number =>
   options?.style === 'percent' ? 0.01 : 1
-
-/**
- * How many decimal places a number is written with.
- *
- * Read off the string, because the question is about how the consumer wrote
- * the step and not about what the binary can represent. `1e-7` is handled
- * separately: its string form has no dot at all, so counting after one would
- * say zero and round every result to a whole number.
- */
-export const decimals = (value: number): number => {
-  const text = String(value)
-  const exponent = /e-(\d+)$/.exec(text)
-  if (exponent) {
-    return Number(exponent[1])
-  }
-  return (text.split('.')[1] ?? '').length
-}
 
 /**
  * The number a field's text reads as, or `null` where it holds nothing

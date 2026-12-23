@@ -83,6 +83,12 @@ export class HelixMenu extends HelixHeadlessMenu {
   @property({ reflect: true })
   material?: 'clear' | 'frosted' | 'glass'
 
+  constructor() {
+    super()
+    /* The theme's `--helix-material-default` where no `material` is set: see `MaterialDefaultController`. */
+    new MaterialDefaultController(this)
+  }
+
   static override styles: CSSResultGroup = [liveStyles, styles]
 }
 

@@ -25,6 +25,8 @@ export interface CalendarHeld {
   readonly current: string
   readonly held: readonly string[]
   readonly setFocused: (iso: string) => void
+  /** Keeps the months on show where they are as the dates become `value`. */
+  readonly setKept: (value: string) => void
   readonly setMonth: (month: string) => void
   readonly setPageYear: (year: number | undefined) => void
   readonly setPeriodFocus: (at: number | undefined) => void
@@ -89,6 +91,7 @@ const chooses =
     if (before !== undefined && !tell(family, props, before, { value: next })) {
       return
     }
+    held.setKept(next)
     held.setValue(next)
     held.setTouched(true)
     tellEdited({ family, held, props, read, use } as MovesNow, next)

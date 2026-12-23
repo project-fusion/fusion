@@ -3,12 +3,14 @@ import {
   valueAsDate as asDate,
   committedDates,
   committedValue,
+  composing,
   customElement,
   type DateCalendar,
   dateFault,
   dateKind,
   dateSegmentLocale,
   dateSegmentSystem,
+  draftFault,
   draftKey,
   drawIcon,
   EXAMPLE_DATE,
@@ -36,6 +38,7 @@ import {
   pickedValues,
   pickerAnswers,
   pickerDisplay,
+  repeat,
   shownValues,
   typedValue,
   withoutValue,
@@ -727,9 +730,6 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
     )
   }
 
-  @state()
-  private draft = ''
-
   /** Relayed under this element's name, so a consumer hears one control. */
   private readonly handleInput = (event: Event): void => {
     event.stopPropagation()
@@ -778,16 +778,23 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * was one. Text that is not stays as it was typed, and `validate` reports it.
    */
   private takeDraft(): boolean {
-    const draft = this.read(this.draft.trim())
-    if (draft === '') {
-      return false
+    return this.answerDraft('Enter')
+  }
+
+  /**
+   * What a key does to the text of several: Enter adds the date typed, and
+   * Backspace in an empty field takes the last one back, the convention every
+   * tag field has. Returns whether the text was taken into the set.
+   */
+  private answerDraft(key: string): boolean {
+    const answer = draftKey(key, { draft: this.draft, sorts: false, value: this.value }, this.kind)
+    if (answer?.cleared) {
+      this.draft = ''
     }
-    const held = dates(this.value)
-    this.draft = ''
-    if (!held.includes(draft)) {
-      this.requestPicked([...held, draft].join(','))
+    if (answer?.value !== undefined) {
+      this.requestPicked(answer.value)
     }
-    return true
+    return answer?.cleared === true
   }
 
   /** Adds what was typed to the set, or takes the last one back out. */
@@ -795,23 +802,8 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
     if (this.mode !== 'multiple' || composing(event)) {
       return
     }
-    /* Enter adds the date typed; Backspace in an empty field takes the last one
-       back, the convention every tag field has, so a mistake costs one key
-       rather than a hunt for a small control. */
-    const answer = draftKey(
-      event.key,
-      { draft: this.draft, sorts: false, value: this.value },
-      this.kind,
-    )
-    if (answer === undefined) {
-      return
-    }
-    if (answer.cleared) {
+    if (this.answerDraft(event.key)) {
       event.preventDefault()
-      this.draft = ''
-    }
-    if (answer.value !== undefined) {
-      this.requestPicked(answer.value)
     }
   }
 
@@ -875,20 +867,34 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * from too.
    */
   protected override validate(): string | readonly [keyof ValidityStateFlags, string] {
-    return dateFault(this.held, this.value, this, {
-      bad: () =>
-        this.badInputMessage ||
-        formatWords(this, 'unreadableMessage', {
-          example: this.written(EXAMPLE_DATE),
-          mode: this.held,
-        }),
-      length: this.rangeLengthMessage,
-      order: (start) => formatWords(this, 'rangeOrderMessage', { start: this.written(start) }),
-      over: (max) => formatWords(this, 'rangeOverflowMessage', { max: this.written(max) }),
-      step: this.stepMismatchMessage,
-      unavailable: this.unavailableMessage,
-      under: (min) => formatWords(this, 'rangeUnderflowMessage', { min: this.written(min) }),
-    })
+    const bad = () =>
+      this.badInputMessage ||
+      formatWords(this, 'unreadableMessage', {
+        example: this.written(EXAMPLE_DATE),
+        mode: this.held,
+      })
+    return (
+      this.unadded(bad) ||
+      dateFault(this.held, this.value, this, {
+        bad,
+        length: this.rangeLengthMessage,
+        order: (start) => formatWords(this, 'rangeOrderMessage', { start: this.written(start) }),
+        over: (max) => formatWords(this, 'rangeOverflowMessage', { max: this.written(max) }),
+        step: this.stepMismatchMessage,
+        unavailable: this.unavailableMessage,
+        under: (min) => formatWords(this, 'rangeUnderflowMessage', { min: this.written(min) }),
+      })
+    )
+  }
+
+  /** What is wrong with a date typed in `multiple` and not yet added to the set. */
+  private unadded(bad: () => string): string | readonly ['valueMissing', string] {
+    return this.mode === 'multiple'
+      ? draftFault({ draft: this.draft, required: this.required, value: this.value }, this.kind, {
+          bad,
+          missing: this.valueMissingMessage || 'Please fill out this field.',
+        })
+      : ''
   }
 
   /**

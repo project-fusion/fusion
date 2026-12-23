@@ -1,3 +1,4 @@
+import legendMore from '../../../fragments/legend-more.js'
 import printEconomy from '../../../fragments/print-economy.js'
 import { oneOf } from '../../../render.js'
 import {
@@ -44,14 +45,24 @@ export default styles(
       direction: 'row',
       entryGap: token('space-2xs'),
       /* The size of the chart's own words, as its axis ticks are. */
+      findBackgroundColor: token('color-background'),
       fontSize: token('text-xs'),
       gap: token('space-sm'),
       hiddenOpacity: '0.56',
+      moreColor: token('color-foreground'),
+      panelBackgroundColor: token('color-surface-overlay'),
+      panelSize: '18rem',
       swatchRadius: token('radii-sm'),
       swatchSize: token('space-sm'),
       swatchStroke: token('border-thick'),
     },
-    own: { legendArea: null, legendThrough: null },
+    own: {
+      legendArea: null,
+      legendFindFill: null,
+      legendPanelFill: null,
+      legendPanelSize: null,
+      legendThrough: null,
+    },
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
       glass: '',
@@ -212,6 +223,85 @@ export default styles(
       /* A hidden series fades, and its swatch empties to an outline. */
       on('entry', [rule({ also: { 'entry-hidden': true } }, { opacity: hook.hiddenOpacity })]),
       include(printEconomy),
+      /* The shared panel, handed the legend's hooks. */
+      on('host', [
+        web([
+          rule({
+            own: {
+              legendFindFill: hook.findBackgroundColor,
+              legendPanelFill: hook.panelBackgroundColor,
+              legendPanelSize: hook.panelSize,
+            },
+          }),
+        ]),
+      ]),
+      include(legendMore),
+      /* **`overflow="more"`: the entries that fit, then "+N more".** The list
+         still wraps, and the headless tier hides what does not fit in `lines`
+         lines, so the line holds whole entries and the button always lands on the
+         last one. */
+      on('more', [
+        web([
+          rule({
+            all: 'unset',
+            borderRadius: token('radii-sm'),
+            boxSizing: 'border-box',
+            color: hook.moreColor,
+            cursor: 'pointer',
+            fontSize: hook.fontSize,
+            fontVariantNumeric: 'tabular-nums',
+            fontWeight: token('weight-medium'),
+            lineHeight: token('leading-tight'),
+            position: 'relative',
+            whiteSpace: 'nowrap',
+          }),
+          rule(
+            { focusVisible: true },
+            {
+              outline: [token('size-focus-ring'), 'solid', token('color-focus-ring')],
+              outlineOffset: token('size-focus-offset'),
+            },
+          ),
+          rule(
+            { canHover: true, hover: true },
+            { textDecoration: 'underline', textUnderlineOffset: '0.2em' },
+          ),
+        ]),
+      ]),
+      /* The target a finger needs, as a toggle has, without moving the line. */
+      on({ after: 'more' }, [
+        web([
+          rule({
+            content: '""',
+            inset: quotient(difference(token('size-target'), '100%'), '-2'),
+            position: 'absolute',
+          }),
+        ]),
+      ]),
+      on('more-item', [web([rule({ alignItems: 'center', display: 'flex' })])]),
+      on('more-entry', [web([rule({ gap: token('space-xs') })])]),
+      on('more-swatch', [
+        web([
+          rule({
+            backgroundColor: measured('chart-series'),
+            blockSize: hook.swatchSize,
+            borderRadius: hook.swatchRadius,
+            inlineSize: hook.swatchSize,
+          }),
+        ]),
+      ]),
+      on({ part: 'more-swatch', selector: '[part~="more-entry-hidden"] [part="more-swatch"]' }, [
+        web([
+          rule({
+            backgroundColor: 'transparent',
+            border: [hook.swatchStroke, 'solid', measured('chart-series')],
+            boxSizing: 'border-box',
+          }),
+        ]),
+      ]),
+      /* An entry past the lines, and "+N more" while everything fits, take no
+         room. */
+      on(['entry', 'more-item'], [web([rule({ part: { hidden: true } }, { display: 'none' })])]),
       on({ before: 'entry' }, [
         web([
           rule(

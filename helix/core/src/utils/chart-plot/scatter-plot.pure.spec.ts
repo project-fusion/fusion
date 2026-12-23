@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import type { Row } from '../read-series/read-series.js'
 import {
+  type ScatterField,
   scatterField,
   scatterLayers,
   scatterNearest,
   scatterNice,
   scatterOrder,
+  scatterPointsIn,
   scatterTrends,
 } from './scatter-plot.js'
 
@@ -32,17 +34,52 @@ describe('a scatter chart drawn by core', () => {
       name,
     )
     expect(field.x).toEqual([100, 500])
-    expect(field.points.map(({ row, x }) => [row, x])).toEqual([
-      [0, 50],
-      [1, 0],
-      [2, 100],
-    ])
+    expect(field.count).toBe(3)
+    expect(
+      [0, 1, 2].map((row) => scatterPointsIn(field, row).map(({ depth, x }) => [depth, x])),
+    ).toEqual([[[0, 50]], [[0, 0]], [[0, 100]]])
     expect(field.yNames).toEqual(['Load', 'Size'])
   })
 
   test('sizes each point by the square root of its share of the largest size', () => {
     const field = scatterField(rows, { across: 0, size: 2, ups: [1] }, [true], name)
-    expect(field.points.map(({ weight }) => weight)).toEqual([0.5, 0.25, 1])
+    expect(field.weights).toEqual([0.5, 0.25, 1])
+  })
+
+  test('leaves out a row that lacks a number, and finds the points of each other row', () => {
+    const blank: Row = { cells: [cell('Weight', 200), { name: 'Load', text: '' }], label: 'D' }
+    const field = scatterField(
+      [blank, ...rows],
+      { across: 0, size: undefined, ups: [1] },
+      [true],
+      name,
+    )
+    expect([...(field.series[0]?.rows ?? [])]).toEqual([1, 2, 3])
+    expect(scatterPointsIn(field, 0)).toEqual([])
+    expect(scatterPointsIn(field, 3)).toMatchObject([{ row: 3, x: 100 }])
+  })
+
+  test('draws a hidden series from the field it was last shown in', () => {
+    const measures = { across: 0, size: undefined, ups: [1, 2] }
+    const kept = new Map<number, ScatterField>()
+    const box = { height: 100, width: 100 }
+    const all = scatterLayers(
+      scatterField(rows, measures, [true, true], name),
+      box,
+      1,
+      undefined,
+      kept,
+    )
+    const left = scatterLayers(
+      scatterField(rows, measures, [true, false], name),
+      box,
+      1,
+      undefined,
+      kept,
+    )
+    expect(left.map(({ hidden }) => hidden === true)).toEqual([false, true])
+    expect(left[1]?.paths).toEqual(all[1]?.paths ?? [])
+    expect(left[0]?.paths).not.toEqual(all[0]?.paths ?? [])
   })
 
   test('draws a series as a path a size, in one layer until the rings are measured', () => {
@@ -55,10 +92,8 @@ describe('a scatter chart drawn by core', () => {
   test('walks the rows left to right, and finds the point nearest a finger', () => {
     expect(scatterOrder(rows, 0)).toEqual([1, 0, 2])
     const field = scatterField(rows, { across: 0, size: undefined, ups: [1] }, [true], name)
-    expect(
-      scatterNearest(field.points, { height: 200, width: 400 }, { x: 190, y: 105 }, 24)?.row,
-    ).toBe(0)
-    expect(scatterNearest(field.points, { height: 200, width: 400 }, { x: 300, y: 20 }, 24)).toBe(
+    expect(scatterNearest(field, { height: 200, width: 400 }, { x: 190, y: 105 }, 24)?.row).toBe(0)
+    expect(scatterNearest(field, { height: 200, width: 400 }, { x: 300, y: 20 }, 24)).toBe(
       undefined,
     )
   })

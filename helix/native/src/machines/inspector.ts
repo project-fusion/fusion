@@ -15,12 +15,14 @@ import { keys } from '@fusion.dev/helix-core/capabilities/keys'
 import { locale } from '@fusion.dev/helix-core/capabilities/locale'
 import type { KeyPress, Stop } from '@fusion.dev/helix-core/capabilities/types'
 import {
+  copyText,
   entries,
   pageRows,
   type Row,
   siblingBranches,
   Typeahead,
   treeArrow,
+  written,
 } from '@fusion.dev/helix-core/object-inspector'
 import { formatMessage, lookupWord } from '@fusion.dev/helix-core/words'
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -60,9 +62,7 @@ const copyable = (row: Row | undefined): string => {
   if (row === undefined) {
     return ''
   }
-  return typeof row.value === 'string'
-    ? row.value
-    : (JSON.stringify(row.value, null, 2) ?? String(row.value))
+  return copyText(row.value)
 }
 
 /** The words a phone says of a row's level and its place. */
@@ -83,7 +83,7 @@ const wordsOf = (row: Row): string => {
   if (row.branch) {
     return Array.isArray(value) ? '[…]' : '{…}'
   }
-  return typeof value === 'string' ? JSON.stringify(value) : String(value)
+  return typeof value === 'string' ? JSON.stringify(value) : written(value)
 }
 
 /** The sentences written so far, since ten thousand rows of one count say one sentence. */
@@ -105,13 +105,15 @@ const counted = (message: unknown, count: number): string => {
 /** Which kinds of value a row does not draw, for its copies to hide. */
 const kindsOf = (row: Row, drawn: boolean) => {
   const { branch, value } = row
-  const scalar = typeof value === 'boolean' || typeof value === 'number'
+  const numeric = typeof value === 'number' || typeof value === 'bigint'
+  const scalar = typeof value === 'boolean' || numeric || row.circular
   const other = (kind: boolean): boolean => drawn || !kind
   return {
     notBoolean: other(typeof value === 'boolean'),
     notBranch: other(branch),
+    notCircular: other(row.circular),
     notNull: other(value === null),
-    notNumber: other(typeof value === 'number'),
+    notNumber: other(numeric),
     notString: other(!branch && value !== null && !scalar),
   }
 }

@@ -53,7 +53,7 @@ export default styles(
       dragPreviewBorderColor: token('color-border'),
       dragPreviewBorderWidth: token('border-floating'),
       dragPreviewOpacity: 0.9,
-      dragPreviewRadius: token('radii-sm'),
+      dragPreviewRadius: token('radii-floating'),
       dragPreviewShadow: token('shadow-floating'),
       errorColor: token('color-danger'),
       footerGap: token('space-sm'),
@@ -136,6 +136,7 @@ export default styles(
         rule({
           display: 'block',
           minInlineSize: 0,
+          position: 'relative',
           own: {
             collectionInsetBlock: token('space-md'),
             collectionInsetInline: token('space-sm'),

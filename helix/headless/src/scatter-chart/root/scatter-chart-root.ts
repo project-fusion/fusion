@@ -20,12 +20,15 @@ import {
   PLOT_HEIGHT,
   PLOT_WIDTH,
   type Row,
+  repeat,
   type ScatterField,
   type ScatterPoint,
+  type ScatterSeries,
   scatterField,
   scatterLayers,
   scatterNearest,
   scatterOrder,
+  scatterPointsIn,
   scatterTrends,
   seriesIndex,
   ticks,
@@ -35,10 +38,9 @@ import {
 import { html, nothing, type PropertyValues, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { repeat } from 'lit/directives/repeat.js'
 import '../../tooltip/index.js'
 
-export type { ScatterField, ScatterPoint } from '@fusion.dev/helix-core'
+export type { ScatterField, ScatterPoint, ScatterSeries } from '@fusion.dev/helix-core'
 
 /** How near a pointer has to be to a point to be asking about it, in pixels. */
 const REACH = 24
@@ -172,6 +174,7 @@ const coefficientIn = (locale: string): Intl.NumberFormat => {
  * @csspart point-ring - The points of a `point` path again, under it, to stroke a little wider in the page's color, so each point keeps its edge where it overlaps another.
  * @csspart points - The points of one series that do not overlap one another, as a group of their `point-ring` and `point` paths. Its opacity is each point's, so where points overlap they darken. Carries its series color as `--chart-series`.
  * @csspart points-hidden - The `points` of a series a legend hid, kept where they were last drawn, with each path `visibility="hidden"`, so a stylesheet can fade them out while the others move to the new scale. Set alongside `points`.
+ * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The text that says how strongly the measures relate, for people who cannot see the points.
  * @csspart svg - The drawing surface the gridlines and the trend lines sit on.
@@ -487,9 +490,9 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     if (this.fielded?.rows === rows && this.fielded.key === key) {
       return this.fielded.field
     }
-    /* One walk over the rows, core's `scatterField`, which keeps each
-       series' pairs and the rows they came from, and the extent of the series
-       shown. */
+    /* One walk over the rows for each series, core's `scatterField`, which
+       keeps its points and the rows they came from, and the extent of the
+       series shown. */
     const field = scatterField(rows, { across, size, ups }, shown, name)
     this.fielded = { field, key, rows }
     return field
@@ -514,13 +517,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
 
   /** The points drawn in the row at `at`, in the order of their series. */
   private pointsIn(at: number): ScatterPoint[] {
-    const field = this.drawn
-    return field
-      ? field.series.flatMap((series, depth) => {
-          const place = field.shown[depth] ? placeOf(series.rows, at) : -1
-          return place < 0 ? [] : [pointOf(field, depth, place)]
-        })
-      : []
+    return this.drawn ? scatterPointsIn(this.drawn, at) : []
   }
 
   protected override render(): TemplateResult {
@@ -629,7 +626,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
   }
 
   /** Each series' points as they were last drawn while it was shown, by its depth. */
-  private readonly shownPoints = new Map<number, readonly ScatterPoint[]>()
+  private readonly shownPoints = new Map<number, ScatterField>()
 
   /**
    * Every shown series' points, as `points` groups of `point-ring` and
@@ -660,8 +657,8 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     /* A ring not measured yet is as wide as the widest that is. */
     const widest = Math.max(0, ...this.rings.values())
     const measured = plot !== undefined && widest > 0
-    const ringOf = (point: ScatterPoint): number =>
-      this.rings.get(point.weight === undefined ? '' : String(point.weight)) ?? widest
+    const ringOf = (weight: number | undefined): number =>
+      this.rings.get(weight === undefined ? '' : String(weight)) ?? widest
     /* Each series' points as layers of paths, a path a size: core's
        `scatterLayers`. A series a legend hid keeps the points it was last
        drawn with, hidden, so a stylesheet can fade them out where they stood.
@@ -674,6 +671,9 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
       measured ? ringOf : undefined,
       this.shownPoints,
     )
+    /* The groups take no pointer events, since the plot under them hears every
+       move and press. The browser asked each dot otherwise, for 5 milliseconds
+       of a move over 300,000. An attribute, so a stylesheet can turn it on. */
     const marks = svg`${repeat(
       layers,
       ({ depth, layer }) => `${depth} ${layer}`,
@@ -686,6 +686,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
         }))
         return svg`<g
           data-series=${index}
+          pointer-events="none"
           part="points${hidden ? ' points-hidden' : ''}"
           style="--chart-series: var(--chart-series-${index})"
         >${styled.map(
@@ -716,7 +717,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     return scatterTrends(
       field,
       (name) => this.showsSeries(name),
-      (pairs) => this.fitOf(pairs).fit,
+      (series) => this.fitOf(series).fit,
       { along, up },
     ).map(({ depth, x1, x2, y1, y2 }) => {
       const index = seriesIndex(depth)
@@ -732,7 +733,8 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     })
   }
 
-  private fitOf(pairs: Array<[number, number]>): {
+  /** A series' correlation and line of best fit, worked out once for its pairs. */
+  private fitOf(series: ScatterSeries): {
     correlation: number | undefined
     fit: Fit | undefined
   } {
@@ -858,19 +860,22 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
    * The drawn point nearest a pointer, within `reach` pixels, `undefined` for
    * none in reach, and `null` with no plot to measure.
    *
-   * **A walk over every point drawn, which a move can afford**: 0.5
-   * milliseconds for 300,000 points, measured in Chromium on December 22, 2026.
+   * **A walk over every point drawn, which a move can afford**: see core's
+   * `scatterNearest`.
    */
   private pointNear(event: PointerEvent, reach: number): ScatterPoint | undefined | null {
     const box = this.partNamed('plot')?.getBoundingClientRect()
     if (!box || box.width === 0 || box.height === 0) {
       return null
     }
-    return scatterNearest(
-      this.drawn,
-      box,
-      { x: event.clientX - box.left, y: event.clientY - box.top },
-      reach,
+    return (
+      this.drawn &&
+      scatterNearest(
+        this.drawn,
+        box,
+        { x: event.clientX - box.left, y: event.clientY - box.top },
+        reach,
+      )
     )
   }
 

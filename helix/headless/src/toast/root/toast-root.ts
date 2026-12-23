@@ -368,30 +368,7 @@ export class HelixHeadlessToast extends HelixElement {
         this.urgent = ''
       })
     }
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(fill)
-    } else {
-      fill()
-    }
-  }
-
-  /**
-   * Says the messages that have just arrived: through the regions, or through
-   * `ariaNotify` where a modal dialog has made them inert.
-   */
-  private tell(added: readonly Node[]): void {
-    const showing = this.showing
-    const arrived = added.filter(
-      (one): one is HTMLElement => one instanceof HTMLElement && showing.includes(one),
-    )
-    if (arrived.length === 0) {
-      return
-    }
-    if (this.blocked()) {
-      this.notify(arrived)
-    } else {
-      this.announce(arrived)
-    }
+    this.speak()
   }
 
   /** The element focus came from when it entered the stack. */

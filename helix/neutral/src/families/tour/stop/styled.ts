@@ -48,7 +48,7 @@ export default styles(
           own: { tourEdge: [hook.borderWidth, 'solid', token('color-border-floating')] },
           backgroundColor: fill,
           border: edge,
-          borderRadius: token('radii-sm'),
+          borderRadius: token('radii-floating'),
           boxShadow: hook.shadow,
           boxSizing: 'border-box',
           color: token('color-foreground'),

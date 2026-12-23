@@ -3,10 +3,12 @@ import field from '../../../fragments/field.js'
 import fieldFrame from '../../../fragments/field-frame.js'
 import fieldStacked from '../../../fragments/field-stacked.js'
 import floatingEntrance from '../../../fragments/floating-entrance.js'
+import floatingMaterial from '../../../fragments/floating-material.js'
 import floatingPanel from '../../../fragments/floating-panel.js'
 import printExact from '../../../fragments/print-exact.js'
 import tags from '../../../fragments/tags.js'
 import visuallyHidden from '../../../fragments/visually-hidden.js'
+import { oneOf } from '../../../render.js'
 import {
   difference,
   fn,
@@ -73,6 +75,7 @@ export default styles(
       floatingBorderWidth: null,
       floatingShadow: null,
     },
+    props: { material: oneOf(['clear', 'frosted', 'glass']) },
     stylesheet: 'filter-input/root/filter-input-root.generated.css',
   },
   ({ hook, include, on, own, rule }) => {
@@ -87,6 +90,7 @@ export default styles(
       include(fieldStacked),
       include(tags),
       include(floatingPanel),
+      include(floatingMaterial),
       include(floatingEntrance),
       include(collectionState),
       /* A filter arriving fades in, one leaving fades where it was, and the

@@ -2,8 +2,8 @@ import {
   AriaForwardController,
   appleTouch,
   capturePointer,
+  composing,
   customElement,
-  decimals,
   formatNumber,
   formatWords,
   numberAsValue as fromNumber,
@@ -833,6 +833,10 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
    * what a reader pressing them meant.
    */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
+    /* An input method takes the arrows to move through its candidates. */
+    if (composing(event)) {
+      return
+    }
     const next = numberFieldKeyed(event.key, this.value, this.field)
     const ends = event.key === 'Home' || event.key === 'End'
     /* Guarded the way `nudge` is. A read-only field still receives keydown,

@@ -25,13 +25,14 @@ import {
   barPaths,
   barToned,
   type ColumnBox,
+  listsSeries,
   type Row,
   type Series,
   type StackEnd,
   seriesIndex,
-  seriesKey,
 } from '@fusion.dev/helix-core/chart'
 import { PixelRatio } from 'react-native'
+import type { Shows } from '../render/chart-sources'
 import type { Plotted } from './bar-chart-parts'
 import type { Color } from './chart-common'
 
@@ -47,7 +48,7 @@ export interface Drawn {
   readonly count: number
   readonly rows: readonly Row[]
   readonly series: readonly Series[]
-  readonly shows: (name: string) => boolean
+  readonly shows: Shows
 }
 
 /** The treatments the props ask of the series, by name, and of the chart. */
@@ -67,7 +68,7 @@ export const treatmentsOf = (asked: Treatments, series: readonly Series[]) => {
   const slots = (list: string): Set<number> =>
     new Set(
       [...barNames(list)].flatMap((name) => {
-        const at = series.findIndex((one) => seriesKey(one.name) === name)
+        const at = series.findIndex((one) => listsSeries(new Set([name]), one))
         return at < 0 ? [] : [seriesIndex(at)]
       }),
     )
@@ -149,7 +150,7 @@ export const framedOf = (
 ): Framed => {
   const frame = barFrame(drawn.series, drawn.count, drawn.shows, asked, write)
   const against = (one: Series) =>
-    frame.z !== undefined && asked.scaled.has(seriesKey(one.name)) ? frame.z : frame.y
+    frame.z !== undefined && listsSeries(asked.scaled, one) ? frame.z : frame.y
   const columns = barColumns(drawn.series, drawn.count, drawn.shows, asked.lined)
   const layout = barLayout(columns.length, asked.stacked, drawn.count, frame.floor)
   return { against, columns, frame, layout }
@@ -254,7 +255,7 @@ export const linesOf = (drawn: Drawn, framed: Framed, plotted: Plotted, colorOf:
   const { asked, box } = plotted
   const columns = Math.round((asked.sideways ? box.height : box.width) * PixelRatio.get())
   return drawn.series.flatMap((one, depth) =>
-    asked.lined.has(seriesKey(one.name)) && drawn.shows(one.name)
+    listsSeries(asked.lined, one) && drawn.shows(one)
       ? [
           {
             color: colorOf(depth),

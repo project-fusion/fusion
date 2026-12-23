@@ -1,4 +1,4 @@
-import { list, mix, product, token } from '../../../style.js'
+import { difference, list, product, quotient, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import item from './headless.js'
 
@@ -24,12 +24,29 @@ export default styles(
       currentFontWeight: token('weight-semibold'),
       fontSize: token('text-sm'),
       fontWeight: token('weight-medium'),
-      hoverBackgroundColor: mix(token('color-foreground'), 5, 'transparent'),
+      gap: token('space-xs'),
+      hoverBackgroundColor: token('color-hover-subtle'),
       hoverColor: token('color-foreground'),
       paddingInline: token('space-sm'),
       radius: token('radii-sm'),
     },
-    own: { navigationItemDisplay: null, navigationItemFloor: null, navigationItemJustify: null },
+    own: {
+      navigationItemAside: null,
+      navigationItemBlockSize: null,
+      navigationItemCorner: null,
+      navigationItemDisplay: null,
+      navigationItemEndPosition: null,
+      navigationItemFloor: null,
+      navigationItemHoverSurface: null,
+      navigationItemJustify: null,
+      navigationItemLabelClip: null,
+      navigationItemLabelMax: null,
+      navigationItemLabelPosition: null,
+      navigationItemLabelPush: null,
+      navigationItemPaddingInline: null,
+      navigationItemTarget: null,
+      navigationItemTile: null,
+    },
   },
   ({ hook, on, own, rule }) => [
     /* The destination's box: the bar's height, with a floor as well, since
@@ -37,13 +54,16 @@ export default styles(
        stands above the mark, which sits behind every destination. */
     on('host', [
       rule({
-        blockSize: '100%',
+        blockSize: own.navigationItemBlockSize('100%'),
         display: own.navigationItemDisplay('inline-flex'),
+        inlineSize: own.navigationItemTile('auto'),
         minBlockSize: own.navigationItemFloor(token('size-control-sm')),
         position: 'relative',
         zIndex: token('layer-raised'),
       }),
     ]),
+    /* Written out: the web's own attribute on the host. */
+    on({ part: 'host', selector: ':host([hidden])' }, [web([rule({ display: 'none' })])]),
     on('link', [
       rule({
         alignItems: 'center',
@@ -56,22 +76,29 @@ export default styles(
         fontFamily: token('font-sans'),
         fontSize: hook.fontSize,
         fontWeight: hook.fontWeight,
+        /* Between the icon, the name and what follows it. An empty region draws
+           no box, so a name alone has no gap beside it. */
+        gap: hook.gap,
         justifyContent: own.navigationItemJustify('center'),
-        paddingInline: hook.paddingInline,
+        minInlineSize: 0,
+        paddingInline: own.navigationItemPaddingInline(hook.paddingInline),
         textDecoration: 'none',
         transition: list(
-          ['background-color', token('duration-fast'), token('easing-standard')],
-          ['color', token('duration-fast'), token('easing-standard')],
+          ['background-color', token('duration-feedback'), token('easing-feedback')],
+          ['color', token('duration-feedback'), token('easing-feedback')],
         ),
         whiteSpace: 'nowrap',
       }),
       rule(
         { hover: true },
         {
-          backgroundColor: hook.hoverBackgroundColor,
+          /* While the navigation's highlight glides under the pointer, it draws
+             the wash, and the private value takes this one away. */
+          backgroundColor: own.navigationItemHoverSurface(hook.hoverBackgroundColor),
           color: hook.hoverColor,
         },
       ),
+      rule({ active: true }, { backgroundColor: token('color-press') }),
       /* No surface of its own: the mark is the navigation's. */
       rule(
         { current: 'page' },
@@ -91,6 +118,57 @@ export default styles(
           outlineOffset: product(token('size-focus-offset'), '-1'),
         },
       ),
+    ]),
+    /* A row of destinations reaches the target in a transparent box, above and
+       below only, since the destinations sit side by side. A column turns it off,
+       since rows touch and a box past one would take the press from its neighbor. */
+    on({ after: 'link' }, [
+      rule({
+        content: '""',
+        display: own.navigationItemTarget('block'),
+        insetBlock: quotient(difference(token('size-target'), '100%'), '-2'),
+        insetInline: 0,
+        position: 'absolute',
+      }),
+    ]),
+    /* **The name gives way to the end content**, and ends in an ellipsis, as a
+       row's does elsewhere. Collapsed, the navigation takes it out of sight in
+       private values and leaves it the link's name.
+
+       **Down a column the name takes the free space**, so what follows it sits
+       together at the row's end. */
+    on('label', [
+      rule({
+        marginInlineEnd: own.navigationItemLabelPush(0),
+        minInlineSize: 0,
+        web: { overflow: 'hidden', textOverflow: 'ellipsis' },
+      }),
+      web([
+        rule({
+          clipPath: own.navigationItemLabelClip('none'),
+          maxInlineSize: own.navigationItemLabelMax('none'),
+          position: own.navigationItemLabelPosition('static'),
+        }),
+      ]),
+    ]),
+    on({ region: 'start', slotted: '*' }, [rule({ flex: 'none' })]),
+    /* **Collapsed, everything at the end leaves the flow.** A count sits over the
+       tile's corner, as a Badge does over an Icon Button, and anything else at the
+       end, such as a key, is hidden. */
+    on({ region: 'end', slotted: '*' }, [
+      rule({ flex: 'none' }),
+      web([rule({ position: own.navigationItemEndPosition('static') })]),
+    ]),
+    on({ region: 'end', slotted: 'helix-badge' }, [
+      web([
+        rule({
+          insetBlockStart: own.navigationItemCorner('auto'),
+          insetInlineEnd: own.navigationItemCorner('auto'),
+        }),
+      ]),
+    ]),
+    on({ region: 'end', slotted: ':not(helix-badge)' }, [
+      web([rule({ visibility: own.navigationItemAside('inherit') })]),
     ]),
   ],
 )

@@ -16,7 +16,6 @@
       "- :disabled[part=\"trigger\"] { cursor }: not-allowed",
       "- :disabled[part=\"trigger\"] { opacity }: var(--accordion-item-disabled-opacity,var(--helix-opacity-disabled))",
       "- :active:not(:disabled)[part=\"trigger\"] { background-color }: var(--helix-color-press)",
-      "~ [part=\"trigger\"] { padding }: var(--accordion-item-padding,round(down,min(calc(var(--helix-space-control)* .5),calc((var(--helix-size-control)- 1lh)/ 2)),1px)calc(var(--helix-space-field)+var(--helix-space-2xs))) → var(--accordion-item-padding,var(--_accordion-pad)calc(var(--helix-space-field)+var(--helix-space-2xs)))",
       "+ :host { --_accordion-pad }: round(down,min(calc(var(--helix-space-control)* .5),calc((var(--helix-size-control)- 1lh)/ 2)),1px)",
       "+ :host(:not([disabled])) :hover[part=\"trigger\"] { background-color }: var(--accordion-item-hover-background-color,var(--helix-color-hover))",
       "+ :host([disabled]) [part=\"trigger\"] { cursor }: not-allowed",
@@ -36,6 +35,9 @@
     ],
     "Left by the December 9, 2026 port of main's edits: the compiler writes the same rule another way (a selector it spells differently, calc() inside max()), or cannot write it yet (a color-mix percentage read from a variable, as the panel steps are).": [
       "~ @media (pointer:coarse) [part=\"trigger\"] { min-block-size }: calc(max(var(--helix-size-control),var(--helix-size-target)+var(--helix-space-2xs))- var(--_accordion-rule,0px)) → calc(max(var(--helix-size-control),calc(var(--helix-size-target)+var(--helix-space-2xs)))- var(--_accordion-rule,0px))"
+    ],
+    "The same padding: its first value is a private value on the trigger, `--_accordion-pad`, which other rules of the table read too.": [
+      "~ [part=\"trigger\"] { padding }: var(--accordion-item-padding,round(down,min(calc(var(--helix-space-control)* .5),calc((var(--helix-size-control)- 1lh)/ 2)),1px)var(--_accordion-bleed,calc(var(--helix-space-field)+var(--helix-space-2xs)))) → var(--accordion-item-padding,var(--_accordion-pad)var(--_accordion-bleed,calc(var(--helix-space-field)+var(--helix-space-2xs))))"
     ]
   },
   "helix/styled/src/accordion/root/accordion-root.css": {
@@ -116,6 +118,12 @@
       "+ [part=\"svg\"] { overflow }: visible",
       "+ [part~=\"area\"][part~=\"area-hidden\"] { opacity }: 0",
       "+ [part~=\"line\"][part~=\"line-hidden\"] { opacity }: 0"
+    ],
+    "The same element: the drawing is the one `svg` in the plot, and the table names it as its part.": [
+      "- [part=\"plot\"] svg { inset }: 0",
+      "- [part=\"plot\"] svg { position }: absolute",
+      "+ [part=\"svg\"] { inset }: 0",
+      "+ [part=\"svg\"] { position }: absolute"
     ]
   },
   "helix/styled/src/aura/root/aura-root.css": {
@@ -190,74 +198,12 @@
       "+ :host([orientation=\"horizontal\"]) [part~=\"bar\"][part~=\"bar-negative\"] { --_bar-chart-base }: 0 calc(var(--bar-chart-bar-stroke,var(--helix-border-thick))/ 2)0 0",
       "+ [part~=\"bar\"][part~=\"bar-hidden\"] { opacity }: 0",
       "+ [part~=\"line\"][part~=\"line-hidden\"] { opacity }: 0"
-    ]
-  },
-  "helix/styled/src/breadcrumbs/breadcrumb/breadcrumb.css": {
-    "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
-      "- [data-mark=\"slash\"] { display }: inline-block",
-      "- [data-mark=\"slash\"] { inline-size }: var(--_breadcrumb-separator)",
-      "- [data-mark=\"slash\"] { text-align }: center",
-      "- :host(:first-child) a[part=\"link\"] { margin-inline-start }: calc(var(--helix-space-xs)*-1)",
-      "- a:hover[part=\"link\"] { background-color }: var(--breadcrumbs-hover-background-color,var(--helix-color-hover))",
-      "- a:hover[part=\"link\"] { color }: var(--breadcrumbs-current-color,var(--helix-color-foreground))",
-      "- a:active[part=\"link\"] { background-color }: var(--helix-color-press)",
-      "- a:focus-visible[part=\"link\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
-      "- a:focus-visible[part=\"link\"] { outline-offset }: var(--helix-size-focus-offset)",
-      "- :host(:state(end)) a:focus-visible[part=\"link\"] { outline-offset }: calc(var(--helix-size-focus-offset)*-1)",
-      "- [part=\"expand\"] { all }: unset",
-      "- [part=\"expand\"] { border-radius }: var(--breadcrumbs-radius,var(--helix-radii-sm))",
-      "- [part=\"expand\"] { box-sizing }: border-box",
-      "- [part=\"expand\"] { color }: var(--breadcrumbs-link-color,var(--helix-color-foreground-muted))",
-      "- [part=\"expand\"] { cursor }: pointer",
-      "- [part=\"expand\"] { line-height }: inherit",
-      "- [part=\"expand\"] { padding }: var(--helix-space-2xs)var(--helix-space-xs)",
-      "- :hover[part=\"expand\"] { background-color }: var(--breadcrumbs-hover-background-color,var(--helix-color-hover))",
-      "- :hover[part=\"expand\"] { color }: var(--breadcrumbs-current-color,var(--helix-color-foreground))",
-      "- :active[part=\"expand\"] { background-color }: var(--helix-color-press)",
-      "- :focus-visible[part=\"expand\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
-      "- :focus-visible[part=\"expand\"] { outline-offset }: var(--helix-size-focus-offset)",
-      "- a[part=\"link\"] { position }: relative",
-      "- a[part=\"link\"]::before { content }: \"\"",
-      "- a[part=\"link\"]::before { inset }: calc((var(--helix-size-target)- 100%)/-2)",
-      "- a[part=\"link\"]::before { position }: absolute",
-      "+ [data-mark=\"slash\"][part=\"separator-mark\"] { display }: inline-block",
-      "+ [data-mark=\"slash\"][part=\"separator-mark\"] { inline-size }: var(--_breadcrumb-separator)",
-      "+ [data-mark=\"slash\"][part=\"separator-mark\"] { text-align }: center",
-      "+ :host(:first-child:not([current])[href]) [part=\"link\"] { margin-inline-start }: calc(var(--helix-space-xs)*-1)",
-      "+ :host(:not([current])[href]) [part=\"link\"] { transition }: background-color var(--helix-duration-feedback)var(--helix-easing-feedback),color var(--helix-duration-feedback)var(--helix-easing-feedback)",
-      "+ :host(:not([current])[href]) :active[part=\"link\"] { background-color }: var(--helix-color-press)",
-      "+ :host(:not([current])[href]) :hover[part=\"link\"] { background-color }: var(--breadcrumbs-hover-background-color,var(--helix-color-hover))",
-      "+ :host(:not([current])[href]) :hover[part=\"link\"] { color }: var(--breadcrumbs-current-color,var(--helix-color-foreground))",
-      "+ :host(:not([current])[href]) :focus-visible[part=\"link\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
-      "+ :host(:not([current])[href]) :focus-visible[part=\"link\"] { outline-offset }: var(--helix-size-focus-offset)",
-      "+ :host(:not([current]):state(end)[href]) :focus-visible[part=\"link\"] { outline-offset }: calc(var(--helix-size-focus-offset)*-1)",
-      "+ :host(:not(:state(current))) [href][part=\"link\"]::before { content }: \"\"",
-      "+ :host(:not(:state(current))) [href][part=\"link\"]::before { inset }: calc((var(--helix-size-target)- 100%)/-2)",
-      "+ :host(:not(:state(current))) [href][part=\"link\"]::before { position }: absolute",
-      "+ [part=\"expand\"] { --icon-button-background-color-hover }: var(--breadcrumbs-hover-background-color,var(--helix-color-hover))",
-      "+ :hover[part=\"expand\"] { --icon-button-foreground-color }: var(--breadcrumbs-current-color,var(--helix-color-foreground))",
-      "+ [part=\"fold-separator\"] [data-mark=\"slash\"] { display }: inline-block",
-      "+ [part=\"fold-separator\"] [data-mark=\"slash\"] { inline-size }: var(--_breadcrumb-separator)",
-      "+ [part=\"fold-separator\"] [data-mark=\"slash\"] { text-align }: center"
     ],
-    "Left by the December 9, 2026 port of main's edits: the compiler writes the same rule another way (a selector it spells differently, calc() inside max()), or cannot write it yet (a color-mix percentage read from a variable, as the panel steps are).": [
-      "- a[part=\"link\"] { transition }: background-color var(--helix-duration-feedback)var(--helix-easing-feedback),color var(--helix-duration-feedback)var(--helix-easing-feedback)",
-      "- [part=\"expand\"] { transition }: background-color var(--helix-duration-feedback)var(--helix-easing-feedback),color var(--helix-duration-feedback)var(--helix-easing-feedback)"
-    ]
-  },
-  "helix/styled/src/breadcrumbs/root/breadcrumbs-root.css": {
-    "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
-      "- [part=\"expand\"] { all }: unset",
-      "- [part=\"expand\"] { border-radius }: var(--breadcrumbs-radius,var(--helix-radii-sm))",
-      "- [part=\"expand\"] { box-sizing }: border-box",
-      "- [part=\"expand\"] { color }: var(--breadcrumbs-link-color,var(--helix-color-foreground-muted))",
-      "- [part=\"expand\"] { cursor }: pointer",
-      "- [part=\"expand\"] { line-height }: round(up,calc(1em*var(--helix-leading-normal)),2px)",
-      "- [part=\"expand\"] { padding }: var(--helix-space-2xs)var(--helix-space-xs)",
-      "- :hover[part=\"expand\"] { background-color }: var(--breadcrumbs-hover-background-color,var(--helix-color-hover))",
-      "- :hover[part=\"expand\"] { color }: var(--breadcrumbs-current-color,var(--helix-color-foreground))",
-      "- :focus-visible[part=\"expand\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
-      "- :focus-visible[part=\"expand\"] { outline-offset }: var(--helix-size-focus-offset)"
+    "The same element: the drawing is the one `svg` in the plot, and the table names it as its part.": [
+      "- [part=\"plot\"] svg { inset }: 0",
+      "- [part=\"plot\"] svg { position }: absolute",
+      "+ [part=\"svg\"] { inset }: 0",
+      "+ [part=\"svg\"] { position }: absolute"
     ]
   },
   "helix/styled/src/button/root/button-root.css": {
@@ -273,6 +219,9 @@
       "+ :host(:not(:disabled)[emphasis=\"ghost\"]) :active[part=\"button\"] { color }: var(--button-foreground-color,var(--_button-ink))",
       "+ slot::slotted(helix-icon) { --icon-size }: round(down,1.15em,2px)",
       "+ :host(:state(pending)) slot { visibility }: hidden"
+    ],
+    "The same length: the hook is always declared where this rule applies, so its fallback is never read.": [
+      "~ :host([bleed][emphasis=\"ghost\"]) { margin-inline-start }: calc((var(--button-padding-inline)+var(--helix-border-thin))*-1) → calc((var(--button-padding-inline,var(--helix-space-control))+var(--helix-border-thin))*-1)"
     ]
   },
   "helix/styled/src/callout/root/callout-root.css": {
@@ -622,6 +571,9 @@
     ]
   },
   "helix/styled/src/checkbox-group/root/checkbox-group-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)",
@@ -632,6 +584,9 @@
     ]
   },
   "helix/styled/src/checkbox/root/checkbox-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- :host(:not(:disabled,[readonly])) :hover[part=\"field\"] [part=\"control\"] { border-color }: var(--checkbox-border-color,var(--helix-color-foreground))",
       "- :host(:not(:disabled,[readonly])) :hover[part=\"field\"] [part=\"control\"] { background-color }: var(--helix-color-hover)",
@@ -729,6 +684,9 @@
     ]
   },
   "helix/styled/src/color-input/root/color-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- ::slotted([slot=\"panel-header\"]) { display }: block",
       "- ::slotted([slot=\"panel-header\"]) { margin }: var(--helix-space-sm)var(--helix-space-sm)var(--helix-space-none)",
@@ -767,8 +725,6 @@
       "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
       "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))",
-      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--helix-color-surface-overlay)))",
-      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--helix-color-surface-overlay)",
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host(:disabled) [part=\"hint\"] { opacity }: var(--_field-disabled-opacity,var(--helix-opacity-disabled))",
       "+ :host(:not(:disabled)) :hover[part=\"field\"] { border-color }: var(--helix-color-border-hover)",
@@ -819,6 +775,9 @@
     ]
   },
   "helix/styled/src/combobox/root/combobox-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- :host { --_field-gap }: var(--helix-space-xs)",
       "- ::slotted([slot=\"indicator\"]) { transition }: scale var(--helix-duration-normal)var(--helix-easing-emphasized)",
@@ -885,8 +844,6 @@
       "- :has(> [part=\"tags\"])[part=\"field\"] > :not([type=\"file\"])[part=\"control\"] { contain }: none",
       "- :has(> [part=\"control\"]):has(> [part=\"tags\"])[part=\"field\"]::after { content }: none",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))",
-      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--helix-color-surface-overlay)))",
-      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--helix-color-surface-overlay)",
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host(:disabled) [part=\"hint\"] { opacity }: var(--_field-disabled-opacity,var(--helix-opacity-disabled))",
       "+ [part=\"surface\"] { --_floating-travel }: calc(var(--helix-space-2xs)* -1)",
@@ -929,7 +886,6 @@
       "- helix-dialog::part(surface) { inline-size }: min(var(--command-size,40rem),calc(100vw - var(--helix-space-xl)*2))",
       "- helix-dialog::part(surface) { margin-block-start }: 20vh",
       "- helix-dialog::part(surface) { padding }: var(--helix-space-none)",
-      "- @media (width<30rem) helix-dialog::part(surface) { border-radius }: var(--command-radius,var(--helix-radii-sm))",
       "- @media (width<30rem) helix-dialog::part(surface) { margin-block-start }: calc(var(--helix-space-sm)+env(safe-area-inset-top,0px))",
       "- @media (width<30rem) helix-dialog::part(surface) { translate }: none",
       "- @media (width<30rem) helix-listbox::part(items) { max-block-size }: min(var(--command-list-size,22rem),40svh)",
@@ -937,7 +893,6 @@
       "- helix-listbox::part(items) { border }: none",
       "- helix-listbox::part(items) { max-block-size }: var(--command-list-size,22rem)",
       "- helix-listbox::part(items) { padding-block }: var(--helix-space-xs)var(--helix-space-2xs)",
-      "- helix-listbox::part(search) { border-block-end }: var(--helix-border-thin)solid var(--helix-color-border)",
       "- helix-listbox::part(search) { padding }: var(--option-padding)",
       "- helix-listbox::part(search-field) { font-size }: max(var(--helix-text-field-min),var(--helix-text-md))",
       "- [part=\"footer\"] { padding }: var(--helix-space-xs)var(--option-padding)",
@@ -948,18 +903,30 @@
       "+ [part=\"dialog\"]::part(surface) { margin-block-start }: 20vh",
       "+ [part=\"dialog\"]::part(surface) { padding }: var(--helix-space-none)",
       "+ @media (width<30rem) [part=\"dialog\"]::part(surface) { --_command-list-cap }: 40svh",
-      "+ @media (width<30rem) [part=\"dialog\"]::part(surface) { border-radius }: var(--command-radius,var(--helix-radii-sm))",
       "+ @media (width<30rem) [part=\"dialog\"]::part(surface) { margin-block-start }: calc(var(--helix-space-sm)+env(safe-area-inset-top,0px))",
       "+ @media (width<30rem) [part=\"dialog\"]::part(surface) { translate }: none",
       "+ [part=\"listbox\"]::part(items) { background-color }: transparent",
       "+ [part=\"listbox\"]::part(items) { border }: none",
       "+ [part=\"listbox\"]::part(items) { max-block-size }: min(var(--command-list-size,22rem),var(--_command-list-cap,var(--command-list-size,22rem)))",
       "+ [part=\"listbox\"]::part(items) { padding-block }: var(--helix-space-xs)var(--helix-space-2xs)",
-      "+ [part=\"listbox\"]::part(search) { border-block-end }: var(--helix-border-thin)solid var(--helix-color-border)",
       "+ [part=\"listbox\"]::part(search) { padding }: var(--option-padding)",
       "+ [part=\"listbox\"]::part(search-field) { font-size }: max(var(--helix-text-field-min),var(--helix-text-md))",
       "+ [part=\"footer\"] { padding-block }: var(--helix-space-xs)",
       "+ [part=\"footer\"] { padding-inline }: var(--option-padding)"
+    ],
+    "The same element: main names the dialog and the listbox by tag, and the table by the part they are.": [
+      "- @media (width<30rem) helix-dialog::part(surface) { border-radius }: var(--command-radius,var(--helix-radii-md))",
+      "- helix-listbox::part(items) { mask-image }: linear-gradient(to bottom,transparent,#000 var(--_command-fade-start,0rem),#000 calc(100% - var(--_command-fade-end,0rem)),transparent)",
+      "- @supports (animation-timeline:scroll()) helix-listbox::part(items) { animation }: command-edges linear both",
+      "- @supports (animation-timeline:scroll()) helix-listbox::part(items) { animation-timeline }: scroll(self block)",
+      "- @media (prefers-reduced-motion:reduce) helix-listbox::part(items) { animation-duration }: auto",
+      "- helix-listbox::part(search) { border-block-end }: var(--helix-border-separator)solid var(--helix-color-border)",
+      "+ @media (width<30rem) [part=\"dialog\"]::part(surface) { border-radius }: var(--command-radius,var(--helix-radii-md))",
+      "+ [part=\"listbox\"]::part(items) { mask-image }: linear-gradient(to bottom,transparent,#000 var(--_command-fade-start,0rem),#000 calc(100% - var(--_command-fade-end,0rem)),transparent)",
+      "+ @supports (animation-timeline:scroll()) [part=\"listbox\"]::part(items) { animation }: command-edges linear both",
+      "+ @supports (animation-timeline:scroll()) [part=\"listbox\"]::part(items) { animation-timeline }: scroll(self block)",
+      "+ @media (prefers-reduced-motion:reduce) [part=\"listbox\"]::part(items) { animation-duration }: auto",
+      "+ [part=\"listbox\"]::part(search) { border-block-end }: var(--helix-border-separator)solid var(--helix-color-border)"
     ]
   },
   "helix/styled/src/copy-button/root/copy-button-root.css": {
@@ -993,6 +960,9 @@
     ]
   },
   "helix/styled/src/date-input/root/date-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [part=\"trigger\"] svg { --icon-size }: var(--helix-size-icon-tight)",
       "- ::slotted([slot=\"panel-header\"]) { display }: block",
@@ -1034,8 +1004,6 @@
       "- :has(> [part=\"control\"]):has(> [part=\"tags\"])[part=\"field\"]::after { content }: none",
       "~ [part=\"field\"] { padding-block }: clamp(0px,(var(--helix-size-control)- var(--helix-size-tag)- var(--helix-border-thin)*2)/2,var(--helix-space-2xs)) → clamp(0px,calc((var(--helix-size-control)- var(--helix-size-tag)- var(--helix-border-thin)*2)/2),var(--helix-space-2xs))",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))",
-      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--helix-color-surface-overlay)))",
-      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--helix-color-surface-overlay)",
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host(:disabled) [part=\"hint\"] { opacity }: var(--_field-disabled-opacity,var(--helix-opacity-disabled))",
       "+ :host(:not(:disabled)) :hover[part=\"field\"] { border-color }: var(--helix-color-border-hover)",
@@ -1502,6 +1470,9 @@
     ]
   },
   "helix/styled/src/file-input/root/file-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [data-dropping][part=\"field\"] { background-color }: var(--file-input-drop-background-color,var(--helix-color-primary-subtle))",
       "- [data-dropping][part=\"field\"] { border-color }: var(--file-input-drop-border-color,var(--helix-color-primary))",
@@ -1558,6 +1529,9 @@
     ]
   },
   "helix/styled/src/filter-input/root/filter-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- ::slotted([slot=\"tags\"]) { flex }: 0 0 auto",
       "- ::slotted([slot=\"tags\"]) { max-inline-size }: 100%",
@@ -1616,8 +1590,6 @@
       "~ [part=\"field\"] { padding-block }: clamp(0px,(var(--_filter-input-size)- var(--helix-size-tag)- var(--helix-border-thin)*2)/2,var(--helix-space-2xs)) → clamp(0px,calc((var(--_filter-input-size)- var(--helix-size-tag)- var(--helix-border-thin)*2)/2),var(--helix-space-2xs))",
       "~ @media (pointer:coarse) [part=\"field\"] { row-gap }: max(var(--helix-space-2xs),var(--helix-size-target)- var(--helix-size-tag)) → max(var(--helix-space-2xs),calc(var(--helix-size-target)- var(--helix-size-tag)))",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))",
-      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--helix-color-surface-overlay)))",
-      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--helix-color-surface-overlay)",
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host(:disabled) [part=\"hint\"] { opacity }: var(--_field-disabled-opacity,var(--helix-opacity-disabled))",
       "+ [part=\"surface\"] { --_floating-travel }: calc(var(--helix-space-2xs)* -1)",
@@ -1700,6 +1672,42 @@
       "+ @container (inline-size<40rem) [part=\"legend\"] { margin-block-end }: var(--viewport-inset-bottom,0px)",
       "+ @container (inline-size<40rem) [part=\"legend\"] { margin-inline }: var(--viewport-inset-start,0px)var(--viewport-inset-end,0px)",
       "+ @container (inline-size<40rem) [part=\"legend\"] { max-inline-size }: calc(100% - var(--helix-space-sm)*3 - var(--helix-size-control-sm))"
+    ],
+    "The panel behind \"+N more\" is one fragment Legend and Graph share, so its fill, width, and field read a private value the host points at the family's own hook. The painted value is the same.": [
+      "~ [part=\"more-panel\"] { background-color }: var(--graph-legend-panel-background-color,var(--helix-color-surface-overlay)) → var(--_legend-panel-fill,var(--helix-color-surface-overlay))",
+      "~ [part=\"more-panel\"] { inline-size }: min(var(--graph-legend-panel-size,18rem),calc(100vw - var(--helix-space-md)*2)) → min(var(--_legend-panel-size,18rem),calc(100vw - var(--helix-space-md)*2))",
+      "~ [part=\"more-find\"] { background-color }: var(--graph-legend-find-background-color,var(--helix-color-background)) → var(--_legend-find-fill,var(--helix-color-background))",
+      "+ :host { --_legend-find-fill }: var(--graph-legend-find-background-color,var(--helix-color-background))",
+      "+ :host { --_legend-panel-fill }: var(--graph-legend-panel-background-color,var(--helix-color-surface-overlay))",
+      "+ :host { --_legend-panel-size }: var(--graph-legend-panel-size,18rem)"
+    ],
+    "The same declarations on the same elements: the compiler names the entry's first part beside the second, and the open button's edge is written once for every material.": [
+      "- :host([material=\"glass\"]) [part~=\"legend-item-focused\"] { background-color }: color-mix(in oklab,var(--_graph-swatch,var(--helix-color-foreground-muted))14%,var(--_graph-control-fill))",
+      "- :host([material=\"frosted\"]) [part~=\"legend-item-focused\"] { background-color }: color-mix(in oklab,var(--_graph-swatch,var(--helix-color-foreground-muted))14%,var(--_graph-control-fill))",
+      "- :host([material=\"glass\"]) [part~=\"legend-item-focused\"] { border-color }: var(--_graph-swatch,var(--helix-color-foreground-muted))",
+      "- :host([material=\"frosted\"]) [part~=\"legend-item-focused\"] { border-color }: var(--_graph-swatch,var(--helix-color-foreground-muted))",
+      "- :host([material=\"glass\"]) [aria-expanded=\"true\"][part=\"legend-more\"] { border-color }: var(--helix-color-foreground)",
+      "- :host([material=\"frosted\"]) [aria-expanded=\"true\"][part=\"legend-more\"] { border-color }: var(--helix-color-foreground)",
+      "- @media (forced-colors:active) [part~=\"legend-item-focused\"] { border-color }: Highlight",
+      "+ :host([material=\"glass\"]) [part~=\"legend-item\"][part~=\"legend-item-focused\"] { background-color }: color-mix(in oklab,var(--_graph-swatch,var(--helix-color-foreground-muted))14%,var(--_graph-control-fill))",
+      "+ :host([material=\"frosted\"]) [part~=\"legend-item\"][part~=\"legend-item-focused\"] { background-color }: color-mix(in oklab,var(--_graph-swatch,var(--helix-color-foreground-muted))14%,var(--_graph-control-fill))",
+      "+ :host([material=\"glass\"]) [part~=\"legend-item\"][part~=\"legend-item-focused\"] { border-color }: var(--_graph-swatch,var(--helix-color-foreground-muted))",
+      "+ :host([material=\"frosted\"]) [part~=\"legend-item\"][part~=\"legend-item-focused\"] { border-color }: var(--_graph-swatch,var(--helix-color-foreground-muted))",
+      "+ @media (forced-colors:active) [part~=\"legend-item\"][part~=\"legend-item-focused\"] { border-color }: Highlight"
+    ],
+    "The same element: `more-checkbox` carries the names of the checkbox's own parts too, so the compiler matches it as one word of several.": [
+      "- [part=\"more-checkbox\"] { flex }: 1 1 auto",
+      "- [part=\"more-checkbox\"] { min-inline-size }: 0",
+      "+ [part~=\"more-checkbox\"] { flex }: 1 1 auto",
+      "+ [part~=\"more-checkbox\"] { min-inline-size }: 0"
+    ],
+    "The table has no form for `@property`, and a shadow root ignores the registration on main too, so the fade steps rather than slides in both.": [
+      "- @property --_legend-fade-start  { inherits }: false",
+      "- @property --_legend-fade-start  { initial-value }: 0px",
+      "- @property --_legend-fade-start  { syntax }: \"<length>\"",
+      "- @property --_list-fade  { inherits }: false",
+      "- @property --_list-fade  { initial-value }: 0px",
+      "- @property --_list-fade  { syntax }: \"<length>\""
     ]
   },
   "helix/styled/src/heatmap/root/heatmap-root.css": {
@@ -1795,6 +1803,9 @@
     ]
   },
   "helix/styled/src/input/root/input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [aria-pressed=\"true\"][part~=\"reveal\"] { color }: var(--helix-color-foreground)",
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
@@ -1855,6 +1866,20 @@
       "+ [part~=\"entry\"][part~=\"entry-hidden\"]::before { background-color }: transparent",
       "+ [part~=\"entry\"][part~=\"entry-hidden\"]::before { border }: var(--legend-swatch-stroke,var(--helix-border-thick))solid var(--chart-series,var(--helix-color-primary))",
       "+ [part~=\"entry\"][part~=\"entry-hidden\"] { opacity }: var(--legend-hidden-opacity,.56)"
+    ],
+    "The panel behind \"+N more\" is one fragment Legend and Graph share, so its fill, width, and field read a private value the host points at the family's own hook. The painted value is the same.": [
+      "~ [part=\"more-panel\"] { background-color }: var(--legend-panel-background-color,var(--helix-color-surface-overlay)) → var(--_legend-panel-fill,var(--helix-color-surface-overlay))",
+      "~ [part=\"more-panel\"] { inline-size }: min(var(--legend-panel-size,18rem),calc(100vw - var(--helix-space-md)*2)) → min(var(--_legend-panel-size,18rem),calc(100vw - var(--helix-space-md)*2))",
+      "~ [part=\"more-find\"] { background-color }: var(--legend-find-background-color,var(--helix-color-background)) → var(--_legend-find-fill,var(--helix-color-background))",
+      "+ :host { --_legend-find-fill }: var(--legend-find-background-color,var(--helix-color-background))",
+      "+ :host { --_legend-panel-fill }: var(--legend-panel-background-color,var(--helix-color-surface-overlay))",
+      "+ :host { --_legend-panel-size }: var(--legend-panel-size,18rem)"
+    ],
+    "The same element: `more-checkbox` carries the names of the checkbox's own parts too, so the compiler matches it as one word of several.": [
+      "- [part=\"more-checkbox\"] { flex }: 1 1 auto",
+      "- [part=\"more-checkbox\"] { min-inline-size }: 0",
+      "+ [part~=\"more-checkbox\"] { flex }: 1 1 auto",
+      "+ [part~=\"more-checkbox\"] { min-inline-size }: 0"
     ]
   },
   "helix/styled/src/lightbox/item/lightbox-item.css": {
@@ -1959,6 +1984,12 @@
       "+ @starting-style [part~=\"line\"][part~=\"line-dashed\"] { stroke-dashoffset }: 0",
       "+ :host([emphasis=\"outlined\"]) [part~=\"area\"] { opacity }: calc(var(--line-chart-area-opacity,.08)*var(--helix-material-opacity))",
       "+ :host([emphasis=\"solid\"]) [part~=\"area\"] { opacity }: calc(var(--line-chart-area-opacity,1)*var(--helix-material-opacity))"
+    ],
+    "The same element: the drawing is the one `svg` in the plot, and the table names it as its part.": [
+      "- [part=\"plot\"] svg { inset }: 0",
+      "- [part=\"plot\"] svg { position }: absolute",
+      "+ [part=\"svg\"] { inset }: 0",
+      "+ [part=\"svg\"] { position }: absolute"
     ]
   },
   "helix/styled/src/list/item/list-item.css": {
@@ -2038,6 +2069,9 @@
     ]
   },
   "helix/styled/src/listbox/root/listbox-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- :host([layout=\"grid\"]) [part=\"items\"] { --_option-packed }: 0",
       "- :host([layout=\"grid\"]) [part=\"items\"] { --_option-tick-start }: var(--helix-space-none)",
@@ -2234,7 +2268,6 @@
       "- :popover-open[part=\"surface\"] { clip-path }: inset(0 calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1))",
       "- @starting-style :popover-open[part=\"surface\"] { clip-path }: inset(0 calc(var(--helix-space-xl)*-1)100% calc(var(--helix-space-xl)*-1))",
       "- :host(:not([layout=\"band\"])) :popover-open[part=\"surface\"] { clip-path }: inset(0 calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1))",
-      "- @starting-style :host(:not([layout=\"band\"])) :popover-open[part=\"surface\"] { clip-path }: inset(0 100% 100% calc(var(--helix-space-xl)*-1))",
       "- :host([layout=\"band\"]) :popover-open[part=\"surface\"] { clip-path }: inset(0 0 calc(var(--helix-space-xl)*-1)0)",
       "- :host(:state(narrow)) :popover-open[part=\"surface\"] { clip-path }: inset(0 0 calc(var(--helix-space-xl)*-1)0)",
       "- @starting-style :host([layout=\"band\"]) :popover-open[part=\"surface\"] { clip-path }: inset(0 0 100%0)",
@@ -2249,7 +2282,6 @@
       "+ @starting-style :host(:state(open)) [part=\"surface\"] { clip-path }: inset(0 calc(var(--helix-space-xl)*-1)100% calc(var(--helix-space-xl)*-1))",
       "+ :host(:not([layout=\"band\"]):state(open)) [part=\"surface\"] { clip-path }: inset(0 calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1))",
       "+ :host(:not([layout=\"band\"]):state(open)) [part=\"surface\"] { transition }: clip-path var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete",
-      "+ @starting-style :host(:not([layout=\"band\"]):state(open)) [part=\"surface\"] { clip-path }: inset(0 100% 100% calc(var(--helix-space-xl)*-1))",
       "+ :host(:state(open)[layout=\"band\"]) [part=\"surface\"] { clip-path }: inset(0 0 calc(var(--helix-space-xl)*-1)0)",
       "+ :host(:state(narrow):state(open)) [part=\"surface\"] { clip-path }: inset(0 0 calc(var(--helix-space-xl)*-1)0)",
       "+ @starting-style :host(:state(open)[layout=\"band\"]) [part=\"surface\"] { clip-path }: inset(0 0 100%0)",
@@ -2268,9 +2300,21 @@
       "- @media (prefers-reduced-motion:reduce) :host(:not([layout=\"band\"])) :popover-open[part=\"surface\"] { clip-path }: inset(0 calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1))",
       "- @media (prefers-reduced-motion:reduce) :not(:popover-open)[part=\"surface\"] { opacity }: 0",
       "- @media (prefers-reduced-motion:reduce) @starting-style :popover-open[part=\"surface\"] { opacity }: 0"
+    ],
+    "The same paint: Menu's own material, which reads `--menu-background-color` and `--menu-backdrop` first, wins over the shared panel's on main as well.": [
+      "- @starting-style :host(:not([layout=\"band\"])) :popover-open[part=\"surface\"] { clip-path }: inset(0 calc(100% - var(--megamenu-origin,0px))100% var(--megamenu-origin,0px))",
+      "+ @starting-style :host(:not([layout=\"band\"]):state(open)) [part=\"surface\"] { clip-path }: inset(0 calc(100% - var(--megamenu-origin,0px))100% var(--megamenu-origin,0px))"
     ]
   },
   "helix/styled/src/menu/item/menu-item.css": {
+    "An item has no `material` of its own, so main's rule from the shared panel sheet matches nothing here.": [
+      "- :host([material=\"glass\"]) [part=\"surface\"] { --_floating-background-color }: var(--helix-material-panel)",
+      "- :host([material=\"clear\"]) [part=\"surface\"] { --_floating-background-color }: var(--helix-material-panel)",
+      "- :host([material=\"glass\"]) [part=\"surface\"] { backdrop-filter }: var(--helix-material-backdrop)",
+      "- :host([material=\"clear\"]) [part=\"surface\"] { backdrop-filter }: var(--helix-material-backdrop)",
+      "- :host([material=\"frosted\"]) [part=\"surface\"] { --_floating-background-color }: var(--helix-material-translucent-strong)",
+      "- :host([material=\"frosted\"]) [part=\"surface\"] { backdrop-filter }: blur(var(--helix-material-blur-lg))"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [part=\"item\"] { cursor }: pointer",
       "- :focus-visible[part=\"item\"] { background-color }: var(--_menu-item-glide,var(--menu-item-hover-background-color,var(--_menu-item-wash,var(--helix-color-hover))))",
@@ -2282,7 +2326,6 @@
       "- [part=\"item\"] > slot:not([name]) { overflow-wrap }: anywhere",
       "- svg[part=\"mark\"] { color }: var(--helix-color-foreground-subtle)",
       "- :host(:state(checked)) svg[part=\"mark\"] { color }: var(--helix-color-foreground)",
-      "- [part=\"surface\"] { --_floating-background-color }: var(--menu-background-color,var(--_menu-material-fill,var(--helix-color-surface-overlay)))",
       "- [data-placement^=\"left\"][part=\"surface\"] { transform-origin }: 100%0",
       "- [data-placement^=\"right\"][part=\"surface\"] { transform-origin }: 0 0",
       "- :host(:not([disabled])[tone=\"danger\"]) [part~=\"item\"] { color }: light-dark(var(--helix-color-danger),color-mix(in oklab,var(--helix-color-danger)75%,var(--helix-color-foreground)))",
@@ -2307,8 +2350,6 @@
       "- @media (pointer:coarse) [part~=\"item\"] { min-block-size }: var(--helix-size-target)",
       "~ :host([tone=\"danger\"]) { --_menu-item-ink }: var(--helix-color-danger) → light-dark(var(--helix-color-danger),color-mix(in oklab,var(--helix-color-danger)75%,var(--helix-color-foreground)))",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))",
-      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--helix-color-surface-overlay)))",
-      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--menu-background-color,var(--_menu-material-fill,var(--helix-color-surface-overlay)))",
       "+ [part=\"item\"] { box-sizing }: border-box",
       "+ [part=\"item\"] { font-family }: var(--helix-font-sans)",
       "+ [part=\"item\"] { font-size }: var(--helix-text-control)",
@@ -2353,8 +2394,6 @@
       "- [part=\"back\"] svg { inline-size }: var(--helix-size-icon)",
       "- ::slotted(helix-divider) { margin-block }: var(--helix-space-2xs)",
       "- :host([loading]) ::slotted(:not([slot])) { opacity }: var(--helix-opacity-busy)",
-      "- @media (pointer:coarse) [part=\"surface\"] { --helix-size-icon-loose }: round(calc(var(--helix-size-icon)* 1.2),2px)",
-      "- @media (pointer:coarse) [part=\"surface\"] { --helix-size-icon-tight }: round(calc(var(--helix-size-icon)* .8),2px)",
       "- [part=\"loading\"]::before { animation }: helix-collection-turn var(--helix-duration-turn)linear infinite",
       "- [part=\"loading\"]::before { block-size }: 1em",
       "- [part=\"loading\"]::before { border }: var(--helix-border-thick)solid color-mix(in oklab,currentColor 18%,transparent)",
@@ -2377,8 +2416,6 @@
       "~ [part=\"empty\"] { padding-inline }: var(--_collection-inset-inline,var(--helix-space-sm)) → var(--helix-space-sm)",
       "~ [part=\"loading\"] { padding-inline }: var(--_collection-inset-inline,var(--helix-space-sm)) → var(--helix-space-sm)",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))",
-      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--menu-background-color,var(--helix-color-surface-overlay))))",
-      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--menu-background-color,var(--helix-color-surface-overlay))",
       "+ [part=\"surface\"] { --_floating-travel }: calc(var(--helix-space-2xs)* -1)",
       "+ :host(:state(placed-top)) [part=\"surface\"] { --_floating-travel }: var(--helix-space-2xs)",
       "+ :host(:state(placed-top)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
@@ -2400,6 +2437,14 @@
       "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
       "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
+    ],
+    "The same paint: Menu's own material, which reads `--menu-background-color` and `--menu-backdrop` first, wins over the shared panel's on main as well.": [
+      "~ :host([material=\"glass\"]) [part=\"surface\"] { --_floating-background-color }: var(--helix-material-panel) → var(--menu-background-color,var(--_menu-material-fill))",
+      "~ :host([material=\"clear\"]) [part=\"surface\"] { --_floating-background-color }: var(--helix-material-panel) → var(--menu-background-color,var(--_menu-material-fill))",
+      "~ :host([material=\"glass\"]) [part=\"surface\"] { backdrop-filter }: var(--helix-material-backdrop) → var(--_menu-material-backdrop)",
+      "~ :host([material=\"clear\"]) [part=\"surface\"] { backdrop-filter }: var(--helix-material-backdrop) → var(--_menu-material-backdrop)",
+      "~ :host([material=\"frosted\"]) [part=\"surface\"] { --_floating-background-color }: var(--helix-material-translucent-strong) → var(--menu-background-color,var(--_menu-material-fill))",
+      "~ :host([material=\"frosted\"]) [part=\"surface\"] { backdrop-filter }: blur(var(--helix-material-blur-lg)) → var(--_menu-material-backdrop)"
     ]
   },
   "helix/styled/src/meter/root/meter-root.css": {
@@ -2433,9 +2478,6 @@
       "- @media (pointer:coarse) :host(:not([orientation=\"vertical\"],[marker=\"segmented\"])) [part=\"more\"]::after { inset-block }: calc((var(--helix-size-target)- 100%)/-2)",
       "- @media (pointer:coarse) :host(:not([orientation=\"vertical\"],[marker=\"segmented\"])) [part=\"more\"]::after { inset-inline }: 0",
       "- @media (pointer:coarse) :host(:not([orientation=\"vertical\"],[marker=\"segmented\"])) [part=\"more\"]::after { position }: absolute",
-      "+ :host([orientation=\"vertical\"]) { --_navigation-item-display }: flex",
-      "+ :host([orientation=\"vertical\"]) { --_navigation-item-justify }: start",
-      "+ :host([marker=\"segmented\"]) { --_navigation-item-floor }: 0",
       "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) [part=\"more\"] { block-size }: var(--helix-size-control-sm)",
       "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) [part=\"more\"]::after { content }: \"\"",
       "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) [part=\"more\"]::after { inset-block }: calc((100% - var(--helix-size-target))/2)",
@@ -2451,7 +2493,11 @@
     ],
     "The same selector: main writes `:not(a, b)`, and the compiler writes `:not(a):not(b)`, which match the same elements.": [
       "- @media (pointer:coarse) :host(:not([orientation=\"vertical\"],[marker=\"segmented\"])) { --_navigation-item-block-size }: var(--helix-size-control-sm)",
-      "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) { --_navigation-item-block-size }: var(--helix-size-control-sm)"
+      "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) { --_navigation-item-block-size }: var(--helix-size-control-sm)",
+      "- :host(:not([marker],[collapsed])[bleed]) { --navigation-item-padding-inline }: var(--helix-space-fill-outdent)",
+      "- :host(:not([marker],[collapsed])[bleed]) { margin-inline }: calc(var(--navigation-item-padding-inline)*-1)",
+      "+ :host(:not([collapsed]):not([marker])[bleed]) { --navigation-item-padding-inline }: var(--helix-space-fill-outdent)",
+      "+ :host(:not([collapsed]):not([marker])[bleed]) { margin-inline }: calc(var(--navigation-item-padding-inline)*-1)"
     ]
   },
   "helix/styled/src/notifications/notification/notification.css": {
@@ -2493,6 +2539,9 @@
     ]
   },
   "helix/styled/src/number-input/root/number-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [part=\"field\"] { --_field-gap }: 0px",
       "- :hover:not(:disabled)[part=\"decrement\"] { background-color }: var(--number-input-stepper-background-color-hover,var(--helix-color-surface))",
@@ -2654,6 +2703,9 @@
     ]
   },
   "helix/styled/src/pin-input/root/pin-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [part~=\"cell\"] { --_pin-input-cell-size }: var(--pin-input-cell-size,max(var(--helix-size-control),var(--helix-size-target)))",
       "- [part~=\"cell-active\"] { border-color }: var(--pin-input-cell-border-color-focus,var(--helix-color-focus-ring))",
@@ -2738,6 +2790,9 @@
     ]
   },
   "helix/styled/src/radio/group/radio-group.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)",
@@ -2768,6 +2823,9 @@
     ]
   },
   "helix/styled/src/rating/root/rating-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- :host(:not(:disabled,[readonly])) :active[part=\"marks\"] [part=\"fill\"] { color }: var(--rating-color,var(--helix-color-warning-mark))",
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
@@ -2871,6 +2929,9 @@
     ]
   },
   "helix/styled/src/select/root/select-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- :host([readonly]) ::slotted([slot=\"indicator\"]) { opacity }: var(--helix-opacity-disabled)",
       "- ::slotted([slot=\"indicator\"]) { transition }: scale var(--helix-duration-normal)var(--helix-easing-emphasized)",
@@ -2892,8 +2953,6 @@
       "- [part=\"live\"] { inset-block-start }: 0",
       "- [part=\"live\"] { inset-inline-start }: 0",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))",
-      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--helix-color-surface-overlay)))",
-      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--helix-color-surface-overlay)",
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host(:disabled) [part=\"hint\"] { opacity }: var(--_field-disabled-opacity,var(--helix-opacity-disabled))",
       "+ [part=\"surface\"] { --_floating-travel }: calc(var(--helix-space-2xs)* -1)",
@@ -2932,6 +2991,9 @@
     ]
   },
   "helix/styled/src/slider/root/slider-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [data-range][part=\"field\"] [part=\"markers\"] { mask-composite }: add,intersect",
       "- [data-range][part=\"field\"] [part=\"markers\"] { mask-image }: var(--_slider-under),radial-gradient(circle at var(--_slider-hole-from)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole)),radial-gradient(circle at var(--_slider-hole-to)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole))",
@@ -2946,6 +3008,12 @@
       "+ :host(:disabled) [part=\"hint\"] { opacity }: var(--_field-disabled-opacity,var(--helix-opacity-disabled))",
       "+ :host([range]) [part=\"markers\"] { mask-composite }: add,intersect",
       "+ :host([range]) [part=\"markers\"] { mask-image }: var(--_slider-under),radial-gradient(circle at var(--_slider-hole-from)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole)),radial-gradient(circle at var(--_slider-hole-to)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole))"
+    ],
+    "Main reads `not (pointer: coarse)` and the table's `coarsePointer: false` writes `(pointer: fine)`. They part only on a device with no pointer, which cannot drag a thumb.": [
+      "- @media not(pointer:coarse) :host([range]) [part=\"control\"]::-webkit-slider-thumb { pointer-events }: auto",
+      "- @media not(pointer:coarse) :host([range]) [part=\"control\"]::-moz-range-thumb { pointer-events }: auto",
+      "+ @media (pointer:fine) :host([range]) [part=\"control\"]::-webkit-slider-thumb { pointer-events }: auto",
+      "+ @media (pointer:fine) :host([range]) [part=\"control\"]::-moz-range-thumb { pointer-events }: auto"
     ]
   },
   "helix/styled/src/sparkline/root/sparkline-root.css": {
@@ -3328,6 +3396,9 @@
     ]
   },
   "helix/styled/src/switch/root/switch-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [part=\"thumb\"] ::slotted(*) { --icon-size }: calc((var(--_switch-height)- var(--_switch-inset)* 2)* .7)",
       "- :host(:not(:disabled,[readonly])) :hover[part=\"field\"] [part=\"track\"] { border-color }: var(--helix-color-foreground)",
@@ -3430,6 +3501,12 @@
       "+ slot[name=\"heading\"]::slotted(*) { font-weight }: var(--helix-weight-semibold)",
       "+ slot[name=\"heading\"]::slotted(*) { margin-block }: var(--helix-space-none)var(--table-title-gap,var(--helix-space-sm))",
       "+ [part=\"checkbox\"] { --checkbox-size }: var(--helix-size-checkbox-tight)"
+    ],
+    "The same paint: with the hook unset, main's value is invalid and falls to the property's initial, which is `transparent`.": [
+      "~ [part=\"select-all\"] { background-color }: var(--table-heading-background-color) → var(--table-heading-background-color,transparent)",
+      "~ [part=\"grip-head\"] { background-color }: var(--table-heading-background-color) → var(--table-heading-background-color,transparent)",
+      "~ [part=\"expand-head\"] { background-color }: var(--table-heading-background-color) → var(--table-heading-background-color,transparent)",
+      "~ ::slotted(helix-table-column) { --_table-heading-background-color }: var(--table-heading-background-color) → var(--table-heading-background-color,transparent)"
     ]
   },
   "helix/styled/src/table/row/table-row.css": {
@@ -3454,7 +3531,6 @@
       "- [part~=\"grip\"] { box-sizing }: border-box",
       "- [part~=\"grip\"] { display }: flex",
       "- [part~=\"grip\"] { min-block-size }: var(--helix-size-control)",
-      "- [part~=\"grip\"] { padding-inline }: var(--helix-space-2xs)var(--helix-space-sm)",
       "- :focus-visible[part~=\"grip\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
       "- :focus-visible[part~=\"grip\"] { outline-offset }: calc(var(--helix-size-focus-offset)*-1)",
       "- @media (pointer:coarse) [part~=\"grip\"] { padding-inline }: calc((var(--helix-size-target)- var(--helix-size-icon-tight))/2)",
@@ -3490,7 +3566,6 @@
       "+ [part=\"grip\"] { display }: flex",
       "+ [part=\"grip\"] { min-block-size }: var(--helix-size-control)",
       "+ [part=\"grip\"] { opacity }: var(--_table-busy-opacity,1)",
-      "+ [part=\"grip\"] { padding-inline }: var(--helix-space-2xs)var(--helix-space-sm)",
       "+ @media (pointer:coarse) [part=\"grip\"] { padding-inline }: calc((var(--helix-size-target)- var(--helix-size-icon-tight))/2)",
       "+ @media (pointer:coarse) [part=\"grip\"] { position }: relative",
       "+ :host(:state(dragging)) [part=\"grip\"] { opacity }: var(--table-dragging-opacity,.5)",
@@ -3506,43 +3581,29 @@
       "+ :host(:state(dragging)) slot:not([name])::slotted(*) { opacity }: var(--table-dragging-opacity,.5)",
       "+ :host(:state(drop-before)) slot:not([name])::slotted(*) { box-shadow }: inset 0 var(--table-drop-indicator-size,var(--helix-border-thick))0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
       "+ :host(:state(drop-after)) slot:not([name])::slotted(*) { box-shadow }: inset 0 calc(var(--table-drop-indicator-size,var(--helix-border-thick))*-1)0 0 var(--table-drop-indicator-color,var(--helix-color-primary))"
+    ],
+    "The same element and value: each part has one name here, which the compiler matches whole, and `calc()` inside `max()` changes nothing.": [
+      "- [part~=\"expand\"] { background-clip }: var(--_table-bleed-clip,border-box)",
+      "- [part~=\"expand\"] { isolation }: var(--_table-bleed-isolation,auto)",
+      "- [part~=\"expand\"] { position }: var(--_table-bleed-position,static)",
+      "- :host(:state(selected)) [part~=\"grip\"] { background-color }: var(--helix-color-primary-subtle)",
+      "- [part~=\"grip\"] { background-clip }: var(--_table-bleed-clip,border-box)",
+      "- [part~=\"grip\"] { isolation }: var(--_table-bleed-isolation,auto)",
+      "- [part~=\"grip\"] { padding-inline }: max(var(--helix-space-none),var(--helix-space-2xs)- var(--_table-bleed-start,var(--helix-space-none)))var(--helix-space-sm)",
+      "- [part~=\"grip\"] { position }: var(--_table-bleed-position,static)",
+      "+ [part=\"expand\"] { background-clip }: var(--_table-bleed-clip,border-box)",
+      "+ [part=\"expand\"] { isolation }: var(--_table-bleed-isolation,auto)",
+      "+ [part=\"expand\"] { position }: var(--_table-bleed-position,static)",
+      "+ [part=\"grip\"] { background-clip }: var(--_table-bleed-clip,border-box)",
+      "+ [part=\"grip\"] { isolation }: var(--_table-bleed-isolation,auto)",
+      "+ [part=\"grip\"] { padding-inline }: max(var(--helix-space-none),calc(var(--helix-space-2xs)- var(--_table-bleed-start,var(--helix-space-none))))var(--helix-space-sm)",
+      "+ [part=\"grip\"] { position }: var(--_table-bleed-position,static)",
+      "+ :host(:state(selected)) [part=\"grip\"] { background-color }: var(--helix-color-primary-subtle)"
     ]
   },
   "helix/styled/src/tabs/panel/tab-panel.css": {
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [part=\"panel\"] { overflow-wrap }: break-word"
-    ]
-  },
-  "helix/styled/src/tabs/root/tabs-root.css": {
-    "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
-      "- :host(:not([orientation=\"vertical\"],[scroll-controls])) [part=\"tabs\"] { --_tabs-fade }: to right",
-      "- :host(:not([orientation=\"vertical\"],[scroll-controls])) [part=\"tabs\"] { mask-image }: linear-gradient(var(--_tabs-fade),transparent,#000 var(--_tabs-fade-start,0rem),#000 calc(100% - var(--_tabs-fade-end,0rem)),transparent)",
-      "- @supports (animation-timeline:scroll()) :host(:not([orientation=\"vertical\"],[scroll-controls])) [part=\"tabs\"] { animation }: tabs-edges linear both",
-      "- @supports (animation-timeline:scroll()) :host(:not([orientation=\"vertical\"],[scroll-controls])) [part=\"tabs\"] { animation-timeline }: scroll(self inline)",
-      "- @media (prefers-reduced-motion:reduce) :host(:not([orientation=\"vertical\"],[scroll-controls])) [part=\"tabs\"] { animation }: none",
-      "- @media (pointer:coarse) :host(:not([orientation=\"vertical\"],[marker=\"segmented\"])) [part=\"tabs\"] { background-position }: left 0 bottom var(--helix-space-xs)",
-      "- @media (pointer:coarse) :host(:not([orientation=\"vertical\"],[marker=\"segmented\"])) [part=\"tabs\"] { margin-block }: calc(var(--helix-space-xs)*-1)",
-      "- @media (pointer:coarse) :host(:not([orientation=\"vertical\"],[marker=\"segmented\"])) [part=\"tabs\"] { padding-block }: var(--helix-space-xs)",
-      "- [part=\"scroll-start\"] svg { block-size }: var(--helix-size-icon)",
-      "- [part=\"scroll-end\"] svg { block-size }: var(--helix-size-icon)",
-      "- [part=\"scroll-start\"] svg { inline-size }: var(--helix-size-icon)",
-      "- [part=\"scroll-end\"] svg { inline-size }: var(--helix-size-icon)",
-      "+ :host([width=\"full\"]) ::slotted(helix-tab) { --_tab-inline-size }: 100%",
-      "+ :host([width=\"full\"]) ::slotted(helix-tab) { flex }: 1",
-      "+ :host([width=\"full\"]) [part=\"tabs\"] { inline-size }: auto",
-      "+ :host([width=\"full\"]) [part=\"tabs\"] { justify-self }: stretch",
-      "+ :host(:not([orientation=\"vertical\"]):not([scroll-controls])) [part=\"tabs\"] { --_tabs-fade }: to right",
-      "+ :host(:not([orientation=\"vertical\"]):not([scroll-controls])) [part=\"tabs\"] { mask-image }: linear-gradient(var(--_tabs-fade),transparent,#000 var(--_tabs-fade-start,0rem),#000 calc(100% - var(--_tabs-fade-end,0rem)),transparent)",
-      "+ @supports (animation-timeline:scroll()) :host(:not([orientation=\"vertical\"]):not([scroll-controls])) [part=\"tabs\"] { animation }: tabs-edges linear both",
-      "+ @supports (animation-timeline:scroll()) :host(:not([orientation=\"vertical\"]):not([scroll-controls])) [part=\"tabs\"] { animation-timeline }: scroll(self inline)",
-      "+ @media (prefers-reduced-motion:reduce) :host(:not([orientation=\"vertical\"]):not([scroll-controls])) [part=\"tabs\"] { animation }: none",
-      "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) [part=\"tabs\"] { background-position }: left 0 bottom var(--helix-space-xs)",
-      "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) [part=\"tabs\"] { margin-block }: calc(var(--helix-space-xs)/-1)",
-      "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) [part=\"tabs\"] { padding-block }: var(--helix-space-xs)",
-      "+ [part=\"scroll-start-mark\"] { block-size }: var(--helix-size-icon)",
-      "+ [part=\"scroll-end-mark\"] { block-size }: var(--helix-size-icon)",
-      "+ [part=\"scroll-start-mark\"] { inline-size }: var(--helix-size-icon)",
-      "+ [part=\"scroll-end-mark\"] { inline-size }: var(--helix-size-icon)"
     ]
   },
   "helix/styled/src/tabs/tab/tab.css": {
@@ -3609,6 +3670,9 @@
     ]
   },
   "helix/styled/src/textarea/root/textarea-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- [part=\"field\"] { --_textarea-line }: calc(max(var(--helix-text-field-min),var(--helix-text-field))* var(--helix-leading-normal))",
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
@@ -3646,6 +3710,9 @@
     ]
   },
   "helix/styled/src/time-input/root/time-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- ::slotted([slot=\"panel-header\"]) { display }: block",
       "- ::slotted([slot=\"panel-header\"]) { margin-block-end }: var(--helix-space-sm)",
@@ -3690,8 +3757,6 @@
       "~ [part=\"trigger-icon\"] { block-size }: var(--icon-size) → var(--helix-size-icon-tight)",
       "~ [part=\"trigger-icon\"] { inline-size }: var(--icon-size) → var(--helix-size-icon-tight)",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))",
-      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--helix-color-surface-overlay)))",
-      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--helix-color-surface-overlay)",
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host(:disabled) [part=\"hint\"] { opacity }: var(--_field-disabled-opacity,var(--helix-opacity-disabled))",
       "+ :host(:not(:disabled)) :hover[part=\"field\"] { border-color }: var(--helix-color-border-hover)",
@@ -3768,34 +3833,24 @@
       "- :host(:state(dragging)[data-closed]) { translate }: none",
       "- :dir(rtl)[part=\"timer\"] { transform-origin }: 100% 50%",
       "- :host([data-paused]) [part=\"timer\"] { animation-play-state }: paused",
-      "- @media (prefers-reduced-motion:no-preference) :host(:not([data-closed])) [part=\"item\"] { transition }: padding-block var(--helix-duration-normal)var(--helix-easing-decelerate)",
       "- :host([data-closed]) [part=\"item\"] { padding-block }: 0",
-      "- :host([data-closed]) [part=\"item\"] { transition }: padding-block var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast)",
       "- :host([data-closed]) { grid-template-rows }: minmax(0,0fr)",
       "- :host([data-closed]) { margin-block-start }: 0",
       "- :host([data-closed]) { opacity }: 0",
       "- :host([data-closed]) { translate }: 0 var(--_toast-enter,var(--helix-space-lg))",
       "- :host([data-closed]) { visibility }: hidden",
-      "- :host([data-closed]) { transition }: opacity var(--helix-duration-fast)var(--helix-easing-accelerate),translate var(--helix-duration-fast)var(--helix-easing-accelerate),grid-template-rows var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),margin-block-start var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),visibility calc(var(--helix-duration-fast)+var(--helix-duration-normal))step-end",
-      "- @media (prefers-reduced-motion:reduce) :host([data-closed]) { transition }: opacity 0s var(--helix-duration-fade),grid-template-rows 0s var(--helix-duration-fade),margin-block-start 0s var(--helix-duration-fade),visibility 0s var(--helix-duration-fade)",
       "- @media (prefers-reduced-motion:reduce) :host([data-closed]) { translate }: none",
       "- @media (prefers-reduced-motion:reduce) :host([data-closed]) [part=\"item\"] { opacity }: 0",
-      "- @media (prefers-reduced-motion:reduce) :host([data-closed]) [part=\"item\"] { transition }: opacity var(--helix-duration-fade)var(--helix-easing-accelerate),padding-block 0s var(--helix-duration-fade)",
       "~ :host { inline-size }: var(--toast-inline-size,22rem) → var(--toast-inline-size,var(--_toast-width,22rem))",
       "+ :host(:state(closed)) { grid-template-rows }: minmax(0,0fr)",
       "+ :host(:state(closed)) { margin-block-start }: 0",
       "+ :host(:state(closed)) { opacity }: 0",
       "+ :host(:state(closed)) { translate }: 0 var(--_toast-enter,var(--helix-space-lg))",
       "+ :host(:state(closed)) { visibility }: hidden",
-      "+ :host(:state(closed)) { transition }: opacity var(--helix-duration-fast)var(--helix-easing-accelerate),translate var(--helix-duration-fast)var(--helix-easing-accelerate),grid-template-rows var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),margin-block-start var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),visibility calc(var(--helix-duration-fast)+var(--helix-duration-normal))step-end",
-      "+ @media (prefers-reduced-motion:reduce) :host(:state(closed)) { transition }: opacity 0s var(--helix-duration-fade),grid-template-rows 0s var(--helix-duration-fade),margin-block-start 0s var(--helix-duration-fade),visibility 0s var(--helix-duration-fade)",
       "+ @media (prefers-reduced-motion:reduce) :host(:state(closed)) { translate }: none",
       "+ :host(:state(closed):state(dragging)) { translate }: none",
-      "+ @media (prefers-reduced-motion:no-preference) :host(:not(:state(closed))) [part=\"item\"] { transition }: padding-block var(--helix-duration-normal)var(--helix-easing-decelerate)",
       "+ :host(:state(closed)) [part=\"item\"] { padding-block }: 0",
-      "+ :host(:state(closed)) [part=\"item\"] { transition }: padding-block var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast)",
       "+ @media (prefers-reduced-motion:reduce) :host(:state(closed)) [part=\"item\"] { opacity }: 0",
-      "+ @media (prefers-reduced-motion:reduce) :host(:state(closed)) [part=\"item\"] { transition }: opacity var(--helix-duration-fade)var(--helix-easing-accelerate),padding-block 0s var(--helix-duration-fade)",
       "+ [part=\"icon-mark\"] { block-size }: var(--helix-size-icon)",
       "+ [part=\"icon-mark\"] { inline-size }: var(--helix-size-icon)",
       "+ slot[name=\"heading\"]::slotted(*) { display }: block",
@@ -3808,6 +3863,18 @@
       "+ [part=\"dismiss-mark\"] { inline-size }: var(--helix-size-icon)",
       "+ :host(:dir(rtl)) [part=\"timer\"] { transform-origin }: 100% 50%",
       "+ :host(:state(paused)) [part=\"timer\"] { animation-play-state }: paused"
+    ],
+    "The same moment: the headless tier sets `data-closed` and the `closed` state in one step.": [
+      "- @media (prefers-reduced-motion:no-preference) :host(:not([data-closed])) [part=\"item\"] { transition }: padding-block-start var(--helix-duration-normal)var(--helix-easing-decelerate),padding-block-end var(--helix-duration-normal)var(--helix-easing-decelerate)",
+      "- :host([data-closed]) [part=\"item\"] { transition }: padding-block-start var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),padding-block-end var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast)",
+      "- :host([data-closed]) { transition }: display calc(var(--helix-duration-fast)+var(--helix-duration-normal))allow-discrete,opacity var(--helix-duration-fast)var(--helix-easing-accelerate),translate var(--helix-duration-fast)var(--helix-easing-accelerate),grid-template-rows var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),margin-block-start var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),visibility calc(var(--helix-duration-fast)+var(--helix-duration-normal))step-end",
+      "- @media (prefers-reduced-motion:reduce) :host([data-closed]) { transition }: display var(--helix-duration-fade)allow-discrete,opacity 0s var(--helix-duration-fade),grid-template-rows 0s var(--helix-duration-fade),margin-block-start 0s var(--helix-duration-fade),visibility 0s var(--helix-duration-fade)",
+      "- @media (prefers-reduced-motion:reduce) :host([data-closed]) [part=\"item\"] { transition }: opacity var(--helix-duration-fade)var(--helix-easing-accelerate),padding-block-start 0s var(--helix-duration-fade),padding-block-end 0s var(--helix-duration-fade)",
+      "+ :host(:state(closed)) { transition }: display calc(var(--helix-duration-fast)+var(--helix-duration-normal))allow-discrete,opacity var(--helix-duration-fast)var(--helix-easing-accelerate),translate var(--helix-duration-fast)var(--helix-easing-accelerate),grid-template-rows var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),margin-block-start var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),visibility calc(var(--helix-duration-fast)+var(--helix-duration-normal))step-end",
+      "+ @media (prefers-reduced-motion:reduce) :host(:state(closed)) { transition }: display var(--helix-duration-fade)allow-discrete,opacity 0s var(--helix-duration-fade),grid-template-rows 0s var(--helix-duration-fade),margin-block-start 0s var(--helix-duration-fade),visibility 0s var(--helix-duration-fade)",
+      "+ @media (prefers-reduced-motion:no-preference) :host(:not(:state(closed))) [part=\"item\"] { transition }: padding-block-start var(--helix-duration-normal)var(--helix-easing-decelerate),padding-block-end var(--helix-duration-normal)var(--helix-easing-decelerate)",
+      "+ :host(:state(closed)) [part=\"item\"] { transition }: padding-block-start var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),padding-block-end var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast)",
+      "+ @media (prefers-reduced-motion:reduce) :host(:state(closed)) [part=\"item\"] { transition }: opacity var(--helix-duration-fade)var(--helix-easing-accelerate),padding-block-start 0s var(--helix-duration-fade),padding-block-end 0s var(--helix-duration-fade)"
     ]
   },
   "helix/styled/src/toast/root/toast-root.css": {
@@ -3847,18 +3914,25 @@
     ]
   },
   "helix/styled/src/toggle/group/toggle-group.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "Differed before main's December 2026 edits, against the hand-written sheet at the pilot's old base 8389c94284. Not yet reviewed: most are a rule the compiler writes in another shape, and some are real losses.": [
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)",
       "- [part=\"hint\"] { overflow-wrap }: anywhere",
       "- [part=\"feedback\"] { overflow-wrap }: anywhere",
-      "~ :host(:not([separation])) [part=\"track\"] { --_toggle-radius-hooked }: max(min(var(--toggle-group-radius)* .5,2px),var(--toggle-group-radius)- var(--helix-border-thin)- var(--helix-space-2xs)) → max(min(calc(var(--toggle-group-radius)* .5),2px),calc(var(--toggle-group-radius)- var(--helix-border-thin)- var(--helix-space-2xs)))",
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host(:disabled) [part=\"hint\"] { opacity }: var(--_field-disabled-opacity,var(--helix-opacity-disabled))"
     ],
     "Left by the December 9, 2026 port of main's edits: the compiler writes the same rule another way (a selector it spells differently, calc() inside max()), or cannot write it yet (a color-mix percentage read from a variable, as the panel steps are).": [
       "~ [part=\"indicator\"] { background-color }: var(--toggle-group-indicator-color,color-mix(in oklab,var(--_indicator-surface)calc(100% - var(--helix-material-thumb-through,0%)),transparent)) → var(--toggle-group-indicator-color,color-mix(in oklab,var(--_indicator-surface)calc(100% - var(--helix-material-thumb-through)),transparent))",
       "~ [part=\"indicator\"] { backdrop-filter }: var(--helix-material-thumb-backdrop,none) → var(--helix-material-thumb-backdrop)"
+    ],
+    "The same color and length: `color-mix()` with its two colors the other way round and the same share, and `calc()` inside `min()` and `max()`.": [
+      "~ :host(:not([separation])[marker=\"segmented\"]) [part=\"track\"] { --_toggle-radius-hooked }: max(min(var(--toggle-group-radius)* .5,2px),var(--toggle-group-radius)- var(--helix-border-thin)- var(--helix-space-2xs)) → max(min(calc(var(--toggle-group-radius)* .5),2px),calc(var(--toggle-group-radius)- var(--helix-border-thin)- var(--helix-space-2xs)))",
+      "~ :host(:not([separation])[marker=\"segmented\"]) [part=\"track\"] { --_indicator-surface }: light-dark(var(--helix-color-surface-overlay),color-mix(in oklab,var(--helix-color-press),var(--helix-color-foreground)8%)) → light-dark(var(--helix-color-surface-overlay),color-mix(in oklab,var(--helix-color-foreground)8%,var(--helix-color-press)))",
+      "~ :host(:not([marker])) [part=\"track\"] { --_indicator-surface }: light-dark(var(--helix-color-surface-sunken),color-mix(in oklab,var(--helix-color-press),var(--helix-color-foreground)6%)) → light-dark(var(--helix-color-surface-sunken),color-mix(in oklab,var(--helix-color-foreground)6%,var(--helix-color-press)))"
     ]
   },
   "helix/styled/src/toggle/root/toggle-root.css": {

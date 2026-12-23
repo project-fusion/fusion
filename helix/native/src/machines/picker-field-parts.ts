@@ -69,7 +69,7 @@ const controlOf = (now: FieldNow): PartBinding => {
   const { held, kind, moves } = now
   const { control, entered, pressing, returning } = held
   const several = kind.mode === 'multiple'
-  const key = (name: string) => {
+  const key = (name: string): boolean => {
     const answer = draftKey(
       name,
       { draft: now.draft, sorts: kind.sorts, value: now.value },
@@ -81,6 +81,7 @@ const controlOf = (now: FieldNow): PartBinding => {
     if (answer?.value !== undefined) {
       moves.picked(answer.value)
     }
+    return answer?.cleared === true
   }
   return {
     view: {
@@ -88,6 +89,10 @@ const controlOf = (now: FieldNow): PartBinding => {
       editable: now.editable,
       onBlur: () => {
         moves.setEditing(false)
+        /* The text of several is one being added, so leaving it adds it, and the pick settles it. */
+        if (several && key('Enter')) {
+          return
+        }
         if (!several) {
           const read = committedValue(kind.committed(now.value), kind.text)
           if (read !== undefined) {

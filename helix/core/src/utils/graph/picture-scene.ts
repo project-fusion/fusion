@@ -112,7 +112,7 @@ export interface PictureMark {
   readonly radius: number
   /** Whether it is the selected note, which takes a glow. */
   readonly selected: boolean
-  readonly shape: GraphNodeShape
+  readonly shape: Exclude<GraphNodeShape, 'dashed-ring'>
   readonly x: number
   readonly y: number
 }

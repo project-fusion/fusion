@@ -299,7 +299,7 @@ export default styles(
               backdropFilter: hook.surfaceBackdrop,
               backgroundColor: hook.surfaceBackgroundColor,
               border: [token('border-floating'), 'solid', token('color-border-floating')],
-              borderRadius: token('radii-sm'),
+              borderRadius: token('radii-floating'),
               boxShadow: token('shadow-floating'),
               boxSizing: 'border-box',
               inlineSize: 'max-content',

@@ -8,8 +8,13 @@
  * to the views it lays over them.
  */
 
-import { type Curve, linePath, type Point } from '../line-path/line-path.js'
-import { extremesOf, type Series, unbroken } from '../read-series/read-series.js'
+import { type Curve, columnPoints, linePath, type Point } from '../line-path/line-path.js'
+import {
+  extremesOf,
+  type OverviewPlaces,
+  type Series,
+  unbroken,
+} from '../read-series/read-series.js'
 import { extent, linear } from '../scale/scale.js'
 import { PLOT_WIDTH } from './plot-box.js'
 
@@ -50,12 +55,19 @@ export const slotsOf = (
   return slots
 }
 
-/** One unbroken stretch of the line: its drawn path and the points it runs through. */
+/**
+ * One unbroken stretch of the line as drawn: its path, and its two ends, which
+ * a wash closes along its floor. Only the ends are kept, since a point for
+ * every reading held is a pair of numbers per reading, 16 MB at 300,000
+ * readings.
+ */
 export interface Run {
+  /** The first point, in drawing coordinates. */
+  first: Point
+  /** The last point, in drawing coordinates. */
+  last: Point
   /** The path the line draws through the points. */
   path: string
-  /** The points, in drawing coordinates. */
-  run: readonly Point[]
 }
 
 /**
@@ -64,13 +76,7 @@ export interface Run {
  * first. Empty where there are no runs.
  */
 export const areaPath = (runs: readonly Run[], floor: number): string =>
-  runs
-    .map((one) => {
-      const first = one.run[0] as Point
-      const last = one.run.at(-1) as Point
-      return `${one.path}L${last[0]},${floor}L${first[0]},${floor}Z`
-    })
-    .join('')
+  runs.map(({ first, last, path }) => `${path}L${last[0]},${floor}L${first[0]},${floor}Z`).join('')
 
 /** The readings an overview names, each as the readout writes it. */
 export interface Overview {
@@ -87,33 +93,32 @@ export interface Overview {
 /**
  * What the readings come to, as `say` puts it: the first and the last
  * reading, and the highest and the lowest, each written by `write`. Empty
- * where there are fewer than two readings, which make no trend.
+ * where there is no overview, which fewer than two readings do not make.
  */
 export const overviewWords = (
   say: (overview: Overview) => string,
-  slots: readonly (number | undefined)[],
+  places: OverviewPlaces | undefined,
   write: (at: number) => string,
-): string => {
-  const placed = slots.flatMap((value, at) => (value === undefined ? [] : [at]))
-  const first = placed[0]
-  const last = placed.at(-1)
-  const { high, low } = extremesOf(slots)
-  if (placed.length < 2 || first === undefined || last === undefined) {
-    return ''
-  }
-  return say({
-    first: write(first),
-    high: write(high as number),
-    last: write(last),
-    low: write(low as number),
-  })
-}
+): string =>
+  places
+    ? say({
+        first: write(places.first),
+        high: write(places.high),
+        last: write(places.last),
+        low: write(places.low),
+      })
+    : ''
 
 /** What a sparkline draws its readings as. */
 export type SparklineKind = 'area' | 'bar' | 'line'
 
 /** What a sparkline's drawing is made from. */
 export interface SparklineInput {
+  /**
+   * How many columns of pixels the line has to be seen in, past which it
+   * draws no more points than show. Absent or 0, it draws every reading.
+   */
+  readonly columns?: number | undefined
   /** How many readings there are room for, blanks among them. */
   readonly count: number
   /** How the line runs from one reading to the next. Absent is `smooth`. */
@@ -219,7 +224,15 @@ export const sparklinePlot = (input: SparklineInput): SparklinePlot => {
     ? []
     : unbroken(series)
         .map((run) => run.map((point): Point => [x(point.at), y(point.value)]))
-        .map((run) => ({ path: linePath(run, input.curve ?? 'smooth'), run }))
+        .map((run) => ({
+          first: run[0] as Point,
+          last: run.at(-1) as Point,
+          /* No more points than the screen has pixels to show them, as Line Chart draws its series. */
+          path: linePath(
+            columnPoints(run, input.columns ?? 0, PLOT_WIDTH),
+            input.curve ?? 'smooth',
+          ),
+        }))
         .filter((one) => one.path !== '')
   const line = runs.map((one) => one.path).join('')
   /* Asked negatively, because absent *is* an area. */

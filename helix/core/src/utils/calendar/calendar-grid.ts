@@ -158,8 +158,31 @@ export const dayKeyMove = (
   }
 }
 
+/** Whether a date is in one of the `count` months on show from `shown`. */
+export const monthShows = (date: Date, shown: Date, count: number, system: MonthSystem): boolean =>
+  date >= shown && date < system.start(system.add(shown, count))
+
+/**
+ * The first month to show so that a date is on show, or `undefined` where it
+ * already is. Past the last month, the view moves on until that month is the
+ * last, as it does one at a time.
+ */
+export const monthReaching = (
+  date: Date,
+  shown: Date,
+  count: number,
+  system: MonthSystem,
+): Date | undefined => {
+  if (monthShows(date, shown, count, system)) {
+    return undefined
+  }
+  return date < shown ? date : system.add(date, 1 - count)
+}
+
 /** What the grid's tab stop is chosen from. */
 export interface AnchorFrom {
+  /** How many months are on show from `shown`, one where unset. */
+  count?: number
   focused: string
   rules: DateRules
   selected: readonly string[]
@@ -171,9 +194,11 @@ export interface AnchorFrom {
 /**
  * The date the tab stop sits on, a date the grid draws: the last one focused,
  * then the first chosen, then today where it can be chosen, then the first day
- * of the month that can, and the month's first day where none can.
+ * on show that can, and the first month's first day where none can. Any of the
+ * `count` months on show holds it, the second as well as the first.
  */
 export const calendarAnchor = ({
+  count = 1,
   focused,
   rules,
   selected,
@@ -187,11 +212,11 @@ export const calendarAnchor = ({
     asDate(selected[0] ?? ''),
     now && !dateBarred(now, rules) ? now : null,
   ]) {
-    if (candidate && system.same(candidate, shown)) {
+    if (candidate && monthShows(candidate, shown, count, system)) {
       return candidate
     }
   }
-  for (let day = shown; system.same(day, shown); day = addDays(day, 1)) {
+  for (let day = shown; monthShows(day, shown, count, system); day = addDays(day, 1)) {
     if (!dateBarred(day, rules)) {
       return day
     }

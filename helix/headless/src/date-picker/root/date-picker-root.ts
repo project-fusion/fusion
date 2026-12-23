@@ -35,6 +35,7 @@ import {
   type MonthSystem,
   monthCells,
   monthOut,
+  monthReaching,
   monthSystem,
   nearestOpenMonth,
   numberConverter,
@@ -576,12 +577,6 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
   @state()
   private held: Date | undefined = undefined
 
-  /** Whether a date is in one of the months shown. */
-  private shows(date: Date): boolean {
-    const end = this.system.start(this.system.add(this.shown, this.monthCount))
-    return date >= this.shown && date < end
-  }
-
   /**
    * The month to open on when nothing has declared one.
    *
@@ -625,6 +620,7 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
    */
   private get anchor(): Date {
     return calendarAnchor({
+      count: this.monthCount,
       focused: this.focused,
       rules: this,
       selected: this.selected,
@@ -711,8 +707,9 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
     this.previewed = ''
     /* A date already on show moves the stop alone. Past the last month, the
        view moves on until that month is the last, as it does one at a time. */
-    if (!this.shows(date)) {
-      this.show(date < this.shown ? date : this.system.add(date, 1 - this.monthCount))
+    const reaching = monthReaching(date, this.shown, this.monthCount, this.system)
+    if (reaching) {
+      this.show(reaching)
     }
     this.updateComplete.then(() => {
       /* Date Input calls this as its panel opens, before the panel is placed. */
@@ -780,7 +777,9 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
     const along = inlineStep(this, event.key)
 
     if (event.key === 'Enter' || event.key === ' ') {
-      this.select(from)
+      if (!event.repeat) {
+        this.select(from)
+      }
     } else {
       /* Shift pages by a year, to the month of the same name: twelve months
          in the Gregorian calendar, and in a Hebrew leap year thirteen. */

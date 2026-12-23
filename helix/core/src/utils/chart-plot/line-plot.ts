@@ -16,7 +16,7 @@
 import { type Curve, columnPoints, linePath, type Point } from '../line-path/line-path.js'
 import { byRow, type Series, type SeriesPoint } from '../read-series/read-series.js'
 import { linear, type Scale } from '../scale/scale.js'
-import { headroom, ticks } from '../scale/ticks.js'
+import { boundedDomain, headroom, ticks } from '../scale/ticks.js'
 import { PLOT_HEIGHT, PLOT_WIDTH, seriesIndex } from './plot-box.js'
 import { areaPath, type Run } from './sparkline-plot.js'
 
@@ -31,6 +31,19 @@ export interface AxisScales {
   readonly y: Scale
 }
 
+/** Whether a series is drawn, which it is unless a legend hid it by its key or its name. */
+export type ShowsSeries = (series: Pick<Series, 'key' | 'name'>) => boolean
+
+/** What a chart asks of its value scale beyond the data's own range. */
+export interface ScaleAsked {
+  /** How many levels the scale aims for, which its room is rounded to: five where the plot is not measured. */
+  readonly levels?: number | undefined
+  /** The top of the scale, kept exactly, in place of the highest reading. */
+  readonly max?: number | undefined
+  /** The bottom of the scale, kept exactly, in place of the lowest reading. */
+  readonly min?: number | undefined
+}
+
 /**
  * The range every series is drawn against: the lowest and the highest
  * reading of the series `shows` keeps, with zero in it under `zero`, or `[0,
@@ -40,18 +53,20 @@ export interface AxisScales {
  * **Room above the peak under `room`**, which a chart gives wherever the
  * scale is drawn, so the top edge is a numbered level and the highest reading
  * stands clear of it. A chart with no axis and no rules is read as a shape,
- * and keeps the whole height.
+ * and keeps the whole height. `asked` puts a `min` and a `max` in place of the
+ * data's ends, each kept exactly.
  */
 export const lineDomain = (
   series: readonly Series[],
-  shows: (name: string) => boolean,
+  shows: ShowsSeries,
   zero: boolean,
   room = false,
+  asked: ScaleAsked = {},
 ): [number, number] => {
   let low = Number.POSITIVE_INFINITY
   let high = Number.NEGATIVE_INFINITY
   for (const one of series) {
-    if (!shows(one.name)) {
+    if (!shows(one)) {
       continue
     }
     for (const point of one.points) {
@@ -61,7 +76,9 @@ export const lineDomain = (
   }
   const [floor, top] = low <= high ? [low, high] : [0, 0]
   const extent: [number, number] = zero ? [Math.min(0, floor), Math.max(0, top)] : [floor, top]
-  return room ? headroom(extent) : extent
+  return boundedDomain(extent, asked.min, asked.max, (span) =>
+    room ? headroom(span, asked.levels) : span,
+  )
 }
 
 /**
@@ -92,12 +109,41 @@ export const seriesRuns = (
   runs
     .map((run) => {
       const points: Point[] = run.map((point) => [scales.x(point.at), scales.y(point.value)])
-      return { path: linePath(columnPoints(points, columns, PLOT_WIDTH), curve), run: points }
+      return {
+        first: points[0] as Point,
+        last: points.at(-1) as Point,
+        path: linePath(columnPoints(points, columns, PLOT_WIDTH), curve),
+      }
     })
     .filter((one) => one.path !== '')
 
-/** The wash under a series' runs: each closed down to the floor of the plot. */
-export const lineWash = (runs: readonly Run[]): string => areaPath(runs, PLOT_HEIGHT)
+/**
+ * Where zero stands down the plot, for a wash to close along: at zero where
+ * the scale has it, and at the edge nearest zero where it does not.
+ *
+ * A flat scale draws every value halfway up, zero too, so `sample`, one of
+ * its values, says which side of zero the series is on.
+ */
+const zeroIn = (y: Scale, sample: number): number => {
+  if (y(0) === y(1)) {
+    return sample > 0 ? PLOT_HEIGHT : sample < 0 ? 0 : y(0)
+  }
+  return Math.min(PLOT_HEIGHT, Math.max(0, y(0)))
+}
+
+/**
+ * The wash of a series' runs, each closed along zero and back, where `sample`
+ * is one of the series' values.
+ *
+ * **Along zero and not the floor of the box.** Closed along the floor, a
+ * reading of -40 was washed from the bottom up to it like a reading of +40,
+ * and the wash read as an amount above nothing. Zero off the scale is the edge
+ * nearest it, which is the floor for a series above zero and the top for one
+ * below. A path that crosses zero fills on both sides of it, each part toward
+ * zero.
+ */
+export const lineWash = (runs: readonly Run[], y: Scale, sample: number): string =>
+  areaPath(runs, round(zeroIn(y, sample)))
 
 /** A series' marks as path data: a stroke of no length at each reading. */
 export interface LineMarks {
@@ -159,13 +205,13 @@ export interface DrawnScales extends AxisScales {
  */
 export const lineEnds = (
   series: readonly Series[],
-  shows: (name: string) => boolean,
+  shows: ShowsSeries,
   scales: AxisScales | ((one: Series) => DrawnScales | undefined),
 ): LineEnd[] =>
   series.flatMap((one, depth) => {
     const last = one.points.at(-1)
     const drawn: DrawnScales | undefined = typeof scales === 'function' ? scales(one) : scales
-    if (!shows(one.name) || !drawn || !last || one.points.length < 2) {
+    if (!shows(one) || !drawn || !last || one.points.length < 2) {
       return []
     }
     return [
@@ -182,9 +228,17 @@ export const lineEnds = (
 export const baselineAt = (domain: readonly [number, number], y: Scale): number | undefined =>
   domain[0] <= 0 && domain[1] >= 0 ? y(0) : undefined
 
-/** Where each rule across the plot runs, at the levels `ticks` picks, above `floor` where one is given. */
-export const levelRules = (domain: readonly [number, number], y: Scale, floor?: number): number[] =>
-  ticks(domain)
+/**
+ * Where each rule across the plot runs, at the levels `ticks` picks for
+ * `count`, above `floor` where one is given.
+ */
+export const levelRules = (
+  domain: readonly [number, number],
+  y: Scale,
+  floor?: number,
+  count = 5,
+): number[] =>
+  ticks(domain, count)
     .filter((level) => floor === undefined || level > floor)
     .map((level) => y(level))
 
@@ -220,10 +274,10 @@ export const lineTipAt = (
 /** Each series `shows` keeps laid out one slot per row, as the bubble reads them. */
 export const shownSlots = (
   series: readonly Series[],
-  shows: (name: string) => boolean,
+  shows: ShowsSeries,
   count: number,
 ): (SeriesPoint | undefined)[][] =>
-  series.filter((one) => shows(one.name)).map((one) => byRow(one, count))
+  series.filter((one) => shows(one)).map((one) => byRow(one, count))
 
 /** Each series' latest reading, as the summary says it: its row's name, and the series with the cell as written. */
 export interface Latest {
@@ -238,12 +292,12 @@ export interface Latest {
  */
 export const latestReadings = (
   series: readonly Series[],
-  shows: (name: string) => boolean,
+  shows: ShowsSeries,
   text: (depth: number, at: number) => string | undefined,
 ): Latest[] =>
   series.flatMap((one, depth) => {
     const last = one.points.at(-1)
-    if (last === undefined || !shows(one.name)) {
+    if (last === undefined || !shows(one)) {
       return []
     }
     return [

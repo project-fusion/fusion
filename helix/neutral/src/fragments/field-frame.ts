@@ -1,4 +1,4 @@
-import { fn, token } from '../style.js'
+import { fn, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 const ring = [token('size-focus-ring'), 'solid', token('color-focus-ring')] as const
@@ -36,6 +36,15 @@ const ring = [token('size-focus-ring'), 'solid', token('color-focus-ring')] as c
  */
 export default fragment('field-frame', { parts: ['field', 'control'] }, ({ on, rule }) => [
   on('host', [rule({ display: 'flex', flexDirection: 'column', gap: token('space-2xs') })]),
+  /* **The text cursor across the whole frame, not only over the words** (the
+     owner, December 14, 2026). A press on the frame's padding already focuses
+     the control inside, since `delegatesFocus` sends it there, but the pointer
+     showed an arrow over that padding and said the opposite. A family whose
+     frame is a button, as Select's and File Input's are, sets its own pointer
+     after taking this in. */
+  on('field', [
+    web([rule({ cursor: 'text' }), rule({ formDisabled: true }, { cursor: 'not-allowed' })]),
+  ]),
   on('field', [
     rule({ formDisabled: false, hover: true }, { borderColor: token('color-border-hover') }),
     rule(

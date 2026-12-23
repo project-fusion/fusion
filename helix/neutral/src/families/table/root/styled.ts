@@ -54,7 +54,7 @@ export default styles(
       dragPreviewBorderColor: token('color-border'),
       dragPreviewBorderWidth: token('border-floating'),
       dragPreviewOpacity: 0.9,
-      dragPreviewRadius: token('radii-sm'),
+      dragPreviewRadius: token('radii-floating'),
       dragPreviewShadow: token('shadow-floating'),
       errorColor: token('color-danger'),
       headingBackgroundColor: token('color-background'),
@@ -80,6 +80,7 @@ export default styles(
       tableFadeSize: null,
       collectionInsetBlock: null,
       collectionInsetInline: null,
+      tableHeadingBackdrop: null,
       tableHeadingBackgroundColor: null,
       tableHeadingBleedRadius: null,
       tableHeadingLayer: null,
@@ -105,13 +106,17 @@ export default styles(
     ]
     /* **The headings take the fill `--table-heading-background-color` names**, at
        rest as well as while windowed. Unset, it is no fill, and a windowed table
-       gives it the page's background below. */
+       gives it the surface the table sits on, so rows pass under it unseen: the
+       page's background on the page, and the glass and its blur inside a glass
+       or clear surface, which `material-sticky-background` and
+       `material-sticky-backdrop` carry. */
     const filled = [rule({ backgroundColor: hook.headingBackgroundColor('transparent') })]
     const stuck = [
       rule(
         { windowed: true },
         {
-          backgroundColor: hook.headingBackgroundColor,
+          backdropFilter: token('material-sticky-backdrop'),
+          backgroundColor: hook.headingBackgroundColor(token('material-sticky-background')),
           insetBlockStart: 0,
           position: 'sticky',
           zIndex: token('layer-sticky'),
@@ -139,7 +144,7 @@ export default styles(
             /* The fade at an edge with more behind it, wide enough to read as one. */
             tableFadeSize: sum(token('space-xl'), token('space-md')),
           },
-          web: { overflowX: 'auto' },
+          web: { overflowX: 'auto', position: 'relative' },
         }),
         rule({ loading: true }, { own: { tableBusyOpacity: token('opacity-busy') } }),
         /* A table wider than its box says so by fading the edge with more behind
@@ -195,6 +200,24 @@ export default styles(
           ),
         ]),
         native([rule({ windowed: true }, { blockSize: hook.blockSize })]),
+        /* The ring of a table that scrolls is on the host, below. */
+        web([rule({ focusVisible: true }, { outline: 'none' })]),
+      ]),
+      /* **A table that scrolls and has focus**: the ring is on the box the columns
+         scroll in, and not on the table, which they run past. No fade meanwhile,
+         since it fades the ring's sides with the cells. Outside the box, since the
+         cells and the headings that stick are drawn over a ring inside it. */
+      on('host', [
+        web([
+          rule(
+            { scrollFocused: true },
+            {
+              maskImage: 'none',
+              outline: [token('size-focus-ring'), 'solid', token('color-focus-ring')],
+              outlineOffset: token('size-focus-offset'),
+            },
+          ),
+        ]),
       ]),
       on('head', [
         web([rule({ display: 'contents' })]),
@@ -328,7 +351,10 @@ export default styles(
             { windowed: true },
             {
               own: {
-                tableHeadingBackgroundColor: hook.headingBackgroundColor,
+                tableHeadingBackdrop: token('material-sticky-backdrop'),
+                tableHeadingBackgroundColor: hook.headingBackgroundColor(
+                  token('material-sticky-background'),
+                ),
                 tableHeadingBleedRadius: token('radii-none'),
                 tableHeadingLayer: token('layer-sticky'),
                 tableHeadingPosition: 'sticky',

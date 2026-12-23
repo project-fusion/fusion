@@ -23,7 +23,7 @@ export default styles(
       dragPreviewBorderColor: token('color-border'),
       dragPreviewBorderWidth: token('border-floating'),
       dragPreviewOpacity: 0.9,
-      dragPreviewRadius: token('radii-sm'),
+      dragPreviewRadius: token('radii-floating'),
       dragPreviewShadow: token('shadow-floating'),
       emptyColor: token('color-foreground-muted'),
       emptyPadding: token('space-md'),

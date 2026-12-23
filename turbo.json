@@ -489,11 +489,13 @@
       "outputs": ["src/pages.generated.ts", "src/sources.generated.ts"]
     },
     // `bump.spec.mjs` reads the release scripts and `fusion.json` at the root,
-    // which belong to no package, so they are named here. `paint.spec.mjs`
-    // holds the native token modules to `paint.mjs`, so the token layer it
-    // resolves is named here too, and `lib`, where both it and `paint.mjs`
-    // live. The modules are written by the native runtime's build, never
-    // committed, so that build runs first.
+    // and `refuse-skips.spec.mjs` reads the `verify` workflow. They belong to no
+    // package, so they are named here. This package keeps its sources and specs
+    // in no `src` or `tests`, so its `.mjs` files are named too: an edit to a
+    // spec alone was a cache hit. `paint.spec.mjs` holds the native token
+    // modules to `paint.mjs`, so the token layer it resolves is named here too,
+    // and `lib`, where both it and `paint.mjs` live. The modules are written by
+    // the native runtime's build, never committed, so that build runs first.
     "@fusion.dev/scripts#test": {
       "dependsOn": ["^build", "analyze", "@fusion.dev/helix-native#build"],
       "inputs": [
@@ -502,6 +504,7 @@
         "tests/**",
         "**/*.mjs",
         "$TURBO_ROOT$/.github/scripts/*.sh",
+        "$TURBO_ROOT$/.github/workflows/verify.yml",
         "$TURBO_ROOT$/fusion.json",
         "$TURBO_ROOT$/helix/styles/src/primitives.css",
         "$TURBO_ROOT$/helix/styles/src/tokens.ts"

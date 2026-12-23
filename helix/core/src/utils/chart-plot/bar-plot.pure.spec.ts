@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Series } from '../read-series/read-series.js'
+import { ticks } from '../scale/ticks.js'
 import { barDense, barOutline, barPaths, barTip } from './bar-marks.js'
 import {
   barBox,
@@ -36,6 +37,27 @@ describe('a bar chart drawn by core', () => {
     expect(frame.floor).toBe(75)
     expect(frame.z).toBeUndefined()
     expect(frame.widest).toBe(0)
+  })
+
+  test('keeps a `min` and a `max` exactly, and aims for the levels asked for', () => {
+    const frame = barFrame(
+      [series('A', [4, 6])],
+      2,
+      shows,
+      { ...asked, levels: 3, max: 7, min: -1, room: true },
+      write,
+    )
+    expect(frame.domain).toEqual([-1, 7])
+    expect(frame.aim).toBe(3)
+  })
+
+  test('lowers the aim across the plot until its numbers fit, and never up it', () => {
+    const all = [series('A', [4_000_000, 6_000_000])]
+    const across = { ...asked, fitsAcross: () => 3, room: true, valueAxis: true }
+    const fitted = barFrame(all, 2, shows, { ...across, sideways: true }, write)
+    expect(fitted.aim).toBeLessThan(5)
+    expect(ticks(fitted.domain, fitted.aim).length).toBeLessThanOrEqual(3)
+    expect(barFrame(all, 2, shows, across, write).aim).toBe(5)
   })
 
   test('fits a stacked scale to the stacks', () => {

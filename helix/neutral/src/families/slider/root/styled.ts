@@ -60,6 +60,7 @@ export default styles(
     },
     own: {
       fieldDisabledOpacity: null,
+      fieldHintColor: null,
       sliderAlong: null,
       sliderHalo: null,
       sliderHole: null,
@@ -87,7 +88,7 @@ export default styles(
     const atThumb = product(measured('slider-at', 0), '100%')
     const fillFrom = product(measured('slider-fill-from', 0), '100%')
     const fillSpan = product(measured('slider-fill-span', 0), '100%')
-    /* The fill from the start of the track to the value, left to right and up. */
+    /* The fill from the start of the track to the value, from the minimum. */
     const filled = hook.trackImage(
       fn(
         'linear-gradient',
@@ -96,29 +97,11 @@ export default styles(
         [own.sliderTrackColor, atFraction],
       ),
     )
-    const filledUp = hook.trackImage(
-      fn(
-        'linear-gradient',
-        'to top',
-        [hook.fillColor, atFraction],
-        [own.sliderTrackColor, atFraction],
-      ),
-    )
-    /* The fill between two shares of the track, left to right and up. */
+    /* The fill between two shares of the track. */
     const spanned = hook.trackImage(
       fn(
         'linear-gradient',
         own.sliderAlong,
-        [own.sliderTrackColor, atFrom],
-        [hook.fillColor, atFrom],
-        [hook.fillColor, atTo],
-        [own.sliderTrackColor, atTo],
-      ),
-    )
-    const spannedUp = hook.trackImage(
-      fn(
-        'linear-gradient',
-        'to top',
         [own.sliderTrackColor, atFrom],
         [hook.fillColor, atFrom],
         [hook.fillColor, atTo],
@@ -237,9 +220,17 @@ export default styles(
            page. */
         web([rule({ own: { sliderAlong: 'to right' } })]),
         web([rule({ dir: 'rtl' }, { own: { sliderAlong: 'to left' } })]),
+        /* Standing up, every fill runs from the foot, where the minimum is,
+           whichever way the page reads. Said once for the three gradients:
+           restated in each, a range's was missed, and its fill ran across the
+           track. */
+        web([rule({ orientation: 'vertical' }, { own: { sliderAlong: 'to top' } })]),
         rule(
           { formDisabled: true },
-          { own: { fieldDisabledOpacity: 1 }, opacity: token('opacity-disabled') },
+          {
+            own: { fieldDisabledOpacity: 1, fieldHintColor: token('color-foreground') },
+            opacity: token('opacity-disabled'),
+          },
         ),
         rule({ print: true }, { boxShadow: 'none', printColorAdjust: web('exact') }),
       ]),
@@ -335,17 +326,12 @@ export default styles(
           rule(
             { orientation: 'vertical' },
             {
-              own: { sliderTrackImage: filledUp },
               direction: 'rtl',
               inlineSize: hook.length,
               marginBlock: half,
               marginInline: 0,
               writingMode: 'vertical-lr',
             },
-          ),
-          rule(
-            { 'data-origin': true, orientation: 'vertical' },
-            { own: { sliderTrackImage: spannedUp } },
           ),
         ]),
       ]),
@@ -576,7 +562,7 @@ export default styles(
         {
           part: 'control',
           selector:
-            '[part="control"]:focus-visible::-webkit-slider-thumb, [part="control"]:active::-webkit-slider-thumb',
+            '[part="control"]:focus-visible::-webkit-slider-thumb, [part="control"]:is(:active, [data-held])::-webkit-slider-thumb',
         },
         [web([rule({ boxShadow: haloed })])],
       ),
@@ -584,19 +570,27 @@ export default styles(
         {
           part: 'control',
           selector:
-            '[part="control"]:focus-visible::-moz-range-thumb, [part="control"]:active::-moz-range-thumb',
+            '[part="control"]:focus-visible::-moz-range-thumb, [part="control"]:is(:active, [data-held])::-moz-range-thumb',
         },
         [web([rule({ boxShadow: haloed })])],
       ),
       /* Written out: **held, the halo reaches a step further**, so a press
          reads past the hover: at the same width, 24% against the hover's 12%
          was taken for the same thumb by two scorers (round 17). */
-      on({ part: 'control', selector: '[part="control"]:active::-webkit-slider-thumb' }, [
-        web([rule({ boxShadow: held })]),
-      ]),
-      on({ part: 'control', selector: '[part="control"]:active::-moz-range-thumb' }, [
-        web([rule({ boxShadow: held })]),
-      ]),
+      on(
+        {
+          part: 'control',
+          selector: '[part="control"]:is(:active, [data-held])::-webkit-slider-thumb',
+        },
+        [web([rule({ boxShadow: held })])],
+      ),
+      on(
+        {
+          part: 'control',
+          selector: '[part="control"]:is(:active, [data-held])::-moz-range-thumb',
+        },
+        [web([rule({ boxShadow: held })])],
+      ),
       /* Written out: Firefox's thumb, whose own border is stated away. */
       on({ part: 'control', selector: '[part="control"]::-moz-range-thumb' }, [
         web([rule({ ...thumbLook, transition: halo })]),
@@ -668,11 +662,13 @@ export default styles(
       on({ part: 'control', selector: ':host([range]) [part="control"]' }, [
         web([rule({ pointerEvents: 'none' })]),
       ]),
+      /* On a touch screen the field takes the press on a thumb too. See
+         `PRESSES_RULE` in `helix/core`. */
       on({ part: 'control', selector: ':host([range]) [part="control"]::-webkit-slider-thumb' }, [
-        web([rule({ pointerEvents: 'auto' })]),
+        web([rule({ coarsePointer: false }, { pointerEvents: 'auto' })]),
       ]),
       on({ part: 'control', selector: ':host([range]) [part="control"]::-moz-range-thumb' }, [
-        web([rule({ pointerEvents: 'auto' })]),
+        web([rule({ coarsePointer: false }, { pointerEvents: 'auto' })]),
       ]),
       /* Written out: standing up, the readout goes under the track. */
       on(

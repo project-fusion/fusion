@@ -36,6 +36,7 @@ import {
   lineTipAt,
   lineWash,
   type Row,
+  type ScaleAsked,
   type Series,
   seriesIndex,
   seriesKey,
@@ -50,17 +51,19 @@ import { useMemo } from 'react'
 import { PixelRatio, useWindowDimensions } from 'react-native'
 import type { MachineUse } from '../ir.generated'
 import type { Behavior, Props } from '../render/behavior'
-import { showsSeries, useChartSource, useHiddenSeries } from '../render/chart-sources'
+import { type Shows, showsSeries, useChartSource, useHiddenSeries } from '../render/chart-sources'
 import type { Family } from '../style/form'
 import { useTheme } from '../theme/theme'
 import {
   axisAsked,
   axisBehavior,
   axisOf,
+  boundAsked,
   cellsOf,
   gridlinesAsked,
   gridlinesOf,
   labelsOf,
+  levelsIn,
   listIn,
   nameSize,
   percent,
@@ -68,7 +71,9 @@ import {
   roomAsked,
   statusOf,
   useAxisReading,
+  useBox,
   useWidth,
+  withPlotLayout,
 } from './axis-chart'
 import { type Color, paletteOf, sourceOf } from './chart-common'
 import { kebab, wordsIn } from './date-picker-read'
@@ -87,7 +92,7 @@ interface Drawn {
   readonly count: number
   readonly rows: readonly Row[]
   readonly series: readonly Series[]
-  readonly shows: (name: string) => boolean
+  readonly shows: Shows
 }
 
 /** The readings the table gives, less the series a legend hid. */
@@ -99,7 +104,7 @@ const drawnOf = (source: ReturnType<typeof useChartSource>, hidden: ReadonlySet<
     count: series.length === 0 ? 0 : rows.length,
     rows,
     series,
-    shows: (name) => showsSeries(hidden, name),
+    shows: (one) => showsSeries(hidden, one),
   }
 }
 
@@ -124,7 +129,7 @@ const layersOf = (
   const layers: Record<string, boolean | string>[] = []
   const marks: Record<string, string>[] = []
   drawn.series.forEach((one, depth) => {
-    if (!drawn.shows(one.name)) {
+    if (!drawn.shows(one)) {
       return
     }
     const pieces = unbroken(one)
@@ -138,7 +143,7 @@ const layersOf = (
         key: String(depth),
         line: runs.map((run) => run.path).join(''),
         series,
-        wash: asked.area ? lineWash(runs) : '',
+        wash: asked.area ? lineWash(runs, scales.y, one.points[0]?.value ?? 0) : '',
       })
     }
     const { lone, marks: dots } = lineMarks(pieces, scales, asked.markers)
@@ -168,6 +173,8 @@ interface Plotted {
   readonly columns: number
   readonly gridlines: string
   readonly lang: string
+  /** The levels the scale aims for and the ends it keeps. */
+  readonly scale: ScaleAsked & { readonly levels: number }
   readonly size: number
   readonly width: number
 }
@@ -179,15 +186,17 @@ const plotOf = (drawn: Drawn, plotted: Plotted, colorOf: Color) => {
     drawn.shows,
     plotted.asked.zero,
     roomAsked(plotted.axised, plotted.gridlines),
+    plotted.scale,
   )
   const scales = axisScales(domain, Math.max(drawn.count, 1))
   const named = labelsOf(drawn.rows, plotted.width, plotted.size, drawn.count)
   const floor = baselineAt(domain, scales.y)
+  const { levels } = plotted.scale
   return {
     ...layersOf(drawn, scales, plotted.asked, plotted.columns, colorOf),
-    axis: plotted.axised ? axisOf(domain, scales, formatNumbers(plotted.lang)) : undefined,
+    axis: plotted.axised ? axisOf(domain, scales, formatNumbers(plotted.lang), levels) : undefined,
     baseline: floor === undefined ? '' : `M0,${floor}L100,${floor}`,
-    gridlines: gridlinesOf(plotted.gridlines, domain, scales, named.at),
+    gridlines: gridlinesOf(plotted.gridlines, domain, scales, named.at, levels),
     labels: named.labels,
     scales,
     size: plotted.size,
@@ -195,7 +204,13 @@ const plotOf = (drawn: Drawn, plotted: Plotted, colorOf: Color) => {
 }
 
 /** The plot, worked out again only when what it draws changes. */
-const usePlot = (read: Read, drawn: Drawn, width: number, colorOf: Color, lang: string) => {
+const usePlot = (
+  read: Read,
+  drawn: Drawn,
+  { height, width }: { readonly height: number; readonly width: number },
+  colorOf: Color,
+  lang: string,
+) => {
   const window = useWindowDimensions()
   /* The device's pixels across the plot, past which a line keeps only the points they show. */
   const columns = Math.round((width || window.width) * PixelRatio.get())
@@ -207,6 +222,9 @@ const usePlot = (read: Read, drawn: Drawn, width: number, colorOf: Color, lang: 
   const dashed = wordsIn(read('dashed'))
   const markers = read('markers') === true
   const zero = read('zero') === true
+  const levels = levelsIn(height, size)
+  const max = boundAsked(read('max'))
+  const min = boundAsked(read('min'))
   return useMemo(
     () =>
       plotOf(
@@ -217,6 +235,7 @@ const usePlot = (read: Read, drawn: Drawn, width: number, colorOf: Color, lang: 
           columns,
           gridlines,
           lang,
+          scale: { levels, max, min },
           size,
           width,
         },
@@ -232,7 +251,10 @@ const usePlot = (read: Read, drawn: Drawn, width: number, colorOf: Color, lang: 
       drawn,
       gridlines,
       lang,
+      levels,
       markers,
+      max,
+      min,
       size,
       width,
       zero,
@@ -301,7 +323,8 @@ export const useLineChart = (family: Family, props: Props, use: MachineUse): Beh
   const theme = useTheme()
   const colorOf = useMemo(() => paletteOf(theme), [theme])
   const { onLayout, width } = useWidth()
-  const plot = usePlot(read, drawn, width, colorOf, lang)
+  const { box, onLayout: onPlotLayout } = useBox()
+  const plot = usePlot(read, drawn, { height: box.height, width }, colorOf, lang)
   const any = drawn.count > 0
   const reading = useAxisReading(family, props, use, read, {
     columns: drawn.columns,
@@ -332,7 +355,7 @@ export const useLineChart = (family: Family, props: Props, use: MachineUse): Beh
     marks: plot.marks,
     ticks: plot.axis?.ticks ?? [],
   }
-  return axisBehavior({
+  const behavior = axisBehavior({
     flag: (one) => boundTo(use, one, 'state') ?? kebab(one),
     lists,
     measured: {
@@ -347,4 +370,5 @@ export const useLineChart = (family: Family, props: Props, use: MachineUse): Beh
     states,
     summary,
   })
+  return withPlotLayout(behavior, onPlotLayout)
 }

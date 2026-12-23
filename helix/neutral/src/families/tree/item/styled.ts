@@ -3,6 +3,7 @@ import {
   first,
   fit,
   fn,
+  inherit,
   list,
   measured,
   native,
@@ -212,7 +213,10 @@ export default styles(
             {
               own: { treeRestInk: first(own.treeHeadingInk, hook.rowColor) },
               fontSize: first(own.treeHeadingText, own.treeText, token('text-control')),
-              letterSpacing: own.treeHeadingTracking(token('tracking-normal')),
+              /* Inherited where there is no heading, as a leaf's is: a token
+                 resolved here at the row's own size left a branch 0.011px off
+                 the leaf beside it. */
+              letterSpacing: own.treeHeadingTracking(inherit()),
             },
           ),
           rule(

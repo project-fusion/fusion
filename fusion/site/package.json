@@ -20,6 +20,8 @@
     "hydration": "bun scripts/check-hydration.mjs",
     "map-layers": "bun scripts/check-map-layers.mjs",
     "maplibre-copy": "bun scripts/copy-maplibre.mjs",
+    "maps-hero": "bun scripts/check-maps-hero.mjs",
+    "preferences": "bun scripts/check-preferences.mjs",
     "native-reference": "bun scripts/build-native-reference.mjs",
     "native-reference-check": "bun scripts/build-native-reference.mjs --check",
     "routes": "bun scripts/check-routes.mjs",

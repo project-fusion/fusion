@@ -7,7 +7,6 @@ import {
   CHART_KEYS,
   CHART_PLOT,
   type Curve,
-  commaList,
   customElement,
   drawTooltip,
   drawValueAxis,
@@ -25,18 +24,23 @@ import {
   lineMarks,
   lineTipAt,
   lineWash,
+  listsSeries,
   MIRROR_RULE,
   MixinChartSource,
   MixinChartStatus,
   overviewOf,
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  PlotLevelsController,
   type Run,
+  repeat,
+  rowLabels,
   ScaleMemory,
   type Series,
   type SeriesPoint,
   seriesIndex,
   seriesKey,
+  seriesNames,
   seriesRuns,
   slotOf,
   unbroken,
@@ -45,8 +49,10 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import '../../tooltip/index.js'
+
+/** The id of the `overview` part, which the plot names with `aria-describedby`. */
+const CHART_OVERVIEW = 'helix-chart-overview'
 
 /**
  * The `labels` row a chart with readings draws under its plot, kept empty
@@ -60,17 +66,6 @@ import '../../tooltip/index.js'
  * moved 22 pixels when the data came.
  */
 const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label" style="visibility: hidden">&nbsp;</span></div>`
-
-/**
- * One unbroken run of a series as drawn: its path, and its two ends, which
- * the wash closes along zero. Only the ends are kept, since a point for every
- * reading held is a pair of numbers per reading, 16 MB at 300,000 readings.
- */
-interface DrawnRun {
-  first: Point
-  last: Point
-  path: string
-}
 
 /**
  * @summary A chart that draws series over time as lines, read from a table.
@@ -182,6 +177,7 @@ interface DrawnRun {
  * @csspart gridline - One rule across the plot, unless `gridlines` is `none`.
  * @csspart gridline-leaving - A rule at a level the scale no longer has, kept hidden at its place on the new scale, so a stylesheet can fade it out as it moves. Set alongside `gridline`.
  * @csspart guide - A rule down the reading a pointer is resting on, moved to it with `translate`, so a stylesheet can glide it from one to the next.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart label - One reading's name, placed along the row by `--chart-label-start` and `--chart-label-size` with its text centered. Only the names that fit are drawn, the first and the last always.
  * @csspart labels - The row of reading names, which the names share: lay it out as one grid cell they all stand in.
  * @csspart line - The line for one series.
@@ -195,6 +191,7 @@ interface DrawnRun {
  * @csspart marker-lone - The `marker` path of one series' readings with a blank on either side, which no line reaches and which are marked without `markers`. Set alongside `marker`.
  * @csspart marker-ring - The same marks again under each series' `marker` paths, to stroke a little wider in the page's color, so a mark reads over the line it sits on.
  * @csspart marker-ring-hidden - The `marker-ring` of a series a legend hid. Set alongside `marker-ring`.
+ * @csspart overview - What each series came to, in `overview-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart plot - The drawing, which takes focus to be read by key. With nothing to draw, a group named as the chart is, holding the `empty` or `loading` part.
  * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
@@ -455,9 +452,10 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     }
     const domain = lineDomain(
       series,
-      (name) => this.showsSeries(name),
+      (one) => this.showsSeries(one),
       this.zero,
       this.drawsAxis || this.rulesValue,
+      { levels: this.levels.count, max: this.max, min: this.min },
     )
     this.ranged = { domain, key, series }
     return domain
@@ -613,7 +611,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     x: (value: number) => number,
     y: (value: number) => number,
   ): { hidden: boolean; x: (value: number) => number; y: (value: number) => number } | undefined {
-    if (this.showsSeries(one.name)) {
+    if (this.showsSeries(one)) {
       return { hidden: false, x, y }
     }
     const held = this.shownWith.get(seriesKey(one.name))
@@ -675,7 +673,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const { x, y } = this.scalesOf(domain, readings.length)
     this.domainBefore = this.scaleBefore.before(domain)
     for (const one of series) {
-      if (this.showsSeries(one.name)) {
+      if (this.showsSeries(one)) {
         this.shownWith.set(seriesKey(one.name), { x, y })
       }
     }
@@ -704,6 +702,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
       formatNumbers(wordsLocale(this)),
       (widest) => `--line-chart-axis: ${widest}ch`,
       this.domainBefore,
+      this.levels.count,
     )
   }
 
@@ -722,7 +721,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const columns = this.plottedColumns
     const latest = latestReadings(
       series,
-      (name) => this.showsSeries(name),
+      (one) => this.showsSeries(one),
       (depth, at) => rows[at]?.cells[columns[depth] ?? -1]?.text,
     )
     /* One label where every series ended on the same row, which is the usual
@@ -912,7 +911,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
        moves to its new level, and one it drops stays hidden for its fade. */
     const across = this.rulesValue
       ? repeat(
-          levelsOf(domain, this.domainBefore),
+          levelsOf(domain, this.domainBefore, this.levels.count),
           (one) => one.level,
           ({ leaving, level }) =>
             svg`<line
@@ -1142,12 +1141,11 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     }
     const index = seriesIndex(depth)
     const path = runs.map((run) => run.path).join('')
-    /* Closed along the floor of the box and back, which is what makes it
-       fillable: a `<path>` is filled between its own ends, so an open line
-       fills the region between the stroke and the straight line joining its
-       first point to its last. One closed shape per run, so a gap is not
-       washed either. */
-    const wash = lineWash(runs)
+    /* Closed along zero and back, which is what makes it fillable: a
+       `<path>` is filled between its own ends, so an open line fills the
+       region between the stroke and the straight line joining its first point
+       to its last. One closed shape per run, so a gap is not washed either. */
+    const wash = lineWash(runs, scales.y, one.points[0]?.value ?? 0)
     if (piece === 'area') {
       return this.area
         ? svg`<path
@@ -1163,7 +1161,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
       d=${path}
       data-series=${index}
       fill="none"
-      part="line${this.dashes(one.name) ? ' line-dashed' : ''}${hidden ? ' line-hidden' : ''}"
+      part="line${this.dashes(one) ? ' line-dashed' : ''}${hidden ? ' line-hidden' : ''}"
       style="--chart-series: var(--chart-series-${index})"
       visibility=${hidden ? 'hidden' : nothing}
     />`
@@ -1217,7 +1215,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
        the highest, and no readings at all would make `Math.min` return
        Infinity. */
     const { y: scale } = this.scalesOf(this.range(series), this.readings)
-    const slots = series.filter((one) => this.showsSeries(one.name)).map((one) => this.slotsOf(one))
+    const slots = series.filter((one) => this.showsSeries(one)).map((one) => this.slotsOf(one))
     return drawTooltip(
       this.sourceRows,
       at,

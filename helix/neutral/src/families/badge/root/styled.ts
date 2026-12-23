@@ -53,6 +53,7 @@ export default styles(
       attention: oneOf(['bounce', 'pulse']),
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
       placement: oneOf(['bottom-end', 'bottom-start', 'inline', 'top-start']),
+      size: oneOf(['md', 'sm']),
       tone: oneOf(['accent', 'danger', 'info', 'neutral', 'primary', 'success', 'warning']),
     },
     stylesheet: 'badge/root/badge-root.generated.css',
@@ -78,6 +79,20 @@ export default styles(
           badgeMark: own.badgeFill,
         },
       }),
+      /* **`sm`, a step down for a count on a navigation tile** (the owner,
+         December 14, 2026): the mark at 0.875 of the badge token, 14px where
+         the token is 16, so it still follows density, and the count at 10px,
+         which is the badge's own size rather than a step of the type scale.
+         The weight, the ring and the corner are unchanged. */
+      rule(
+        { size: 'sm' },
+        {
+          own: {
+            badgeSize: product(token('size-badge'), 0.875),
+            badgeText: quotient(product(token('text-xs'), 10), 12),
+          },
+        },
+      ),
       /* The swell a changed count gives the mark, over the time the script
          reads here. */
       web([rule({ '--badge-bump-duration': token('duration-normal') })]),

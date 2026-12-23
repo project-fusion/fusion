@@ -97,7 +97,7 @@ export default headless('table', {
     select: ['value'],
     sort: ['value'],
   },
-  states: ['empty', 'error', 'loading', 'settled'],
+  states: ['empty', 'error', 'loading', 'scrollFocused', 'settled'],
   tableRoot: {
     columns: 'columns',
     defaultExpanded: 'defaultExpanded',

@@ -43,8 +43,8 @@ const linesOf = (scene: Scene, at: At): PictureLine[] => {
     const ink = lit
       ? own(notes.get(selected as string) as PictureNode)
       : selected !== undefined
-        ? mixed({ base: 'border' }, 'surface-sunken', 60)
-        : mixed(own(source), 'surface-sunken', rest)
+        ? mixed({ base: 'border' }, 'background', 60)
+        : mixed(own(source), 'background', rest)
     ;(lit ? raised : lines).push({
       ink,
       raised: lit,
@@ -71,12 +71,14 @@ const marksOf = (
   return [...nodes]
     .sort((one, other) => order(one) - order(other))
     .map((node) => {
-      const shape = node.shape ?? options.shape ?? 'circle'
+      /* A dashed ring is a ring here: the picture draws no dashes. */
+      const named = node.shape ?? options.shape ?? 'circle'
+      const shape = named === 'dashed-ring' ? 'ring' : named
       return {
         /* A ring is a circle drawn outlined, whatever its emphasis says. */
         emphasis: shape === 'ring' ? 'outlined' : (node.emphasis ?? options.emphasis ?? 'solid'),
         id: node.id,
-        ink: faded(node) ? mixed(own(node), 'surface-sunken', FADED) : own(node),
+        ink: faded(node) ? mixed(own(node), 'background', FADED) : own(node),
         radius: radiusOf(node),
         selected: node.id === selected,
         shape,

@@ -562,6 +562,19 @@ export default styles(
     on({ part: 'voice', inner: 'svg' }, [
       web([rule({ blockSize: token('size-icon-tight'), inlineSize: token('size-icon-tight') })]),
     ]),
+    /* The composer has the room to say where the voice goes in words, small and
+       muted beside the cloud, after the dictation button it belongs to. */
+    on('voice-where', [web([rule({ fontSize: token('text-xs') })])]),
+    on({ part: 'voice-where', inner: '> span' }, [
+      web([
+        rule({
+          blockSize: 'auto',
+          clipPath: 'none',
+          inlineSize: 'auto',
+          position: 'static',
+        }),
+      ]),
+    ]),
     on('idle', [
       rule({ alignItems: 'center', display: 'inline-flex' }),
       web([

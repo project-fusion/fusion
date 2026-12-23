@@ -34,23 +34,27 @@ import {
   latestShares,
   percentIn,
   type Row,
+  type ScaleAsked,
   seriesIndex,
 } from '@fusion.dev/helix-core/chart'
 import { useMemo } from 'react'
+import { PixelRatio, useWindowDimensions } from 'react-native'
 import type { MachineUse } from '../ir.generated'
 import type { Behavior, Props } from '../render/behavior'
-import { showsSeries, useChartSource, useHiddenSeries } from '../render/chart-sources'
+import { type Shows, showsSeries, useChartSource, useHiddenSeries } from '../render/chart-sources'
 import type { Family } from '../style/form'
 import { useTheme } from '../theme/theme'
 import {
   axisAsked,
   axisBehavior,
   axisOf,
+  boundAsked,
   cellsOf,
   columnName,
   gridlinesAsked,
   gridlinesOf,
   labelsOf,
+  levelsIn,
   listIn,
   nameSize,
   percent,
@@ -58,7 +62,9 @@ import {
   roomAsked,
   statusOf,
   useAxisReading,
+  useBox,
   useWidth,
+  withPlotLayout,
 } from './axis-chart'
 import { type Color, paletteOf, sourceOf } from './chart-common'
 import { kebab, wordsIn } from './date-picker-read'
@@ -76,7 +82,7 @@ interface Drawn {
   readonly asked: AreaAsked
   readonly count: number
   readonly rows: readonly Row[]
-  readonly shows: (name: string) => boolean
+  readonly shows: Shows
   readonly stack: AreaStack
 }
 
@@ -88,7 +94,7 @@ const drawnOf = (
 ): Drawn => {
   const rows = source?.rows ?? []
   const columns = plottedOf(rows)
-  const shows = (name: string) => showsSeries(hidden, name)
+  const shows: Shows = (one) => showsSeries(hidden, one)
   const names = columns.map((column) => columnName(rows, column))
   const stack = areaStack(rows, columns, names, shows, asked)
   return { asked, count: columns.length === 0 ? 0 : rows.length, rows, shows, stack }
@@ -97,9 +103,13 @@ const drawnOf = (
 /** What the canvas, the axis, and the names are drawn from, as the props ask. */
 interface Plotted {
   readonly axised: boolean
+  /** The device's pixels across the plot, past which a band keeps only the points they show. */
+  readonly columns: number
   readonly curve: Curve
   readonly gridlines: string
   readonly lang: string
+  /** The levels the scale aims for and the ends it keeps. */
+  readonly scale: ScaleAsked & { readonly levels: number }
   readonly size: number
   readonly width: number
 }
@@ -109,10 +119,11 @@ const layersOf = (
   drawn: Drawn,
   scales: ReturnType<typeof axisScales>,
   curve: Curve,
+  columns: number,
   colorOf: Color,
 ) =>
   drawn.stack.layers
-    .map((layer, depth) => ({ band: areaBand(layer, scales, curve), depth }))
+    .map((layer, depth) => ({ band: areaBand(layer, scales, curve, columns), depth }))
     .reverse()
     .flatMap(({ band, depth }) =>
       band === undefined
@@ -132,34 +143,52 @@ const layersOf = (
 const plotOf = (drawn: Drawn, plotted: Plotted, colorOf: Color) => {
   const domain = areaDomain(drawn.stack, {
     ...drawn.asked,
+    ...plotted.scale,
     room: roomAsked(plotted.axised, plotted.gridlines),
   })
   const scales = axisScales(domain, Math.max(drawn.count, 1))
+  const { levels } = plotted.scale
   const named = labelsOf(drawn.rows, plotted.width, plotted.size, drawn.count)
   const percents = percentIn(plotted.lang)
   const write = drawn.asked.share
     ? (value: number) => percents.format(value)
     : formatNumbers(plotted.lang)
   return {
-    axis: plotted.axised ? axisOf(domain, scales, write) : undefined,
+    axis: plotted.axised ? axisOf(domain, scales, write, levels) : undefined,
     /* The floor is the baseline's, and a rule on it is the same rule twice. */
-    gridlines: gridlinesOf(plotted.gridlines, domain, scales, named.at, domain[0]),
+    gridlines: gridlinesOf(plotted.gridlines, domain, scales, named.at, levels, domain[0]),
     labels: named.labels,
-    layers: layersOf(drawn, scales, plotted.curve, colorOf),
+    layers: layersOf(drawn, scales, plotted.curve, plotted.columns, colorOf),
     scales,
     size: plotted.size,
   }
 }
 
 /** The plot, worked out again only when what it draws changes. */
-const usePlot = (read: Read, drawn: Drawn, width: number, colorOf: Color, lang: string) => {
+const usePlot = (
+  read: Read,
+  drawn: Drawn,
+  { height, width }: { readonly height: number; readonly width: number },
+  colorOf: Color,
+  lang: string,
+) => {
+  const window = useWindowDimensions()
+  const columns = Math.round((width || window.width) * PixelRatio.get())
   const gridlines = gridlinesAsked(read('gridlines'))
   const axised = axisAsked(read('value-axis'))
   const size = nameSize(useTheme())
   const curve = curveOf(read('curve'))
+  const levels = levelsIn(height, size)
+  const max = boundAsked(read('max'))
+  const min = boundAsked(read('min'))
   return useMemo(
-    () => plotOf(drawn, { axised, curve, gridlines, lang, size, width }, colorOf),
-    [axised, colorOf, curve, drawn, gridlines, lang, size, width],
+    () =>
+      plotOf(
+        drawn,
+        { axised, columns, curve, gridlines, lang, scale: { levels, max, min }, size, width },
+        colorOf,
+      ),
+    [axised, colorOf, columns, curve, drawn, gridlines, lang, levels, max, min, size, width],
   )
 }
 
@@ -227,7 +256,8 @@ export const useAreaChart = (family: Family, props: Props, use: MachineUse): Beh
   const theme = useTheme()
   const colorOf = useMemo(() => paletteOf(theme), [theme])
   const { onLayout, width } = useWidth()
-  const plot = usePlot(read, drawn, width, colorOf, lang)
+  const { box, onLayout: onPlotLayout } = useBox()
+  const plot = usePlot(read, drawn, { height: box.height, width }, colorOf, lang)
   const write = formatNumbers(lang)
   const totalLabel = wordsIn(read('total-label'))
   const tallied = useMemo(
@@ -268,7 +298,7 @@ export const useAreaChart = (family: Family, props: Props, use: MachineUse): Beh
     layers: plot.layers,
     ticks: plot.axis?.ticks ?? [],
   }
-  return axisBehavior({
+  const behavior = axisBehavior({
     flag: (one) => boundTo(use, one, 'state') ?? kebab(one),
     lists,
     measured: {
@@ -282,4 +312,5 @@ export const useAreaChart = (family: Family, props: Props, use: MachineUse): Beh
     states,
     summary,
   })
+  return withPlotLayout(behavior, onPlotLayout)
 }

@@ -1,4 +1,6 @@
+import legendMore from '../../../fragments/legend-more.js'
 import viewportControls from '../../../fragments/viewport-controls.js'
+import { oneOf } from '../../../render.js'
 import {
   difference,
   first,
@@ -42,20 +44,37 @@ export default styles(
   {
     prefix: 'graph',
     hooks: {
-      backgroundColor: token('color-surface-sunken'),
+      backgroundColor: token('color-background'),
       blockSize: '32rem',
       borderColor: token('color-border'),
+      controlsBorderWidth: token('border-floating'),
+      controlsShadow: token('shadow-floating'),
+      legendFindBackgroundColor: token('color-background'),
+      legendPanelBackgroundColor: token('color-surface-overlay'),
+      legendPanelSize: '18rem',
       noteHoverColor: token('color-hover'),
       notePaddingInline: token('space-xs'),
       noteRelationColor: token('color-foreground-muted'),
       noteSelectedBackgroundColor: token('color-surface-sunken'),
       noteSelectedWeight: token('weight-semibold'),
       noteText: token('text-sm'),
-      panelBackgroundColor: token('color-surface'),
+      panelBackgroundColor: 'transparent',
       panelColor: token('color-foreground'),
       panelSize: '18rem',
     },
-    own: { graphSwatch: null, graphWash: null },
+    own: {
+      graphControlBackdrop: null,
+      graphControlCorner: null,
+      graphControlEdge: null,
+      graphControlFill: null,
+      graphControlHighlight: null,
+      graphSwatch: null,
+      graphWash: null,
+      legendFindFill: null,
+      legendPanelFill: null,
+      legendPanelSize: null,
+    },
+    props: { material: oneOf(['clear', 'frosted', 'glass', 'transparent']) },
     stylesheet: 'graph/root/graph-root.generated.css',
   },
   ({ hook, include, keyframes, on, own, rule }) => {
@@ -63,6 +82,8 @@ export default styles(
       inherited('viewport-control-background-color'),
       token('color-surface-overlay'),
     )
+    const column =
+      ':host(:not([material="transparent"])) [part="controls"]:not(:has([part="pan-up"]))'
     return [
       include(viewportControls),
       /* The notes button, a raised square in the zoom stack's column, after
@@ -92,14 +113,19 @@ export default styles(
         ]),
       ]),
       on('host', [web([rule({ display: 'contents' })])]),
-      /* **A frame of its own**, and its own size container: the list moves
+      /* **One surface for the drawing and its list**, the page's own ground:
+         white in light and true black in dark. A sunken canvas beside a lighter
+         list read as two products side by side (radial driver review, December
+         13, 2026).
+
+         **A frame of its own**, and its own size container: the list moves
          below the drawing where the frame is narrow, whatever the page is. */
       on('region', [
         rule({
           backgroundColor: hook.backgroundColor,
           blockSize: hook.blockSize,
           border: [token('border-thin'), 'solid', hook.borderColor],
-          borderRadius: token('radii-md'),
+          borderRadius: token('radii-sm'),
           boxSizing: 'border-box',
           display: 'grid',
           gridTemplateRows: ['auto', 'minmax(0, 1fr)', 'auto'],
@@ -233,7 +259,7 @@ export default styles(
           { noPanel: true },
           {
             border: [token('border-floating'), 'solid', token('color-border')],
-            borderRadius: token('radii-sm'),
+            borderRadius: token('radii-floating'),
             boxShadow: token('shadow-floating'),
             inlineSize: fn(
               'min',
@@ -330,6 +356,147 @@ export default styles(
                 '".      down  .      notes"',
                 '".      .     .      full"',
               ],
+            }),
+          ]),
+        ],
+      ),
+      /* **One control surface, for the controls and the legend alike** (the
+         owner, from the Workbench review, December 17, 2026). The graph's
+         `material` decides the fill, the blur, and the edge, and the zoom column
+         and every legend group draw the same three. Solid is the overlay a
+         floating panel is drawn on. Glass and clear add the theme's lit edge to
+         the column's lift. */
+      on('region', [
+        web([
+          rule({
+            own: {
+              graphControlBackdrop: 'none',
+              graphControlEdge: token('color-border-floating'),
+              graphControlFill: controlGround,
+            },
+          }),
+          rule(
+            { material: 'glass' },
+            {
+              own: {
+                graphControlBackdrop: token('material-backdrop'),
+                graphControlEdge: token('material-border'),
+                graphControlFill: first(
+                  inherited('viewport-control-background-color'),
+                  token('material-panel'),
+                ),
+                graphControlHighlight: token('material-highlight'),
+              },
+            },
+          ),
+          rule(
+            { material: 'frosted' },
+            {
+              own: {
+                graphControlBackdrop: fn('blur', token('material-blur-lg')),
+                graphControlEdge: token('material-border'),
+                graphControlFill: first(
+                  inherited('viewport-control-background-color'),
+                  token('material-translucent-strong'),
+                ),
+              },
+            },
+          ),
+          rule(
+            { material: 'clear' },
+            {
+              own: {
+                graphControlBackdrop: token('material-clear-backdrop'),
+                graphControlEdge: token('material-border'),
+                graphControlFill: first(
+                  inherited('viewport-control-background-color'),
+                  token('material-clear'),
+                ),
+                graphControlHighlight: token('material-highlight'),
+              },
+            },
+          ),
+        ]),
+      ]),
+      /* **The zoom column is one surface**, the controls stacked in it with a
+         hairline between each, where the frame draws no pan buttons. Each button
+         keeps its material for its ink and its press, and gives its own ground,
+         edge, and lift to the column: as separate squares, three raised buttons
+         read as three things over the drawing. The buttons at either end take the
+         column's corner, less its edge, so a hover fills the corner it is in. The
+         column floats, so it takes the floating corner, edge, and lift, with the
+         edge and the lift behind hooks. `transparent` draws no surface, and its
+         buttons stand apart as before.
+
+         Written out, with the four after it: the vocabulary names no part that
+         holds, or does not hold, another. */
+      on({ part: 'controls', selector: column }, [
+        web([
+          rule({
+            '--icon-button-backdrop': 'none',
+            '--icon-button-background-color': 'transparent',
+            '--icon-button-background-color-active': mix(
+              token('color-foreground'),
+              16,
+              'transparent',
+            ),
+            '--icon-button-background-color-hover': mix(
+              token('color-foreground'),
+              8,
+              'transparent',
+            ),
+            '--icon-button-border-width': '0px',
+            '--icon-button-radius': token('radii-none'),
+            '--icon-button-shadow': '0 0 0 transparent',
+            own: {
+              graphControlCorner: difference(token('radii-floating'), hook.controlsBorderWidth),
+            },
+            backdropFilter: own.graphControlBackdrop,
+            backgroundColor: own.graphControlFill,
+            border: [hook.controlsBorderWidth, 'solid', own.graphControlEdge],
+            borderRadius: token('radii-floating'),
+            boxShadow: list(
+              own.graphControlHighlight([0, 0, 0, 'transparent']),
+              hook.controlsShadow,
+            ),
+            gap: token('space-none'),
+          }),
+        ]),
+      ]),
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) > [part] ~ [part]',
+        },
+        [web([rule({ borderBlockStart: [token('border-thin'), 'solid', own.graphControlEdge] })])],
+      ),
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) > [part]:first-child',
+        },
+        [
+          web([
+            rule({
+              '--button-radius-start-end': own.graphControlCorner,
+              '--button-radius-start-start': own.graphControlCorner,
+            }),
+          ]),
+        ],
+      ),
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) > [part]:not(:has(~ [part]))',
+        },
+        [
+          web([
+            rule({
+              '--button-radius-end-end': own.graphControlCorner,
+              '--button-radius-end-start': own.graphControlCorner,
             }),
           ]),
         ],
@@ -446,14 +613,20 @@ export default styles(
             insetInlineStart: difference(token('space-sm'), token('space-2xs')),
             overflowX: 'auto',
             padding: token('space-2xs'),
-            web: { scrollbarWidth: 'none' },
+            web: {
+              scrollbarWidth: 'none',
+              /* **A scroll comes to rest on a whole chip**, never on half of one. */
+              scrollPaddingInline: token('space-2xs'),
+              scrollSnapType: 'x mandatory',
+            },
           },
         ),
-        /* **Faded at the edge it scrolls past, while there is more to scroll**,
+        /* **Faded at each edge it scrolls past, while there is more that way**,
            so a group cut by the edge reads as more to come rather than a chip
-           broken in half (390, round 25). Driven by its own scroll: a legend
-           that fits has no scroll timeline, so the fade stays at nothing, and at
-           the far end it goes. Kept where the reader asked for less motion: the
+           broken in half (390, round 25); the start fades too once the row is
+           scrolled, which a chip cut at the start showed it did not (radial
+           review, December 14, 2026). Driven by its own scroll: a legend that
+           fits has no scroll timeline, so both fades stay at nothing. Kept where the reader asked for less motion: the
            fade follows the scroll and nothing moves on its own. */
         web([
           rule(
@@ -464,6 +637,8 @@ export default styles(
               maskImage: fn(
                 'linear-gradient',
                 'to right',
+                'transparent',
+                ['#000', measured('_legend-fade-start')],
                 ['#000', difference('100%', measured('_legend-fade'))],
                 'transparent',
               ),
@@ -484,6 +659,8 @@ export default styles(
               maskImage: fn(
                 'linear-gradient',
                 'to left',
+                'transparent',
+                ['#000', measured('_legend-fade-start')],
                 ['#000', difference('100%', measured('_legend-fade'))],
                 'transparent',
               ),
@@ -573,19 +750,84 @@ export default styles(
         ],
       ),
       keyframes('helix-graph-legend-fade', {
-        '0%, 90%': { '--_legend-fade': token('space-xl') },
-        '100%': { '--_legend-fade': '0px' },
+        '0%': { '--_legend-fade': token('space-xl'), '--_legend-fade-start': '0px' },
+        '10%, 90%': {
+          '--_legend-fade': token('space-xl'),
+          '--_legend-fade-start': token('space-xl'),
+        },
+        '100%': { '--_legend-fade': '0px', '--_legend-fade-start': token('space-xl') },
       }),
-      /* **Each group a button in its color**, raised over the drawing as
-         one of the frame's own controls. */
+      on('legend-item', [
+        web([rule({ inlineSize: { below: '40rem' } }, { scrollSnapAlign: 'start' })]),
+      ]),
+      /* In a row, the hairlines stand between the controls and the corners are
+         the row's ends. */
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([controls-placement], [material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) > [part] ~ [part]',
+        },
+        [
+          web([
+            rule(
+              { inlineSize: { below: '40rem' } },
+              {
+                borderBlockStart: 'none',
+                borderInlineStart: [token('border-thin'), 'solid', own.graphControlEdge],
+              },
+            ),
+          ]),
+        ],
+      ),
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([controls-placement], [material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) > [part]:first-child',
+        },
+        [
+          web([
+            rule(
+              { inlineSize: { below: '40rem' } },
+              {
+                '--button-radius-end-start': own.graphControlCorner,
+                '--button-radius-start-end': token('radii-none'),
+              },
+            ),
+          ]),
+        ],
+      ),
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([controls-placement], [material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) > [part]:not(:has(~ [part]))',
+        },
+        [
+          web([
+            rule(
+              { inlineSize: { below: '40rem' } },
+              {
+                '--button-radius-end-start': token('radii-none'),
+                '--button-radius-start-end': own.graphControlCorner,
+              },
+            ),
+          ]),
+        ],
+      ),
+      /* **Each group a button in its color**, drawn on the surface the controls
+         take, with a thin edge and no shadow: a flat item, since the drawing lies
+         on the page's own ground and the edge sets the items off it. A floating
+         shadow, cut by the narrow row's scroll, drew a pale box around them
+         (radial review, December 13, 2026). */
       on('legend-item', [
         rule({
           alignItems: 'center',
           backgroundColor: controlGround,
           blockSize: token('size-control-tight'),
-          border: [token('border-floating'), 'solid', token('color-border')],
+          border: [token('border-thin'), 'solid', token('color-border')],
           borderRadius: token('radii-sm'),
-          boxShadow: token('shadow-floating'),
           color: token('color-foreground'),
           display: 'inline-flex',
           fontFamily: token('font-sans'),
@@ -617,350 +859,334 @@ export default styles(
           }),
         ]),
       ]),
-      /* Written out: each group's mark in the series color at its place
-         among the groups' names, as `connectGraph` hands the colors out. A
+      /* **A group's color by its palette slot**, `data-series`: its place in
+         the order of the groups' names, the order `connectGraph` hands out the
+         series in, wherever `groupOrder` lists it. A
          phone's machine writes each group's color on its button, so each
          mark is the color its notes are drawn in, in either mode. **The mixes
          are in sRGB** because the notes are: `mixRgb` in
          `connect-graph/looks.ts` moves a series toward the muted ink and then
          the primary in RGB, and a swatch mixed in oklab would not match the
          note beside it. */
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 1)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-1'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 2)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-2'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 3)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-3'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 4)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-4'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 5)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-5'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 6)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-6'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 7)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-7'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 8)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-8'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 9)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-9'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 10)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-10'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 11)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-11'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 12)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-12'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 13)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-13'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 14)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-14'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 15)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-15'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 16)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-16'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 17)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-17'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 18)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-18'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 19)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-19'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 20)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-20'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 21)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-21'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 22)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-22'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 23)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-23'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
-      on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 24)' }, [
-        web([
-          rule({
-            own: {
-              graphSwatch: mix(
-                mix(token('color-series-24'), 70, token('color-foreground-muted'), 'srgb'),
-                86,
-                token('color-primary'),
-                'srgb',
-              ),
-            },
-          }),
-        ]),
-      ]),
+      on(
+        ['legend-item', 'more-entry'],
+        [
+          web([
+            rule(
+              { part: { 'data-series': '1' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-1'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '2' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-2'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '3' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-3'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '4' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-4'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '5' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-5'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '6' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-6'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '7' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-7'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '8' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-8'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '9' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-9'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '10' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-10'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '11' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-11'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '12' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-12'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '13' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-13'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '14' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-14'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '15' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-15'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '16' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-16'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '17' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-17'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '18' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-18'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '19' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-19'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '20' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-20'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '21' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-21'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '22' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-22'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '23' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-23'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+            rule(
+              { part: { 'data-series': '24' } },
+              {
+                own: {
+                  graphSwatch: mix(
+                    mix(token('color-series-24'), 70, token('color-foreground-muted'), 'srgb'),
+                    86,
+                    token('color-primary'),
+                    'srgb',
+                  ),
+                },
+              },
+            ),
+          ]),
+        ],
+      ),
       on('legend-swatch', [
         native([
           rule({ own: { graphSwatch: measured('graph-swatch', token('color-foreground-muted')) } }),
@@ -975,6 +1201,35 @@ export default styles(
         rule({ 'data-tone': 'success' }, { own: { graphSwatch: token('color-success') } }),
         rule({ 'data-tone': 'warning' }, { own: { graphSwatch: token('color-warning-mark') } }),
       ]),
+      on('more-entry', [
+        web([
+          rule(
+            { part: { 'data-tone': 'accent' } },
+            { own: { graphSwatch: token('color-accent') } },
+          ),
+          rule(
+            { part: { 'data-tone': 'danger' } },
+            { own: { graphSwatch: token('color-danger') } },
+          ),
+          rule({ part: { 'data-tone': 'info' } }, { own: { graphSwatch: token('color-info') } }),
+          rule(
+            { part: { 'data-tone': 'neutral' } },
+            { own: { graphSwatch: token('color-foreground-muted') } },
+          ),
+          rule(
+            { part: { 'data-tone': 'primary' } },
+            { own: { graphSwatch: token('color-primary') } },
+          ),
+          rule(
+            { part: { 'data-tone': 'success' } },
+            { own: { graphSwatch: token('color-success') } },
+          ),
+          rule(
+            { part: { 'data-tone': 'warning' } },
+            { own: { graphSwatch: token('color-warning-mark') } },
+          ),
+        ]),
+      ]),
       on('legend-swatch', [
         rule({
           blockSize: token('space-xs'),
@@ -985,6 +1240,24 @@ export default styles(
           flex: [0, 0, 'auto'],
           inlineSize: token('space-xs'),
         }),
+      ]),
+      /* **The group a renderer has moved in on reads as current**: its edge in
+         its own color and a wash of it, so the legend says which group the
+         drawing shows. */
+      on({ part: 'legend-item', selector: '[part~="legend-item-focused"]' }, [
+        web([
+          rule(
+            {},
+            {
+              backgroundColor: mix(
+                own.graphSwatch(token('color-foreground-muted')),
+                14,
+                controlGround,
+              ),
+              borderColor: own.graphSwatch(token('color-foreground-muted')),
+            },
+          ),
+        ]),
       ]),
       /* **A hidden group's mark is a ring**, and its name steps back. */
       on('legend-item', [
@@ -1000,6 +1273,137 @@ export default styles(
       /* A phone's machine writes a hidden group's fill as transparent. */
       on('legend-swatch', [
         native([rule({ backgroundColor: measured('graph-swatch-fill', own.graphSwatch) })]),
+      ]),
+      /* **`legend-overflow="more"`: the groups that fit, then "+N more"**, a
+         button drawn as a group is, with no swatch, its count in figures. On a
+         narrow frame too: the line keeps to its groups and says how many more
+         there are, where the scrolling row showed three and said nothing of the
+         rest (memory map at sixty groups, December 14, 2026). */
+      on('legend-more', [
+        web([
+          rule({
+            alignItems: 'center',
+            backgroundColor: controlGround,
+            blockSize: token('size-control-tight'),
+            border: [token('border-thin'), 'solid', token('color-border')],
+            borderRadius: token('radii-sm'),
+            color: token('color-foreground'),
+            cursor: 'pointer',
+            display: 'inline-flex',
+            fontFamily: token('font-sans'),
+            fontSize: token('text-xs'),
+            fontVariantNumeric: 'tabular-nums',
+            fontWeight: token('weight-semibold'),
+            paddingInline: token('space-xs'),
+            position: 'relative',
+            whiteSpace: 'nowrap',
+          }),
+          rule({ part: { hidden: true } }, { display: 'none' }),
+          rule(
+            { focusVisible: true },
+            {
+              outline: [token('size-focus-ring'), 'solid', token('color-focus-ring')],
+              outlineOffset: token('size-focus-offset'),
+            },
+          ),
+        ]),
+      ]),
+      on({ after: 'legend-more' }, [
+        web([
+          rule({
+            content: '""',
+            insetBlock: quotient(difference(token('size-target'), '100%'), '-2'),
+            insetInline: token('space-none'),
+            position: 'absolute',
+          }),
+        ]),
+      ]),
+      on('legend-item', [web([rule({ part: { hidden: true } }, { display: 'none' })])]),
+      on('legend', [
+        web([
+          rule(
+            { inlineSize: { below: '40rem' }, legendOverflow: 'more' },
+            {
+              animation: 'none',
+              flexWrap: 'wrap',
+              maskImage: 'none',
+              overflow: 'visible',
+              scrollSnapType: 'none',
+            },
+          ),
+        ]),
+      ]),
+      /* **On glass or frosted, a group is drawn as the controls are**: the same
+         fill, blur, and edge, at the same height and corner, so the legend and
+         the zoom column read as one set of controls over the drawing. Flat, as
+         above. A clear graph keeps the opaque groups: clear's light ink is set on
+         the controls themselves, and the legend's names would sit dark on the
+         dim. */
+      on(
+        ['legend-item', 'legend-more'],
+        [
+          web([
+            rule(
+              { material: ['glass', 'frosted'] },
+              {
+                backdropFilter: own.graphControlBackdrop,
+                backgroundColor: own.graphControlFill,
+                borderColor: own.graphControlEdge,
+              },
+            ),
+          ]),
+        ],
+      ),
+      on('legend-item', [
+        web([
+          rule(
+            { also: { 'legend-item-focused': true }, material: ['glass', 'frosted'] },
+            {
+              backgroundColor: mix(
+                own.graphSwatch(token('color-foreground-muted')),
+                14,
+                own.graphControlFill,
+              ),
+              borderColor: own.graphSwatch(token('color-foreground-muted')),
+            },
+          ),
+        ]),
+      ]),
+      /* Written out: open, "+N more" takes the ink's edge, on any material. */
+      on({ part: 'legend-more', selector: ':host [part="legend-more"][aria-expanded="true"]' }, [
+        web([rule({ borderColor: token('color-foreground') })]),
+      ]),
+      /* The shared panel, handed the graph's hooks. */
+      on('host', [
+        web([
+          rule({
+            own: {
+              legendFindFill: hook.legendFindBackgroundColor,
+              legendPanelFill: hook.legendPanelBackgroundColor,
+              legendPanelSize: hook.legendPanelSize,
+            },
+          }),
+        ]),
+      ]),
+      include(legendMore),
+      on('more-swatch', [
+        web([
+          rule({
+            backgroundColor: own.graphSwatch(token('color-foreground-muted')),
+            blockSize: token('space-xs'),
+            border: [
+              token('border-thin'),
+              'solid',
+              own.graphSwatch(token('color-foreground-muted')),
+            ],
+            borderRadius: token('radii-full'),
+            boxSizing: 'border-box',
+            inlineSize: token('space-xs'),
+          }),
+        ]),
+      ]),
+      on({ part: 'more-swatch', selector: '[part~="more-entry-hidden"] [part="more-swatch"]' }, [
+        web([rule({ backgroundColor: 'transparent' })]),
       ]),
       /* **The search**: a magnifier, a field with no box of its own, and
          the count at the end. */
@@ -1118,8 +1522,37 @@ export default styles(
           paddingBlock: token('space-2xs'),
         }),
       ]),
-      /* **One line a note**, its name at the start and how it stands to the
-         selected note at the end. */
+      /* **The last row fades out while there is more below**, so a row the
+         panel's foot cuts reads as more to come. Driven by the list's own scroll,
+         as the legend's fade is: a list that fits has no scroll timeline and no
+         fade, and at the end the fade goes. */
+      on('list', [
+        web([
+          rule(
+            { supports: '(animation-timeline: scroll())' },
+            {
+              animation: ['helix-graph-list-fade', 'linear', 'both'],
+              animationTimeline: fn('scroll', 'self block'),
+              maskImage: fn(
+                'linear-gradient',
+                'to bottom',
+                ['#000', difference('100%', measured('_list-fade'))],
+                'transparent',
+              ),
+            },
+          ),
+          rule(
+            { reducedMotion: true, supports: '(animation-timeline: scroll())' },
+            { animationDuration: 'auto' },
+          ),
+        ]),
+      ]),
+      keyframes('helix-graph-list-fade', {
+        '0%, 95%': { '--_list-fade': token('space-xl') },
+        '100%': { '--_list-fade': '0px' },
+      }),
+      /* **One line a note**, its name, and under it how it stands to the
+         selected note. */
       on('note', [
         rule({
           alignItems: 'center',
@@ -1159,7 +1592,6 @@ export default styles(
       on('note-name', [
         rule({
           flex: [0, 1, 'auto'],
-          maxInlineSize: '70%',
           minInlineSize: 0,
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -1169,15 +1601,32 @@ export default styles(
       on('note-relation', [
         rule({
           color: hook.noteRelationColor,
-          flex: [1, 1, 0],
           fontSize: token('text-xs'),
           minInlineSize: 0,
           overflow: 'hidden',
-          textAlign: 'end',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
         }),
       ]),
+      /* **A row with a relation takes two lines**: the name the whole first, and
+         how it stands to the selected note under it. Side by side in a list 18rem
+         wide, both were cut until neither said anything (radial review, December
+         13, 2026). The list measures each row, so a taller one is placed as
+         drawn. Written out: the vocabulary names no part beside another. */
+      on({ part: 'note', selector: '[part~="note"]:has([part="note-relation"])' }, [
+        web([rule({ flexWrap: 'wrap', rowGap: 0 })]),
+      ]),
+      on(
+        {
+          part: 'note-relation',
+          selector: '[part="note-name"]:has(+ [part="note-relation"]), [part="note-relation"]',
+        },
+        [web([rule({ flex: [1, 0, '100%'] })])],
+      ),
+      /* A phone's row wraps the same way where it holds a relation, which is
+         hidden where there is none. */
+      on('note', [native([rule({ flexWrap: 'wrap', rowGap: 0 })])]),
+      on('note-relation', [native([rule({ flexBasis: '100%' })])]),
       on('note', [
         rule(
           { also: { 'note-selected': true } },
@@ -1198,9 +1647,16 @@ export default styles(
       on('legend-item', [
         web([
           rule({ forcedColors: true, also: { 'legend-item-hidden': true } }, { color: 'GrayText' }),
+          /* The wash is dropped, so the current group takes the system's
+             highlight edge. */
+          rule(
+            { forcedColors: true, also: { 'legend-item-focused': true } },
+            { borderColor: 'Highlight' },
+          ),
         ]),
       ]),
       on('legend-swatch', [web([rule({ forcedColors: true }, { forcedColorAdjust: 'none' })])]),
+      on('more-swatch', [web([rule({ forcedColors: true }, { forcedColorAdjust: 'none' })])]),
       on(
         {
           part: 'note',
@@ -1268,7 +1724,7 @@ export default styles(
         rule({
           backgroundColor: controlGround,
           border: [token('border-floating'), 'solid', token('color-border')],
-          borderRadius: token('radii-sm'),
+          borderRadius: token('radii-floating'),
           boxShadow: token('shadow-floating'),
           color: token('color-foreground'),
           fontFamily: token('font-sans'),

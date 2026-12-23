@@ -120,11 +120,18 @@ export default styles(
     ]),
     /* **A slotted figure the stat cannot break is a box of its own**, so the
        rule below can hold it. Through the slot alone its text was a box
-       nothing could style. Only while it is a number, the one case where the
-       slot shows the figure itself. */
-    on({ part: 'value', selector: ':host(:state(number)) slot[part="value"]' }, [
-      web([rule({ display: 'block' })]),
-    ]),
+       nothing could style. **Words too**: WebKit gives text in a slot with no
+       box the line height of the stat around it, so "19 min" stood on a line 21
+       pixels tall where its figure takes 50, and covered its label. A figure
+       holding an element keeps the slot without a box. */
+    on(
+      {
+        part: 'value',
+        selector:
+          ':host(:state(number)) slot[part="value"], :host(:state(words)) slot[part="value"]',
+      },
+      [web([rule({ display: 'block' })])],
+    ),
     /* **Two steps down and still too wide, the figure stays in its column.**
        Inside the owner's rule of November 3, 2026, which breaks a figure only
        after a group separator, two cases were left over: a figure with no

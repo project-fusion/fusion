@@ -24,6 +24,7 @@ import {
   barNames,
   barTip,
   formatNumbers,
+  levelsAcross,
   seriesOfRows,
 } from '@fusion.dev/helix-core/chart'
 import { useMemo } from 'react'
@@ -36,8 +37,10 @@ import { type Theme, useTheme } from '../theme/theme'
 import {
   axisAsked,
   axisBehavior,
+  boundAsked,
   cellsOf,
   gridlinesAsked,
+  levelsIn,
   nameSize,
   percent,
   plottedOf,
@@ -123,7 +126,7 @@ const readingOf = (drawn: Drawn, framed: Framed, asked: BarAsked, at: number) =>
   }
   const band = barBand(at, drawn.count, asked.sideways)
   const reached = drawn.series
-    .filter((one) => drawn.shows(one.name))
+    .filter((one) => drawn.shows(one))
     .flatMap((one) => one.points.find((point) => point.at === at)?.value ?? [])
   const tip = barTip(
     reached,
@@ -150,7 +153,7 @@ const readingOf = (drawn: Drawn, framed: Framed, asked: BarAsked, at: number) =>
 const summaryOf = (read: Read, named: string, drawn: Drawn): string => {
   const highest = drawn.series.flatMap((one, depth) => {
     const top = barHighest(one)
-    if (top === undefined || !drawn.shows(one.name)) {
+    if (top === undefined || !drawn.shows(one)) {
       return []
     }
     const text = drawn.rows[top.at]?.cells[drawn.columns[depth] ?? -1]?.text ?? String(top.value)
@@ -177,7 +180,7 @@ const useDrawn = (read: Read, lang: string) => {
       count: series.length === 0 ? 0 : rows.length,
       rows,
       series,
-      shows: (name) => showsSeries(hidden, name),
+      shows: (one) => showsSeries(hidden, one),
     }
   }, [source, hidden])
   return { caption: source?.caption ?? '', drawn }
@@ -189,6 +192,8 @@ const wantedOf = (read: Read) => ({
   glass: wordsIn(read('glass')),
   gridlines: read('gridlines'),
   lines: wordsIn(read('lines')),
+  max: boundAsked(read('max')),
+  min: boundAsked(read('min')),
   outlined: wordsIn(read('outlined')),
   secondary: wordsIn(read('secondary')),
   sideways: read('orientation') === 'horizontal',
@@ -204,11 +209,19 @@ const usePlot = (read: Read, drawn: Drawn, box: Plotted['box'], lang: string) =>
   const wanted = wantedOf(read)
   const { emphasis, glass, gridlines, lines, outlined, secondary, sideways, stacked, subtle } =
     wanted
-  const { valueAxis } = wanted
+  const { max, min, valueAxis } = wanted
   const size = nameSize(theme)
   return useMemo(() => {
     const asked: BarAsked = {
+      /* Across the plot the numbers stand side by side, a line's space apart; a figure is about six tenths of its type. */
+      fitsAcross: (characters) =>
+        box.width > 0
+          ? levelsAcross(box.width, characters, size * 0.6, size * 1.2)
+          : Number.POSITIVE_INFINITY,
+      levels: sideways ? undefined : levelsIn(box.height, size),
       lined: barNames(lines),
+      max,
+      min,
       room: roomAsked(valueAxis, gridlinesAsked(gridlines)),
       scaled: barNames(secondary),
       sideways,
@@ -228,6 +241,8 @@ const usePlot = (read: Read, drawn: Drawn, box: Plotted['box'], lang: string) =>
     gridlines,
     lang,
     lines,
+    max,
+    min,
     outlined,
     secondary,
     sideways,

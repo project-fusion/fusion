@@ -77,7 +77,9 @@ export const takeKey = (
   }
   switch (asked.kind) {
     case 'toggle':
-      actions.toggle()
+      if (!event.repeat) {
+        actions.toggle()
+      }
       break
     case 'seek-by':
       actions.seek(video.currentTime + asked.seconds)

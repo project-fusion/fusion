@@ -297,6 +297,7 @@ export default headless('combobox', {
             'voice-level-canvas': true,
             'voice-listening': true,
             'voice-status': true,
+            'voice-where': true,
           }}
           gives={{
             ariaLabel: combobox.listName,

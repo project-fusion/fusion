@@ -246,7 +246,7 @@ export default styles(
       on('header', [
         rule({
           alignItems: 'center',
-          borderBlockEnd: [token('border-thin'), 'solid', token('color-border')],
+          borderBlockEnd: [token('border-separator'), 'solid', token('color-border')],
           display: 'flex',
           gap: token('space-2xs'),
           marginBlockEnd: token('space-2xs'),

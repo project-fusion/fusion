@@ -15,6 +15,7 @@ import {
   dateKind,
   dateSegmentLocale,
   dateSegmentSystem,
+  draftFault,
   EXAMPLE_DATE,
   exampleTime,
   type HourCycle,
@@ -46,8 +47,8 @@ export interface FieldKind {
   readonly closesOnPick: boolean
   /** What its committed text names, written, before each is read back. */
   readonly committed: (value: string) => string[]
-  /** What is wrong with the values, the empty string where nothing is. */
-  readonly fault: (value: string) => FieldFault
+  /** What is wrong with the values, or with the text of several not yet added, the empty string where nothing is. */
+  readonly fault: (value: string, draft: string) => FieldFault
   /** Whether a value written whole shows as it is, `iso`. */
   readonly iso: boolean
   /** The language its words are written in. */
@@ -64,6 +65,9 @@ export interface FieldKind {
   readonly system?: MonthSystem | undefined
   readonly text: PickerKind
 }
+
+/** What a browser says of a required field left empty, where the page writes nothing. */
+const MISSING = 'Please fill out this field.'
 
 /** A prop's words, its own or as the form defaults it. */
 export type Read = (name: string) => unknown
@@ -83,6 +87,21 @@ export const sayIn =
 /** The language the field's words are written in: `locale`, or the reader's. */
 export const langOf = (read: Read): string => wordsIn(read('locale')) || locale().read()
 
+/** What is wrong with text typed in a field of several and not yet added. */
+const unadded = (
+  read: Read,
+  mode: PickerMode,
+  held: { readonly draft: string; readonly value: string },
+  text: PickerKind,
+  bad: () => string,
+): FieldFault =>
+  mode === 'multiple'
+    ? draftFault({ ...held, required: read('required') === true }, text, {
+        bad,
+        missing: wordsIn(read('value-missing-message')) || MISSING,
+      })
+    : ''
+
 /** A date field, as Date Input's props say. */
 export const dateFieldKind = (read: Read): FieldKind => {
   const lang = langOf(read)
@@ -101,14 +120,17 @@ export const dateFieldKind = (read: Read): FieldKind => {
     min: wordsIn(read('min')),
     step: numberIn(read('step')) ?? 1,
   }
+  const text = dateKind(style, lang, calendar)
+  const bad = () =>
+    wordsIn(read('bad-input-message')) ||
+    say('unreadable-message', { example: written(EXAMPLE_DATE), mode })
   return {
     closesOnPick: true,
     committed: (value) => committedDates(mode, value),
-    fault: (value) =>
+    fault: (value, draft) =>
+      unadded(read, mode, { draft, value }, text, bad) ||
       dateFault(mode, value, rules, {
-        bad: () =>
-          wordsIn(read('bad-input-message')) ||
-          say('unreadable-message', { example: written(EXAMPLE_DATE), mode }),
+        bad,
         length: say('range-length-message'),
         order: (start) => say('range-order-message', { start: written(start) }),
         over: (max) => say('range-overflow-message', { max: written(max) }),
@@ -124,7 +146,7 @@ export const dateFieldKind = (read: Read): FieldKind => {
     segmented: 'date',
     sorts: false,
     system: dateSegmentSystem(calendar),
-    text: dateKind(style, lang, calendar),
+    text,
   }
 }
 
@@ -141,18 +163,20 @@ export const timeFieldKind = (read: Read): FieldKind => {
   const max = wordsIn(read('max'))
   const min = wordsIn(read('min'))
   const rules = { disableTimes: wordsIn(read('disable-times')), max, min }
+  const bad = () =>
+    wordsIn(read('bad-input-message')) ||
+    say('unreadable-message', {
+      example: text.written(exampleTime(seconds)),
+      mode,
+      shape: seconds ? 'HH:mm:ss' : 'HH:mm',
+    })
   return {
     closesOnPick: wordsIn(read('picker')) !== 'wheels',
     committed: committedTimes,
-    fault: (value) =>
+    fault: (value, draft) =>
+      unadded(read, mode, { draft, value }, text, bad) ||
       timeFieldFault(mode, value, rules, seconds, {
-        bad: () =>
-          wordsIn(read('bad-input-message')) ||
-          say('unreadable-message', {
-            example: text.written(exampleTime(seconds)),
-            mode,
-            shape: seconds ? 'HH:mm:ss' : 'HH:mm',
-          }),
+        bad,
         length: say('range-length-message'),
         over: () => say('range-overflow-message', { max: writeClock(max, clock, seconds) }),
         unavailable: say('unavailable-message'),

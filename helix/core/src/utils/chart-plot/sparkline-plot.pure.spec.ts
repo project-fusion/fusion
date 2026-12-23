@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { overviewOf } from '../read-series/read-series.js'
 import { readingAt, readingPosition, seriesOfRows } from './chart-reading.js'
 import {
   areaPath,
@@ -44,18 +45,14 @@ describe('the wash under the line', () => {
       areaPath(
         [
           {
+            first: [0, 4],
+            last: [10, 2],
             path: 'M0,4L10,2',
-            run: [
-              [0, 4],
-              [10, 2],
-            ],
           },
           {
+            first: [30, 1],
+            last: [40, 3],
             path: 'M30,1L40,3',
-            run: [
-              [30, 1],
-              [40, 3],
-            ],
           },
         ],
         32,
@@ -72,7 +69,7 @@ describe('what the readings come to', () => {
   const words = (slots: (number | undefined)[]) =>
     overviewWords(
       ({ first, high, last, low }) => `From ${first} to ${last}, highest ${high}, lowest ${low}`,
-      slots,
+      overviewOf(slots),
       (at) => String(slots[at]),
     )
 
@@ -97,6 +94,15 @@ describe('what a sparkline draws', () => {
     expect(drawn.area).toBe('M0,32L50,0L100,16L100,32L0,32Z')
     expect(drawn.terminus).toEqual({ x: 100, y: 50 })
     expect(drawn.bars).toEqual([])
+  })
+
+  test('draws no more points than its columns of pixels show, and washes the whole run', () => {
+    const many = series(Array.from({ length: 1000 }, (_, at) => at % 7))
+    const all = sparklinePlot({ count: 1000, curve: 'straight', series: many })
+    const drawn = sparklinePlot({ columns: 20, count: 1000, curve: 'straight', series: many })
+    expect(all.line.split('L')).toHaveLength(1000)
+    expect(drawn.line.split('L').length).toBeLessThan(100)
+    expect(drawn.area.endsWith('L100,32L0,32Z')).toBe(true)
   })
 
   test('draws a column per reading from zero, and no line, under a bar plot', () => {

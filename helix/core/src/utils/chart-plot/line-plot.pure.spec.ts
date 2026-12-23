@@ -30,9 +30,16 @@ describe('a line chart plot', () => {
   test('ranges over the series drawn, with zero in it under zero', () => {
     const series = [of('A', [10, 20]), of('B', [5, 40])]
     expect(lineDomain(series, all, false)).toEqual([5, 40])
-    expect(lineDomain(series, (name) => name !== 'B', false)).toEqual([10, 20])
+    expect(lineDomain(series, (one) => one.name !== 'B', false)).toEqual([10, 20])
     expect(lineDomain(series, all, true)).toEqual([0, 40])
     expect(lineDomain([], all, false)).toEqual([0, 0])
+  })
+
+  test('keeps a `min` and a `max` exactly, and leaves room above the peak by the levels asked for', () => {
+    const series = [of('A', [12, 97])]
+    expect(lineDomain(series, all, true, true)).toEqual([0, 120])
+    expect(lineDomain(series, all, false, true, { max: 98, min: 10 })).toEqual([10, 98])
+    expect(lineDomain(series, all, true, true, { levels: 2 })[1]).toBeGreaterThanOrEqual(100)
   })
 
   test('sits each reading in the middle of its slot', () => {
@@ -42,11 +49,20 @@ describe('a line chart plot', () => {
     expect(slotOf(1, 4)).toEqual({ width: 25, x: 25 })
   })
 
-  test('draws a path for each unbroken run, and washes each down to the floor', () => {
+  test('draws a path for each unbroken run, and washes each to zero', () => {
     const scales = axisScales([0, 10], 3)
     const runs = seriesRuns(unbroken(of('A', [0, 10, undefined])), scales, 'straight', 0)
     expect(runs.map((one) => one.path)).toEqual(['M16.67,100L50,0'])
-    expect(lineWash(runs)).toBe('M16.67,100L50,0L50,100L16.666666666666668,100Z')
+    expect(lineWash(runs, scales.y, 0)).toBe('M16.67,100L50,0L50,100L16.666666666666668,100Z')
+  })
+
+  test('washes a series below zero up to it, and one off the scale to the nearest edge', () => {
+    const below = axisScales([-10, 10], 2)
+    const under = seriesRuns(unbroken(of('A', [-10, -5])), below, 'straight', 0)
+    expect(lineWash(under, below.y, -10)).toBe('M25,100L75,75L75,50L25,50Z')
+    const off = axisScales([-10, -5], 2)
+    const all = seriesRuns(unbroken(of('A', [-10, -5])), off, 'straight', 0)
+    expect(lineWash(all, off.y, -10).endsWith('L75,0L25,0Z')).toBe(true)
   })
 
   test('marks a reading no line reaches always, and every reading under markers', () => {

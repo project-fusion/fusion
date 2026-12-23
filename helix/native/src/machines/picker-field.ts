@@ -48,6 +48,7 @@ const sender =
 const verdictOf = (
   kind: FieldKind,
   value: string,
+  draft: string,
   partial: boolean,
   read: Read,
   segmented: boolean,
@@ -63,7 +64,7 @@ const verdictOf = (
       wordsIn(read('value-missing-message')) || say('empty-message', { kind: kind.segmented })
     return { flaw: undefined, locale: '', said: { flag: 'valueMissing', message } }
   }
-  const fault = kind.fault(value)
+  const fault = kind.fault(value, draft)
   if (fault === '') {
     return undefined
   }
@@ -199,7 +200,7 @@ export const usePickerField = (
         },
       },
     },
-    spun: verdictOf(kind, held, segmented && rows.partial, read, segmented),
+    spun: verdictOf(kind, held, draft, segmented && rows.partial, read, segmented),
     value: held,
   }
 }

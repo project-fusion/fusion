@@ -4,6 +4,8 @@
  * the separators a `format` draws between boxes.
  */
 
+import { latinDigits } from '../number-format/number-format.js'
+
 /** What a box accepts, which decides the keyboard a phone offers. */
 export type PinType = 'alphanumeric' | 'numeric' | 'text'
 
@@ -15,7 +17,9 @@ export type PinCase = 'lower' | 'preserve' | 'upper'
  * refuses dropped, and its letters cased as `letterCase` asks.
  *
  * `numeric` keeps digits, `alphanumeric` keeps ASCII letters and digits, and
- * `text` keeps everything.
+ * `text` keeps everything. The first two read a digit of any script as its
+ * ASCII one, since an Arabic or Persian keyboard types its own and a code
+ * arrives in ASCII.
  */
 export const cleanCode = (
   text: string,
@@ -25,9 +29,9 @@ export const cleanCode = (
   const trimmed = text.trim()
   const kept =
     type === 'numeric'
-      ? trimmed.replace(/\D/g, '')
+      ? latinDigits(trimmed).replace(/\D/g, '')
       : type === 'alphanumeric'
-        ? trimmed.replace(/[^0-9A-Za-z]/g, '')
+        ? latinDigits(trimmed).replace(/[^0-9A-Za-z]/g, '')
         : trimmed
   return letterCase === 'upper'
     ? kept.toUpperCase()

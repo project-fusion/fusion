@@ -56,7 +56,7 @@ export default styles(
       headingWeight: token('weight-semibold'),
       inlineSize: own.toastWidth('22rem'),
       itemPadding: token('space-sm'),
-      radius: token('radii-sm'),
+      radius: token('radii-floating'),
       shadow: token('shadow-floating'),
       timerSize: token('space-2xs'),
       toneColor: own.toastSeverity(token('color-foreground-muted')),
@@ -87,6 +87,12 @@ export default styles(
        `round()`. */
     const markDrop = quotient(difference(own.toastLine, token('size-icon')), 2)
     const closeDrop = quotient(difference(own.toastLine, token('size-control')), 2)
+    /* Gone, or gone behind the messages `max-visible` shows. */
+    const gone = [{ closed: true }, { waiting: true }]
+    const goneStill = [
+      { closed: true, reducedMotion: true },
+      { reducedMotion: true, waiting: true },
+    ]
     return [
       include(densitySm),
       on('host', [
@@ -128,27 +134,29 @@ export default styles(
           success: { own: { toastSeverity: token('color-success') } },
           warning: { own: { toastSeverity: token('color-warning-mark') } },
         }),
-        /* Held back by the stack's `max-visible`, until a message before it goes. */
+        /* Held back by the stack's `max-visible`, until there is room, and its
+           entrance plays when it shows. It goes behind as a message leaves, by
+           the rule under this one, and takes no box once it has. */
         rule({ waiting: true }, { display: 'none' }),
         /* Gone, and its place in the stack with it. */
-        rule(
-          { closed: true },
-          {
-            web: { gridTemplateRows: 'minmax(0, 0fr)' },
-            marginBlockStart: 0,
-            opacity: 0,
-            translate: [0, enter],
-            visibility: 'hidden',
-            /* It leaves first, then the gap closes: fade and slide, then the row. */
-            transition: list(
-              ['opacity', fast, accelerate],
-              ['translate', fast, accelerate],
-              ['grid-template-rows', normal, standard, fast],
-              ['margin-block-start', normal, standard, fast],
-              ['visibility', sum(fast, normal), 'step-end'],
-            ),
-          },
-        ),
+        rule(gone, {
+          web: { gridTemplateRows: 'minmax(0, 0fr)' },
+          marginBlockStart: 0,
+          opacity: 0,
+          translate: [0, enter],
+          visibility: 'hidden',
+          /* It leaves first, then the gap closes: fade and slide, then the row.
+               `display` turns at the end of it all, for a message going behind.
+               Where the browser cannot wait on it, that message goes at once. */
+          transition: list(
+            ['display', sum(fast, normal), 'allow-discrete'],
+            ['opacity', fast, accelerate],
+            ['translate', fast, accelerate],
+            ['grid-template-rows', normal, standard, fast],
+            ['margin-block-start', normal, standard, fast],
+            ['visibility', sum(fast, normal), 'step-end'],
+          ),
+        }),
         /* A phone fades the message out toward the edge, then draws nothing of it. */
         native([
           rule(
@@ -172,18 +180,16 @@ export default styles(
         /* Under reduced motion, leaving, it fades and then gives up its room
            at once, so nothing slides. */
         web([
-          rule(
-            { closed: true, reducedMotion: true },
-            {
-              transition: list(
-                ['opacity', '0s', fade],
-                ['grid-template-rows', '0s', fade],
-                ['margin-block-start', '0s', fade],
-                ['visibility', '0s', fade],
-              ),
-              translate: 'none',
-            },
-          ),
+          rule(goneStill, {
+            transition: list(
+              ['display', fade, 'allow-discrete'],
+              ['opacity', '0s', fade],
+              ['grid-template-rows', '0s', fade],
+              ['margin-block-start', '0s', fade],
+              ['visibility', '0s', fade],
+            ),
+            translate: 'none',
+          }),
           /* Swiped away, it leaves along the swipe alone, so it does not also
              drop toward its edge as it fades. */
           rule({ closed: true, dragging: true }, { translate: 'none' }),
@@ -234,26 +240,39 @@ export default styles(
         web([
           rule(
             { closed: false, reducedMotion: false },
-            { transition: ['padding-block', normal, decelerate] },
+            {
+              transition: list(
+                ['padding-block-start', normal, decelerate],
+                ['padding-block-end', normal, decelerate],
+              ),
+            },
           ),
         ]),
-        rule(
-          { closed: true },
-          { paddingBlock: 0, transition: ['padding-block', normal, standard, fast] },
-        ),
+        /* **Both sides named**, here and wherever this table moves the padding:
+           WebKit does not transition `padding-block`, the shorthand, so in
+           Safari the box dropped its 24 pixels at once and the messages beside
+           it jumped. */
+        rule(gone, {
+          paddingBlock: 0,
+          transition: list(
+            ['padding-block-start', normal, standard, fast],
+            ['padding-block-end', normal, standard, fast],
+          ),
+        }),
         /* Under reduced motion it fades in, and fades out inside the host. */
         web([
           rule(
             { reducedMotion: true },
             { animation: ['helix-toast-fade', fade, standard, 'backwards'] },
           ),
-          rule(
-            { reducedMotion: true, closed: true },
-            {
-              opacity: 0,
-              transition: list(['opacity', fade, accelerate], ['padding-block', '0s', fade]),
-            },
-          ),
+          rule(goneStill, {
+            opacity: 0,
+            transition: list(
+              ['opacity', fade, accelerate],
+              ['padding-block-start', '0s', fade],
+              ['padding-block-end', '0s', fade],
+            ),
+          }),
           /* Forced colors draw the edge the inverse ground stood for. */
           rule({ forcedColors: true }, { border: [token('border-thin'), 'solid', 'CanvasText'] }),
         ]),

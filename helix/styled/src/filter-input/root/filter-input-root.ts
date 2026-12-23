@@ -1,6 +1,7 @@
 import { customElement, MaterialDefaultController } from '@fusion.dev/helix-core'
 import { HelixHeadlessFilterInput } from '@fusion.dev/helix-headless/filter-input'
 import type { CSSResultGroup } from 'lit'
+import { property } from 'lit/decorators.js'
 import { styles as dictationStyles } from '../../shared/dictation/dictation.css.js'
 import { styles as glyphStyles } from '../../shared/glyph/glyph.css.js'
 import { styles } from './filter-input-root.generated.css.js'

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  decimals,
   formatGrain,
   type NumberField,
   numberFieldClamp,
@@ -40,13 +39,7 @@ describe('the stride without a step', () => {
   })
 })
 
-describe('the decimal places of a number', () => {
-  test('are read off how it is written', () => {
-    expect(decimals(0.25)).toBe(2)
-    expect(decimals(3)).toBe(0)
-    expect(decimals(1e-7)).toBe(7)
-  })
-})
+describe('the decimal places of a number', () => {})
 
 describe('a number field from its props', () => {
   test('reads numbers and JSON as a platform holds them', () => {

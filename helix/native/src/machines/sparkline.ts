@@ -21,6 +21,7 @@ import {
   formatNumbers,
   overviewWords,
   type Placed,
+  overviewOf as placesOf,
   type Row,
   readingPosition,
   readingWords,
@@ -32,6 +33,7 @@ import {
   writtenList,
   writtenNumbers,
 } from '@fusion.dev/helix-core/chart'
+import { PixelRatio, useWindowDimensions } from 'react-native'
 import type { MachineUse } from '../ir.generated'
 import type { Behavior, Props } from '../render/behavior'
 import { useChartSource } from '../render/chart-sources'
@@ -100,10 +102,11 @@ const readingOf = (drawn: Drawn, write: (value: number) => string) => (at: numbe
 }
 
 /** The plot core draws from the readings `drawn`, as the props ask. */
-const plotOf = (read: Read, drawn: Drawn) => {
+const plotOf = (read: Read, drawn: Drawn, columns: number) => {
   const curve = read('curve')
   return sparklinePlot({
     band: bandOf(read('range')),
+    columns,
     count: drawn.count,
     curve: curve === 'step' || curve === 'straight' || curve === 'smooth' ? curve : undefined,
     plot: kindOf(read('plot')),
@@ -120,7 +123,7 @@ const overviewOf = (read: Read, plot: SparklinePlot, text: (at: number) => strin
         .replaceAll('{last}', () => values.last)
         .replaceAll('{high}', () => values.high)
         .replaceAll('{low}', () => values.low),
-    plot.slots,
+    placesOf(plot.slots),
     text,
   )
 
@@ -212,7 +215,9 @@ export const useSparkline = (family: Family, props: Props, use: MachineUse): Beh
   const read: Read = (name) => given(family, props, kebab(name))
   const flag = (name: string): string => boundTo(use, name, 'state') ?? kebab(name)
   const drawn = drawnOf(read, useChartSource(wordsIn(read('for'))))
-  const plot = plotOf(read, drawn)
+  /* The window's width stands for the sparkline's, which is never wider, as the web's takes the screen's. */
+  const window = useWindowDimensions()
+  const plot = plotOf(read, drawn, Math.round(window.width * PixelRatio.get()))
   const write = formatNumbers(langOf(read))
   const reading = readingOf(drawn, write)
   const name = wordsIn(read('aria-label')) || wordsIn(read('label'))

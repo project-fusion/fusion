@@ -4,7 +4,9 @@ import {
   clockLocale,
   committedTimes,
   committedValue,
+  composing,
   customElement,
+  draftFault,
   draftKey,
   drawIcon,
   exampleTime,
@@ -31,6 +33,7 @@ import {
   pickedValues,
   pickerAnswers,
   pickerDisplay,
+  repeat,
   shownValues,
   slottedWords,
   timeFieldFault,
@@ -525,16 +528,6 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
   }
 
   /**
-   * What is being typed but not yet held, for `multiple` only.
-   *
-   * The other modes type into the value directly, because one time and a range
-   * are both a whole answer the moment they are complete. A multiple is a set
-   * being added to, so the field needs somewhere to hold a time before it joins.
-   */
-  @state()
-  private draft = ''
-
-  /**
    * The times that get a tag, which is all of them until the cap says not:
    * `shownLimit` rather than `maxTags`, since the mixin returns zero while
    * expanded, so the cap lifts.
@@ -570,25 +563,37 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
     this.handleCommit(event)
   }
 
-  /** Adds what was typed to the set, kept in order, or takes the last one back out. */
+  /**
+   * Adds the time typed in `multiple` to the set, and returns whether the text
+   * was one. Text that is not stays as it was typed, and `validate` reports it.
+   */
+  private takeDraft(): boolean {
+    return this.answerDraft('Enter')
+  }
+
+  /**
+   * What a key does to the text of several: Enter adds the time typed, and
+   * Backspace in an empty field takes the last one back, the convention every
+   * tag field has. Returns whether the text was taken into the set.
+   */
+  private answerDraft(key: string): boolean {
+    const answer = draftKey(key, { draft: this.draft, sorts: true, value: this.value }, this.kind)
+    if (answer?.cleared) {
+      this.draft = ''
+    }
+    if (answer?.value !== undefined) {
+      this.requestPicked(answer.value)
+    }
+    return answer?.cleared === true
+  }
+
+  /** Adds what was typed to the set, or takes the last one back out. */
   private readonly handleDraftKey = (event: KeyboardEvent): void => {
     if (this.mode !== 'multiple' || composing(event)) {
       return
     }
-    const answer = draftKey(
-      event.key,
-      { draft: this.draft, sorts: true, value: this.value },
-      this.kind,
-    )
-    if (answer === undefined) {
-      return
-    }
-    if (answer.cleared) {
+    if (this.answerDraft(event.key)) {
       event.preventDefault()
-      this.draft = ''
-    }
-    if (answer.value !== undefined) {
-      this.requestPicked(answer.value)
     }
   }
 
@@ -686,31 +691,45 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
    */
   protected override validate(): string | readonly [keyof ValidityStateFlags, string] {
     const clock = clockLocale(this.language, this.hourCycle)
-    return timeFieldFault(
-      this.held,
-      this.value,
-      { disableTimes: this.disableTimes, max: this.max, min: this.min },
-      this.seconds,
-      {
-        bad: () =>
-          this.badInputMessage ||
-          formatWords(this, 'unreadableMessage', {
-            example: this.written(exampleTime(this.seconds)),
-            mode: this.held,
-            shape: this.seconds ? 'HH:mm:ss' : 'HH:mm',
-          }),
-        length: this.rangeLengthMessage,
-        over: () =>
-          formatWords(this, 'rangeOverflowMessage', {
-            max: writeClock(this.max, clock, this.seconds),
-          }),
-        unavailable: this.unavailableMessage,
-        under: () =>
-          formatWords(this, 'rangeUnderflowMessage', {
-            min: writeClock(this.min, clock, this.seconds),
-          }),
-      },
+    const bad = () =>
+      this.badInputMessage ||
+      formatWords(this, 'unreadableMessage', {
+        example: this.written(exampleTime(this.seconds)),
+        mode: this.held,
+        shape: this.seconds ? 'HH:mm:ss' : 'HH:mm',
+      })
+    return (
+      this.unadded(bad) ||
+      timeFieldFault(
+        this.held,
+        this.value,
+        { disableTimes: this.disableTimes, max: this.max, min: this.min },
+        this.seconds,
+        {
+          bad,
+          length: this.rangeLengthMessage,
+          over: () =>
+            formatWords(this, 'rangeOverflowMessage', {
+              max: writeClock(this.max, clock, this.seconds),
+            }),
+          unavailable: this.unavailableMessage,
+          under: () =>
+            formatWords(this, 'rangeUnderflowMessage', {
+              min: writeClock(this.min, clock, this.seconds),
+            }),
+        },
+      )
     )
+  }
+
+  /** What is wrong with a time typed in `multiple` and not yet added to the set. */
+  private unadded(bad: () => string): string | readonly ['valueMissing', string] {
+    return this.mode === 'multiple'
+      ? draftFault({ draft: this.draft, required: this.required, value: this.value }, this.kind, {
+          bad,
+          missing: this.valueMissingMessage || 'Please fill out this field.',
+        })
+      : ''
   }
 
   /**

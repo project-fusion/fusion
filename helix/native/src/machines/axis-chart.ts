@@ -13,6 +13,7 @@
 import {
   type AxisScales,
   levelRules,
+  levelsThatFit,
   placeLabels,
   type Row,
   readingPosition,
@@ -24,6 +25,7 @@ import { useCallback, useState } from 'react'
 import type { LayoutChangeEvent } from 'react-native'
 import type { MachineUse } from '../ir.generated'
 import type { Behavior, PartBinding, Props } from '../render/behavior'
+import type { Shows } from '../render/chart-sources'
 import type { Family } from '../style/form'
 import type { Theme } from '../theme/theme'
 import { boundAll, type Color, shownStatus } from './chart-common'
@@ -66,15 +68,29 @@ export const axisAsked = (given: unknown): boolean => given !== 'none' && given 
 export const roomAsked = (axised: boolean, gridlines: string): boolean =>
   axised || gridlines === 'value' || gridlines === 'both'
 
+/** An end of the scale `min` or `max` asks for, or none where it is no number. */
+export const boundAsked = (given: unknown): number | undefined => {
+  const value =
+    typeof given === 'number' || (typeof given === 'string' && given.trim() !== '')
+      ? Number(given)
+      : Number.NaN
+  return Number.isFinite(value) ? value : undefined
+}
+
+/** How many levels a plot this many points tall has room for, its numbers set at `size` points. */
+export const levelsIn = (height: number, size: number): number => levelsThatFit(height, size * 1.2)
+
 /**
  * The rules a `gridlines` asks for, as paths: down through each reading
- * named, and across at each level, above `floor` where one is given.
+ * named, and across at each of the scale's levels, about `count` of them,
+ * above `floor` where one is given.
  */
 export const gridlinesOf = (
   asked: string,
   domain: readonly [number, number],
   scales: AxisScales,
   named: readonly number[],
+  count: number,
   floor?: number,
 ) => {
   if (asked === '') {
@@ -85,18 +101,19 @@ export const gridlinesOf = (
   return [
     ...(down ? named.map((at) => `M${scales.x(at)},0L${scales.x(at)},100`) : []),
     ...(across
-      ? levelRules(domain, scales.y, floor).map((level) => `M0,${level}L100,${level}`)
+      ? levelRules(domain, scales.y, floor, count).map((level) => `M0,${level}L100,${level}`)
       : []),
   ].map((d, key) => ({ d, key: String(key) }))
 }
 
-/** The axis of numbers `value-axis` draws: each level, as `write` writes it, and the widest. */
+/** The axis of numbers `value-axis` draws: each of about `count` levels, as `write` writes it, and the widest. */
 export const axisOf = (
   domain: readonly [number, number],
   scales: AxisScales,
   write: (n: number) => string,
+  count: number,
 ) => {
-  const levels = ticks(domain)
+  const levels = ticks(domain, count)
   const widest = Math.max(1, ...levels.map((level) => write(level).length))
   return {
     ticks: levels.map((level, key) => ({
@@ -208,7 +225,7 @@ export interface ReadingSetup {
   /** How many readings there are. */
   readonly count: number
   /** Whether a series of this name is drawn. */
-  readonly shows: (name: string) => boolean
+  readonly shows: Shows
   /** How the chart's numbers are written. */
   readonly write: (value: number) => string
   /** The axis the readings run along: `block` down the plot, as a bar chart's categories turned sideways. Absent is `inline`. */

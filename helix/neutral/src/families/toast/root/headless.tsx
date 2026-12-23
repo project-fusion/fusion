@@ -1,4 +1,14 @@
-import { Announce, cancelable, headless, Layer, number, oneOf, Slot, web } from '../../../render.js'
+import {
+  Announce,
+  cancelable,
+  headless,
+  Layer,
+  number,
+  oneOf,
+  Slot,
+  View,
+  web,
+} from '../../../render.js'
 import { derive } from '../../../tree.js'
 
 /**
@@ -49,6 +59,9 @@ export default headless('toast', {
     hotkeyLabel: web('Go to notifications'),
     label: web(''),
     maxVisible: number(),
+    /* The words of the count of the messages waiting behind, which a phone's
+       stack does not draw yet. */
+    moreLabel: web('{count} more'),
     placement: oneOf([
       'bottom-center',
       'bottom-end',
@@ -86,6 +99,10 @@ export default headless('toast', {
       side={derived.edge}
     >
       <Slot />
+      <View
+        part="more"
+        platform="web"
+      />
       <Announce
         part="live"
         platform="web"

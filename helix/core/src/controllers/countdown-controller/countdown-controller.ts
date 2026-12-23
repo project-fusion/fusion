@@ -59,9 +59,7 @@ export class CountdownController implements ReactiveController {
 
   /** The milliseconds left, or nothing where no clock was started or it has run out. */
   get left(): number | undefined {
-    return this.remaining === undefined || this.startedAt === undefined
-      ? this.remaining
-      : Math.max(this.remaining - (Date.now() - this.startedAt), 0)
+    return this.clock?.left
   }
 
   hostConnected(): void {

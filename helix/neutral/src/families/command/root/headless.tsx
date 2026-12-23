@@ -143,6 +143,7 @@ export default headless('command', {
           'voice-level-canvas': true,
           'voice-listening': true,
           'voice-status': true,
+          'voice-where': true,
         }}
         gives={{
           ariaLabel: commandRoot.listName,

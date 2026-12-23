@@ -129,6 +129,7 @@ export default styles(
         maxBlockSize: hook.maxBlockSize,
         minBlockSize: 0,
         overflow: 'hidden',
+        position: 'relative',
         web: {
           gridTemplateColumns: 'minmax(0, 1fr)',
           gridTemplateRows: 'auto auto minmax(0, 1fr) auto',

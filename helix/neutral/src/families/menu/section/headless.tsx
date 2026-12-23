@@ -20,7 +20,7 @@ export default headless('menu-section', {
     label: '',
   },
   events: {},
-  states: ['settled', 'start'],
+  states: ['leading', 'settled', 'start'],
   derived: {
     named: derive('menu-section-named'),
     started: derive('menu-section-start'),

@@ -52,7 +52,7 @@ export default fragment(
           'solid',
           own.floatingBorderColor(token('color-border-floating')),
         ],
-        borderRadius: token('radii-sm'),
+        borderRadius: token('radii-floating'),
         boxShadow: own.floatingShadow(token('shadow-floating')),
         inset: web('auto'),
         margin: token('space-none'),

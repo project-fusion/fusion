@@ -16,7 +16,7 @@ import {
   untilReactHydrated,
 } from '@fusion.dev/helix-core'
 import { caretDown } from '@fusion.dev/helix-icons'
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
+import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { HandOver, type Motion } from '../hand-over.js'
@@ -839,8 +839,11 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
       this.from = HelixHeadlessMegamenu.bar.open(this)?.size
       /* The point the card grows from, before it is shown. The placing pass
          writes it too, but that pass runs after the card is in the top layer,
-         and the first frame of the reveal is drawn from whatever was there. */
-      this.centering()
+         and the first frame of the reveal is drawn from whatever was there.
+         A server has no boxes to measure. */
+      if (!isServer) {
+        this.centering()
+      }
       return
     }
     HelixHeadlessMegamenu.bar.close(this)

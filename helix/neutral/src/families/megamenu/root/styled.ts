@@ -7,7 +7,6 @@ import {
   native,
   product,
   quotient,
-  scheme,
   token,
   web,
 } from '../../../style.js'
@@ -42,6 +41,7 @@ export default styles(
     hooks: {
       backdrop: 'none',
       backgroundColor: token('color-background'),
+      borderColor: token('color-border-floating'),
       borderWidth: token('border-floating'),
       columnSize: '15rem',
       duration: token('duration-normal'),
@@ -92,6 +92,7 @@ export default styles(
     )
     const filter = hook.backdrop(inherited('_app-header-panel-backdrop', 'none'))
     const columns = fn('minmax', hook.columnSize, '1fr')
+    const origin = measured('megamenu-origin', '0px')
     /* The band, from edge to edge under the bar: the header's ground, no
        edge, a shadow below only, the groups in tracks that line up row on
        row, and the page's measure held with padding. The web places it,
@@ -216,9 +217,12 @@ export default styles(
         rule({
           backdropFilter: filter,
           backgroundColor: fill,
-          /* A hairline in the dark, nothing in the light. */
-          border: [hook.borderWidth, 'solid', scheme('transparent', token('color-border'))],
-          borderRadius: token('radii-sm'),
+          /* **The floating edge every other panel draws** (the owner, December 17,
+             2026: every overlay one surface). It was a hairline in the dark and
+             nothing in the light, so a Megamenu and the Menu beside it had two
+             edges. */
+          border: [hook.borderWidth, 'solid', hook.borderColor],
+          borderRadius: token('radii-floating'),
           boxShadow: hook.shadow,
           boxSizing: 'border-box',
           /* Laid out at full size and revealed top to bottom. */
@@ -239,13 +243,18 @@ export default styles(
         }),
         rule({ open: true }, { clipPath: fn('inset', [0, out, out, out]), transition: opening }),
         rule({ startingStyle: true, open: true }, { clipPath: fn('inset', [0, out, '100%', out]) }),
-        /* A card grows out of the corner it hangs from, rightwards and
-           downwards, where a band sweeps down across its whole width. */
+        /* **A card grows out of its trigger**: both side insets start at the
+           point where the trigger's middle falls across the card,
+           `--megamenu-origin`, which the headless tier writes as it places the
+           card, and open outwards and down from there. A card centered on the
+           page has its trigger anywhere along its top, and growing from its own
+           corner opened it from empty space. Without the property the point is
+           the card's left edge. A band sweeps down across its whole width. */
         web([
           rule(
             { layout: { not: 'band' } },
             {
-              clipPath: fn('inset', [0, '100%', '100%', out]),
+              clipPath: fn('inset', [0, difference('100%', origin), '100%', origin]),
             },
           ),
           rule(
@@ -254,7 +263,7 @@ export default styles(
           ),
           rule(
             { startingStyle: true, open: true, layout: { not: 'band' } },
-            { clipPath: fn('inset', [0, '100%', '100%', out]) },
+            { clipPath: fn('inset', [0, difference('100%', origin), '100%', origin]) },
           ),
         ]),
         /* A band from edge to edge, under `layout="band"` and in a narrow

@@ -28,13 +28,19 @@ export default styles(
   {
     prefix: 'toast',
     hooks: {
+      backgroundColor: scheme(token('color-surface-raised'), token('color-surface-sunken')),
+      borderColor: 'transparent',
+      borderWidth: 0,
+      descriptionColor: token('color-foreground-muted'),
       gap: token('space-xs'),
       inset: token('space-lg'),
+      radius: token('radii-floating'),
+      shadow: token('shadow-floating'),
     },
     own: { toastEnter: null, toastGap: null, toastInset: null, toastWidth: null },
     stylesheet: 'toast/root/toast-root.generated.css',
   },
-  ({ hook, on, own, rule }) => {
+  ({ hook, keyframes, on, own, rule }) => {
     return [
       on('host', [
         rule({ own: { toastInset: hook.inset }, display: 'contents' }),
@@ -119,6 +125,39 @@ export default styles(
           rule({ lacks: 'data-color-mode' }, { colorScheme: scheme('dark', 'light') }),
         ]),
       ]),
+      /* **How many messages wait behind, on the message's own ground**, at the far
+         end of the stack, where the oldest message is: above a stack at the bottom
+         and, the column being reversed, under one at the top. It is a count and
+         not a message, so it is smaller, quieter, and only as wide as its words. */
+      on('more', [
+        web([
+          rule({
+            backgroundColor: hook.backgroundColor,
+            border: [hook.borderWidth, 'solid', hook.borderColor],
+            borderRadius: hook.radius,
+            boxShadow: hook.shadow,
+            color: hook.descriptionColor,
+            fontFamily: token('font-sans'),
+            fontSize: token('text-xs'),
+            fontVariantNumeric: 'tabular-nums',
+            lineHeight: token('leading-normal'),
+            marginBlockStart: own.toastGap,
+            order: '-1',
+            padding: [token('space-2xs'), token('space-sm')],
+          }),
+          /* The edge the ground stands for, as a message draws it. */
+          rule({ forcedColors: true }, { border: [token('border-thin'), 'solid', 'CanvasText'] }),
+          rule(
+            { reducedMotion: false },
+            {
+              animation: ['helix-toast-more', token('duration-normal'), token('easing-decelerate')],
+            },
+          ),
+          /* The count appears with no fade. */
+          rule({ reducedMotion: true }, { animation: 'none' }),
+        ]),
+      ]),
+      keyframes('helix-toast-more', { from: { opacity: 0 } }),
       /* The UA hides a popover that is not showing, said again since `display: flex` takes it away. */
       /* Written out: the vocabulary names no `:popover-open`. */
       on({ part: 'region', selector: '[part="region"]:not(:popover-open)' }, [

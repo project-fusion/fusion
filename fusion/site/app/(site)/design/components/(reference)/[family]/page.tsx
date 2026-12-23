@@ -53,7 +53,7 @@ const SECTIONS = [
   { id: 'preview', label: 'Preview' },
   { id: 'guidelines', label: 'Guidelines' },
   { id: ANATOMY_ID, label: 'Anatomy' },
-  { id: 'api', label: 'API reference' },
+  { id: 'api', label: 'API Reference' },
 ] as const
 
 /**
@@ -711,7 +711,7 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
         <helix-text class={docsShell.docsRailTitle} emphasis="muted" scale="label">
           On This Page
         </helix-text>
-        <helix-outline label="On this page">
+        <helix-outline label="On This Page">
           {SECTIONS.filter(
             (section) =>
               (section.id !== 'guidelines' || guided) &&

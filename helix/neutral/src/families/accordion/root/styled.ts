@@ -22,18 +22,28 @@ export default styles(
   {
     prefix: 'accordion',
     hooks: {
+      bleed: token('space-row-bleed'),
       borderColor: token('color-border'),
       gap: token('space-xs'),
       radius: token('radii-md'),
     },
-    own: { accordionRule: null },
-    props: { separation: oneOf(['outlined', 'plain']) },
+    own: { accordionBleed: null, accordionRule: null },
+    props: { bleed: false, separation: oneOf(['outlined', 'plain']) },
     stylesheet: 'accordion/root/accordion-root.generated.css',
   },
   ({ hook, on, rule }) => [
     on('host', [
       rule({ display: 'block' }),
       rule({ separation: 'outlined' }, { display: 'flex', flexDirection: 'column', gap: hook.gap }),
+      /* **The words on the accordion's own edge, and the fills past it.** Each
+         item reads this as a negative margin and as its inline inset, so a
+         heading's words and its body sit on the column a field or a heading
+         beside the accordion is set on, and a hover or an open heading is drawn
+         this much wider. The parent leaves the room, as for List's `bleed`. */
+      rule(
+        { bleed: true, separation: { not: 'outlined' } },
+        { own: { accordionBleed: hook.bleed } },
+      ),
       rule({ print: true }, { printColorAdjust: 'economy' }),
     ]),
     on({ region: 'default', slotted: '*' }, [

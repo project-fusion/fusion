@@ -987,9 +987,6 @@ describe('choosing the option already chosen', () => {
 
 describe('the statuses a combobox hands its list', () => {
   const list = (host: Updatable): HTMLElement => part(host as HTMLElement, 'listbox') as HTMLElement
-  /* Read by matching `:state()` in a browser: WebKit's `states.has` reads false for
-     a state once the set's wrapper is collected, while the state still matches. */
-  const holds = (host: Updatable, name: string) => hasState(host as unknown as Element, name)
 
   test('`no-results-text` and `error-text` reach the list', async () => {
     const host = await combobox('no-results-text="Nothing like it" error-text="Offline"')
@@ -1011,19 +1008,19 @@ describe('the statuses a combobox hands its list', () => {
       errorText: string | null
     }
     await settle(host)
-    expect(holds(host, 'error')).toBe(true)
+    expect(hasState(host, 'error')).toBe(true)
     ;(host as unknown as HTMLElement).removeAttribute('error-text')
     await settle(host)
     await settle(list(host) as unknown as Updatable)
-    expect(holds(host, 'error')).toBe(false)
+    expect(hasState(host, 'error')).toBe(false)
     expect(part(list(host), 'error')).toBeNull()
     host.errorText = 'Offline'
     await settle(host)
-    expect(holds(host, 'error')).toBe(true)
+    expect(hasState(host, 'error')).toBe(true)
     host.errorText = null
     await settle(host)
     await settle(list(host) as unknown as Updatable)
-    expect(holds(host, 'error')).toBe(false)
+    expect(hasState(host, 'error')).toBe(false)
     expect(part(list(host), 'error')).toBeNull()
   })
 
@@ -1032,18 +1029,18 @@ describe('the statuses a combobox hands its list', () => {
   test('`error` and `no-results` are states of the host as well', async () => {
     const failing = await combobox('error-text="Offline"')
     await settle(failing)
-    expect(holds(failing, 'error')).toBe(true)
+    expect(hasState(failing, 'error')).toBe(true)
     const host = await combobox()
-    expect(holds(host, 'no-results')).toBe(false)
+    expect(hasState(host, 'no-results')).toBe(false)
     await type(host, 'zzz')
     await settle(list(host) as unknown as Updatable)
     await settle(host)
-    expect(holds(host, 'no-results')).toBe(true)
-    expect(holds(host, 'error')).toBe(false)
+    expect(hasState(host, 'no-results')).toBe(true)
+    expect(hasState(host, 'error')).toBe(false)
     await type(host, 'r')
     await settle(list(host) as unknown as Updatable)
     await settle(host)
-    expect(holds(host, 'no-results')).toBe(false)
+    expect(hasState(host, 'no-results')).toBe(false)
   })
 
   /* WA's combobox styles its loading and empty states from the host. */
@@ -1051,13 +1048,13 @@ describe('the statuses a combobox hands its list', () => {
     const loading = await combobox('loading')
     await settle(list(loading) as unknown as Updatable)
     await settle(loading)
-    expect(holds(loading, 'loading')).toBe(true)
-    expect(holds(loading, 'blank')).toBe(true)
+    expect(hasState(loading, 'loading')).toBe(true)
+    expect(hasState(loading, 'blank')).toBe(true)
     const chosen = await combobox('value="rs"')
     await settle(list(chosen) as unknown as Updatable)
     await settle(chosen)
-    expect(holds(chosen, 'loading')).toBe(false)
-    expect(holds(chosen, 'blank')).toBe(false)
+    expect(hasState(chosen, 'loading')).toBe(false)
+    expect(hasState(chosen, 'blank')).toBe(false)
   })
 
   test('a slotted no-results is handed on only while there is one', async () => {

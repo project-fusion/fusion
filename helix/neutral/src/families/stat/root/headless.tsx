@@ -36,7 +36,16 @@ export default headless('stat', {
     value: number(),
   },
   events: {},
-  states: ['hasLabel', 'hasTrend', 'hasUnit', 'number', 'settled', 'stepped', 'steppedTwice'],
+  states: [
+    'hasLabel',
+    'hasTrend',
+    'hasUnit',
+    'number',
+    'settled',
+    'stepped',
+    'steppedTwice',
+    'words',
+  ],
   derived: {
     hasLabel: bind('label'),
     hasTrend: bind('trend'),

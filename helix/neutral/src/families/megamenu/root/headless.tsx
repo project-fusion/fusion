@@ -67,6 +67,7 @@ import { derive } from '../../../tree.js'
 export default headless('megamenu', {
   memberOf: set('navigation', { current: 'current', value: 'label' }),
   props: {
+    align: web(oneOf(['page'])),
     bandBelow: 640,
     /* `closeDelay` and `openDelay` are hover intent, and `placement` the card
        placed against the trigger. */

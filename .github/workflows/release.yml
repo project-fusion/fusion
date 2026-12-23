@@ -144,13 +144,27 @@ jobs:
     needs: helix-version
     uses: ./.github/workflows/engine.yml
 
+  # **Five jobs, so the publish identity never shares a job with installed
+  # code.** `allocate`, `publish` and `promote` hold `id-token: write` and
+  # install nothing but npm itself. `pack` and `prove` install, build and run
+  # the dependencies, and hold neither that identity nor an environment, so a
+  # dependency that turned hostile has no publish right to take:
+  # [RELEASING.md](../RELEASING.md#which-job-holds-what).
+  #
+  # **Each leg answers for its own domain.** GitHub gives a job one result for
+  # its whole matrix, so a job that asked for the one before it to succeed
+  # would hold a domain back for the other's failure. So each runs whatever
+  # happened, and each leg writes the version it finished with to an output
+  # named for its domain. The next leg reads that, and stops where it is empty.
+  # An output and not an artifact: any job in the run can write an artifact.
+  #
   # **Not held back by another domain's binaries or Helix's engine**: a Cortex
   # release goes ahead whatever Helix's did, and a domain whose binaries or
   # engine did not build refuses in its first steps. So the condition is
   # written out rather than left to the default, which skips a job whose
-  # dependency was skipped, and on one line so it can carry the marker a
-  # folded block cannot.
-  release:
+  # dependency was skipped, and on one line so it can carry the marker a folded
+  # block cannot.
+  allocate:
     needs: [intent, cortex-binaries, helix-binaries, helix-engine]
     if: ${{ !cancelled() && needs.intent.result == 'success' && needs.intent.outputs.domains != '[]' && contains(fromJSON('["experimental", "on"]'), vars.PUBLISHING) }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
@@ -339,6 +353,19 @@ jobs:
       - name: Put each binary in its platform package
         run: .github/scripts/place-binaries.sh "$DOMAIN" "$RUNNER_TEMP/binaries"
 
+      # The theme engine `@fusion.dev/helix-native` carries, which
+      # `place-engine.sh` refuses to publish without.
+      - name: Fetch the theme engine
+        if: matrix.target.domain == 'helix'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: helix-native-engine-*
+          path: ${{ runner.temp }}/engine
+
+      - name: Put the theme engine in @fusion.dev/helix-native
+        if: matrix.target.domain == 'helix'
+        run: .github/scripts/place-engine.sh "$RUNNER_TEMP/engine"
+
       - name: Pack every package
         run: >-
           bun fusion/scripts/publish.mjs --domain "$DOMAIN" --pack "$RUNNER_TEMP/packed"
@@ -403,19 +430,6 @@ jobs:
 
       - name: Install an npm that can do trusted publishing
         run: npm install -g npm@11.21.1
-
-      # The theme engine `@fusion.dev/helix-native` carries, which
-      # `place-engine.sh` refuses to publish without.
-      - name: Fetch the theme engine
-        if: matrix.target.domain == 'helix'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: helix-native-engine-*
-          path: ${{ runner.temp }}/engine
-
-      - name: Put the theme engine in @fusion.dev/helix-native
-        if: matrix.target.domain == 'helix'
-        run: .github/scripts/place-engine.sh "$RUNNER_TEMP/engine"
 
       - name: Publish to staging
         run: >-

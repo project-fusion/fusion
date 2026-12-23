@@ -14,7 +14,7 @@ export default styles(
     hooks: {
       color: token('color-border'),
       space: token('space-2xs'),
-      thickness: token('border-thin'),
+      thickness: token('border-separator'),
     },
     stylesheet: 'option/separator/option-separator.generated.css',
   },

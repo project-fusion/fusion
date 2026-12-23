@@ -185,9 +185,6 @@ describe('a frozen reading', () => {
 
 describe('which side of now a reading is on', () => {
   test('is a state a page can style, and a date is on neither side', async () => {
-    const states = (element: Stamp) => ({
-      has: (name: string) => hasState(element as unknown as Element, name),
-    })
     const ago = await stamp(
       `<helix-headless-format-date relative="long" date="${at}"></helix-headless-format-date>`,
     )

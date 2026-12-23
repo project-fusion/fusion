@@ -116,6 +116,14 @@ export const useHiddenSeries = (id: string): ReadonlySet<string> =>
     () => NONE,
   )
 
-/** Whether a series of this name is drawn, which it is unless a legend hid it. */
-export const showsSeries = (set: ReadonlySet<string>, name: string): boolean =>
-  !set.has(keyOf(name))
+/** Whether a chart draws a series, asked by its name or by the series itself. */
+export type Shows = (series: string | { readonly name: string }) => boolean
+
+/**
+ * Whether a series is drawn, which it is unless a legend hid it. By its name,
+ * since a phone's rows carry no key of a column beside its heading.
+ */
+export const showsSeries = (
+  set: ReadonlySet<string>,
+  series: string | { readonly name: string },
+): boolean => !set.has(keyOf(typeof series === 'string' ? series : series.name))

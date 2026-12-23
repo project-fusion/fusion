@@ -56,11 +56,13 @@ export default styles(
       tabSelectedSurface: null,
       tabsDismissRest: null,
       tabsInlineSign: null,
+      tabsInset: null,
       tabsPanelPaddingBlockStart: null,
       tabsPanelPaddingInlineStart: null,
       tabsRule: null,
     },
     props: {
+      bleed: false,
       dismissMarks: oneOf(['always', 'hover']),
       emphasis: oneOf(['subtle']),
       width: oneOf(['auto', 'full']),
@@ -100,6 +102,14 @@ export default styles(
         },
       ),
       rule({ marker: 'segmented' }, { own: { tabSelectedSurface: 'transparent' } }),
+      /* **Hanging on the keyline**, under `bleed`, Toggle Group's rule. The thumb is
+         the state fill, so the thumb starts the fill outdent before the strip's
+         edge and each tab's inset is the outdent, which puts the first label on
+         the edge. */
+      rule(
+        { bleed: true, marker: 'segmented' },
+        { '--tabs-tab-padding-inline': token('space-fill-outdent') },
+      ),
       /* The default pill is the selected wash, so a hovered tab takes a quieter one. */
       rule(
         { marker: false },
@@ -210,7 +220,7 @@ export default styles(
         backgroundImage: own.tabsRule('none'),
         backgroundPosition: 'bottom',
         backgroundRepeat: 'repeat-x',
-        backgroundSize: ['100%', token('border-thin')],
+        backgroundSize: ['100%', token('border-separator')],
         display: 'flex',
         gap: hook.gap,
         overflowX: 'auto',
@@ -248,7 +258,7 @@ export default styles(
           alignContent: 'start',
           backgroundPosition: 'right',
           backgroundRepeat: 'repeat-y',
-          backgroundSize: [token('border-thin'), '100%'],
+          backgroundSize: [token('border-separator'), '100%'],
           flexDirection: 'column',
           overflowX: 'visible',
           overflowY: 'auto',
@@ -264,6 +274,23 @@ export default styles(
       ),
     ]),
     include(tabsEdges),
+    /* The track under `bleed` keeps its edge, drawn clear, and its padding, so the
+       thumb sits the same inset in on every side, and the track starts the outdent
+       and that inset before the edge. The thumb takes a row fill's corner and the
+       track that corner plus the inset, so the two nest at every density. The cap
+       counts the hang, as Toggle Group's does. */
+    on('tabs', [
+      rule(
+        { bleed: true, marker: 'segmented' },
+        {
+          own: { tabsInset: sum(token('border-thin'), token('space-2xs')) },
+          borderColor: 'transparent',
+          borderRadius: sum(hookOf('tabs', 'indicator-radius', token('radii-sm')), own.tabsInset),
+          marginInlineStart: product(sum(token('space-fill-outdent'), own.tabsInset), '-1'),
+          maxInlineSize: sum('100%', token('space-fill-outdent'), own.tabsInset),
+        },
+      ),
+    ]),
     /* The scroll buttons under `scroll-controls` hold to the ends of the strip as
        it scrolls, over the tabs that pass under them. Hidden, they draw no box. */
     on(
@@ -386,6 +413,9 @@ export default styles(
           },
         },
       ),
+      /* The thumb under `bleed` takes a row fill's corner, which the track's
+         corner is derived from above. */
+      rule({ bleed: true, marker: 'segmented' }, { own: { indicatorRadius: token('radii-sm') } }),
       /* The default is a pill too, so it travels for the same reason. */
       rule(
         { marker: false },

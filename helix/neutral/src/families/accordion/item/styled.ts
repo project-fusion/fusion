@@ -36,12 +36,15 @@ export default styles(
       hoverBackgroundColor: token('color-hover'),
       padding: null,
     },
-    own: { accordionPad: null, accordionRule: null },
+    own: { accordionBleed: null, accordionPad: null, accordionRule: null },
     stylesheet: 'accordion/item/accordion-item.generated.css',
   },
   ({ hook, on, own, rule }) => {
     /* Where the chevron stands, how it flips, and its color under the pointer. */
-    const inset = sum(token('space-field'), token('space-2xs'))
+    const inset = own.accordionBleed(sum(token('space-field'), token('space-2xs')))
+    /* Out by the accordion's `bleed`, with the inset the same amount, so the
+       words stay on its edge and the fill reaches past it. None by default. */
+    const reach = product(own.accordionBleed(token('space-none')), '-1')
     const tight = token('size-icon-tight')
     const placed = [
       /* At the end, on the line a field's chevron ends on: the field inset
@@ -100,7 +103,8 @@ export default styles(
           color: hook.color,
           fontSize: hook.fontSize,
           fontWeight: hook.fontWeight,
-          inlineSize: '100%',
+          inlineSize: sum('100%', product(own.accordionBleed(token('space-none')), 2)),
+          marginInline: reach,
           /* The current step, less the seam above it. */
           minBlockSize: difference(token('size-control'), own.accordionRule('0px')),
           /* A long unbroken word breaks inside the column it was given. */
@@ -205,6 +209,8 @@ export default styles(
           web: { overflowWrap: 'break-word' },
           padding: hook.padding([token('space-sm'), inset]),
           paddingBlockStart: 0,
+          /* The body takes the heading's bleed too, so its words sit on the same edge. */
+          marginInline: reach,
         }),
         rule({ chevronPlacement: 'start' }, { marginInlineStart: sum(tight, token('space-xs')) }),
       ]),

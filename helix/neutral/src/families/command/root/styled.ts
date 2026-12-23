@@ -46,6 +46,7 @@ export default styles(
   ({ hook, keyframes, on, own, rule }) => {
     const padding = hookOf('option', 'padding')
     const edge = [token('border-thin'), 'solid', token('color-border')] as const
+    const separator = [token('border-separator'), 'solid', token('color-border')] as const
     return [
       on('live', [rule([visuallyHidden])]),
       /* A fifth of the window down, and not less: at 12vh the panel hung off the
@@ -186,7 +187,7 @@ export default styles(
         web([rule({ marginInlineStart: token('space-sm') })]),
       ]),
       /* The search is the first thing in the panel, edge to edge. */
-      on('listbox-search', [rule({ borderBlockEnd: edge, padding })]),
+      on('listbox-search', [rule({ borderBlockEnd: separator, padding })]),
       on('listbox-search-field', [
         rule({ fontSize: fn('max', token('text-field-min'), token('text-md')) }),
       ]),
@@ -214,7 +215,7 @@ export default styles(
       on('footer', [
         rule({
           alignItems: 'center',
-          borderBlockStart: edge,
+          borderBlockStart: separator,
           color: token('color-foreground-muted'),
           display: 'flex',
           fontSize: token('text-xs'),

@@ -1,4 +1,4 @@
-import { cancelable, headless, oneOf, Pressable, Slot, set, web } from '../../../render.js'
+import { cancelable, headless, oneOf, Pressable, Slot, set, View, web } from '../../../render.js'
 
 /**
  * A navigation item's headless tier: one destination, a link that says
@@ -18,8 +18,11 @@ import { cancelable, headless, oneOf, Pressable, Slot, set, web } from '../../..
  * **The item stands for its `href` in its navigation**, so two items with
  * one `href` are one destination to a phone's keys.
  *
+ * **An icon before the name, and a count or a key after it**, in `start` and
+ * `end`, inside the link, so the whole row takes the press.
+ *
  * **Held to `helix-navigation-item`.** `helix system check` compares the
- * props, the event, the states, the region, and the part with what the
+ * props, the event, the states, the regions, and the parts with what the
  * manifest says the element has.
  */
 export default headless('navigation-item', {
@@ -43,7 +46,11 @@ export default headless('navigation-item', {
       part="link"
       selects
     >
-      <Slot />
+      <Slot name="start" />
+      <View part="label">
+        <Slot />
+      </View>
+      <Slot name="end" />
     </Pressable>
   ),
 })

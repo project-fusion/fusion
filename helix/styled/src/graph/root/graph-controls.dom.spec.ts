@@ -6,6 +6,7 @@ import {
   registerDom,
   settle,
   type Updatable,
+  unweighted,
 } from '@fusion.dev/helix-testing/dom'
 
 /* **The zoom column is one surface, and the legend's groups are drawn as it
@@ -20,10 +21,12 @@ beforeAll(async () => {
 
 const sheet = (): string => {
   const declared = (customElements.get('helix-graph') as unknown as { styles: unknown }).styles
-  return (Array.isArray(declared) ? declared : [declared])
-    .flat(Number.POSITIVE_INFINITY)
-    .map((one) => String((one as { cssText?: string }).cssText ?? ''))
-    .join('\n')
+  return unweighted(
+    (Array.isArray(declared) ? declared : [declared])
+      .flat(Number.POSITIVE_INFINITY)
+      .map((one) => String((one as { cssText?: string }).cssText ?? ''))
+      .join('\n'),
+  )
 }
 
 const geometry = hasLayout() ? test : (): void => {}
@@ -31,9 +34,9 @@ const geometry = hasLayout() ? test : (): void => {}
 describe('graph controls', () => {
   test('a glass or frosted legend group takes the fill, the blur, and the edge the controls take', () => {
     const text = sheet()
-    for (const material of ['glass', 'frosted']) {
-      expect(text).toContain(`:host([material="${material}"]) [part~="legend-item"]`)
-    }
+    expect(text).toContain(
+      ':host(:is([material="glass"], [material="frosted"])) [part~="legend-item"]',
+    )
     expect(text).toContain('backdrop-filter: var(--_graph-control-backdrop)')
     expect(text).toContain('background-color: var(--_graph-control-fill)')
     expect(text).toContain('border-color: var(--_graph-control-edge)')

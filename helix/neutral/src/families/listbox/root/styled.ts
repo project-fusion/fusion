@@ -46,6 +46,7 @@ export default styles(
       collectionInsetBlock: null,
       collectionInsetInline: null,
       fieldDisabledOpacity: null,
+      fieldHintColor: null,
       optionBleed: null,
       optionPacked: null,
       optionTickStart: null,
@@ -65,10 +66,18 @@ export default styles(
       include(collectionState),
       include(collectionError),
       on('host', [
-        rule({ display: 'flex', flexDirection: 'column', gap: token('space-2xs') }),
+        rule({
+          display: 'flex',
+          flexDirection: 'column',
+          gap: token('space-2xs'),
+          position: 'relative',
+        }),
         rule(
           { formDisabled: true },
-          { opacity: token('opacity-disabled'), own: { fieldDisabledOpacity: 1 } },
+          {
+            opacity: token('opacity-disabled'),
+            own: { fieldDisabledOpacity: 1, fieldHintColor: token('color-foreground') },
+          },
         ),
         /* As in a menu: the words stay on the field's column, and the fill
            reaches the bleed past them. Read by every option. */
@@ -181,7 +190,7 @@ export default styles(
       on('search', [
         rule({
           alignItems: 'center',
-          borderBlockEnd: [token('border-thin'), 'solid', token('color-border')],
+          borderBlockEnd: [token('border-separator'), 'solid', token('color-border')],
           display: 'flex',
           gap: token('space-2xs'),
           padding: token('space-2xs'),

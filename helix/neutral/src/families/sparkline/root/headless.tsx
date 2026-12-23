@@ -11,6 +11,7 @@ import {
   Svg,
   Text,
   View,
+  web,
 } from '../../../render.js'
 
 /**
@@ -47,6 +48,9 @@ export default headless('sparkline', {
     emptyText: 'No readings',
     errorText: '',
     for: '',
+    keysLabel: web(
+      'The arrow keys move from reading to reading, and Home and End go to the first and the last.',
+    ),
     label: '',
     loading: false,
     loadingText: 'Loading readings',
@@ -56,6 +60,7 @@ export default headless('sparkline', {
     plot: oneOf(['area', 'bar', 'line']),
     positionLabel: '{position} of {count}',
     range: '',
+    roleDescriptionLabel: web('chart'),
     values: '',
   },
   events: {
@@ -231,6 +236,11 @@ export default headless('sparkline', {
           <Text part="readout-text">{sparkline.readout}</Text>
         </View>
       )}
+      <View
+        part="reading"
+        platform="web"
+        role="img"
+      />
       <Announce
         follows={sparkline.live}
         part="live"
@@ -244,6 +254,11 @@ export default headless('sparkline', {
       >
         <Text part="overview-text">{sparkline.overview}</Text>
       </View>
+      {/* What a screen reader hears of the chart as it reaches it, in the web's own words. */}
+      <View
+        part="keys"
+        platform="web"
+      />
     </>
   ),
 })

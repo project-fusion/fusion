@@ -424,7 +424,10 @@
       "types": "./dist/input/index.d.ts",
       "default": "./dist/input/index.js"
     },
-    "./jsx": "./types/jsx.d.ts",
+    "./jsx": {
+      "types": "./types/jsx.d.ts",
+      "default": "./dist/typings.js"
+    },
     "./jsx-dev-runtime": {
       "react-native": {
         "types": "./dist/jsx-dev-runtime/index.native.d.ts",
@@ -828,7 +831,10 @@
       "types": "./dist/strands/index.d.ts",
       "default": "./dist/strands/index.js"
     },
-    "./svelte": "./types/svelte.d.ts",
+    "./svelte": {
+      "types": "./types/svelte.d.ts",
+      "default": "./dist/typings.js"
+    },
     "./switch": {
       "react-native": {
         "types": "./dist/switch/index.native.d.ts",
@@ -989,7 +995,10 @@
       "types": "./dist/virtual-list/index.d.ts",
       "default": "./dist/virtual-list/index.js"
     },
-    "./vue": "./types/vue.d.ts",
+    "./vue": {
+      "types": "./types/vue.d.ts",
+      "default": "./dist/typings.js"
+    },
     "./words": {
       "types": "./types/words.d.ts",
       "default": "./dist/words.js"

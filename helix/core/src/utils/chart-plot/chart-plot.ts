@@ -16,7 +16,14 @@ export { formatNumbers } from '../format-numbers/format-numbers.js'
 export type { Curve } from '../line-path/line-path.js'
 export { type ChartData, isChartData, rowsFromData } from '../read-data/read-data.js'
 export type { Row, RowCell, Series, SeriesPoint } from '../read-series/read-series.js'
-export { extremesOf, seriesKey, unbroken } from '../read-series/read-series.js'
+export {
+  extremesOf,
+  listsSeries,
+  type OverviewPlaces,
+  overviewOf,
+  seriesKey,
+  unbroken,
+} from '../read-series/read-series.js'
 export { ticks } from '../scale/ticks.js'
 export {
   commaList,
@@ -35,5 +42,6 @@ export * from './heatmap-rectangle.js'
 export * from './hidden-series.js'
 export * from './line-plot.js'
 export * from './plot-box.js'
+export * from './plot-levels.js'
 export * from './scatter-plot.js'
 export * from './sparkline-plot.js'

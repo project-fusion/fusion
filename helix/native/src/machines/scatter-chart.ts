@@ -25,7 +25,6 @@
 
 import {
   formatNumbers,
-  leastSquares,
   measuresOf,
   type Row,
   type ScatterField,
@@ -34,6 +33,7 @@ import {
   scatterLayers,
   scatterNearest,
   scatterOrder,
+  scatterPointsIn,
   scatterTicks,
   scatterTrends,
   seriesIndex,
@@ -43,7 +43,7 @@ import { type LayoutChangeEvent, PixelRatio } from 'react-native'
 import type { TrackPoint } from '../drivers/track'
 import type { MachineUse } from '../ir.generated'
 import type { Behavior, Props } from '../render/behavior'
-import { showsSeries, useChartSource, useHiddenSeries } from '../render/chart-sources'
+import { type Shows, showsSeries, useChartSource, useHiddenSeries } from '../render/chart-sources'
 import type { Family } from '../style/form'
 import { type Theme, useTheme } from '../theme/theme'
 import {
@@ -76,7 +76,7 @@ interface Drawn {
   readonly field: ScatterField
   readonly order: readonly number[]
   readonly rows: readonly Row[]
-  readonly shows: (name: string) => boolean
+  readonly shows: Shows
   readonly ups: readonly number[]
 }
 
@@ -84,7 +84,7 @@ interface Drawn {
 const drawnOf = (rows: readonly Row[], hidden: ReadonlySet<string>, sizeBy: string): Drawn => {
   const name = (column: number | undefined): string =>
     column === undefined ? '' : columnName(rows, column)
-  const shows = (named: string) => showsSeries(hidden, named)
+  const shows: Shows = (one) => showsSeries(hidden, one)
   const { across, size, ups } = measuresOf(plottedOf(rows), name, sizeBy)
   const field = scatterField(
     rows,
@@ -108,8 +108,8 @@ const pointsOf = (theme: Theme, token: string, fallback: number): number => {
  */
 const ringOf =
   (theme: Theme) =>
-  (point: ScatterPoint): number =>
-    8 + (point.weight ?? 0) * (40 - 8) + 2 * pointsOf(theme, 'border-thin', 1)
+  (weight: number | undefined): number =>
+    8 + (weight ?? 0) * (40 - 8) + 2 * pointsOf(theme, 'border-thin', 1)
 
 /** Each layer of each series' points as the canvases draw them: its rings, then its dots, a path a size. */
 const layersFor = (
@@ -161,7 +161,7 @@ const plotOf = (
     ...(rules.up ? placed.y.map(({ place }) => `M0,${place}L100,${place}`) : []),
   ].map((d, key) => ({ d, key: String(key) }))
   const trends = asked.trend
-    ? scatterTrends(drawn.field, drawn.shows, leastSquares).map(({ depth, x1, x2, y1, y2 }) => ({
+    ? scatterTrends(drawn.field, drawn.shows).map(({ depth, x1, x2, y1, y2 }) => ({
         color: colorOf(depth),
         d: `M${x1},${y1}L${x2},${y2}`,
         key: String(depth),
@@ -216,7 +216,7 @@ const shownTicks = <T extends { readonly text: string }>(
 
 /** The points drawn in the row at `at`, in the order of their series. */
 const pointsIn = (drawn: Drawn, at: number): ScatterPoint[] =>
-  at < 0 ? [] : drawn.field.points.filter((point) => point.row === at)
+  at < 0 ? [] : scatterPointsIn(drawn.field, at)
 
 /**
  * The point the bubble sits on: the one a finger found, or, for a row
@@ -300,7 +300,7 @@ export const useScatterChart = (family: Family, props: Props, use: MachineUse): 
   )
   const layers = useMemo(() => layersFor(drawn, box, theme, colorOf), [box, colorOf, drawn, theme])
   const nearest = useRef<ScatterPoint | undefined>(undefined)
-  const any = drawn.field.points.length > 0
+  const any = drawn.field.count > 0
   const reading = useAxisReading(family, props, use, read, {
     among: drawn.ups,
     axis: 'none',
@@ -310,7 +310,7 @@ export const useScatterChart = (family: Family, props: Props, use: MachineUse): 
     order: drawn.order,
     pick: (point: TrackPoint) => {
       nearest.current = scatterNearest(
-        drawn.field.points,
+        drawn.field,
         box,
         { x: point.x * box.width, y: point.y * box.height },
         REACH,

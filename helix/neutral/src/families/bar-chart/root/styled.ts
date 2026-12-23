@@ -96,12 +96,28 @@ export default styles(
       include(chartStatus),
       include(chartTooltip),
       /* Two rows, the drawing and the words under it. */
-      on('host', [rule({ display: 'grid', gap: hook.gap, position: 'relative' })]),
+      on('host', [
+        /* The plot's row takes a height set on the host: at least `block-size`, and
+           what the chart leaves above the rows under it. */
+        web([rule({ gridTemplateRows: fn('minmax', hook.blockSize, '1fr') })]),
+        rule({ display: 'grid', gap: hook.gap, position: 'relative' }),
+      ]),
       /* The bubble's containing block, which is the plot and not the host. */
-      on('plot', [rule({ blockSize: hook.blockSize, position: 'relative' })]),
+      on('plot', [
+        rule({ position: 'relative' }),
+        web([rule({ minBlockSize: hook.blockSize })]),
+        native([rule({ blockSize: hook.blockSize })]),
+      ]),
       on('svg', [
-        rule({ blockSize: '100%', inlineSize: '100%', overflow: 'visible' }),
-        native([rule({ inset: 0, position: 'absolute' })]),
+        /* Over the whole plot, so the drawing takes the plot's height and gives none
+           of its own to the row: its viewBox would otherwise size it. */
+        rule({
+          blockSize: '100%',
+          inlineSize: '100%',
+          inset: 0,
+          overflow: 'visible',
+          position: 'absolute',
+        }),
       ]),
       /* A phone's canvases of the columns, the reading's columns, and the lines, over the rules. */
       on(

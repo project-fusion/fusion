@@ -92,11 +92,15 @@ jobs:
     if: needs.plan.outputs.helix != ''
     uses: ./.github/workflows/engine.yml
 
-  # Written out, since the default skips a job whose dependency was skipped and
-  # a binaries or engine job is whenever nothing touches its domain.
-  publish:
+  # **Installs, builds, tests and packs, and can publish nothing.** The branch's
+  # code and its dependencies run here, with a token that reads the repository.
+  #
+  # The condition is written out, since the default skips a job whose dependency
+  # was skipped, and a binaries or engine job is whenever nothing touches its
+  # domain.
+  pack:
     needs: [plan, cortex-binaries, helix-binaries, helix-engine]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.helix == '' || (needs.helix-binaries.result == 'success' && needs.helix-engine.result == 'success')) && (needs.plan.outputs.cortex == '' || needs.cortex-binaries.result == 'success') }}  # dialect:quoted, GitHub's function
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.helix != '' || needs.plan.outputs.cortex != '') && (needs.plan.outputs.helix == '' || (needs.helix-binaries.result == 'success' && needs.helix-engine.result == 'success')) && (needs.plan.outputs.cortex == '' || needs.cortex-binaries.result == 'success') }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:

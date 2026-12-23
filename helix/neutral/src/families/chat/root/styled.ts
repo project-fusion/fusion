@@ -74,6 +74,7 @@ export default styles(
         display: 'grid',
         maxBlockSize: hook.maxBlockSize,
         minBlockSize: 0,
+        position: 'relative',
         web: { gridTemplateRows: 'auto minmax(0, 1fr) auto auto auto' },
       }),
       web([rule({ print: true }, { maxBlockSize: 'none' })]),

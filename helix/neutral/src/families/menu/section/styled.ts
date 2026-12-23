@@ -1,4 +1,4 @@
-import { inherited, native, sum, token, web } from '../../../style.js'
+import { native, sum, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import section from './headless.js'
 
@@ -8,8 +8,8 @@ import section from './headless.js'
  *
  * **A section decides its own leading column**, so a section of plain rows
  * under a section of icons starts its labels at the row's edge. Its heading
- * is the menu's small type, a step quieter than the rows, starting where
- * their labels start.
+ * is the menu's small type, a step quieter than the rows, starting at the
+ * rows' inset.
  */
 export default styles(
   section,
@@ -36,12 +36,11 @@ export default styles(
     ]),
     /* The menu's small type, a step quieter than the rows.
 
-       **It starts where its rows' labels start**: the row's inset, which is
-       the field's at every density with or without `bleed`, and past the
-       leading column where the section holds one open, so the heading lines
-       up with the words rather than with the icons. At `space-sm` it stood 4
-       pixels right of its rows at `sm` and 4 left at `lg` (December 13,
-       2026). */
+       **It starts at the row's inset**, level with its rows' icons or tiles,
+       and never past the leading column: a heading names the group it opens, so
+       it lines up with the group's left edge, not with the words (the owner,
+       December 14, 2026, reversing December 13's indent). The inset is the
+       field's at every density, with or without `bleed`. */
     on('heading', [
       rule({
         color: hook.sectionHeadingColor,
@@ -49,12 +48,16 @@ export default styles(
         fontWeight: token('weight-medium'),
         lineHeight: token('leading-normal'),
         paddingBlock: [token('space-xs'), token('space-2xs')],
-        paddingInline: [
-          sum(token('space-field'), inherited('menu-item-start', '0px')),
-          token('space-sm'),
-        ],
+        paddingInline: [token('space-field'), token('space-sm')],
         userSelect: 'none',
       }),
+      /* **The section that opens the menu sits as close under its top as a row.**
+         The heading's own step above stacked on the surface's padding, so a menu
+         that opens on a section started its heading a step lower than a menu that
+         opens on a row starts a row's words, 13 pixels down (the owner, December
+         17, 2026). Only the first: a later section's step above is what parts it
+         from the rows before. */
+      rule({ leading: true }, { paddingBlockStart: token('space-2xs') }),
       /* A phone's heading stands down on a page below the top, where its
          rows are not, as the web's section draws nothing there. */
       native([rule({ display: own.menuSectionHeading('flex') })]),

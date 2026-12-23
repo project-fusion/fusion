@@ -1,4 +1,4 @@
-import { measured, mix, native, quotient, sum, token, web } from '../style.js'
+import { fn, measured, mix, native, quotient, sum, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -54,8 +54,6 @@ export default fragment(
         web([
           rule(sideways, { gridColumn: 1, gridRow: 1 }),
           rule(sideways, {
-            alignSelf: 'start',
-            blockSize: hook.blockSize,
             gridTemplateColumns: 'auto',
             gridTemplateRows: 'minmax(0, 1fr)',
           }),
@@ -109,7 +107,7 @@ export default fragment(
             { ...sideways, has: 'secondary' },
             {
               gridTemplateColumns: 'auto 1fr',
-              gridTemplateRows: 'auto 1fr auto',
+              gridTemplateRows: ['auto', fn('minmax', hook.blockSize, '1fr'), 'auto'],
             },
           ),
         ]),
@@ -187,7 +185,7 @@ export default fragment(
         web([
           rule(
             { ...sideways, lacks: 'secondary', valueAxis: { not: 'none' } },
-            { gridTemplateRows: '1fr auto' },
+            { gridTemplateRows: [fn('minmax', hook.blockSize, '1fr'), 'auto'] },
           ),
         ]),
       ]),

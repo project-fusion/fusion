@@ -1,5 +1,5 @@
 ---
-description: This site keeps five preferences in your browser, reads one cookie, and uses no analytics.
+description: This site keeps six preferences in your browser, reads one cookie, and uses no analytics.
 kicker: Legal
 path: /legal/privacy
 title: Privacy Policy
@@ -20,21 +20,22 @@ The same is true of the sandbox. The code you write there runs in your browser
 with an opaque origin, and it is never sent to a server. The
 [terms](/legal/terms) explain how this works.
 
-## Five Preferences in Local Storage
+## Six Preferences in Local Storage
 
-The site stores up to five values in your browser's local storage:
+The site stores up to six values in your browser's local storage:
 
 | Key | What it holds |
 | --- | --- |
 | `fusion-color-mode` | Whether you chose light or dark |
 | `fusion-api-tier` | Whether you prefer the styled or headless API tables |
+| `fusion-platform` | Whether you prefer the web or native component reference |
 | `fusion-sandbox-arrangement` | How you left the sandbox panes arranged |
 | `fusion-motion` | Whether you turned motion off |
 | `fusion-site-theme` | The theme you made for the site, if you made one |
 
 That is the complete list. None of the keys identifies you, and none is sent
-anywhere. You can read and delete all five in your browser's developer tools.
-Clearing the site's data removes them, and you lose only these five
+anywhere. You can read and delete all six in your browser's developer tools.
+Clearing the site's data removes them, and you lose only these six
 preferences.
 
 **The site uses no session storage and no analytics.** It has no
@@ -91,7 +92,7 @@ browser of anyone who opens a link to that theme.
 
 ## Why the Policy Is Short
 
-The site holds almost no data: five preferences in your browser, one cookie that
+The site holds almost no data: six preferences in your browser, one cookie that
 does not say who you are, and no analytics. What leaves your device is what a page needs to work, such as
 the map pictures above. A longer policy would claim rights over data we do not
 hold.

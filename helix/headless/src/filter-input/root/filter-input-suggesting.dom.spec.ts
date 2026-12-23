@@ -403,10 +403,6 @@ describe('the highlighted suggestion', () => {
 /* WA's combobox and this library's Combobox give their panel a loading line and
    a no-results line, each with a slot; the suggestions panel had neither. */
 describe('a panel that is loading or finds nothing', () => {
-  const states = (host: Updatable) => ({
-    has: (name: string) => hasState(host as unknown as Element, name),
-  })
-
   test('opens on the loading line, says it, and shows the suggestions once they come', async () => {
     const host = await mount([], 'loading')
     await enter(host)

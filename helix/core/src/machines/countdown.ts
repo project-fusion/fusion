@@ -96,7 +96,7 @@ export interface CountdownOptions {
 
 /** A lifetime that pauses, as the web's `CountdownController` is. */
 export interface Countdown {
-  /** The time left, as it stood when the clock last stopped, or nothing once it is spent or canceled. */
+  /** The milliseconds left, or nothing where no clock was started or it is spent or canceled. */
   readonly left: number | undefined
   /** Whether the clock is running now. */
   readonly running: boolean
@@ -112,7 +112,10 @@ export interface Countdown {
   readonly release: () => void
   /** Runs the clock again from where it stopped, unless the app is away. */
   readonly resume: () => void
-  /** Starts the clock at `ms`. Nothing, zero, or less starts nothing. */
+  /**
+   * Starts the clock at `ms`. Nothing, zero, or less starts nothing. While
+   * something holds the clock, it waits at `ms` for the last hold to go.
+   */
   readonly start: (ms: number | undefined) => void
 }
 
@@ -192,7 +195,9 @@ export const countdown = (options: CountdownOptions): Countdown => {
     },
     hold,
     get left() {
-      return remaining
+      return remaining === undefined || startedAt === undefined
+        ? remaining
+        : Math.max(remaining - (clock.now() - startedAt), 0)
     },
     pause,
     release,
@@ -205,7 +210,11 @@ export const countdown = (options: CountdownOptions): Countdown => {
         return
       }
       remaining = ms
-      resume()
+      if (holds > 0 || hidden) {
+        options.paused?.(true)
+      } else {
+        resume()
+      }
     },
   }
 }

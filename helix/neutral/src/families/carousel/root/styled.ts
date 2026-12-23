@@ -94,6 +94,7 @@ export default styles(
           display: 'grid',
           gridTemplateColumns: 'auto minmax(0, 1fr) auto',
           gridTemplateRows: 'auto minmax(0, 1fr) auto',
+          position: 'relative',
         }),
         rule({ print: true }, { boxShadow: 'none', overflow: 'visible' }),
       ]),

@@ -70,6 +70,7 @@ export default styles(
       fieldControlBlockSize: null,
       fieldControlInlineSize: null,
       fieldDisabledOpacity: null,
+      fieldHintColor: null,
     },
     props: { separation: oneOf(['filled', 'outlined', 'plain']) },
     stylesheet: 'checkbox/root/checkbox-root.generated.css',
@@ -146,7 +147,10 @@ export default styles(
         rule({ display: 'inline-flex', flexDirection: 'column', gap: token('space-2xs') }),
         rule(
           { formDisabled: true },
-          { own: { fieldDisabledOpacity: 1 }, opacity: token('opacity-disabled') },
+          {
+            own: { fieldDisabledOpacity: 1, fieldHintColor: token('color-foreground') },
+            opacity: token('opacity-disabled'),
+          },
         ),
         /* A card is the same checkbox in a bounded surface. Its padding takes it
          past the target, so it adds no band for the hint to rise by. On the

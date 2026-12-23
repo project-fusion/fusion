@@ -56,6 +56,12 @@ describe('an area chart plot', () => {
     expect(areaDomain(areaStack([], [], [], all, stacked), stacked)).toEqual([0, 1])
   })
 
+  test('keeps a `max` exactly, and leaves room above the peak where the scale is drawn', () => {
+    const stack = areaStack(rows, [0, 1], ['P0', 'P1'], all, stacked)
+    expect(areaDomain(stack, { ...stacked, max: 43, room: true })).toEqual([0, 43])
+    expect(areaDomain(stack, { ...stacked, room: true })[1]).toBeGreaterThanOrEqual(40)
+  })
+
   test('draws a band as its edge and its edge closed down to the floor, and stands the bubble over the stack', () => {
     const stack = areaStack(rows, [0, 1], ['P0', 'P1'], all, stacked)
     const scales = axisScales([0, 40], 3)

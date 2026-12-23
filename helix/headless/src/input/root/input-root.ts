@@ -682,7 +682,7 @@ export class HelixHeadlessInput extends MixinVoice(
       <input
         part="control"
         id=${this.controlId}
-        .value=${live(this.value)}
+        .value=${this.unfinished && this.value === '' ? noChange : live(this.value)}
         type=${this.effectiveType}
         name=${this.name || nothing}
         placeholder=${this.placeholder || nothing}

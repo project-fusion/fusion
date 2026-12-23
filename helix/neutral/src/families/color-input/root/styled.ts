@@ -2,7 +2,9 @@ import field from '../../../fragments/field.js'
 import fieldFrame from '../../../fragments/field-frame.js'
 import fieldStacked from '../../../fragments/field-stacked.js'
 import floatingEntrance from '../../../fragments/floating-entrance.js'
+import floatingMaterial from '../../../fragments/floating-material.js'
 import floatingPanel from '../../../fragments/floating-panel.js'
+import { oneOf } from '../../../render.js'
 import {
   difference,
   fn,
@@ -48,6 +50,7 @@ export default styles(
       floatingBorderWidth: null,
       floatingShadow: null,
     },
+    props: { material: oneOf(['clear', 'frosted', 'glass']) },
     stylesheet: 'color-input/root/color-input-root.generated.css',
   },
   ({ hook, include, on, own, rule }) => {
@@ -209,6 +212,7 @@ export default styles(
       ]),
       /* The floating panel and its entrance, handed the family's hooks. */
       include(floatingPanel),
+      include(floatingMaterial),
       include(floatingEntrance),
       /* The panel, its own width, since a picker is not a longer text field. */
       on('surface', [

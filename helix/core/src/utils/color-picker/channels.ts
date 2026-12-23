@@ -1,4 +1,5 @@
 import { type Color, type ColorFormat, toHsl, toOklch, toRgb } from '../css-color/css-color.js'
+import { decimals } from '../decimals/decimals.js'
 
 /** A number held between two others. */
 const clamp = (value: number, least: number, most: number): number =>

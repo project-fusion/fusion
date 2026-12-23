@@ -1,6 +1,6 @@
 import printEconomy from '../../../fragments/print-economy.js'
 import { oneOf } from '../../../render.js'
-import { first, inherit, native, token, web } from '../../../style.js'
+import { first, fn, inherit, native, quotient, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
@@ -33,11 +33,11 @@ export default styles(
       contentFontWeight: inherit(),
       contentGap: token('space-sm'),
       contentOffset: token('space-lg'),
-      length: 'auto',
+      length: null,
       padding: token('space-none'),
       paddingEnd: null,
       paddingStart: null,
-      thickness: token('border-thin'),
+      thickness: token('border-separator'),
     },
     own: { dividerThickness: null },
     props: { contentPlacement: oneOf(['end', 'start']) },
@@ -66,7 +66,14 @@ export default styles(
           alignSelf: 'stretch',
           display: 'inline-flex',
           flexDirection: 'column',
-          blockSize: hook.length,
+          justifyContent: 'center',
+          /* One line of text is the least the divider is, where its parent
+             resolves to no height, **on the host and not on each half**: each half
+             of an empty divider held its own 1em, so the pair ran 2em long whatever
+             length was asked, 26 pixels from the top of a 16 pixel box (measured in
+             the app's pane toggles, December 14, 2026). A shorter length lowers the
+             floor with it. */
+          minBlockSize: fn('min', '1em', hook.length('1em')),
         },
       ),
     ]),
@@ -96,11 +103,19 @@ export default styles(
       /* `flex: 1` and no full width, so the two halves share what the content
          leaves. */
       rule({ vertical: false }, { blockSize: own.dividerThickness, flex: '1 1 0' }),
-      /* One line of text is the least a stretched line is, where its parent
-         resolves to no height. */
+      /* **The length caps the rule, and the host still stretches to its row**,
+         so a short rule sits centered on the row's middle rather than at its
+         top. A length set on the host itself made it a fixed box, which a flex row
+         placed at its start. Each half takes at most half the length, and with no
+         length set the cap is invalid and so none, and the halves share the row. */
       rule(
         { vertical: true },
-        { flex: '1 1 0', inlineSize: own.dividerThickness, minBlockSize: '1em' },
+        {
+          flex: '1 1 0',
+          inlineSize: own.dividerThickness,
+          maxBlockSize: quotient(hook.length, 2),
+          minBlockSize: 0,
+        },
       ),
       native([
         rule(

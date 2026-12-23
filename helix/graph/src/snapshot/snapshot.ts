@@ -141,7 +141,7 @@ export const graphSnapshot = (
     return ''
   }
   const { height, width } = picture
-  const ground = token('surface-sunken')
+  const ground = token('background')
   const lines = picture.lines.map(
     (line) =>
       `<line style="stroke:${color(line.ink)}" stroke-width="${line.width}" x1="${short(line.x1)}" x2="${short(line.x2)}" y1="${short(line.y1)}" y2="${short(line.y2)}"/>`,

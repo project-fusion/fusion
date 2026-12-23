@@ -180,7 +180,7 @@ export default fragment(
             'solid',
             hook.messageBorderColor(token('color-danger')),
           ],
-          borderRadius: token('radii-sm'),
+          borderRadius: token('radii-floating'),
           boxShadow: hook.messageShadow(token('shadow-floating')),
           color: token('color-foreground'),
           fontSize: token('text-sm'),

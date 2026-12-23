@@ -8,8 +8,9 @@ import { type ColorMode, COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mod
 
 import { MOTION_KEY, type Motion } from '@/utils/motion/motion'
 import { applyPlatform, PLATFORM_KEY, type Platform } from '@/utils/platform/platform'
-
-const TIER_KEY = 'fusion-api-tier'
+import { PREFERENCES_EVENT } from '@/utils/preferences-event/preferences-event'
+import { BOUNDS, SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
+import styles from './preferences.module.css'
 
 /**
  * Applies a color mode to the document.
@@ -79,14 +80,6 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
     if (window.localStorage.getItem(PLATFORM_KEY) === 'native') {
       setPlatform('native')
     }
-    const storedTier = window.localStorage.getItem(TIER_KEY) as ApiTier | null
-    const asked = new URLSearchParams(window.location.search).get('tier')
-    if (storedTier) {
-      setTier(storedTier)
-      if (asked !== 'headless' && asked !== 'styled') {
-        applyTier(storedTier)
-      }
-    }
   }, [])
 
   /**
@@ -131,12 +124,6 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
     setMotion(next)
     applyMotion(next)
     window.localStorage.setItem(MOTION_KEY, next)
-  }
-
-  const chooseTier = (next: ApiTier) => {
-    setTier(next)
-    applyTier(next)
-    window.localStorage.setItem(TIER_KEY, next)
   }
 
   const choosePlatform = (next: Platform) => {
@@ -251,59 +238,19 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
           <helix-toggle value="off">Off</helix-toggle>
         </helix-toggle-group>
 
-        {/* **Beside the API tier, because it is the other axis of the same
-            reference.** A family Helix does not draw natively keeps its web
+        {/* **The other axis of the reference**, beside the API tier its tables
+            choose. A family Helix does not draw natively keeps its web
             reference under Native. */}
         <helix-toggle-group
           hint="Native shows the React Native API."
           label="Platform"
+          layout="even"
           onChange={(event) => choosePlatform(event.currentTarget.value as Platform)}
           value={platform}
         >
           <helix-toggle value="web">Web</helix-toggle>
           <helix-toggle value="native">Native</helix-toggle>
         </helix-toggle-group>
-
-        {/* Headless first, styled second, which is the order the tiers are in:
-            styled extends headless, so reading left to right is reading
-            outward. The default is still styled, that being the tier almost
-            everyone consumes; where a control sits in a row and which of its
-            values is the resting one are different questions. */}
-        <helix-toggle-group
-          label="API reference"
-          onChange={(event) => chooseTier(event.currentTarget.value as ApiTier)}
-          value={tier}
-        >
-          <helix-toggle value="headless">Headless</helix-toggle>
-          <helix-toggle value="styled">Styled</helix-toggle>
-        </helix-toggle-group>
-
-        {/*
-         * *Only when there is one, because a reset with nothing to reset is a
-         *             control that reports the feature rather than offering it.** A reader
-         *             who has never touched the theme controls should not have to work out
-         *             what "site theme" means here to conclude it does not concern them.
-         */}
-        {themed && (
-          <helix-flex direction="column" gap="xs">
-            <helix-text scale="label">Site theme</helix-text>
-            {/* **`subtle` rather than `outlined`, which light mode decided.** On
-                the drawer's near-white ground an outlined control is a hairline
-                and a transparent fill: the button reads as a disabled slab
-                rather than as something to press, which is the whole of what it
-                is here. A subtle fill gives it a surface of its own to sit on,
-                and it is what the toggle groups above already stand on. */}
-            <helix-button
-              emphasis="subtle"
-              onClick={() => {
-                forgetSiteTheme()
-                setThemed(false)
-              }}
-            >
-              Reset to the default palette
-            </helix-button>
-          </helix-flex>
-        )}
       </helix-flex>
     </helix-drawer>
   )

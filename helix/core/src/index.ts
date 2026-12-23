@@ -401,6 +401,7 @@ export {
   drawAutofill,
 } from './utils/autofill-select/autofill-select.js'
 export { initialsOf } from './utils/avatar/avatar.js'
+export { BackdropPress } from './utils/backdrop-press/backdrop-press.js'
 export { badgeBlank, badgeCapped, badgeText, badgeWords } from './utils/badge-count/badge-count.js'
 export {
   type BoxAxisText,
@@ -465,6 +466,8 @@ export {
   firstOfMonth,
   type MonthGrid,
   monthCells,
+  monthReaching,
+  monthShows,
   monthWeeks,
   nearestOpenMonth,
   rangePending,
@@ -574,10 +577,13 @@ export {
   readingWords,
   rowsWithShare,
   SCATTER_LAYERS,
+  type ScaleAsked,
   type ScatterField,
   type ScatterLayer,
   type ScatterPath,
   type ScatterPoint,
+  type ScatterSeries,
+  type ShowsSeries,
   type SliceShare,
   type SparklineInput,
   type SparklineKind,
@@ -589,6 +595,7 @@ export {
   scatterNearest,
   scatterNice,
   scatterOrder,
+  scatterPointsIn,
   scatterScales,
   scatterTicks,
   scatterTrends,
@@ -714,13 +721,13 @@ export {
   readWrittenTime,
   segmentName,
 } from './utils/date-segments/date-segments.js'
-export { decimals } from './utils/decimals/decimals.js'
 export {
   segmentRowsOf,
   segmentRowsPartial,
   segmentRowsValue,
   withRow,
 } from './utils/date-segments/segment-rows.js'
+export { decimals } from './utils/decimals/decimals.js'
 export {
   type DrawDismissOptions,
   drawDismiss,
@@ -827,6 +834,16 @@ export { isRtl } from './utils/is-rtl/is-rtl.js'
 export { keyClaimed, rowKeyClaimed } from './utils/key-claimed/key-claimed.js'
 export { labelsOf } from './utils/labels-of/labels-of.js'
 export { placedStates } from './utils/layers/layers.js'
+export {
+  lazyRows,
+  type RowHeading,
+  type RowShape,
+  type RowSource,
+  rowLabels,
+  rowShape,
+  rowValues,
+  slotValues,
+} from './utils/lazy-rows/lazy-rows.js'
 export { type Curve, columnPoints, linePath, type Point } from './utils/line-path/line-path.js'
 export { highlightStep } from './utils/listbox/highlight-step.js'
 export { type EndInSight, endInSight } from './utils/load-more/load-more.js'
@@ -878,6 +895,7 @@ export {
 } from './utils/picker-text/date-text.js'
 export {
   committedValue,
+  draftFault,
   draftKey,
   heldValues,
   type PickerKind,

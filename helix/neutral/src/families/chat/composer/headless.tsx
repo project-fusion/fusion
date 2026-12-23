@@ -48,6 +48,7 @@ export default headless('chat-composer', {
     attached: false,
     busy: false,
     dictationDeniedLabel: web('Dictation needs the microphone'),
+    dictationDroppedLabel: web('Dropped what was being heard'),
     dictationFailedLabel: web('Dictation stopped with an error'),
     dictationUnreachableLabel: web('Dictation could not reach the speech service'),
     disabled: false,
@@ -73,7 +74,11 @@ export default headless('chat-composer', {
     typingTimeout: 3000,
     value: '',
     voice: web(boolean()),
+    voiceHold: web(oneOf(['alt', 'off', 'space'], 'space')),
+    voiceHoldDelay: web(250),
     voiceLabel: web('Dictate'),
+    voiceSentLabel: web('Your voice is sent to {company} while you speak.'),
+    voiceShortcut: web('mod+d'),
     voiceStopLabel: web('Stop dictation'),
   },
   events: {
@@ -84,7 +89,7 @@ export default headless('chat-composer', {
     stop: [],
     typing: ['typing'],
   },
-  states: ['exampleEntering', 'exampleLeaving', 'invalid', 'listening', 'settled'],
+  states: ['exampleEntering', 'exampleLeaving', 'invalid', 'listening', 'settled', 'voiceSent'],
   text: {
     onInput: 'input',
     prop: 'value',
@@ -175,6 +180,12 @@ export default headless('chat-composer', {
           {props.voice && (
             <Announce
               part="voice-status"
+              platform="web"
+            />
+          )}
+          {props.voice && (
+            <View
+              part="voice-where"
               platform="web"
             />
           )}

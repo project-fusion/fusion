@@ -59,8 +59,8 @@ import {
   within,
   withoutGroups,
 } from '@fusion.dev/helix-core/graph'
-import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
+import { drawMoreList, fitEntries } from '../../legend/overflow.js'
 
 /** How long a layout runs before the frame offers to stop it, in milliseconds: WCAG 2.2.2's five seconds. */
 const LONG_LAYOUT = 5000

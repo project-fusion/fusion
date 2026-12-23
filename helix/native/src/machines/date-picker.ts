@@ -98,10 +98,21 @@ const periodStates = (
   }
 }
 
+/**
+ * The first month on show as you last chose a date, and the dates it left. With
+ * nothing declaring a month, the view follows the value, so a press in the
+ * second month on show would make it the first and move every day.
+ */
+interface Kept {
+  readonly month: Date
+  readonly value: string
+}
+
 /** What the calendar holds at one draw. */
 interface Holding {
   readonly focused: string
   readonly held: readonly string[]
+  readonly kept: Kept | undefined
   readonly monthState: string | undefined
   readonly pageYear: number | undefined
   readonly periodFocus: number | undefined
@@ -112,9 +123,10 @@ interface Holding {
 const calendarNow = (
   read: CalendarProps,
   words: (name: string) => string,
-  { focused, held, monthState, pageYear, periodFocus, view }: Holding,
+  { focused, held, kept, monthState, pageYear, periodFocus, view }: Holding,
 ): { readonly derived: Date; readonly now: CalendarNow } => {
-  const derived = derivedMonth(read, held.join(','))
+  const value = held.join(',')
+  const derived = kept?.value === value ? kept.month : derivedMonth(read, value)
   const shown = writtenMonth(monthState ?? read.defaultMonth, read.system) ?? derived
   const shownView = viewOf(view)
   const periodYear = pageYear ?? read.system.parts(shown).year
@@ -123,6 +135,7 @@ const calendarNow = (
     read.system.months(periodYear) - 1,
   )
   const anchor = calendarAnchor({
+    count: read.count,
     focused,
     rules: read.rules,
     selected: held,
@@ -183,11 +196,13 @@ export const useDatePicker = (family: Family, props: Props, use: MachineUse): Be
   const [pageYear, setPageYear] = useState<number>()
   const [periodFocus, setPeriodFocus] = useState<number>()
   const [focused, setFocused] = useState('')
+  const [kept, setKept] = useState<Kept>()
   const [touched, setTouched] = useState(false)
   const held = commaList(value ?? '')
   const { derived, now } = calendarNow(read, words, {
     focused,
     held,
+    kept,
     monthState,
     pageYear,
     periodFocus,
@@ -201,6 +216,7 @@ export const useDatePicker = (family: Family, props: Props, use: MachineUse): Be
       current: monthState ?? (read.defaultMonth || read.system.key(derived)),
       held,
       setFocused,
+      setKept: (next) => setKept({ month: shown, value: next }),
       setMonth,
       setPageYear,
       setPeriodFocus,

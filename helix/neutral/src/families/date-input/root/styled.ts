@@ -4,6 +4,7 @@ import fieldGhost from '../../../fragments/field-ghost.js'
 import fieldSegments from '../../../fragments/field-segments.js'
 import fieldStacked from '../../../fragments/field-stacked.js'
 import floatingEntrance from '../../../fragments/floating-entrance.js'
+import floatingMaterial from '../../../fragments/floating-material.js'
 import floatingPanel from '../../../fragments/floating-panel.js'
 import printExact from '../../../fragments/print-exact.js'
 import tags from '../../../fragments/tags.js'
@@ -68,7 +69,7 @@ export default styles(
       segmentLiteralColor: null,
       segmentPlaceholderColor: null,
     },
-    props: { emphasis: oneOf(['ghost']) },
+    props: { emphasis: oneOf(['ghost']), material: oneOf(['clear', 'frosted', 'glass']) },
     stylesheet: 'date-input/root/date-input-root.generated.css',
   },
   ({ hook, include, on, rule }) => [
@@ -171,6 +172,7 @@ export default styles(
     include(fieldSegments),
     include(tags),
     include(floatingPanel),
+    include(floatingMaterial),
     include(floatingEntrance),
     on('control', [rule({ mode: { not: 'multiple' } }, { textOverflow: web('ellipsis') })]),
     /* The color goes on the slot, where what is passed in inherits it: written on

@@ -236,6 +236,13 @@ export interface GraphLooks {
  */
 const FADED = 0.6
 
+/**
+ * The same on a dark ground, where a note mixed 0.6 toward black fell to
+ * about 1.3:1 and dropped out of the drawing (radial review, December 13,
+ * 2026). At 0.42 it keeps about 2:1, still well under the neighborhood.
+ */
+const FADED_DARK = 0.42
+
 export { COOL, TEMPER } from '@fusion.dev/helix-core/graph'
 
 /**

@@ -43,6 +43,7 @@ export default headless('navigation', {
   props: {
     /* Unset is no value, so the arrows rove only while it is set. */
     arrows: boolean(),
+    collapsed: boolean(),
     currentLabel: web('{name}, more destinations'),
     fallbackLabel: 'Main',
     label: '',

@@ -39,6 +39,11 @@ import {
  */
 export default headless('spatial-treemap', {
   props: {
+    aboutLabel: web(
+      '{kind, select, area {Area chart} bar {Bar chart} line {Line chart} other {Chart}}, {series, plural, one {# series} other {# series}}. {count, plural, one {# reading} other {# readings}}, {first} to {last}. Values from {low} to {high}.',
+    ),
+    announceChanges: web(false),
+    changedLabel: web('Readings changed. {summary}'),
     /* The readings as data, where no table is named, as a phone's app hands them over. */
     data: property(object()),
     emptyText: 'No readings',
@@ -47,6 +52,9 @@ export default headless('spatial-treemap', {
     groupBy: '',
     grow: web(false),
     growAgain: web(false),
+    keysLabel: web(
+      'The arrow keys move from reading to reading, and Home and End go to the first and the last.',
+    ),
     label: '',
     loading: false,
     loadingText: 'Loading readings',
@@ -57,6 +65,7 @@ export default headless('spatial-treemap', {
     positionLabel: '{position} of {count}',
     previousReadingsLabel: web('Previous readings'),
     readingsLabel: web('Readings {first} to {last} of {count}'),
+    roleDescriptionLabel: web('chart'),
     sonify: web(false),
     sonifyDuration: web(3000),
     sonifyLabel: web('Listen'),
@@ -282,6 +291,11 @@ export default headless('spatial-treemap', {
             part="tooltip-surface"
           />
         </View>
+        <View
+          part="reading"
+          platform="web"
+          role="img"
+        />
         <Announce
           follows={spatialChart.live}
           part="live"
@@ -327,6 +341,15 @@ export default headless('spatial-treemap', {
       />
       <View
         part="table-pages"
+        platform="web"
+      />
+      {/* What a screen reader hears of the chart as it reaches it, in the web's own words. */}
+      <View
+        part="about"
+        platform="web"
+      />
+      <View
+        part="keys"
         platform="web"
       />
     </>

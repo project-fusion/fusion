@@ -8,10 +8,10 @@
 import {
   type BarAsked,
   type BarFrame,
+  listsSeries,
   placeLabels,
   type Row,
   type Series,
-  seriesKey,
   ticks,
 } from '@fusion.dev/helix-core/chart'
 import { gridlinesAsked, labelsOf, percent } from './axis-chart'
@@ -79,7 +79,7 @@ export const gridlinesOf = (
     measure === sideways ? `M${at},0L${at},100` : `M0,${at}L100,${at}`
   return [
     ...(down ? named.map((at) => rule((at + 0.5) * slot, false)) : []),
-    ...(across ? ticks(frame.domain).map((level) => rule(frame.y(level), true)) : []),
+    ...(across ? ticks(frame.domain, frame.aim).map((level) => rule(frame.y(level), true)) : []),
   ].map((d, key) => ({ d, key: String(key) }))
 }
 
@@ -97,7 +97,7 @@ export const axesOf = (
   write: (value: number) => string,
 ) => {
   const { asked, size } = plotted
-  const lone = drawn.series.filter((one) => asked.scaled.has(seriesKey(one.name)))
+  const lone = drawn.series.filter((one) => listsSeries(asked.scaled, one))
   const tint =
     lone.length === 1 && lone[0] !== undefined ? colorOf(drawn.series.indexOf(lone[0])) : ''
   const axis = (
@@ -106,7 +106,7 @@ export const axesOf = (
     scale: (value: number) => number,
   ) => ({
     key: which,
-    ticks: ticks(domain).map((level, key) => ({
+    ticks: ticks(domain, frame.aim).map((level, key) => ({
       at: percent(scale(level)),
       key: String(key),
       text: write(level),

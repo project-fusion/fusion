@@ -170,7 +170,7 @@ export default styles(
           ),
           blockSize: hook.minimapBlockSize,
           border: [token('border-floating'), 'solid', token('color-border')],
-          borderRadius: token('radii-sm'),
+          borderRadius: token('radii-floating'),
           boxShadow: token('shadow-floating'),
           boxSizing: 'border-box',
           web: { cursor: 'pointer', touchAction: 'none' },

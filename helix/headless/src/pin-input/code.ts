@@ -1,5 +1,4 @@
-import { latinDigits, type PickerVerdict } from '@fusion.dev/helix-core'
-
+import type { PickerVerdict } from '@fusion.dev/helix-core'
 import { type CodeEdit, cleanCode, readTyped } from '@fusion.dev/helix-core/pin-code'
 
 /* Cleaning a code and reading an edit are core's, which a phone's Pin Input reads too. */

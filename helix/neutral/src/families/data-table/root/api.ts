@@ -83,6 +83,8 @@ export const props = {
   rowLink: false,
   rowParts: callback('(row: Readonly<Record<string, unknown>>, index: number) => string'),
   rows: property(object()),
+  /* A phone's table offers a box on every row until its machine reads this. */
+  rowSelectable: web(callback('(row: Readonly<Record<string, unknown>>) => boolean')),
   saveEditsLabel: web('Save'),
   savingLabel: web('Saving'),
   selectable: false,

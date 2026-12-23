@@ -33,27 +33,29 @@ import {
   HelixReadingPressEvent,
   heldInside,
   levelsOf,
+  listsSeries,
   MIRROR_RULE,
   MixinChartSource,
   MixinChartStatus,
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  PlotLevelsController,
+  RESTING_LEVELS,
   type Row,
+  repeat,
+  rowLabels,
   ScaleMemory,
   type Series,
   type SeriesPoint,
   type StackEnd,
   seriesIndex,
-  seriesKey,
   words,
   wordsLocale,
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import '../../tooltip/index.js'
 
-/**
 /**
  * The `labels` row a chart with readings draws under its plot, kept empty
  * while there is nothing to draw: one hidden label, so it is a label's line
@@ -596,7 +598,14 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       z === undefined
         ? nothing
         : this.renderAxis(z, other, 'secondary', sideways, widest, tint, otherBefore)
-    }${this.renderLabels(categories)}${this.renderSummary(series)}${this.renderSonify()}${this.renderTable()}`
+    }${this.renderLabels(categories)}${this.renderSummary(series)}${this.renderAbout({
+      count: categories.length,
+      first: categories[0] ?? '',
+      high: domain[1],
+      last: categories.at(-1) ?? '',
+      low: domain[0],
+      series: series.filter((one) => this.showsSeries(one)).length,
+    })}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**
@@ -637,9 +646,13 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     const frame = barFrame(
       series,
       count,
-      (name) => this.showsSeries(name),
+      (one) => this.showsSeries(one),
       {
+        fitsAcross: (characters) => this.levels.fitsAcross(characters),
+        levels: this.levelCount,
         lined: this.lined,
+        max: this.max,
+        min: this.min,
         room: this.drawsAxis || this.rulesValue,
         scaled: this.scaled,
         sideways: this.orientation === 'horizontal',
@@ -738,7 +751,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       () => true,
       lined,
       (one, count) => this.slotsOf(one, count),
-    ).map((column) => ({ ...column, hidden: !this.showsSeries(column.one.name) }))
+    ).map((column) => ({ ...column, hidden: !this.showsSeries(column.one) }))
     const columns = drawn.filter(({ hidden }) => !hidden)
     /* **The geometry is computed for the axis it is drawn on, not rotated onto
        it**, by core's `barBox` and `barRect`: turning the plot with `rotate`
@@ -874,7 +887,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
              category and a line crosses all of them, so it belongs to the plot
              rather than to any one slot. */
           series.map((one) =>
-            lined.has(seriesKey(one.name))
+            listsSeries(lined, one)
               ? this.renderLine(one, series.indexOf(one), slot, against(one), sideways)
               : nothing,
           )
@@ -1116,7 +1129,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     const slots = (list?: string): Set<number> =>
       new Set(
         [...barNames(list)].flatMap((name) => {
-          const at = series.findIndex((one) => seriesKey(one.name) === name)
+          const at = series.findIndex((one) => listsSeries(new Set([name]), one))
           return at < 0 ? [] : [seriesIndex(at)]
         }),
       )
@@ -1177,7 +1190,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       style=${[sizing, tint].filter(Boolean).join('; ') || nothing}
     >
       ${repeat(
-        levelsOf(domain, before),
+        levelsOf(domain, before, this.aim),
         (one) => one.level,
         ({ leaving, level }) => {
           /* A number the scale dropped stays, hidden, at its place on the new
@@ -1235,7 +1248,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        moves to its new level, and one it drops stays hidden for its fade. */
     const levels = this.rulesValue
       ? repeat(
-          levelsOf(domain, this.domainBefore),
+          levelsOf(domain, this.domainBefore, this.aim),
           (one) => one.level,
           ({ leaving, level }) => {
             const at = leaving ? heldInside(y(level)) : y(level)
@@ -1355,7 +1368,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     /* A series a legend hid keeps the line it was last drawn with, hidden,
        so a stylesheet can fade it out where it stood while the columns and
        the scale move. Hidden since the chart first drew it, it has none. */
-    if (!this.showsSeries(one.name)) {
+    if (!this.showsSeries(one)) {
       return held
         ? svg`<path
             d=${held.path}

@@ -69,6 +69,7 @@ export default headless('listbox', {
     defaultFilter: '',
     defaultValue: '',
     dictationDeniedLabel: web('Dictation needs the microphone'),
+    dictationDroppedLabel: web('Dropped what was being heard'),
     dictationFailedLabel: web('Dictation stopped with an error'),
     dictationUnreachableLabel: web('Dictation could not reach the speech service'),
     disabled: false,
@@ -104,7 +105,11 @@ export default headless('listbox', {
     value: string(),
     valueMissingMessage: 'Choose one to continue.',
     voice: web(false),
+    voiceHold: web(oneOf(['alt', 'off', 'space'], 'space')),
+    voiceHoldDelay: web(250),
     voiceLabel: web('Dictate'),
+    voiceSentLabel: web('Your voice is sent to {company} while you speak.'),
+    voiceShortcut: web('mod+d'),
     voiceStopLabel: web('Stop dictation'),
   },
   events: {
@@ -119,7 +124,16 @@ export default headless('listbox', {
     loadMore: [],
     reorder: ['from', 'key', 'keys', 'kind', 'to', 'value'],
   },
-  states: ['empty', 'error', 'invalid', 'listening', 'loading', 'noResults', 'settled'],
+  states: [
+    'empty',
+    'error',
+    'invalid',
+    'listening',
+    'loading',
+    'noResults',
+    'settled',
+    'voiceSent',
+  ],
   listbox: {
     childrenShown: 'childrenShown',
     defaultFilter: 'defaultFilter',
@@ -208,6 +222,12 @@ export default headless('listbox', {
                 part="voice-level"
               />
             </Pressable>
+          )}
+          {props.voice && (
+            <View
+              part="voice-where"
+              platform="web"
+            />
           )}
           {props.voice && (
             <Announce

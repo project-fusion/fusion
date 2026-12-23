@@ -733,7 +733,7 @@ export default styles(
         rule({
           backgroundColor: ground,
           border: [token('border-floating'), 'solid', token('color-border-floating')],
-          borderRadius: token('radii-sm'),
+          borderRadius: token('radii-floating'),
           boxShadow: token('shadow-floating'),
           color: token('color-foreground'),
           display: web('grid'),

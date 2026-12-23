@@ -48,7 +48,7 @@ export default styles(
       borderWidth: token('border-floating'),
       padding: null,
       paddingBlockStart: null,
-      radius: token('radii-sm'),
+      radius: token('radii-floating'),
       scrim: own.drawerScrim,
       shadow: token('shadow-floating'),
       size: '20rem',
@@ -98,7 +98,7 @@ export default styles(
         own.drawerBorder,
         mix(token('color-foreground'), 12, own.drawerGround),
       ),
-      '--helix-radii-md': fn('min', own.drawerMd, hook.radius),
+      '--helix-radii-md': fn('min', own.drawerMd, hook.radius(token('radii-sm'))),
     })
     /* Written out: a modal panel, the one with a scrim, under glass or clear. */
     const modal =

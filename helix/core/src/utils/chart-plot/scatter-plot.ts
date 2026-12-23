@@ -9,6 +9,7 @@
  * overlap keep their rings, so 100,000 rows are a few dozen paths.
  */
 
+import { rowValues } from '../lazy-rows/lazy-rows.js'
 import type { Row } from '../read-series/read-series.js'
 import { linear, type Scale } from '../scale/scale.js'
 import { ticks } from '../scale/ticks.js'
@@ -43,11 +44,32 @@ export interface ScatterPoint {
   y: number
 }
 
+/**
+ * One series' readings, a point at each place across all three lists.
+ *
+ * **Lists of numbers and never an object a point.** Three series of 100,000
+ * rows are 300,000 points, which took 25 megabytes as objects and a pointer's
+ * walk over them 7 milliseconds a move (December 22, 2026).
+ */
+export interface ScatterSeries {
+  /** The measure across, at each point. */
+  across: Float64Array
+  /** The row each point is drawn from, lowest first. */
+  rows: Uint32Array
+  /** The measure up, at each point. */
+  up: Float64Array
+}
+
 /** The table as the chart reads it: points, both ranges and what each axis is called. */
 export interface ScatterField {
-  points: ScatterPoint[]
-  /** Each series' readings as pairs, for the summary. */
-  pairs: Array<Array<[number, number]>>
+  /** How many points are drawn, over the series shown. */
+  count: number
+  /** Each series' points, those of a series a legend hid included. */
+  series: ScatterSeries[]
+  /** Whether each series is shown. */
+  shown: readonly boolean[]
+  /** How large each row's point is under `size-by`, or `undefined` without it. */
+  weights: readonly (number | undefined)[] | undefined
   x: [number, number]
   xName: string
   y: [number, number]
@@ -76,10 +98,11 @@ export const scatterScales = (field: ScatterField): { along: Scale; up: Scale } 
 })
 
 /**
- * The rows as points, in one walk: each series' pairs and the rows they came
- * from, over the ranges of the series `shown` keeps. A series a legend hid
- * draws no points and stretches no scale, and keeps its depth, so the others
- * keep their colors.
+ * The rows as points, in one walk for each series: its points and the rows
+ * they came from, over the ranges of the series `shown` keeps. A series a
+ * legend hid draws no points and stretches no scale, and keeps its depth, so
+ * the others keep their colors. The numbers are read a column at a time, so
+ * rows `lazyRows` built stay unbuilt.
  */
 export const scatterField = (
   rows: readonly Row[],
@@ -88,59 +111,107 @@ export const scatterField = (
   name: (column: number | undefined) => string,
 ): ScatterField => {
   const { across, size, ups } = measures
-  const pairs: Array<Array<[number, number]>> = ups.map(() => [])
-  const from: number[][] = ups.map(() => [])
   let [left, right, low, high] = [
     Number.POSITIVE_INFINITY,
     Number.NEGATIVE_INFINITY,
     Number.POSITIVE_INFINITY,
     Number.NEGATIVE_INFINITY,
   ]
-  rows.forEach((row, index) => {
-    const acrossValue = across === undefined ? undefined : row.cells[across]?.value
-    if (acrossValue === undefined) {
-      return
+  const acrossValues = across === undefined ? [] : rowValues(rows, across)
+  let count = 0
+  const series = ups.map((column, depth): ScatterSeries => {
+    const values = rowValues(rows, column)
+    const found = {
+      across: new Float64Array(acrossValues.length),
+      rows: new Uint32Array(acrossValues.length),
+      up: new Float64Array(acrossValues.length),
     }
-    ups.forEach((column, depth) => {
-      const upValue = row.cells[column]?.value
-      if (upValue === undefined) {
-        return
+    let place = 0
+    for (let row = 0; row < acrossValues.length; row += 1) {
+      const acrossValue = acrossValues[row]
+      const upValue = values[row]
+      if (acrossValue === undefined || upValue === undefined) {
+        continue
       }
-      pairs[depth]?.push([acrossValue, upValue])
-      from[depth]?.push(index)
+      found.across[place] = acrossValue
+      found.rows[place] = row
+      found.up[place] = upValue
+      place += 1
       if (shown[depth]) {
         left = Math.min(left, acrossValue)
         right = Math.max(right, acrossValue)
         low = Math.min(low, upValue)
         high = Math.max(high, upValue)
       }
-    })
+    }
+    count += shown[depth] ? place : 0
+    return place === found.rows.length
+      ? found
+      : {
+          across: found.across.slice(0, place),
+          rows: found.rows.slice(0, place),
+          up: found.up.slice(0, place),
+        }
   })
   const any = left <= right
-  const x = scatterNice(any ? [left, right] : [0, 0])
-  const y = scatterNice(any ? [low, high] : [0, 0])
-  const along = linear(x, [0, PLOT_WIDTH])
-  const up = linear(y, [PLOT_HEIGHT, 0])
   /* By area, so a point twice the measure is twice the ink, to the nearest of `WEIGHTS` steps. */
-  const weights = bubbleWeights(
-    rows.map((row) => (size === undefined ? undefined : row.cells[size]?.value)),
-  ).map((one) => (one === undefined ? undefined : Math.round(one * WEIGHTS) / WEIGHTS))
+  const weights =
+    size === undefined
+      ? undefined
+      : bubbleWeights(rowValues(rows, size)).map((one) =>
+          one === undefined ? undefined : Math.round(one * WEIGHTS) / WEIGHTS,
+        )
   return {
-    pairs,
-    points: pairs.flatMap((series, depth) =>
-      shown[depth]
-        ? series.map(([one, two], place) => {
-            const row = from[depth]?.[place] as number
-            return { depth, row, weight: weights[row], x: along(one), y: up(two) }
-          })
-        : [],
-    ),
-    x,
+    count,
+    series,
+    shown,
+    weights,
+    x: scatterNice(any ? [left, right] : [0, 0]),
     xName: name(across),
-    y,
+    y: scatterNice(any ? [low, high] : [0, 0]),
     yNames: ups.map((column) => name(column)),
   }
 }
+
+/** The point a series holds at a place, where the field's scales draw it. */
+const pointOf = (field: ScatterField, depth: number, place: number): ScatterPoint => {
+  const series = field.series[depth] as ScatterSeries
+  const row = series.rows[place] as number
+  const { along, up } = scatterScales(field)
+  return {
+    depth,
+    row,
+    weight: field.weights?.[row],
+    x: along(series.across[place] as number),
+    y: up(series.up[place] as number),
+  }
+}
+
+/** Where a row stands in a series' rows, which are in order, or -1. */
+const placeOf = (rows: Uint32Array, row: number): number => {
+  let low = 0
+  let high = rows.length - 1
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    const found = rows[middle] as number
+    if (found === row) {
+      return middle
+    }
+    if (found < row) {
+      low = middle + 1
+    } else {
+      high = middle - 1
+    }
+  }
+  return -1
+}
+
+/** The points drawn in the row at `row`, in the order of their series. */
+export const scatterPointsIn = (field: ScatterField, row: number): ScatterPoint[] =>
+  field.series.flatMap((series, depth) => {
+    const place = field.shown[depth] ? placeOf(series.rows, row) : -1
+    return place < 0 ? [] : [pointOf(field, depth, place)]
+  })
 
 /** One path of a series' layer: the dots of one size, and that size's weight. */
 export interface ScatterPath {
@@ -161,11 +232,11 @@ export interface ScatterLayer {
 /**
  * Each series' points as layers of paths, a path a size: placed in the plot's
  * `box` in pixels, a point in the layer that leaves its ring whole, at most
- * `SCATTER_LAYERS`, where `ringOf` gives each point's ring. Before the rings
- * are measured, every point is in one layer.
+ * `SCATTER_LAYERS`, where `ringOf` gives the ring of a point of each weight.
+ * Before the rings are measured, every point is in one layer.
  *
- * Given `kept`, each series shown writes its points there, and a series a
- * legend hid is drawn from the points it was last shown with, `hidden`, so
+ * Given `kept`, each series shown writes the field it was drawn from there,
+ * and a series a legend hid is drawn from the field it was last shown in, `hidden`, so
  * the web's chart can fade them out where they stood. The series then come
  * in the order of their columns, so none takes another's place.
  */
@@ -173,47 +244,37 @@ export const scatterLayers = (
   field: ScatterField,
   box: { readonly height: number; readonly width: number },
   ratio: number,
-  ringOf: ((point: ScatterPoint) => number) | undefined,
-  kept?: Map<number, readonly ScatterPoint[]>,
+  ringOf: ((weight: number | undefined) => number) | undefined,
+  kept?: Map<number, ScatterField>,
 ): ScatterLayer[] => {
-  const series = new Map<number, ScatterPoint[]>()
-  for (const point of field.points) {
-    const held = series.get(point.depth)
-    if (held) {
-      held.push(point)
-    } else {
-      series.set(point.depth, [point])
+  type Drawn = [number, ScatterField, boolean]
+  const drawn = field.series.flatMap((series, depth): Drawn[] => {
+    if (field.shown[depth] && series.rows.length > 0) {
+      kept?.set(depth, field)
+      return [[depth, field, false]]
     }
-  }
-  type Drawn = [number, readonly ScatterPoint[], boolean]
-  const drawn: Drawn[] =
-    kept === undefined
-      ? [...series].map(([depth, points]): Drawn => [depth, points, false])
-      : field.yNames.flatMap((_, depth): Drawn[] => {
-          const shown = series.get(depth)
-          if (shown) {
-            kept.set(depth, shown)
-            return [[depth, shown, false]]
-          }
-          const held = kept.get(depth)
-          return held ? [[depth, held, true]] : []
-        })
-  return drawn.flatMap(([depth, points, hidden]) => {
-    const placed = points.map((point) => ({
-      width: ringOf === undefined ? 0 : ringOf(point),
-      x: (point.x / PLOT_WIDTH) * box.width,
-      y: (point.y / PLOT_HEIGHT) * box.height,
+    const held = kept?.get(depth)
+    return held ? [[depth, held, true]] : []
+  })
+  return drawn.flatMap(([depth, from, hidden]) => {
+    const { across, rows, up } = from.series[depth] as ScatterSeries
+    const scales = scatterScales(from)
+    const weightAt = (at: number): number | undefined => from.weights?.[rows[at] as number]
+    const placed = Array.from(across, (one, at) => ({
+      width: ringOf === undefined ? 0 : ringOf(weightAt(at)),
+      x: (scales.along(one) / PLOT_WIDTH) * box.width,
+      y: (scales.up(up[at] as number) / PLOT_HEIGHT) * box.height,
     }))
     return layersOf(placed, ringOf === undefined ? 1 : SCATTER_LAYERS, ratio).map((layer, deep) => {
       const sized = new Map<number | undefined, string[]>()
       for (const at of layer) {
-        const point = points[at] as ScatterPoint
-        const held = sized.get(point.weight)
-        const dot = `M${round(point.x)},${round(point.y)}h0`
+        const weight = weightAt(at)
+        const held = sized.get(weight)
+        const dot = `M${round(scales.along(across[at] as number))},${round(scales.up(up[at] as number))}h0`
         if (held) {
           held.push(dot)
         } else {
-          sized.set(point.weight, [dot])
+          sized.set(weight, [dot])
         }
       }
       return {
@@ -230,12 +291,13 @@ export const scatterLayers = (
 export const scatterTrends = (
   field: ScatterField,
   shows: (name: string) => boolean,
-  fitOf: (pairs: Array<[number, number]>) => Fit | undefined = leastSquares,
+  fitOf: (series: ScatterSeries) => Fit | undefined = (series) =>
+    leastSquares(series.across, series.up),
   { along, up } = scatterScales(field),
 ): { depth: number; x1: number; x2: number; y1: number; y2: number }[] => {
   const [start, end] = field.x
   return field.yNames.flatMap((name, depth) => {
-    const fit = shows(name) ? fitOf(field.pairs[depth] ?? []) : undefined
+    const fit = shows(name) ? fitOf(field.series[depth] as ScatterSeries) : undefined
     return fit === undefined
       ? []
       : [
@@ -252,33 +314,50 @@ export const scatterTrends = (
 
 /** The rows in the order the keys walk them: left to right across the plot, a row with nothing across last. */
 export const scatterOrder = (rows: readonly Row[], across: number | undefined): number[] => {
-  const x = (at: number): number =>
-    (across === undefined ? undefined : rows[at]?.cells[across]?.value) ?? Number.POSITIVE_INFINITY
-  return rows.map((_, at) => at).sort((one, two) => x(one) - x(two) || one - two)
+  const values = across === undefined ? [] : rowValues(rows, across)
+  const x = (at: number): number => values[at] ?? Number.POSITIVE_INFINITY
+  return Array.from({ length: rows.length }, (_, at) => at).sort(
+    (one, two) => x(one) - x(two) || one - two,
+  )
 }
 
 /**
  * The point nearest a point of the plot `box`, in pixels from its top left,
  * within `reach` pixels, or `undefined` for none.
+ *
+ * **A walk over every point drawn, which a move can afford**: 0.5
+ * milliseconds for 300,000 points, measured in Chromium on December 22, 2026.
  */
 export const scatterNearest = (
-  points: readonly ScatterPoint[],
+  field: ScatterField,
   box: { readonly height: number; readonly width: number },
   at: { readonly x: number; readonly y: number },
   reach: number,
 ): ScatterPoint | undefined => {
-  let found: ScatterPoint | undefined
+  /* In pixels, the scales are a start and a step, worked out once. */
+  const [left, right] = field.x
+  const [low, high] = field.y
+  const stepX = box.width / (right - left)
+  const stepY = box.height / (high - low)
+  const across = left + at.x / stepX
+  const up = high - at.y / stepY
+  let found: { depth: number; place: number } | undefined
   let best = reach ** 2
-  for (const point of points) {
-    const distance =
-      ((point.x / PLOT_WIDTH) * box.width - at.x) ** 2 +
-      ((point.y / PLOT_HEIGHT) * box.height - at.y) ** 2
-    if (distance <= best) {
-      best = distance
-      found = point
+  for (const [depth, series] of field.series.entries()) {
+    if (!field.shown[depth]) {
+      continue
+    }
+    for (let place = 0; place < series.rows.length; place += 1) {
+      const overX = ((series.across[place] as number) - across) * stepX
+      const overY = ((series.up[place] as number) - up) * stepY
+      const distance = overX * overX + overY * overY
+      if (distance <= best) {
+        best = distance
+        found = { depth, place }
+      }
     }
   }
-  return found
+  return found && pointOf(field, found.depth, found.place)
 }
 
 /** The levels of a field's two scales, each where it stands in percent, the last across marked at the far edge. */

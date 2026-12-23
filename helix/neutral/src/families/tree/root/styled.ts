@@ -25,7 +25,7 @@ export default styles(
       dragPreviewBorderColor: token('color-border'),
       dragPreviewBorderWidth: token('border-floating'),
       dragPreviewOpacity: 0.9,
-      dragPreviewRadius: token('radii-sm'),
+      dragPreviewRadius: token('radii-floating'),
       dragPreviewShadow: token('shadow-floating'),
       moveDuration: null,
       moveEasing: null,
@@ -58,7 +58,7 @@ export default styles(
       ]),
     ]),
     on('host', [
-      rule({ display: 'block' }),
+      rule({ display: 'block', position: 'relative' }),
       /* Read by every row, at every depth: the rows' words start on the tree's
          own edge and their fills reach this far past it, as a list's do. */
       rule({ bleed: true }, { own: { treeBleed: hook.bleed } }),

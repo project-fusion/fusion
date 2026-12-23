@@ -61,6 +61,7 @@ export default styles(
         '--helix-size-avatar': token('size-avatar-sm'),
         display: 'grid',
         maxBlockSize: hook.maxBlockSize,
+        position: 'relative',
         web: { gridTemplateRows: 'auto minmax(0, 1fr) auto' },
       }),
       web([

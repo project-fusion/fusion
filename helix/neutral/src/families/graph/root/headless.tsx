@@ -60,13 +60,25 @@ export default headless('graph', {
     emptyLabel: web(string()),
     emptyText: 'No notes',
     fallbackLabel: 'Graph',
+    /* The group a renderer has moved in on. The legend panel props below are the
+       web's too: a phone's legend wraps and shows every group. */
+    focusedGroup: web(string()),
     fullscreenLabel: web('Fill the screen'),
     gestures: web(oneOf(['activate', 'always', 'cooperative'])),
+    groupOrder: web(property(object())),
     hiddenGroups: property(object()),
     idleDelay: web(0),
     label: '',
     legend: false,
+    legendFindLabel: web('Find a group'),
+    legendHideAllLabel: web('Hide All'),
     legendLabel: 'Groups',
+    legendLines: web(1),
+    legendNoneLabel: web('No group matches'),
+    legendOverflow: web(oneOf(['more', 'wrap'])),
+    legendPresentation: web(oneOf(['auto', 'popover', 'sheet'], 'popover')),
+    legendShowAllLabel: web('Show All'),
+    legendShownLabel: web('{shown} of {total} shown'),
     linkCountLabel: web('{note}. {count, plural, =0 {No links} one {# link} other {# links}}'),
     linkedBothLabel: 'Linked both ways with {note}',
     linkedFromLabel: 'Linked from {note}',
@@ -76,6 +88,7 @@ export default headless('graph', {
     /* The old name of `loading-text`, the web's for one release. */
     loadingLabel: web(string()),
     loadingText: 'Loading notes',
+    moreLabel: web('+{count} more'),
     movedDownLabel: web('Moved down'),
     movedLeftLabel: web('Moved left'),
     movedRightLabel: web('Moved right'),
@@ -117,6 +130,7 @@ export default headless('graph', {
     graphZoom: web(['by']),
   },
   states: [
+    'dragging',
     'empty',
     'fullscreen',
     'idle',
@@ -130,6 +144,7 @@ export default headless('graph', {
     'settling',
     'settlingUnseen',
     'sharing',
+    'sheet',
     'using',
   ],
   graph: {
@@ -457,7 +472,7 @@ export default headless('graph', {
                 part="legend-items"
               >
                 <Pressable
-                  also={{ 'legend-item-hidden': entry.hidden }}
+                  also={{ 'legend-item-focused': false, 'legend-item-hidden': entry.hidden }}
                   data-tone={entry.tone}
                   label={entry.name}
                   part="legend-item"
@@ -472,8 +487,60 @@ export default headless('graph', {
                   <Text part="legend-item-words">{entry.name}</Text>
                 </Pressable>
               </Repeat>
+              <View
+                part="legend-more"
+                platform="web"
+              />
             </View>
           )}
+          <View
+            part="more-panel"
+            platform="web"
+          >
+            <View part="grip" />
+            <View part="more-header">
+              <View part="more-title" />
+              <View part="more-count" />
+            </View>
+            <View part="more-find" />
+            <View part="more-entries">
+              <View
+                also={{ 'more-entry-hidden': true }}
+                part="more-entry"
+              >
+                <View
+                  also={{
+                    'more-checkbox-box': true,
+                    'more-checkbox-control': true,
+                    'more-checkbox-field': true,
+                    'more-checkbox-label': true,
+                    'more-checkbox-mark': true,
+                    'more-checkbox-mark-checked': true,
+                  }}
+                  part="more-checkbox"
+                >
+                  <View part="more-swatch" />
+                  <View part="more-name" />
+                  <View part="more-entry-count" />
+                </View>
+              </View>
+            </View>
+            <View part="more-none" />
+            <View part="more-footer">
+              <View
+                also={{ 'more-show-all-button': true }}
+                part="more-show-all"
+              />
+              <View
+                also={{ 'more-hide-all-button': true }}
+                part="more-hide-all"
+              />
+            </View>
+          </View>
+          <View
+            part="backdrop"
+            platform="web"
+          />
         </View>
         <View
           hidden={graph.panelHidden}

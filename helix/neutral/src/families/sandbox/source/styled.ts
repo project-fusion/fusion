@@ -194,7 +194,7 @@ export default styles(
         rule({
           backgroundColor: token('color-surface-overlay'),
           border: [hook.completionsBorderWidth, 'solid', token('color-border')],
-          borderRadius: token('radii-sm'),
+          borderRadius: token('radii-floating'),
           boxShadow: hook.completionsShadow,
           fontFamily: token('font-mono'),
           fontSize: fn('max', token('text-field-min'), token('text-sm')),

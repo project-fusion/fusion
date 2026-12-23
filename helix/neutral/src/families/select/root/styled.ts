@@ -1,6 +1,7 @@
 import field from '../../../fragments/field.js'
 import fieldStacked from '../../../fragments/field-stacked.js'
 import floatingEntrance from '../../../fragments/floating-entrance.js'
+import floatingMaterial from '../../../fragments/floating-material.js'
 import floatingPanel from '../../../fragments/floating-panel.js'
 import printExact from '../../../fragments/print-exact.js'
 import selectGhost from '../../../fragments/select-ghost.js'
@@ -48,6 +49,7 @@ export default styles(
     hooks: {
       borderColor: null,
       borderWidth: null,
+      fieldBorderColor: token('color-border'),
       shadow: null,
       surfaceMaxBlockSize: '14rem',
     },
@@ -57,7 +59,7 @@ export default styles(
       floatingBorderWidth: null,
       floatingShadow: null,
     },
-    props: { emphasis: oneOf(['ghost']) },
+    props: { emphasis: oneOf(['ghost']), material: oneOf(['clear', 'frosted', 'glass']) },
     stylesheet: 'select/root/select-root.generated.css',
   },
   ({ hook, include, keyframes, on, own, rule, variants }) => {
@@ -75,6 +77,7 @@ export default styles(
       include(field),
       include(fieldStacked),
       include(floatingPanel),
+      include(floatingMaterial),
       include(floatingEntrance),
       on('host', [
         rule({
@@ -99,7 +102,7 @@ export default styles(
           alignItems: 'center',
           backgroundColor: token('color-well'),
           blockSize: token('size-control'),
-          border: [token('border-thin'), 'solid', token('color-border')],
+          border: [token('border-thin'), 'solid', hook.fieldBorderColor],
           borderRadius: token('radii-sm'),
           boxSizing: 'border-box',
           color: token('color-foreground'),

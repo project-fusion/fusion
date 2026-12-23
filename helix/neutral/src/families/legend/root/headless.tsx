@@ -7,6 +7,7 @@ import {
   Repeat,
   Text,
   View,
+  web,
 } from '../../../render.js'
 
 /**
@@ -33,18 +34,30 @@ import {
  */
 export default headless('legend', {
   props: {
-    entries: oneOf(['categories', 'measures', 'series']),
+    entries: oneOf(['categories', 'groups', 'measures', 'series']),
+    fallbackLabel: web('Legend'),
+    findLabel: web('Find'),
     for: '',
     groupBy: '',
     hiddenSeries: '',
+    /* The panel that holds the entries past the lines: a phone's legend wraps and
+       shows every entry. */
+    hideAllLabel: web('Hide All'),
     label: '',
+    lines: web(1),
+    moreLabel: web('+{count} more'),
+    noneLabel: web('Nothing matches'),
+    overflow: web(oneOf(['more', 'wrap'])),
+    presentation: web(oneOf(['auto', 'popover', 'sheet'], 'popover')),
+    showAllLabel: web('Show All'),
+    shownLabel: web('{shown} of {total} shown'),
     toggles: false,
   },
   events: {
     beforeChange: cancelable(['value']),
     change: bare([]),
   },
-  states: ['settled'],
+  states: ['dragging', 'settled', 'sheet'],
   legend: {
     entries: 'entries',
     named: 'named',
@@ -91,6 +104,60 @@ export default headless('legend', {
           )}
         </View>
       </Repeat>
+      <View
+        part="more-item"
+        platform="web"
+      >
+        <View part="more" />
+      </View>
+      <View
+        part="more-panel"
+        platform="web"
+      >
+        <View part="grip" />
+        <View part="more-header">
+          <View part="more-title" />
+          <View part="more-count" />
+        </View>
+        <View part="more-find" />
+        <View part="more-entries">
+          <View
+            also={{ 'more-entry-hidden': true }}
+            part="more-entry"
+          >
+            <View
+              also={{
+                'more-checkbox-box': true,
+                'more-checkbox-control': true,
+                'more-checkbox-field': true,
+                'more-checkbox-label': true,
+                'more-checkbox-mark': true,
+                'more-checkbox-mark-checked': true,
+              }}
+              part="more-checkbox"
+            >
+              <View part="more-swatch" />
+              <View part="more-name" />
+              <View part="more-entry-count" />
+            </View>
+          </View>
+        </View>
+        <View part="more-none" />
+        <View part="more-footer">
+          <View
+            also={{ 'more-show-all-button': true }}
+            part="more-show-all"
+          />
+          <View
+            also={{ 'more-hide-all-button': true }}
+            part="more-hide-all"
+          />
+        </View>
+      </View>
+      <View
+        part="backdrop"
+        platform="web"
+      />
     </View>
   ),
 })
