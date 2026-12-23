@@ -10,10 +10,9 @@ use std::{
 use http_body_util::{combinators::UnsyncBoxBody, BodyExt, Full, Limited};
 use hyper::{
     body::{Bytes, Incoming},
-    header::{HeaderValue, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE},
+    header::{HeaderMap, HeaderValue, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE},
     Method, Request, Response, StatusCode,
 };
-use hyper_util::rt::{TokioIo, TokioTimer};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
@@ -86,10 +85,6 @@ const EACH: usize = 64;
 /// together. Nobody is known yet, so they count against no organization, and
 /// a flood of them leaves the rest of the places to people signed in.
 const SIGNING_IN: usize = 64;
-
-/// How long [`serve`] waits after a connection could not be accepted, as
-/// when the process has no files left to open.
-const ACCEPT_AGAIN: Duration = Duration::from_millis(100);
 
 /// The service: an authorizer the host supplies, the organizations' stores,
 /// the keys of its own tokens, and the platform client id Cortex signs in as.
@@ -174,8 +169,13 @@ struct Exchange {
 /// `401 signed_out` for no header, more than one, another scheme, or an
 /// empty token.
 fn bearer(request: &Request<Bytes>) -> Result<&str, Refusal> {
+    bearer_in(request.headers())
+}
+
+/// [`bearer`], from the headers alone.
+fn bearer_in(headers: &HeaderMap) -> Result<&str, Refusal> {
     let refused = || Refusal::signed_out("Sign in to Fusion first.");
-    let mut headers = request.headers().get_all(AUTHORIZATION).iter();
+    let mut headers = headers.get_all(AUTHORIZATION).iter();
     let (Some(value), None) = (headers.next(), headers.next()) else {
         return Err(refused());
     };
@@ -1040,6 +1040,14 @@ impl Server {
         Ok(grant.name)
     }
 
+    /// The account a request with `headers` counts against: the one a token
+    /// the service signed names, in date. It says nothing of whether the
+    /// person is still a member, which [`Server::caller`] asks.
+    pub(crate) fn account_of(&self, headers: &HeaderMap) -> Option<String> {
+        let token = bearer_in(headers).ok()?;
+        Some(self.keys.check(token, Utc::now()).ok()?.account)
+    }
+
     /// Who is asking at `organization`'s routes: a token the service signed,
     /// in date, for this organization and no other, of a kind the route
     /// takes, from a person the authorizer says is a member now.
@@ -1128,57 +1136,29 @@ pub(crate) fn refused(refusal: &Refusal) -> Response<Body> {
 }
 
 /// Serves `server` on `listener` until the process ends, one task for each
-/// connection, at most [`CONNECTIONS`] at once.
-///
-/// A connection that cannot be accepted is logged and the next is waited
-/// for: a client that hung up early, or a process with no files left to
-/// open, never ends the service.
+/// connection, at most [`CONNECTIONS`] at once, with no proxy in front:
+/// [`crate::Front`] with every default, for the service's own routes alone.
 ///
 /// # Errors
 ///
 /// None today: it returns only if the runtime stops it.
 pub async fn serve(listener: TcpListener, server: Arc<Server>) -> std::io::Result<()> {
-    serve_at_most(listener, server, CONNECTIONS, HEADERS_WITHIN, BODY_WITHIN).await
+    let front = crate::Front::new(Arc::clone(&server));
+    serve_from(front, listener, server, BODY_WITHIN).await
 }
 
-async fn serve_at_most(
+async fn serve_from(
+    front: crate::Front,
     listener: TcpListener,
     server: Arc<Server>,
-    connections: usize,
-    headers_within: Duration,
     body_within: Duration,
 ) -> std::io::Result<()> {
-    server.refreshes();
-    let room = Arc::new(tokio::sync::Semaphore::new(connections));
-    loop {
-        let Ok(place) = Arc::clone(&room).acquire_owned().await else {
-            return Ok(());
-        };
-        let stream = match listener.accept().await {
-            Ok((stream, _)) => stream,
-            Err(error) => {
-                crate::logged::error(&error);
-                tokio::time::sleep(ACCEPT_AGAIN).await;
-                continue;
-            }
-        };
-        let server = Arc::clone(&server);
-        tokio::spawn(async move {
-            let service = hyper::service::service_fn(move |request: Request<Incoming>| {
-                let server = Arc::clone(&server);
-                async move {
-                    Ok::<_, Infallible>(read_then_respond(&server, request, body_within).await)
-                }
-            });
-            // A connection that fails is the client's to retry.
-            let _ = hyper::server::conn::http1::Builder::new()
-                .timer(TokioTimer::new())
-                .header_read_timeout(headers_within)
-                .serve_connection(TokioIo::new(stream), service)
-                .await;
-            drop(place);
-        });
-    }
+    front
+        .serve(listener, move |request| {
+            let server = Arc::clone(&server);
+            async move { read_then_respond(&server, request, body_within).await }
+        })
+        .await
 }
 
 /// Reads `request`'s body, at most [`largest_body`] and within `within`,
@@ -1210,7 +1190,7 @@ async fn read_then_respond(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use async_trait::async_trait;
     use chrono::{Duration, Utc};
 
@@ -1293,7 +1273,7 @@ mod tests {
     /// A host whose sign-ins do what each token says, for a request's own
     /// course, over a database that never answers.
     #[derive(Default)]
-    struct Staged {
+    pub(crate) struct Staged {
         finished: std::sync::atomic::AtomicBool,
     }
 
@@ -1332,7 +1312,20 @@ mod tests {
         }
     }
 
-    fn staged() -> (Arc<Staged>, Arc<Server>) {
+    /// A token of `server`'s own for `account`.
+    pub(crate) fn token_of(server: &Server, account: &str) -> String {
+        server.keys.sign(&Claims {
+            kind: Kind::Member,
+            organization: Uuid::now_v7(),
+            account: account.to_owned(),
+            signed_in_at: Utc::now(),
+            issued_at: Utc::now(),
+            expires_at: Utc::now() + Duration::minutes(5),
+            source: None,
+        })
+    }
+
+    pub(crate) fn staged() -> (Arc<Staged>, Arc<Server>) {
         let pool = sqlx::postgres::PgPoolOptions::new()
             .acquire_timeout(std::time::Duration::from_millis(50))
             .connect_lazy("postgres://nobody@127.0.0.1:1/nothing")
@@ -1509,11 +1502,13 @@ mod tests {
         let (_, server) = staged();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        let serving = tokio::spawn(serve_at_most(
+        let front = crate::Front::new(Arc::clone(&server))
+            .at_most(1)
+            .headers_within(std::time::Duration::from_millis(500));
+        let serving = tokio::spawn(serve_from(
+            front,
             listener,
             server,
-            1,
-            std::time::Duration::from_millis(500),
             std::time::Duration::from_millis(200),
         ));
         let within = std::time::Duration::from_secs(5);

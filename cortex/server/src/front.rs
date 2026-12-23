@@ -1,0 +1,668 @@
+//! The connections a service takes, and how much of it one client may hold.
+//!
+//! **A limit counts people where it can, and addresses where it must.** A
+//! request that carries a token the service signed counts against its account,
+//! whatever address it comes from: a web app asks for everyone who uses it from
+//! a few addresses of its own, and an office shares one. Every other request
+//! counts against the address it comes from, since that is all it shows.
+//!
+//! **Behind a proxy, every connection comes from the proxy.** Name the header
+//! the proxy writes the client's address in with [`Front::behind`]. Without
+//! one, a private address is taken for a proxy and is not limited here, so
+//! [`CONNECTIONS`] alone holds what comes through it.
+
+use std::{
+    collections::HashMap,
+    future::Future,
+    io,
+    net::IpAddr,
+    pin::Pin,
+    sync::{Arc, Mutex, PoisonError},
+    task::{Context, Poll},
+    time::Duration,
+};
+
+use http_body_util::BodyExt as _;
+use hyper::{
+    body::{Bytes, Frame, Incoming, SizeHint},
+    header::{HeaderMap, HeaderName, HeaderValue, CONNECTION},
+    Request, Response,
+};
+use hyper_util::rt::{TokioIo, TokioTimer};
+use tokio::{
+    io::{AsyncRead, AsyncWrite, ReadBuf},
+    net::TcpListener,
+    time::Sleep,
+};
+
+use crate::{
+    http::{refused, Body, Server, CONNECTIONS, HEADERS_WITHIN},
+    Refusal,
+};
+
+/// The most requests one client has under way at once: an account, or an
+/// address with no token. An open change stream is one of them, and an answer
+/// is under way until the service has handed over all of it.
+pub const REQUESTS_EACH: usize = 64;
+
+/// The most connections one public address holds open at once, where the
+/// service has no proxy in front that names its clients: a quarter of
+/// [`CONNECTIONS`], so an office that shares an address fits, and one address
+/// never holds the service.
+pub const CONNECTIONS_EACH: usize = 250;
+
+/// How long the service waits for a client to take more of an answer before
+/// it closes the connection. A change stream writes at least every
+/// [`crate::KEEPALIVE`], so a client that has gone is found soon after.
+pub const TAKEN_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long [`Front::serve`] waits after a connection could not be accepted,
+/// as when the process has no files left to open.
+const ACCEPT_AGAIN: Duration = Duration::from_millis(100);
+
+/// Who a request counts against.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+enum Client {
+    /// The account a token of the service's names.
+    Account(String),
+    /// An IPv4 address, or the /64 an IPv6 one is in: one customer of a
+    /// network is given at least that many, and could ask from each.
+    Address(IpAddr),
+}
+
+/// `address` as it is counted.
+fn counted(address: IpAddr) -> Client {
+    Client::Address(match address.to_canonical() {
+        IpAddr::V6(v6) => {
+            let [a, b, c, d, ..] = v6.segments();
+            IpAddr::from([a, b, c, d, 0, 0, 0, 0])
+        }
+        v4 @ IpAddr::V4(_) => v4,
+    })
+}
+
+/// Whether `address` is on a network of its own, such as this machine, a
+/// provider's private network, or an office's.
+fn private(address: IpAddr) -> bool {
+    match address.to_canonical() {
+        IpAddr::V4(v4) => {
+            let [a, b, ..] = v4.octets();
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                // 100.64.0.0/10, which providers number their own networks in.
+                || (a == 100 && (64..128).contains(&b))
+        }
+        IpAddr::V6(v6) => {
+            let first = v6.segments()[0];
+            v6.is_loopback()
+                || v6.is_unspecified()
+                // fc00::/7, private, and fe80::/10, one link's.
+                || first & 0xfe00 == 0xfc00
+                || first & 0xffc0 == 0xfe80
+        }
+    }
+}
+
+/// How many places each client holds, of requests or of connections.
+type Held = Arc<Mutex<HashMap<Client, usize>>>;
+
+/// One place a client holds, given back when it is dropped.
+struct Place {
+    held: Held,
+    client: Client,
+}
+
+impl Place {
+    /// A place for `client`, or none where it holds `most`.
+    fn take(held: &Held, client: Client, most: usize) -> Option<Self> {
+        let mut counts = held.lock().unwrap_or_else(PoisonError::into_inner);
+        let count = counts.entry(client.clone()).or_default();
+        if *count >= most {
+            return None;
+        }
+        *count += 1;
+        drop(counts);
+        Some(Self {
+            held: Arc::clone(held),
+            client,
+        })
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let mut counts = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = counts.get_mut(&self.client) {
+            *count -= 1;
+            if *count == 0 {
+                counts.remove(&self.client);
+            }
+        }
+    }
+}
+
+/// An answer's body, which holds its client's place until the last of it is
+/// handed over or the connection ends.
+struct Holding {
+    body: Body,
+    _place: Place,
+}
+
+impl hyper::body::Body for Holding {
+    type Data = Bytes;
+    type Error = std::convert::Infallible;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
+        Pin::new(&mut self.body).poll_frame(context)
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
+    }
+}
+
+/// A connection that ends where its client takes nothing for `within` while
+/// the service has more to send.
+struct Taken<S> {
+    stream: S,
+    within: Duration,
+    /// Running from the first write the client left no room for.
+    waiting: Option<Pin<Box<Sleep>>>,
+}
+
+impl<S> Taken<S> {
+    fn new(stream: S, within: Duration) -> Self {
+        Self {
+            stream,
+            within,
+            waiting: None,
+        }
+    }
+
+    /// `wrote` as it is, or the error that ends the connection where writes
+    /// have found no room for `within`.
+    fn timed(
+        &mut self,
+        context: &mut Context<'_>,
+        wrote: Poll<io::Result<usize>>,
+    ) -> Poll<io::Result<usize>> {
+        if wrote.is_ready() {
+            self.waiting = None;
+            return wrote;
+        }
+        let within = self.within;
+        let waiting = self
+            .waiting
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep(within)));
+        match waiting.as_mut().poll(context) {
+            Poll::Ready(()) => Poll::Ready(Err(io::ErrorKind::TimedOut.into())),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for Taken<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        into: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_read(context, into)
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for Taken<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let wrote = Pin::new(&mut self.stream).poll_write(context, bytes);
+        self.timed(context, wrote)
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        bytes: &[io::IoSlice<'_>],
+    ) -> Poll<io::Result<usize>> {
+        let wrote = Pin::new(&mut self.stream).poll_write_vectored(context, bytes);
+        self.timed(context, wrote)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.stream.is_write_vectored()
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_flush(context)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_shutdown(context)
+    }
+}
+
+/// The loop that takes connections for a [`Server`], and holds each client to
+/// its share of them. [`crate::serve`] is this with every default; a host
+/// that answers routes of its own, or that a proxy stands in front of, makes
+/// one.
+#[derive(Clone)]
+pub struct Front {
+    server: Arc<Server>,
+    behind: Option<HeaderName>,
+    connections: usize,
+    connections_each: usize,
+    requests_each: usize,
+    headers_within: Duration,
+    taken_within: Duration,
+    requests: Held,
+    addresses: Held,
+}
+
+impl Front {
+    /// The loop in front of `server`, with no proxy before it.
+    #[must_use]
+    pub fn new(server: Arc<Server>) -> Self {
+        Self {
+            server,
+            behind: None,
+            connections: CONNECTIONS,
+            connections_each: CONNECTIONS_EACH,
+            requests_each: REQUESTS_EACH,
+            headers_within: HEADERS_WITHIN,
+            taken_within: TAKEN_WITHIN,
+            requests: Held::default(),
+            addresses: Held::default(),
+        }
+    }
+
+    /// The same, behind a proxy that writes the client's address in `header`,
+    /// such as Fly's `fly-client-ip`.
+    ///
+    /// **Name only a header the proxy writes itself, over any the client
+    /// sent**, and that holds one address. A client that could write it would
+    /// choose what it is counted as.
+    #[must_use]
+    pub fn behind(mut self, header: HeaderName) -> Self {
+        self.behind = Some(header);
+        self
+    }
+
+    /// The same, closing a connection that does not send a request's headers
+    /// within `within`, in place of [`HEADERS_WITHIN`].
+    #[must_use]
+    pub fn headers_within(mut self, within: Duration) -> Self {
+        self.headers_within = within;
+        self
+    }
+
+    /// The same, holding `connections` open at once, for a test.
+    #[cfg(test)]
+    pub(crate) fn at_most(mut self, connections: usize) -> Self {
+        self.connections = connections;
+        self
+    }
+
+    /// Who a request with `headers`, on a connection from `peer`, counts
+    /// against: none for one from a private network that names no client,
+    /// such as a proxy's own check.
+    fn client(&self, headers: &HeaderMap, peer: IpAddr) -> Option<Client> {
+        if let Some(account) = self.server.account_of(headers) {
+            return Some(Client::Account(account));
+        }
+        let named = self.behind.as_ref().and_then(|header| {
+            let value = headers.get(header)?.to_str().ok()?;
+            value.trim().parse::<IpAddr>().ok()
+        });
+        match named {
+            Some(address) => Some(counted(address)),
+            None => (!private(peer)).then(|| counted(peer)),
+        }
+    }
+
+    /// Takes connections from `listener` until the process ends, and answers
+    /// each request with what `answer` makes of it, one task for each
+    /// connection.
+    ///
+    /// Past [`CONNECTIONS`], a new connection waits to be accepted. Past
+    /// [`CONNECTIONS_EACH`], one from the same address is closed at once, and
+    /// past [`REQUESTS_EACH`], a client's next request is refused as `429
+    /// too_many` before its body is read. A connection that cannot be accepted
+    /// is logged and the next is waited for: a client that hung up early, or a
+    /// process with no files left to open, never ends the service.
+    ///
+    /// # Errors
+    ///
+    /// None today: it returns only if the runtime stops it.
+    pub async fn serve<Answer, Answering>(
+        self,
+        listener: TcpListener,
+        answer: Answer,
+    ) -> io::Result<()>
+    where
+        Answer: Fn(Request<Incoming>) -> Answering + Clone + Send + Sync + 'static,
+        Answering: Future<Output = Response<Body>> + Send + 'static,
+    {
+        self.server.refreshes();
+        let room = Arc::new(tokio::sync::Semaphore::new(self.connections));
+        loop {
+            let Ok(place) = Arc::clone(&room).acquire_owned().await else {
+                return Ok(());
+            };
+            let (stream, peer) = match listener.accept().await {
+                Ok((stream, peer)) => (stream, peer.ip()),
+                Err(error) => {
+                    crate::logged::error(&error);
+                    tokio::time::sleep(ACCEPT_AGAIN).await;
+                    continue;
+                }
+            };
+            // A proxy's connections are not its clients', so they are not
+            // counted by address.
+            let from = if self.behind.is_some() || private(peer) {
+                None
+            } else {
+                let each = self.connections_each;
+                match Place::take(&self.addresses, counted(peer), each) {
+                    Some(from) => Some(from),
+                    None => continue,
+                }
+            };
+            let (front, answer) = (self.clone(), answer.clone());
+            tokio::spawn(async move {
+                front.converse(stream, peer, answer).await;
+                drop((from, place));
+            });
+        }
+    }
+
+    /// Answers what one connection asks, until it ends.
+    async fn converse<Stream, Answer, Answering>(self, stream: Stream, peer: IpAddr, answer: Answer)
+    where
+        Stream: AsyncRead + AsyncWrite + Unpin,
+        Answer: Fn(Request<Incoming>) -> Answering + Clone,
+        Answering: Future<Output = Response<Body>> + Send + 'static,
+    {
+        let (headers_within, taken_within) = (self.headers_within, self.taken_within);
+        let front = &self;
+        let service = hyper::service::service_fn(move |request: Request<Incoming>| {
+            // The place is taken before the body is read, so a client past
+            // its share has nothing more of its own read.
+            let place = front
+                .client(request.headers(), peer)
+                .map(|client| Place::take(&front.requests, client, front.requests_each));
+            // Asked only for a request with a place, and laid out by itself,
+            // as a host's own is deep.
+            let answering: Option<Pin<Box<dyn Future<Output = Response<Body>> + Send>>> =
+                (!matches!(place, Some(None))).then(|| Box::pin(answer(request)) as _);
+            async move {
+                Ok::<_, std::convert::Infallible>(match (answering, place.flatten()) {
+                    (None, _) => too_many(),
+                    (Some(answering), None) => answering.await,
+                    (Some(answering), Some(place)) => answering.await.map(|body| {
+                        Holding {
+                            body,
+                            _place: place,
+                        }
+                        .boxed_unsync()
+                    }),
+                })
+            }
+        });
+        // A connection that fails is the client's to retry.
+        let _ = hyper::server::conn::http1::Builder::new()
+            .timer(TokioTimer::new())
+            .header_read_timeout(headers_within)
+            .serve_connection(TokioIo::new(Taken::new(stream, taken_within)), service)
+            .await;
+    }
+}
+
+/// The answer past [`REQUESTS_EACH`], after which the connection closes: its
+/// request's body was not read.
+fn too_many() -> Response<Body> {
+    let mut response = refused(&Refusal::new(
+        429,
+        "too_many",
+        "You have too many requests under way. Try again in a moment.",
+    ));
+    response
+        .headers_mut()
+        .insert(CONNECTION, HeaderValue::from_static("close"));
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use http_body_util::Full;
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    use super::*;
+    use crate::http::tests::{staged, token_of};
+
+    fn address(text: &str) -> IpAddr {
+        text.parse().unwrap()
+    }
+
+    fn named(header: &str) -> HeaderMap {
+        HeaderMap::from_iter([(
+            HeaderName::from_static("fly-client-ip"),
+            HeaderValue::from_str(header).unwrap(),
+        )])
+    }
+
+    fn fly() -> HeaderName {
+        HeaderName::from_static("fly-client-ip")
+    }
+
+    #[tokio::test]
+    async fn a_token_counts_against_its_account_and_anything_else_against_its_address() {
+        let (_, server) = staged();
+        let front = Front::new(Arc::clone(&server)).behind(fly());
+        let proxy = address("172.16.0.2");
+        let mut signed_in = named("203.0.113.7");
+        signed_in.insert(
+            "authorization",
+            format!("Bearer {}", token_of(&server, "alice"))
+                .parse()
+                .unwrap(),
+        );
+        let alice = Some(Client::Account("alice".to_owned()));
+        assert_eq!(front.client(&signed_in, proxy), alice);
+
+        let elsewhere = Some(Client::Address(address("203.0.113.7")));
+        assert_eq!(front.client(&named("203.0.113.7"), proxy), elsewhere);
+        signed_in.insert("authorization", HeaderValue::from_static("Bearer made-up"));
+        assert_eq!(
+            front.client(&signed_in, proxy),
+            elsewhere,
+            "a token nobody signed names nobody"
+        );
+        assert_eq!(
+            front.client(&HeaderMap::new(), proxy),
+            None,
+            "the proxy's own check"
+        );
+        assert_eq!(
+            front.client(&HeaderMap::new(), address("203.0.113.9")),
+            Some(Client::Address(address("203.0.113.9"))),
+            "a public address that came around the proxy counts as itself"
+        );
+        let bare = Front::new(server);
+        assert_eq!(
+            bare.client(&named("203.0.113.7"), address("198.51.100.4")),
+            Some(Client::Address(address("198.51.100.4"))),
+            "a header nobody was told to read is the client's own word"
+        );
+    }
+
+    #[test]
+    fn an_ipv6_network_counts_once_and_a_mapped_address_as_the_one_it_holds() {
+        assert_eq!(
+            counted(address("2001:db8:1:2:3:4:5:6")),
+            counted(address("2001:db8:1:2:ffff::1"))
+        );
+        assert_ne!(
+            counted(address("2001:db8:1:2::1")),
+            counted(address("2001:db8:1:3::1"))
+        );
+        assert_eq!(
+            counted(address("::ffff:203.0.113.7")),
+            counted(address("203.0.113.7"))
+        );
+        for inside in [
+            "127.0.0.1",
+            "::1",
+            "::ffff:127.0.0.1",
+            "10.1.2.3",
+            "172.16.0.2",
+            "192.168.1.1",
+            "100.64.0.1",
+            "169.254.1.1",
+            "fdaa:76::2",
+            "fe80::1",
+        ] {
+            assert!(private(address(inside)), "{inside}");
+        }
+        for outside in ["203.0.113.7", "100.128.0.1", "172.32.0.1", "2001:db8::1"] {
+            assert!(!private(address(outside)), "{outside}");
+        }
+    }
+
+    #[test]
+    fn a_client_holds_so_many_places_and_one_given_back_makes_room() {
+        let held = Held::default();
+        let (one, other) = (
+            counted(address("203.0.113.7")),
+            Client::Account("alice".to_owned()),
+        );
+        let first = Place::take(&held, one.clone(), 2).unwrap();
+        let second = Place::take(&held, one.clone(), 2).unwrap();
+        assert!(Place::take(&held, one.clone(), 2).is_none());
+        let elsewhere = Place::take(&held, other, 2);
+        assert!(elsewhere.is_some(), "another client has its own");
+        drop(first);
+        assert!(Place::take(&held, one, 2).is_some());
+        drop((second, elsewhere));
+        assert!(held.lock().unwrap().is_empty(), "nothing is kept");
+    }
+
+    /// Serves `front` on a port of its own, answering `/slow` only once
+    /// `release` is notified and anything else at once.
+    async fn serving(
+        front: Front,
+        release: Arc<tokio::sync::Notify>,
+    ) -> (
+        std::net::SocketAddr,
+        tokio::task::JoinHandle<io::Result<()>>,
+    ) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let at = listener.local_addr().unwrap();
+        let answer = move |request: Request<Incoming>| {
+            let release = Arc::clone(&release);
+            async move {
+                if request.uri().path() == "/slow" {
+                    release.notified().await;
+                }
+                Response::new(Full::new(Bytes::from_static(b"done")).boxed_unsync())
+            }
+        };
+        (at, tokio::spawn(front.serve(listener, answer)))
+    }
+
+    /// What `at` answers a request for `path` from the client `from`.
+    async fn asked(at: std::net::SocketAddr, path: &str, from: &str) -> String {
+        let mut stream = tokio::net::TcpStream::connect(at).await.unwrap();
+        let sent = format!(
+            "GET {path} HTTP/1.1\r\nhost: a\r\nfly-client-ip: {from}\r\nconnection: close\r\n\r\n"
+        );
+        stream.write_all(sent.as_bytes()).await.unwrap();
+        let mut read = String::new();
+        stream.read_to_string(&mut read).await.unwrap();
+        read
+    }
+
+    #[tokio::test]
+    async fn one_address_past_its_share_is_refused_while_another_is_answered() {
+        let (_, server) = staged();
+        let mut front = Front::new(server).behind(fly());
+        front.requests_each = 2;
+        let held = Arc::clone(&front.requests);
+        let release = Arc::new(tokio::sync::Notify::new());
+        let (at, task) = serving(front, Arc::clone(&release)).await;
+        let slow: Vec<_> = (0..2)
+            .map(|_| tokio::spawn(async move { asked(at, "/slow", "203.0.113.7").await }))
+            .collect();
+        let full = counted(address("203.0.113.7"));
+        while held.lock().unwrap().get(&full) != Some(&2) {
+            tokio::task::yield_now().await;
+        }
+        let refused = asked(at, "/", "203.0.113.7").await;
+        assert!(refused.starts_with("HTTP/1.1 429"), "{refused}");
+        assert!(refused.contains("too_many"), "{refused}");
+        let other = asked(at, "/", "203.0.113.8").await;
+        assert!(other.starts_with("HTTP/1.1 200"), "{other}");
+        assert!(
+            other.contains("content-length: 4"),
+            "a held body keeps its length: {other}"
+        );
+        release.notify_waiters();
+        for one in slow {
+            assert!(one.await.unwrap().starts_with("HTTP/1.1 200"));
+        }
+        let again = asked(at, "/", "203.0.113.7").await;
+        assert!(again.starts_with("HTTP/1.1 200"), "{again}");
+        while !held.lock().unwrap().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        task.abort();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_client_that_takes_nothing_is_closed_and_one_that_reads_slowly_is_not() {
+        let (_, server) = staged();
+        let front = Front::new(server).behind(fly());
+        let held = Arc::clone(&front.requests);
+        let large = |_: Request<Incoming>| async {
+            Response::new(Full::new(Bytes::from(vec![b'a'; 64 * 1024])).boxed_unsync())
+        };
+        let request =
+            b"GET / HTTP/1.1\r\nhost: a\r\nfly-client-ip: 203.0.113.7\r\nconnection: close\r\n\r\n";
+        let peer = address("172.16.0.2");
+
+        // A pipe that holds 1 KB stands in for a client's full window.
+        let (mut client, service) = tokio::io::duplex(1024);
+        client.write_all(request).await.unwrap();
+        let began = tokio::time::Instant::now();
+        front.clone().converse(service, peer, large).await;
+        assert_eq!(began.elapsed(), TAKEN_WITHIN, "closed, with nothing read");
+        assert!(held.lock().unwrap().is_empty(), "its place is given back");
+        drop(client);
+
+        let (mut client, service) = tokio::io::duplex(1024);
+        client.write_all(request).await.unwrap();
+        let talking = tokio::spawn(front.converse(service, peer, large));
+        let mut read = 0;
+        let mut some = [0; 4096];
+        loop {
+            // Slower than the whole wait allows, and never still for it.
+            tokio::time::sleep(TAKEN_WITHIN / 2).await;
+            match client.read(&mut some).await.unwrap() {
+                0 => break,
+                more => read += more,
+            }
+        }
+        assert!(read > 64 * 1024, "all of it, and its headers: {read}");
+        talking.await.unwrap();
+    }
+}
