@@ -6,8 +6,9 @@
 # package's `files` says, and `publish.mjs` refuses a platform package without
 # it: [RELEASING.md](../RELEASING.md#the-binary).
 #
-# **And on a pull request that could break one**, at the placeholder and
-# uploading nothing. A platform that stops compiling would otherwise be found by
+# **And on a pull request that could break one**, at the placeholder. It uploads
+# one file, the `helix` for Apple silicon, for a few days, so a Mac can run the
+# pull request's compiler without building it. A platform that stops compiling would otherwise be found by
 # the release, which then ships nothing of that domain until somebody fixes it.
 #
 # **One build serves many releases.** The binary reads its version from the
@@ -317,3 +318,15 @@ jobs:
           path: |
             ${{ env.BINARY }}
             ${{ env.NOTICES }}
+
+      # **The compiler of a pull request, for a Mac to run without building it.**
+      # Named apart from the release's artifact, so nothing that packs a release
+      # can take it.
+      - name: Upload the pull request's Helix for Apple silicon
+        if: github.event_name == 'pull_request' && matrix.domain == 'helix' && matrix.platform == 'darwin-arm64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: pull-request-helix-${{ matrix.platform }}
+          path: ${{ env.BINARY }}
+          retention-days: 3
