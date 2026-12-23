@@ -47,6 +47,8 @@ An owner or admin decides whether changes need a review, in Folio's
   **Required**.
 - **Who can approve** lists every role but viewer. It shows when review is
   optional or required. Owners always approve.
+- With **Clients** on under **Who can approve**, nobody publishes their own
+  changes, owners included. A client or another approver does.
 
 When a change needs a review:
 
