@@ -193,8 +193,16 @@ export default styles(
       web([rule({ print: true }, { display: 'none' })]),
       native([
         rule({ alignItems: 'center' }),
+        rule(
+          { active: true, loading: false },
+          { backgroundColor: token('color-press'), color: token('color-foreground') },
+        ),
         rule({ loading: true }, { color: token('color-foreground-subtle') }),
       ]),
+    ]),
+    /* The wash "mark all" takes under a press, across the row. */
+    on({ part: 'more', selector: '[part="more"]:active:not([aria-disabled="true"])' }, [
+      web([rule({ backgroundColor: token('color-press'), color: token('color-foreground') })]),
     ]),
     /* While the next page is on its way, it keeps its place and its focus, and
        reads as resting, under a pointer as well. */

@@ -220,6 +220,20 @@ export default styles(
           }),
         ]),
       ]),
+      /* A press washes the swatch and the name together, with the same step past
+         both ends, and moves nothing. The swatch is the entry's, outside the
+         button, so the entry draws it. A phone washes the name, which is the
+         button there. */
+      on({ part: 'entry', selector: '[part~="entry"]:has([part="toggle"]:active)' }, [
+        web([
+          rule({
+            backgroundColor: token('color-press'),
+            borderRadius: token('radii-sm'),
+            boxShadow: [0, 0, 0, token('space-2xs'), token('color-press')],
+          }),
+        ]),
+      ]),
+      on('toggle', [native([rule({ active: true }, { backgroundColor: token('color-press') })])]),
       /* A hidden series fades, and its swatch empties to an outline. */
       on('entry', [rule({ also: { 'entry-hidden': true } }, { opacity: hook.hiddenOpacity })]),
       include(printEconomy),
@@ -279,7 +293,12 @@ export default styles(
         ]),
       ]),
       on('more-item', [web([rule({ alignItems: 'center', display: 'flex' })])]),
-      on('more-entry', [web([rule({ gap: token('space-xs') })])]),
+      on('more-entry', [
+        web([
+          rule({ gap: token('space-xs') }),
+          rule({ active: true }, { backgroundColor: token('color-press') }),
+        ]),
+      ]),
       on('more-swatch', [
         web([
           rule({

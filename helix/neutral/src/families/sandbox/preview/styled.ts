@@ -17,7 +17,7 @@ import preview from './headless.js'
  * kept as the console keeps it.
  *
  * **The reload and open buttons stand in the corner over the example**, in
- * the console's small type.
+ * the console's small type, and the dictation button in the corner above them.
  */
 export default styles(
   preview,
@@ -66,8 +66,19 @@ export default styles(
         position: 'absolute',
       }),
     ]),
+    /* Over the example and outside its document, so nothing in the frame can
+       cover it. */
+    on('dictation-status', [
+      rule({
+        fontFamily: token('font-sans'),
+        fontSize: token('text-xs'),
+        insetBlockStart: token('space-xs'),
+        insetInlineEnd: token('space-xs'),
+        position: 'absolute',
+      }),
+    ]),
     on(
-      ['reload', 'open'],
+      ['dictation', 'reload', 'open'],
       [
         rule({
           backgroundColor: token('color-surface'),

@@ -187,6 +187,15 @@ export default fragment(
       on({ part: 'period', selector: sel2 }, [
         web([rule({ backgroundColor: token('color-surface-sunken') })]),
       ]),
+      /* A press steps past the hover, as a day's does. Not on the chosen one,
+         whose solid fill it would wash out. */
+      on(
+        {
+          part: 'period',
+          selector: '[part~="period"]:active:not([aria-disabled], [part~="period-selected"])',
+        },
+        [web([rule({ backgroundColor: token('color-press') })])],
+      ),
       /* The chosen month or year keeps the chosen day's fill under the pointer. */
       on({ part: 'period', selector: '[part~="period-selected"]:hover:not([aria-disabled])' }, [
         web([
@@ -219,6 +228,12 @@ export default fragment(
           },
         ),
         rule({ focusVisible: true }, ring),
+        native([
+          rule(
+            { active: true, also: { 'period-disabled': false, 'period-selected': false } },
+            { backgroundColor: token('color-press') },
+          ),
+        ]),
         /* Read-only, the chosen month or year is a ring at the read-only edge,
            as the chosen day is. */
         native([rule({ also: { 'period-selected': true }, readonly: true }, readonlyMark)]),

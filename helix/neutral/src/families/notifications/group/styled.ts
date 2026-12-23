@@ -71,6 +71,15 @@ export default styles(
           outlineOffset: token('size-focus-offset'),
         },
       ),
+      /* A press washes the box, since on a phone no hover comes first. The
+         spread takes the wash a step past the words, and moves nothing. */
+      rule(
+        { active: true },
+        {
+          backgroundColor: token('color-press'),
+          boxShadow: [0, 0, 0, token('space-2xs'), token('color-press')],
+        },
+      ),
     ]),
     on({ part: 'label', selector: '[part="trigger"]:hover [part="label"]' }, [
       web([rule({ color: token('color-foreground') })]),

@@ -3,7 +3,8 @@ import { headless, object, oneOf, Pressable, Text, View } from '../../../render.
 /**
  * Sandbox Preview's headless tier: a frame that runs the source it is sent,
  * with a reload and an open button over it, and what the source threw drawn
- * over the stale example until the next source arrives.
+ * over the stale example until the next source arrives. A field in the frame
+ * that asks for dictation draws a button over it, which starts and stops it.
  *
  * **It is the web's alone**, and its component draws nothing on a phone. It
  * runs a page of HTML, CSS and JavaScript in a sandboxed frame, which a phone
@@ -20,16 +21,19 @@ export default headless('sandbox-preview', {
     colorMode: oneOf(['dark', 'light']),
     controls: false,
     dependencies: object(),
+    dictateLabel: 'Start dictation',
     direction: oneOf(['rtl']),
     fallbackLabel: 'Preview',
     floatingMaterial: oneOf(['clear', 'frosted', 'glass']),
     imports: object(),
     label: '',
     layout: oneOf(['centered', 'fullscreen', 'hug', 'padded']),
+    listeningLabel: 'Listening. Stop dictation',
     modules: object(),
     openLabel: 'Open preview in a new tab',
     relay: '',
     reloadLabel: 'Reload preview',
+    restricted: false,
     script: '',
     source: '',
     src: '',
@@ -66,6 +70,18 @@ export default headless('sandbox-preview', {
           </Pressable>
         </View>
       )}
+      <View
+        part="dictation-status"
+        role="status"
+      >
+        <Pressable
+          label={props.dictateLabel}
+          part="dictation"
+          role="button"
+        >
+          <Text part="dictation-words">{props.dictateLabel}</Text>
+        </Pressable>
+      </View>
     </>
   ),
 })
