@@ -1823,6 +1823,42 @@ fn leaks() {
     );
 }
 
+/// A listener on the element's own shadow root goes with the element, and one on
+/// `window` for the same event does not.
+#[test]
+fn leaks_of_an_event_the_shadow_root_hears_too() {
+    plant_in(
+        "leaks-shadow-root",
+        "leaks",
+        &[
+            ("helix.json", TIERS),
+            (
+                "src/card/card.ts",
+                r"export class Card extends HTMLElement {
+  connectedCallback() {
+    this.shadowRoot?.addEventListener('keydown', this.onKey);
+  }
+}
+",
+            ),
+        ],
+        |tree| {
+            tree.write(
+                "src/card/card.ts",
+                r"export class Card extends HTMLElement {
+  connectedCallback() {
+    this.shadowRoot?.addEventListener('keydown', this.onKey);
+    window.addEventListener('keydown', this.onKey);
+  }
+}
+",
+            );
+        },
+        "listens for `keydown` and never stops",
+        "src/card/card.ts:4",
+    );
+}
+
 /// A literal duration, because a transition answered by the layer's token
 /// alone is not counted.
 #[test]
