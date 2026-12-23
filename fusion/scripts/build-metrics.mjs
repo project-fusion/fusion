@@ -186,7 +186,7 @@ const SCRATCH = join(root, '.local/metrics', String(process.pid))
 const check = process.argv.includes('--check')
 
 /**
- * Where this page sits in Getting started, which is a path and therefore
+ * Where this page sits in Getting Started, which is a path and therefore
  * ordered.
  *
  * **Computed as last rather than written down.** Metrics belongs at the end of
@@ -203,7 +203,7 @@ const lastInSection = () => {
       continue
     }
     const source = readFileSync(join(dir, file), 'utf8')
-    if (!/^section: Getting started$/m.test(source)) {
+    if (!/^section: Getting Started$/m.test(source)) {
       continue
     }
     const order = /^order: (\d+)$/m.exec(source)
@@ -1008,7 +1008,7 @@ const lines = [
   '---',
   'description: How much Helix adds to a page, measured from the built packages.',
   `order: ${lastInSection()}`,
-  'section: Getting started',
+  'section: Getting Started',
   'title: Metrics',
   '---',
   '',

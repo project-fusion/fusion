@@ -23,15 +23,32 @@ export function DocsShell({
 }) {
   return (
     <div className={styles.docsShell}>
-      {/* Helix's rail opens with the tier its pages show. Cortex has no tiers. */}
-      <DocsNav
-        label={label}
-        lead={sections ? undefined : <TierChoice />}
-        path={path}
-        sections={sections ?? helixNavigation()}
-      />
+      <DocsNav label={label} path={path} sections={sections ?? helixNavigation()} />
+      {/* Over the page wherever the right rail, which holds the same choice, is
+          folded away. Cortex has no tiers. */}
+      {sections ? undefined : (
+        <div className={styles.docsTier}>
+          <TierChoice placement="start" />
+        </div>
+      )}
       {children}
     </div>
+  )
+}
+
+/**
+ * The rail at the right of a page of Helix's documentation: the tier the page
+ * shows, and under it the page's own sections.
+ *
+ * The choice stands first, so it is in one place on every page however long
+ * the list under it is.
+ */
+export function DocsRail({ children }: { children?: ReactNode }) {
+  return (
+    <aside className={styles.docsRail}>
+      <TierChoice />
+      {children}
+    </aside>
   )
 }
 

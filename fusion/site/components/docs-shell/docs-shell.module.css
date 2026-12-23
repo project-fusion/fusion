@@ -36,12 +36,28 @@
   .docsRail {
     display: none;
   }
+
+  /* The tree stands beside both rows: the choice, and the page under it. */
+  .docsNav {
+    grid-row: 1 / span 2;
+  }
 }
 
-/* What stands over the tree, and the space between them. */
-.docsNavTree {
-  display: grid;
-  gap: var(--helix-space-md);
+/* **The tier, over the page where the right rail is folded away**, on the
+   page's own measure. The gap under it is the one between a page's label and
+   its text, so it reads as part of the page it changes. */
+.docsTier {
+  inline-size: 100%;
+  margin-block-end: calc(var(--helix-space-lg) - var(--helix-space-2xl));
+  margin-inline: auto;
+  max-inline-size: 80ch;
+  min-inline-size: 0;
+}
+
+@media (width >= 90rem) {
+  .docsTier {
+    display: none;
+  }
 }
 
 /* **Below 64rem the tree folds under a button at the top of the column**, and
@@ -61,6 +77,14 @@
 
   .docsNavTree {
     margin-block-start: var(--helix-space-sm);
+  }
+
+  .docsNav {
+    grid-row: auto;
+  }
+
+  .docsTier {
+    margin-block-end: 0;
   }
 }
 
@@ -119,7 +143,7 @@
   }
 }
 
-/* One tier at a time, chosen at the top of the rail and applied here. */
+/* One tier at a time, chosen in `TierChoice` and applied here. */
 :root:not([data-api-tier="headless"]) .docsShell [data-tier="headless"] {
   display: none;
 }
@@ -174,6 +198,11 @@
 .docsNav:is(:hover, :focus-within),
 .docsRail:is(:hover, :focus-within) {
   scrollbar-color: var(--helix-color-border) transparent;
+}
+
+/* The tier, and the page's own sections a step under it. */
+.docsRail > * + .docsRailTitle {
+  margin-block-start: var(--helix-space-xl);
 }
 
 .docsRailTitle {

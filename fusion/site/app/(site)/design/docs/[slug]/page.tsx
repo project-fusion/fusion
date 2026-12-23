@@ -1,7 +1,7 @@
 import { docSources, findPage, navigation, pages } from '@fusion.dev/helix-docs'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { docsShell } from '@/components/docs-shell/docs-shell'
+import { DocsRail, docsShell } from '@/components/docs-shell/docs-shell'
 import { PageOutline } from '@/components/page-outline/page-outline'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { outlineOf } from '@/utils/outline/outline'
@@ -75,9 +75,9 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         </div>
       </article>
 
-      <aside className={docsShell.docsRail}>
+      <DocsRail>
         <PageOutline className={docsShell.docsRailTitle} entries={outline} />
-      </aside>
+      </DocsRail>
     </>
   )
 }

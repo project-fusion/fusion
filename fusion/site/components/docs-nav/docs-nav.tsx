@@ -1,14 +1,7 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
-import {
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-  useCallback,
-  useId,
-  useRef,
-  useState,
-} from 'react'
+import { type MouseEvent as ReactMouseEvent, useCallback, useId, useRef, useState } from 'react'
 import { docsShell } from '@/components/docs-shell/docs-shell'
 import type { NavEntry, NavSection } from '@/content/helix-nav/helix-nav'
 
@@ -28,7 +21,7 @@ import type { NavEntry, NavSection } from '@/content/helix-nav/helix-nav'
  *
  * **Collapsed except the section holding the current page**, and the first
  * section only when no section holds it, which is the landing case. Opening the
- * first one unconditionally puts Getting started down beside Components on every
+ * first one unconditionally puts Getting Started down beside Components on every
  * component page, so the rail opens with two branches and the one a reader
  * wanted is the lower of them.
  *
@@ -70,14 +63,11 @@ const holds = (entry: NavEntry, path: string): boolean =>
 
 export function DocsNav({
   label = 'Helix documentation',
-  lead,
   path,
   sections,
 }: {
   /** What the rail and its folded menu are called: whose documentation it is. */
   label?: string | undefined
-  /** What stands over the tree, and folds away with it. */
-  lead?: ReactNode
   /**
    * The page the rail marks current, where it is not the address. Only the
    * reference page's loading stand-in passes one: it is drawn at
@@ -170,7 +160,6 @@ export function DocsNav({
         <helix-icon name="caret-down" rotate={shown ? 180 : undefined}></helix-icon>
       </button>
       <div className={docsShell.docsNavTree} data-shown={shown ? '' : undefined} id={tree}>
-        {lead}
         <helix-tree active={pathname} chevron-placement="end" label={label} nesting="heading">
           {sections.map((section, index) => (
             <helix-tree-item
