@@ -668,12 +668,17 @@ pub fn listed(report: &Listed) -> String {
             request.approve
         );
         for item in &request.items {
-            let _ = writeln!(out, "  - [{}] {}", item.scope, one_line(&item.text));
+            let _ = writeln!(
+                out,
+                "  - [{}] {}",
+                one_line(&item.scope.to_string()),
+                one_line(&item.text)
+            );
             if !item.marks.is_empty() {
                 let _ = writeln!(
                     out,
                     "    reads like an instruction: {}",
-                    item.marks.join(", ")
+                    one_line(&item.marks.join(", "))
                 );
             }
         }
@@ -682,19 +687,10 @@ pub fn listed(report: &Listed) -> String {
     out.trim_end().to_owned()
 }
 
-/// `text` on one line, of printable characters, at most 100 of them: it
-/// came from the service, and reaches the terminal.
+/// `text` as [`crate::render::line`] prints it, at most 100 characters of
+/// it: it came from the service, and reaches the terminal.
 fn one_line(text: &str) -> String {
-    let flat: String = text
-        .chars()
-        .map(|character| {
-            if character.is_control() {
-                ' '
-            } else {
-                character
-            }
-        })
-        .collect();
+    let flat = crate::render::line(text);
     let mut out: String = flat.chars().take(100).collect();
     if flat.chars().count() > 100 {
         out.push('…');
@@ -1034,7 +1030,10 @@ mod tests {
 
     #[test]
     fn what_the_service_said_reaches_the_terminal_on_one_line() {
-        assert_eq!(one_line("a\nb\u{1b}[31mc"), "a b [31mc");
+        assert_eq!(
+            one_line("a\nb\u{1b}[31mc\u{202e}"),
+            "a b\\u{1b}[31mc\\u{202e}"
+        );
     }
 
     #[test]

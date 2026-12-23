@@ -53,8 +53,7 @@ cortex why
 
 **Update `cortex` before you sign in.** An older version comes back from the
 browser to an address that Fusion no longer accepts. The browser shows an error
-about `redirect_uri`, and the command stops after five minutes. A sign-in you
-already have goes on working.
+about `redirect_uri`, and the command stops after five minutes.
 
 ```sh
 npm install --global @fusion.dev/cortex-cli@latest
