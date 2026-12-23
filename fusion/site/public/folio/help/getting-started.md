@@ -8,15 +8,16 @@ title: Getting Started
 ## Sign In
 
 1. Go to [app.fusion.dev](https://app.fusion.dev).
-2. Choose **Continue with Google**, or type your email and choose **Email Me
+2. Choose **Continue With Google**, or type your email and choose **Email Me
    a Sign-In Link**. Open the link in the same browser.
 3. The first time, **Welcome to Fusion** asks for your name. Check the box that
    says you are at least 18 and accept Fusion's terms, then choose **Create
    Your Account**.
 
-If someone invited you, their workspace is waiting under **Join your team**.
-Choose the button with its name, such as **Join Camp Pine**, and you are in.
-You can skip the rest of this page.
+If someone invited you, choose **Accept Invitation** in the email, and sign in
+with the address it was sent to. Their workspace is waiting under **Join Your
+Team**. Choose the button with its name, such as **Join Camp Pine**, and you are
+in. You can skip the rest of this page.
 
 ## Join the Waitlist
 
