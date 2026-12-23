@@ -16,7 +16,7 @@ Owners and admins invite people.
    owner can invite an owner.
 4. For a member, choose their Folio role. **Folio viewer** is chosen unless
    you pick another.
-5. Choose **Send the Invitation**.
+5. Choose **Send**.
 
 We email the invitation. To join, the person signs in with the email you
 invited, then chooses the button with your workspace's name under **Join Your

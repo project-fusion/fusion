@@ -8,11 +8,11 @@ title: Getting Started
 ## Sign In
 
 1. Go to [app.fusion.dev](https://app.fusion.dev).
-2. Choose **Continue With Google**, or type your email and choose **Email Me
-   a Sign-In Link**. Open the link in the same browser.
+2. Choose **Continue With Google**, or type your email and choose
+   **Send Link**. Open the link in the same browser.
 3. The first time, **Welcome to Fusion** asks for your name. Check the box that
-   says you are at least 18 and accept Fusion's terms, then choose **Create
-   Your Account**.
+   says you are at least 18 and accept Fusion's terms, then choose
+   **Create Account**.
 
 If someone invited you, choose **Accept Invitation** in the email, and sign in
 with the address it was sent to. Their workspace is waiting under **Join Your
@@ -24,7 +24,7 @@ in. You can skip the rest of this page.
 New workspaces open by invitation during the beta. Where you would create a
 workspace, you see **Join the Waitlist**.
 
-1. Choose **Join the Waitlist**.
+1. Choose **Join Waitlist**.
 2. The screen changes to **You Are on the Waitlist**. We email you when you
    can create a workspace.
 
@@ -36,10 +36,10 @@ A workspace holds your site and the people who work on it.
 
 1. On **Name Your Workspace**, type a **Workspace name**, such as your
    company's or your camp's.
-2. Check its address under the name. Choose **Change the Address** to pick
+2. Check its address under the name. Choose **Change** to pick
    another.
 3. Under **Who it is for**, choose **Just me** or **With my team**.
-4. Choose **Create the Workspace**. You become its owner.
+4. Choose **Create**. You become its owner.
 
 ## Add Folio
 
@@ -47,25 +47,25 @@ A workspace holds your site and the people who work on it.
 
 1. Choose **Describe a site**, and write a sentence or two about it in
    **Describe your site**.
-2. Choose **Build the First Draft**. Folio is added to your workspace, and the
-   AI Assistant drafts your first pages for you to review.
+2. Choose **Build Draft**. Folio is added to your workspace, and the AI
+   Assistant drafts your first pages for you to review.
 
-To start from sample pages, choose **Make a starter site**, then **Make the
-Starter Site**.
+To start from sample pages, choose **Make a starter site**, then **Make Site**.
 
 To add Folio later:
 
 1. Open the account menu, and choose **Settings**.
-2. Under your workspace, open **Products**, then choose **Add Folio**.
+2. Under your workspace, open **Products**, then choose **Add** in
+   Folio's row.
 
 Once it is ready, Folio appears in the bar on the left.
 
 ## Make Your First Page
 
 1. In Folio's sidebar, open **Pages**.
-2. Choose **New Page**.
-3. Give the page a title, then choose **Add a Section** and pick a block,
-   such as a photo with a heading, or a row of short points.
+2. Choose **New**.
+3. Give the page a title, then choose **Add** under **Sections** and
+   pick a block, such as a photo with a heading, or a row of short points.
 
 Folio keeps your edits in a draft as you type. Your site does not change until
 you publish. [Editing and Publishing](/folio/help/editing-and-publishing) says

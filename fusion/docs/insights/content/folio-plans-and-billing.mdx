@@ -44,4 +44,4 @@ without editing anything. An owner adds one.
 
 1. Invite the person as a member, as
    [Inviting Your Team](/folio/help/inviting-your-team) says.
-2. In **Plan and Usage**, choose them, then choose **Add Billing Manager**.
+2. In **Plan and Usage**, choose them under **Billing Managers**, then choose **Add**.
