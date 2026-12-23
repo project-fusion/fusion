@@ -30,6 +30,18 @@ pub fn names(uri: &str, name: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('#'))
 }
 
+/// The address `uri` is a paragraph of, or `uri` itself.
+pub fn whole(uri: &str) -> &str {
+    match uri.rsplit_once('#') {
+        Some((base, number))
+            if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) =>
+        {
+            base
+        }
+        _ => uri,
+    }
+}
+
 /// An address as a person reads it: a file relative to this directory, and
 /// the paragraph by its number.
 pub fn display(uri: &str) -> String {

@@ -190,7 +190,7 @@ impl Held {
 #[derive(Debug, Serialize)]
 pub struct Ingested {
     pub episodes: Vec<EpisodeView>,
-    /// How many paragraphs of the files were left out, recorded already.
+    /// How many notes were left out, recorded from the same file already.
     pub repeated: usize,
     pub trace: Id,
 }
@@ -840,40 +840,96 @@ impl Memory {
         Ok(Trust::after(&read))
     }
 
-    /// `notes` without the paragraphs of a file that memory already holds in
-    /// `scope`, from the same file at the same trust, and how many those are.
-    /// A paragraph that moved within its file is the same one. Text from
-    /// stdin is always new: its name says nothing of where it came from.
+    /// `notes` without those memory already holds in `scope` from the same
+    /// file at `trust`, or at the note's own where there is none, and how many
+    /// those are. A paragraph that moved within its file is the same one.
+    ///
+    /// One is recorded again where its facts were replaced by text that has
+    /// left the file since: a line changed, recorded, and changed back is what
+    /// the file says now. Where the text that replaced it is still there, as
+    /// in a journal, it stays replaced. Text recorded and changed back before
+    /// any pass read it is not seen here: `--again` records it.
     ///
     /// # Errors
     ///
-    /// [`Failure`] if the store cannot be read.
-    pub async fn unrecorded(&self, notes: Vec<Note>, scope: &Scope) -> Outcome<(Vec<Note>, usize)> {
+    /// [`Failure`] if a store cannot be read.
+    pub async fn unrecorded(
+        &self,
+        notes: Vec<Note>,
+        scope: &Scope,
+        trust: Option<Trust>,
+    ) -> Outcome<(Vec<Note>, usize)> {
         if !notes.iter().any(|note| note.source.starts_with("file://")) {
             return Ok((notes, 0));
         }
-        let held = self
-            .engram
-            .episodes()
-            .await
-            .map_err(|error| storage("cannot read the episodes", &error))?;
-        let known: HashSet<(Option<&str>, &str, &str)> = held
+        let held = self.held().await?;
+        let text_of = |episode: &'_ Episode| -> Option<(String, String)> {
+            let uri = held.sources.get(&episode.node?)?.as_deref()?;
+            Some((
+                crate::source::whole(uri).to_owned(),
+                episode.content.clone(),
+            ))
+        };
+        let now: HashSet<(String, String)> = notes
             .iter()
-            .filter(|episode| episode.scope == *scope)
-            .map(|episode| {
+            .map(|note| {
                 (
-                    episode.author.as_deref(),
-                    episode.content.as_str(),
-                    episode.trust.as_str(),
+                    crate::source::whole(&note.source).to_owned(),
+                    note.text.clone(),
                 )
+            })
+            .collect();
+        let mut resting: HashMap<Id, Vec<&Fact>> = HashMap::new();
+        for fact in held.facts.values() {
+            for episode in &fact.derived_from {
+                resting.entry(*episode).or_default().push(fact);
+            }
+        }
+        // The fact that stands where `fact` was replaced, however often.
+        let standing = |fact: &Fact| {
+            let mut last = held.facts.get(&fact.superseded_by?)?;
+            for _ in 0..held.facts.len() {
+                match last.superseded_by.and_then(|next| held.facts.get(&next)) {
+                    Some(next) => last = next,
+                    None => break,
+                }
+            }
+            Some(last)
+        };
+        // Whether what an episode of `file` stated was replaced by text that
+        // is no longer in the file.
+        let undone = |episode: &Episode, file: &str| {
+            let Some(facts) = resting.get(&episode.id) else {
+                return false;
+            };
+            facts.iter().all(|fact| !fact.is_current())
+                && facts
+                    .iter()
+                    .filter_map(|fact| standing(fact))
+                    .flat_map(|by| &by.derived_from)
+                    .filter_map(|id| text_of(held.episodes.get(id)?))
+                    .any(|text| text.0 == file && !now.contains(&text))
+        };
+        let known: HashSet<(String, String, &str)> = held
+            .episodes
+            .values()
+            .filter(|episode| episode.scope == *scope)
+            .filter_map(|episode| {
+                let (file, text) = text_of(episode)?;
+                (!undone(episode, &file)).then(|| (file, text, episode.trust.as_str()))
             })
             .collect();
         let before = notes.len();
         let new: Vec<Note> = notes
             .into_iter()
             .filter(|note| {
-                !note.source.starts_with("file://")
-                    || !known.contains(&(Some(&note.author), &note.text, note.trust.as_str()))
+                let file = crate::source::whole(&note.source);
+                !file.starts_with("file://")
+                    || !known.contains(&(
+                        file.to_owned(),
+                        note.text.clone(),
+                        trust.unwrap_or(note.trust).as_str(),
+                    ))
             })
             .collect();
         let repeated = before - new.len();

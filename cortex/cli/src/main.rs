@@ -227,7 +227,8 @@ enum Verb {
     /// Reads each file, or stdin when no file is named or a file is `-`. A
     /// paragraph is a run of lines between blank lines, and a paragraph that
     /// is only a Markdown heading is left out. Each episode records the file
-    /// it came from, which `forget` takes.
+    /// it came from, which `forget` takes. A paragraph recorded from the same
+    /// file before is left out, unless you say `--again`.
     ///
     /// A file you name is trusted as `workspace`, and stdin as `untrusted`.
     /// `--trust` lowers that, or raises it after you confirm on the terminal.
@@ -258,6 +259,11 @@ enum Verb {
             value_parser = ["person", "workspace", "tool", "untrusted"]
         )]
         trust: Option<String>,
+
+        /// Record every paragraph, those recorded from the same file before
+        /// included, such as a line that is true again on another day.
+        #[arg(long, conflicts_with = "shared")]
+        again: bool,
 
         /// When the text was written, as 2026-10-19 or an RFC 3339 time.
         ///
@@ -1199,6 +1205,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             files,
             whole,
             source,
+            again,
             at,
             trust,
             shared: false,
@@ -1211,11 +1218,17 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
                     "the text holds no paragraph",
                 ));
             }
-            let notes = match trust.as_deref().and_then(Trust::parse) {
+            let trust = trust.as_deref().and_then(Trust::parse);
+            // Left out before the question, which says how many are recorded.
+            let (notes, repeated) = if again {
+                (notes, 0)
+            } else {
+                memory.unrecorded(notes, &settings.scope, trust).await?
+            };
+            let notes = match trust {
                 Some(trust) => trusted(notes, trust, terminal::confirm)?,
                 None => notes,
             };
-            let (notes, repeated) = memory.unrecorded(notes, &settings.scope).await?;
             let mut report = memory.ingest(notes, &settings.scope, at).await?;
             report.repeated = repeated;
             emit(&report, json, |report| {

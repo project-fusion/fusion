@@ -633,27 +633,32 @@ fn a_prefix_forgets_every_source_under_it_and_a_dry_run_forgets_nothing() {
     assert_eq!(nothing.status.code(), Some(3));
 }
 
+/// How many episodes an `ingest` report holds, and how many it left out.
+fn counted(report: &Value) -> (usize, u64) {
+    (
+        report["episodes"].as_array().unwrap().len(),
+        report["repeated"].as_u64().unwrap(),
+    )
+}
+
 #[test]
 fn a_file_ingested_again_records_only_what_is_new_in_it() {
-    let folder = std::env::temp_dir().join(format!("cortex-again-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
-    let run = Run::scripted(folder.join("memory.db").to_str().unwrap());
-    let file = folder.join("notes.md");
+    let scratch = Scratch::new("again");
+    let run = Run::scripted(&scratch.store());
+    let file = scratch.0.join("notes.md");
     let path = file.to_str().unwrap();
-    let count = |report: &Value| report["episodes"].as_array().unwrap().len();
 
     std::fs::write(&file, "Backups run at 02:00.\n\nThe API is in Go.\n").unwrap();
-    let first = run.json(&["ingest", path]);
-    assert_eq!((count(&first), &first["repeated"]), (2, &Value::from(0)));
-    let again = run.json(&["ingest", path]);
-    assert_eq!((count(&again), &again["repeated"]), (0, &Value::from(2)));
+    assert_eq!(counted(&run.json(&["ingest", path])), (2, 0));
+    assert_eq!(counted(&run.json(&["ingest", path])), (0, 2));
     let told = run.cortex(&["ingest", path]);
     assert!(told.status.success());
     let told = String::from_utf8(told.stdout).unwrap();
     assert!(
-        told.starts_with("Nothing new: 2 paragraphs are recorded"),
+        told.starts_with("Nothing new: 2 notes are recorded"),
         "{told}"
     );
+    assert_eq!(counted(&run.json(&["ingest", path, "--again"])), (2, 0));
 
     // A new paragraph at the top moves the others down, and they are the same.
     std::fs::write(
@@ -662,18 +667,66 @@ fn a_file_ingested_again_records_only_what_is_new_in_it() {
     )
     .unwrap();
     let more = run.json(&["ingest", path]);
-    assert_eq!((count(&more), &more["repeated"]), (1, &Value::from(2)));
+    assert_eq!(counted(&more), (1, 2));
     assert_eq!(more["episodes"][0]["text"], "Deploys are on Fridays.");
 
-    // Another trust, another scope, and stdin are each recorded.
+    // Another trust, another scope, another file, and stdin are each recorded.
     let lowered = run.json(&["ingest", path, "--trust", "untrusted"]);
-    assert_eq!(count(&lowered), 3);
+    assert_eq!(counted(&lowered), (3, 0));
     let elsewhere = run.json(&["--scope", "project:checkout", "ingest", path]);
-    assert_eq!(count(&elsewhere), 3);
+    assert_eq!(counted(&elsewhere), (3, 0));
+    let copy = scratch.0.join("copy.md");
+    std::fs::copy(&file, &copy).unwrap();
+    let copied = run.json(&["ingest", copy.to_str().unwrap()]);
+    assert_eq!(counted(&copied), (3, 0));
     for _ in 0..2 {
         let piped = ingest_stdin(&run, &["--json"], "Backups run at 02:00.\n");
         let piped: Value = serde_json::from_slice(&piped.stdout).unwrap();
-        assert_eq!(count(&piped), 1);
+        assert_eq!(counted(&piped), (1, 0));
     }
-    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// Replies for a file whose one line changes.
+const CHANGED_BACK: &str = r#"{"replies": [
+    {"when": ["Deploys moved to Tuesdays"], "reply": {"facts": [
+        {"confidence": 0.9, "episodes": [1], "contradicts": 1,
+         "statement": "Deploys are on Tuesdays."}]}},
+    {"when": ["Deploys are on Fridays"], "reply": {"facts": [
+        {"confidence": 0.9, "episodes": [1], "statement": "Deploys are on Fridays."}]}}
+]}"#;
+
+#[test]
+fn a_line_changed_back_is_recorded_again_and_a_journal_s_old_line_is_not() {
+    let scratch = Scratch::new("changed-back");
+    let script = scratch.0.join("script.json");
+    std::fs::write(&script, CHANGED_BACK).unwrap();
+    let mut run = Run::scripted(&scratch.store());
+    for (name, value) in &mut run.env {
+        match *name {
+            "CORTEX_SCRIPT" => *value = script.to_string_lossy().into_owned(),
+            "CORTEX_EMBEDDER" => *value = "none".to_owned(),
+            _ => {}
+        }
+    }
+    let file = scratch.0.join("notes.md");
+    let path = file.to_str().unwrap();
+    let write = |text: &str| std::fs::write(&file, text).unwrap();
+
+    write("Deploys are on Fridays.\n");
+    assert_eq!(counted(&run.json(&["ingest", path])), (1, 0));
+    run.json(&["consolidate"]);
+    write("Deploys are on Fridays.\n\nDeploys moved to Tuesdays.\n");
+    assert_eq!(counted(&run.json(&["ingest", path])), (1, 1));
+    let moved = run.json(&["consolidate"]);
+    assert!(
+        moved.to_string().contains("Deploys are on Tuesdays."),
+        "{moved}"
+    );
+
+    // Both lines are there, so the old one stays replaced.
+    assert_eq!(counted(&run.json(&["ingest", path])), (0, 2));
+    // The new one is gone, so the file says Fridays again.
+    write("Deploys are on Fridays.\n");
+    assert_eq!(counted(&run.json(&["ingest", path])), (1, 0));
+    assert_eq!(counted(&run.json(&["ingest", path])), (0, 1), "once");
 }

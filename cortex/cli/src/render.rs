@@ -90,11 +90,15 @@ pub fn ingested(report: &Ingested, settings: &Settings, paint: Paint) -> String 
     let scope = scope_text(&settings.scope);
     if report.episodes.is_empty() {
         return format!(
-            "Nothing new: {} recorded in {scope} memory already. To record a file again, \
-             forget it first.",
+            "Nothing new: {} recorded in {scope} memory already. To record {}, add --again.",
             match report.repeated {
-                1 => "1 paragraph is".to_owned(),
-                many => format!("{many} paragraphs are"),
+                1 => "1 note is".to_owned(),
+                many => format!("{many} notes are"),
+            },
+            if report.repeated == 1 {
+                "it again"
+            } else {
+                "them again"
             }
         );
     }
@@ -105,8 +109,8 @@ pub fn ingested(report: &Ingested, settings: &Settings, paint: Paint) -> String 
     if report.repeated > 0 {
         let _ = writeln!(
             out,
-            "Left out {} recorded already.",
-            plural(report.repeated, "paragraph", "paragraphs")
+            "Left out {} recorded already. Add --again to record every one.",
+            plural(report.repeated, "note", "notes")
         );
     }
     for recorded in &report.episodes {
