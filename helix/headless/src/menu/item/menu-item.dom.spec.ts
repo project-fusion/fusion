@@ -38,6 +38,28 @@ describe('one menu row', () => {
     expect(part(plain, 'item')?.tagName).toBe('DIV')
   })
 
+  /* The Enter that opens a menu is still down when focus reaches its first
+     row, and its repeats chose the row. */
+  test('is chosen by a key pressed on it, and not by one held down', async () => {
+    for (const attributes of ['value="a"', 'value="a" href="#a"']) {
+      const host = await row(attributes)
+      let chosen = 0
+      host.addEventListener('helix-before-select', () => {
+        chosen += 1
+      })
+      const press = (key: string, repeat: boolean): KeyboardEvent => {
+        const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, repeat })
+        part(host, 'item')?.dispatchEvent(event)
+        return event
+      }
+      expect(press('Enter', true).defaultPrevented).toBe(true)
+      expect(press(' ', true).defaultPrevented).toBe(true)
+      expect(chosen).toBe(0)
+      press(' ', false)
+      expect(chosen).toBe(1)
+    }
+  })
+
   /* A script's `click()` lands on the host, which answers nothing, so it chose
      no row where a press on the control does. */
   test('is chosen by its own click(), once, as by a press on its control', async () => {

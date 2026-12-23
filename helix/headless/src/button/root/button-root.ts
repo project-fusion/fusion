@@ -87,7 +87,9 @@ const afterDispatch = (click: Event, then: () => void): void => {
  * reached your listeners, and never for a disabled or pending button or a
  * canceled press.
  *
- * **Keyboard.** Enter and Space press the button, as on a native one.
+ * **Keyboard.** Enter and Space press the button, as on a native one. A key held
+ * down presses once: the presses a browser sends while Enter is held are
+ * ignored, and so is a key already down when focus arrives.
  *
  * @since 0.1.0
  * @status stable
@@ -417,11 +419,24 @@ export class HelixHeadlessButton extends HelixFormElementBase {
    * @internal Records what starts a press, a pointer's kind or Enter or Space,
    * for `helix-press`. Bound on the inner control by this render and by any
    * subclass that draws its own.
+   *
+   * **A repeated key presses nothing.** A native button clicks again for every
+   * repeat of a held Enter. Measured in Chromium and WebKit on December 22,
+   * 2026: one held Enter pressed a button six times, and where the first press
+   * moved focus, the next button took the other five.
    */
   protected readonly notePress = (event: Event): void => {
     if (event.type === 'pointerdown') {
       this.recent = { pointer: (event as PointerEvent).pointerType }
-    } else if ((event as KeyboardEvent).key === 'Enter' || (event as KeyboardEvent).key === ' ') {
+      return
+    }
+    const { key, repeat } = event as KeyboardEvent
+    if (key !== 'Enter' && key !== ' ') {
+      return
+    }
+    if (repeat) {
+      event.preventDefault()
+    } else {
       this.recent = { key: true }
     }
   }

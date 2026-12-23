@@ -13,6 +13,7 @@ import {
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  await import('../../copy-button/index.js')
   await import('../../icon-button/index.js')
 })
 
@@ -595,6 +596,28 @@ describe('what pressed the button', () => {
     ;(control(host) as HTMLButtonElement).click()
     expect(kinds).toEqual([])
   })
+})
+
+/* A browser clicks a native button for every repeat of a held Enter, unless the
+   repeat is prevented. A made event clicks nothing, so the prevention is held. */
+describe('a key held down', () => {
+  const pressed = (inner: Element, key: string, repeat: boolean): boolean => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, repeat })
+    inner.dispatchEvent(event)
+    return !event.defaultPrevented
+  }
+
+  for (const tag of ['button', 'icon-button', 'copy-button']) {
+    test(`presses once on ${tag}, and other keys repeat`, async () => {
+      const host = await mount(`<helix-headless-${tag} label="Save">Save</helix-headless-${tag}>`)
+      const inner = control(host) as HTMLButtonElement
+      for (const key of ['Enter', ' ']) {
+        expect(pressed(inner, key, false)).toBe(true)
+        expect(pressed(inner, key, true)).toBe(false)
+      }
+      expect(pressed(inner, 'Tab', true)).toBe(true)
+    })
+  }
 })
 
 describe('a disabled button kept in the tab order', () => {
