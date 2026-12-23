@@ -105,6 +105,6 @@ It throws where the command fails:
 
 Phosphor is MIT and its notice travels in `LICENSE` beside ours.
 
-[Documentation](https://fusion.dev/design)
+[Documentation](https://fusion.dev/design/docs)
 
 MIT

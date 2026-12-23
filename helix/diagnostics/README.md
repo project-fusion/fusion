@@ -561,6 +561,6 @@ both sides say, a manifest from another version is one `manifest-skew`
 finding in place of all others. Where either is silent, the check falls back
 to a part rendering that the manifest does not list.
 
-[Documentation](https://fusion.dev/design)
+[Documentation](https://fusion.dev/design/docs)
 
 MIT

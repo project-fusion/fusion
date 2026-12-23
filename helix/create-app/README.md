@@ -51,8 +51,8 @@ npx helix new my-app --template react-vite
 
 **It says when a newer Helix is out.** Without `@latest`, npm can run a copy it
 cached earlier, so this asks npm for the newest version while it writes the
-project and prints one line if it isn't this one. It waits three seconds at most
-and says nothing if npm doesn't answer. It doesn't ask in CI, from a
+project and prints one line if it is not this one. It waits three seconds at most
+and says nothing if npm does not answer. It does not ask in CI, from a
 pre-release, or when `HELIX_NO_UPDATE_CHECK` is set.
 
 **Scoped because the plain name is taken.** `create-helix-app` on npm belongs to

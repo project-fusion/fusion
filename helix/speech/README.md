@@ -113,8 +113,8 @@ bun run --filter @fusion.dev/helix-speech test
 
 The build downloads the single-thread files from the release into
 `vendor/single-thread`, checks each against its digest, and copies it into
-`dist`. While the repository is private, the download needs a token: the build
-reads `GH_TOKEN`, or asks `gh` for yours.
+`dist`. The files are public, so the download needs no token. The build sends
+`GH_TOKEN`, or the token `gh` holds, where there is one.
 
 To change the build, run `scripts/build-single-thread.sh`, publish its two
 files as a new release, and put the release's tag and the digests the script

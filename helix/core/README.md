@@ -34,6 +34,6 @@ import { duplicateRegistrations } from '@fusion.dev/helix-core'
 console.log(duplicateRegistrations())
 ```
 
-[Documentation](https://fusion.dev/design)
+[Documentation](https://fusion.dev/design/docs)
 
 MIT
