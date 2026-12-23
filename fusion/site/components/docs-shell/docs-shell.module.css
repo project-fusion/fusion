@@ -205,6 +205,17 @@
   margin-block-start: var(--helix-space-xl);
 }
 
+/* **The two names in the rail are one style**, the site's small label. The
+   control's own is a field's, darker and heavier, and read as the heading of
+   what is under it. */
+.docsRail helix-toggle-group::part(label) {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-xs);
+  font-weight: var(--helix-weight-medium);
+  letter-spacing: var(--helix-tracking-wide);
+  line-height: var(--helix-leading-normal);
+}
+
 .docsRailTitle {
   display: block;
   padding-block-end: var(--helix-space-xs);
