@@ -1,5 +1,6 @@
 import { type MapSnapshot, type MapView, mapSnapshot } from '@fusion.dev/helix-map/snapshot'
 import { unstable_cache } from 'next/cache'
+import { type Trim, trimmed } from './trimmed'
 
 /**
  * The deployment a snapshot was drawn by, which keys the cache: the data
@@ -29,14 +30,24 @@ class Unpictured extends Error {
   }
 }
 
+/** A snapshot with its picture trimmed, where the page asked for that. */
+const drawn = async (view: MapView, trim: Trim | undefined): Promise<MapSnapshot> => {
+  const snapshot = await mapSnapshot(view, { timeout: PATIENCE })
+  if (!trim) {
+    return snapshot
+  }
+  const picture = trimmed(snapshot.picture, trim)
+  return { ...snapshot, markup: snapshot.markup.replace(snapshot.picture, picture), picture }
+}
+
 /* **Only a whole snapshot is kept.** `mapSnapshot` answers an empty picture
    when any tile failed or ran out of time, and kept, that was a Maps page
    with no first paint for a day after one bad minute of the tile server,
    which every deploy is the first to ask. Thrown here, so the cache stores
    nothing, and caught by `snapshotOf`, which still writes its credit. */
 const cached = unstable_cache(
-  async (view: MapView): Promise<MapSnapshot> => {
-    const snapshot = await mapSnapshot(view, { timeout: PATIENCE })
+  async (view: MapView, trim: Trim | undefined): Promise<MapSnapshot> => {
+    const snapshot = await drawn(view, trim)
     if (snapshot.picture === '') {
       throw new Unpictured(snapshot)
     }
@@ -47,7 +58,8 @@ const cached = unstable_cache(
 )
 
 /**
- * A map snapshot for a page's first paint, drawn once a day per view.
+ * A map snapshot for a page's first paint, drawn once a day per view, with
+ * only what `trim` keeps of its picture where a page gives one.
  *
  * **Cached whole**, the SVG with its credit: a view is the same picture for
  * every reader, since its colors are the page's tokens and not written into
@@ -64,7 +76,7 @@ const cached = unstable_cache(
  * no other host, never saw a credit. Said in the server's log, since a page
  * with no first paint is otherwise silent about why.
  */
-export const snapshotOf = async (view: MapView): Promise<MapSnapshot> => {
+export const snapshotOf = async (view: MapView, trim?: Trim): Promise<MapSnapshot> => {
   /* **No tile server is asked where `SITE_OFFLINE_MAPS=1`**, which only the
      visual tests' `start` command sets. The snapshot then has no picture and
      carries Helix's copy of the default tiles' credit, so the page draws the
@@ -74,10 +86,10 @@ export const snapshotOf = async (view: MapView): Promise<MapSnapshot> => {
     return mapSnapshot(view, { fetch: refused })
   }
   if (process.env.NODE_ENV === 'development') {
-    return mapSnapshot(view, { timeout: PATIENCE })
+    return drawn(view, trim)
   }
   try {
-    return await cached(view)
+    return await cached(view, trim)
   } catch (error) {
     console.warn(`map snapshot: ${error instanceof Error ? error.message : String(error)}`)
     return error instanceof Unpictured ? error.snapshot : { credit: [], markup: '', picture: '' }

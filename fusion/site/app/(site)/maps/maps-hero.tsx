@@ -11,7 +11,7 @@ import {
   motionOf,
 } from '@fusion.dev/helix-map'
 import { followTheme, mapLibreDriver, mapLibreStyle } from '@fusion.dev/helix-map/maplibre'
-import type { CreditPart, MapSnapshot } from '@fusion.dev/helix-map/snapshot'
+import type { CreditPart } from '@fusion.dev/helix-map/snapshot'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import hero from '@/components/hero/hero.module.css'
@@ -19,30 +19,15 @@ import { Lede } from '@/components/lede/lede'
 import { MapCredit } from '@/components/map-credit/map-credit'
 import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
 import { ThemeTry } from '@/components/theme-try/theme-try'
+import { HERO_VIEWS, type HeroLayout, PLACES, trimOf } from '@/content/maps/hero'
 import { MAP_FAILED, MAPS, MAPS_HERO } from '@/content/maps/maps'
 import { WALK } from '@/content/maps/routes'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer/use-coarse-pointer'
-import { boundsOf, clearOf } from '@/utils/map-view/map-view'
+import { type Camera, cameraFor, clearOf } from '@/utils/map-view/map-view'
 import { loadMapLibre } from '@/utils/maplibre/maplibre'
 import type { SentTheme } from '@/utils/scope-theme/scope-theme'
 import { type Mode, useScopeTheme, YOURS } from '@/utils/scope-theme/use-scope-theme'
 import styles from './maps.module.css'
-
-/**
- * Places on the opening view, in the order a reader walks them with the arrow
- * keys: down from the university through downtown to the river, then west
- * along it to the springs, which is an order someone could follow on foot
- * rather than one sorted by name. Coordinates are OpenStreetMap's.
- */
-const PLACES = [
-  { label: 'UT Tower', lat: 30.28607, lng: -97.73935 },
-  { label: 'Texas Capitol', lat: 30.27469, lng: -97.74051 },
-  { label: 'Franklin Barbecue', lat: 30.27014, lng: -97.73128 },
-  { label: 'Rainey Street', lat: 30.259, lng: -97.73869 },
-  { label: 'Congress Avenue Bridge', lat: 30.26139, lng: -97.74529 },
-  { label: 'Terry Black’s Barbecue', lat: 30.25976, lng: -97.75487 },
-  { label: 'Barton Springs Pool', lat: 30.26384, lng: -97.77014 },
-] as const
 
 /**
  * **Two places at one address**, off the walk: the hotel and the café inside
@@ -74,11 +59,31 @@ const bearing = (from: { lat: number; lng: number }, to: { lat: number; lng: num
   return ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360
 }
 
-/** The places' corners, as the camera frames them. */
-const BOUNDS = boundsOf(PLACES)
+/** The hero's layouts, in the order the page grows through them. */
+const LAYOUTS = ['narrow', 'middle', 'wide'] as const satisfies readonly HeroLayout[]
 
-/** How far the hero's map is tilted when it opens, in degrees from looking straight down. */
-const PITCH = 45
+/** Where a layout's picture begins and ends, for its streets to fade out before. */
+const edgesOf = (layout: HeroLayout): React.CSSProperties => {
+  const { from, to } = trimOf(HERO_VIEWS[layout])
+  const part = (at: number): string => `${(at / HERO_VIEWS[layout].view.width) * 100}%`
+  return { '--_maps-from': part(from), '--_maps-to': part(to) } as React.CSSProperties
+}
+
+/**
+ * The camera the map opens at: the picture's of the layout that is on, stood
+ * where the page stands the picture. **Both read from the page's styles**
+ * through `anchor`, so the layout and the place are written once, in
+ * `maps.module.css`, for the picture and the map alike.
+ */
+const opening = (box: Element, anchor: Element): Camera => {
+  const room = box.getBoundingClientRect()
+  const named = getComputedStyle(anchor).getPropertyValue('--_maps-layout').trim()
+  return cameraFor(
+    HERO_VIEWS[LAYOUTS.find((layout) => layout === named) ?? 'wide'].view,
+    room,
+    anchor.getBoundingClientRect().left - room.left,
+  )
+}
 
 /**
  * The top of the Maps page: the map as the whole width of the page, with what
@@ -94,26 +99,27 @@ const PITCH = 45
 export function MapsHero({
   credit = [],
   painted,
+  pictures,
   sent,
-  snapshots,
 }: {
   /**
    * The tiles' credit, read on the server, which the frame shows from the
-   * first paint. Kept apart from `snapshots`, since a tile that ran out of
+   * first paint. Kept apart from `pictures`, since a tile that ran out of
    * time costs the pictures and not the credit.
    */
   credit?: readonly CreditPart[]
   /** The sent theme as the server derived it, so it is in the first paint. */
   painted?: Record<string, string>
+  /** The map drawn on the server for each layout, as markup, shown until MapLibre has drawn. */
+  pictures?: Record<HeroLayout, string> | undefined
   /** A theme the builder sent, which the page opens in. */
   sent?: SentTheme
-  /** The map drawn on the server for a wide screen and a narrow one, shown until MapLibre has drawn. */
-  snapshots?: { narrow: MapSnapshot; wide: MapSnapshot } | undefined
 }) {
   const [intro] = MAPS.blocks
   const scope = useRef<HTMLDivElement>(null)
   const frame = useRef<HelixMap>(null)
   const container = useRef<HTMLDivElement>(null)
+  const anchor = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLFieldSetElement>(null)
   /* **The contrast the labels are held to**: a sent theme's own target while
@@ -149,7 +155,8 @@ export function MapsHero({
   useEffect(() => {
     const host = frame.current
     const box = container.current
-    if (!host || !box) {
+    const stand = anchor.current
+    if (!host || !box || !stand) {
       return
     }
     let live = true
@@ -182,20 +189,25 @@ export function MapsHero({
          heights, and a reader turns and tilts the map from its controls. */
       const map = new maplibregl.Map({
         attributionControl: false,
-        bounds: BOUNDS,
         container: box,
-        fitBoundsOptions: { padding: clearOf(box, panel.current, bar.current), pitch: PITCH },
-        pitch: PITCH,
         style: styled(colors),
       })
-      /* Framed again once it has drawn: the page is still settling the map's
-         height when it is made, and a resize keeps the center, not the fit. */
-      map.once('load', () => {
-        map.fitBounds(BOUNDS, {
-          animate: false,
-          padding: clearOf(box, panel.current, bar.current),
-          pitch: PITCH,
-        })
+      /* **At the picture's camera, and kept at it while the picture shows.**
+         A resize scales the picture and not the map, so the map is put back
+         under it, until it has drawn or a reader has moved it. */
+      const open = (): void => {
+        map.jumpTo(opening(box, stand))
+      }
+      open()
+      map.on('resize', open)
+      const settled = (): void => {
+        map.off('resize', open)
+      }
+      host.addEventListener('helix-map-ready', settled, { once: true })
+      map.on('movestart', (event) => {
+        if ('originalEvent' in event && event.originalEvent) {
+          settled()
+        }
       })
       const connection = connectMap(host, mapLibreDriver(map))
       /* **A walker along the route, on a loop, that a reader can stop.**
@@ -359,6 +371,7 @@ export function MapsHero({
         stopSeeing()
         theme.stop()
         host.removeEventListener('helix-activate', visit)
+        host.removeEventListener('helix-map-ready', settled)
         connection.disconnect()
         map.remove()
       }
@@ -441,28 +454,27 @@ export function MapsHero({
           </helix-text>
         ) : null}
         {/* **The map from the first paint**, drawn on the server at the
-            camera the map opens at on a wide screen and on a narrow one,
-            over the canvas until MapLibre has drawn its tiles, since it
-            paints its land before them. Before the markers, which stand on
-            it. Its credit is the tiles', the same for both views, in the
-            frame's credit strip until MapLibre writes its own, and written
-            whether or not the pictures were drawn. */}
-        {snapshots ? (
-          <>
-            <div
-              className={`${styles.mapsSnapshot} ${styles.mapsSnapshotWide}`}
-              // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG this site drew on its server from map tiles
-              dangerouslySetInnerHTML={{ __html: snapshots.wide.picture }}
-              data-helix-map-snapshot=""
-            />
-            <div
-              className={`${styles.mapsSnapshot} ${styles.mapsSnapshotNarrow}`}
-              // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG this site drew on its server from map tiles
-              dangerouslySetInnerHTML={{ __html: snapshots.narrow.picture }}
-              data-helix-map-snapshot=""
-            />
-          </>
-        ) : null}
+            camera the map opens at in each layout, over the canvas until
+            MapLibre has drawn its tiles, since it paints its land before
+            them. Before the markers, which stand on it. Its credit is the
+            tiles', the same for every view, in the frame's credit strip
+            until MapLibre writes its own, and written whether or not the
+            pictures were drawn. */}
+        {pictures
+          ? LAYOUTS.map((layout) => (
+              <div
+                className={`${styles.mapsSnapshot} ${styles.mapsPicture}`}
+                // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG this site drew on its server from map tiles
+                dangerouslySetInnerHTML={{ __html: pictures[layout] }}
+                data-helix-map-snapshot=""
+                data-layout={layout}
+                key={layout}
+                style={edgesOf(layout)}
+              />
+            ))
+          : null}
+        {/* Where the camera's center stands, which the map reads. */}
+        <div aria-hidden="true" className={styles.mapsAnchor} ref={anchor} />
         <MapCredit credit={credit} />
         {/* **The page's ground run in over the map, inside its own box**, so
             it washes the map and not the credit under it, and the places

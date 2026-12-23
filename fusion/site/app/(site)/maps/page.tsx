@@ -6,6 +6,7 @@ import { Lede } from '@/components/lede/lede'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Snippet } from '@/components/snippet/snippet'
 import { GOOGLE_FACES } from '@/content/faces/faces.generated'
+import { HERO_VIEWS, trimOf } from '@/content/maps/hero'
 import {
   ELEVATION,
   MAP_BASICS,
@@ -95,30 +96,6 @@ function Features({ features }: { features: readonly MapFeature[] }) {
   )
 }
 
-/**
- * **The cameras the hero's map opens at**, measured: MapLibre frames the walk
- * clear of the pitch and the bar, which the server cannot lay out, so the
- * snapshot is drawn at what that framing comes to on a wide screen, 1440 by
- * 900, and on a phone, 390 wide. A screen between draws a little off from
- * the map it fades into, which the fade carries.
- */
-const HERO_VIEWS = {
-  narrow: {
-    center: { lat: 30.27802, lng: -97.75071 },
-    height: 483,
-    pitch: 45,
-    width: 390,
-    zoom: 12.377,
-  },
-  wide: {
-    center: { lat: 30.27297, lng: -97.77172 },
-    height: 727,
-    pitch: 45,
-    width: 1440,
-    zoom: 13.313,
-  },
-}
-
 export const metadata = pageMetadata({
   description: MAPS.lede,
   path: '/maps',
@@ -159,18 +136,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
         ),
       )
     : undefined
-  const [wide, narrow] = await Promise.all([
-    snapshotOf(HERO_VIEWS.wide),
-    snapshotOf(HERO_VIEWS.narrow),
-  ])
-  const credit = wide.credit.length > 0 ? wide.credit : narrow.credit
+  const [narrow, middle, wide] = await Promise.all(
+    ([HERO_VIEWS.narrow, HERO_VIEWS.middle, HERO_VIEWS.wide] as const).map((one) =>
+      snapshotOf(one.view, trimOf(one)),
+    ),
+  )
+  const credit = [wide, middle, narrow].find((one) => one?.credit.length)?.credit ?? []
   return (
     <>
       <MapsHero
         credit={credit}
         painted={painted}
+        pictures={
+          narrow?.picture && middle?.picture && wide?.picture
+            ? { middle: middle.picture, narrow: narrow.picture, wide: wide.picture }
+            : undefined
+        }
         sent={sent}
-        snapshots={wide.picture && narrow.picture ? { narrow, wide } : undefined}
       />
       {/* **One field behind every band**, the landing page's, so the glass
           the cards are made of has something to show through it. */}
