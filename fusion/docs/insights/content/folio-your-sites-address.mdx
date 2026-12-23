@@ -12,6 +12,10 @@ address is made from your workspace's address: a workspace at
 app.fusion.dev/camp-pine has its site at camp-pine.fusionsites.app. The site
 keeps that address if you change your workspace's address later.
 
+Visitors cannot open a new site until you publish it the first time.
+[Getting Started](/folio/help/getting-started) says how. The address is then a
+link on your workspace's **Home**, and in **Settings**, under **Products**.
+
 Your free address keeps working after you add your own domain. Drafts are
 shown on your free address alone.
 
