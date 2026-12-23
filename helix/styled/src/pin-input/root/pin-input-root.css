@@ -68,6 +68,12 @@
   border-color: var(--helix-color-foreground-muted);
 }
 
+/* **A held press takes the full ink**, a step past the hover: the box takes
+   focus, and its ring, when the press lifts. */
+:host(:not(:disabled)) [part~="cell"]:active {
+  border-color: var(--helix-color-foreground);
+}
+
 /* The ring is on the box the reader is in, not on the row. A code is entered one
    character at a time and the whole point of the boxes is to say which one is
    next, so a ring around all six would answer the question the component exists
