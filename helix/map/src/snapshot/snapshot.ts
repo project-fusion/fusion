@@ -556,9 +556,12 @@ export const mapSnapshot = async (
           ).toFixed(2)}px;stroke-linecap:round;stroke-linejoin:round" d="${paths.join('')}"/>`
     })
     .join('')
+  /* **At its own size in any box**, which a smaller one crops. Helix's base
+     styles, like most resets, hold an `svg` to its box's width, which drew a
+     phone the whole view at half its scale, under a map that opened at one. */
   const picture =
     `<div aria-hidden="true" data-helix-map-snapshot style="inset:0;overflow:hidden;pointer-events:none;position:absolute">` +
-    `<svg height="${view.height}" viewBox="0 0 ${view.width} ${view.height}" width="${view.width}" xmlns="http://www.w3.org/2000/svg" style="background:var(${TOKENS.surface});left:50%;position:absolute;top:50%;translate:-50% -50%">` +
+    `<svg height="${view.height}" viewBox="0 0 ${view.width} ${view.height}" width="${view.width}" xmlns="http://www.w3.org/2000/svg" style="background:var(${TOKENS.surface});left:50%;max-width:none;position:absolute;top:50%;translate:-50% -50%">` +
     `${body}</svg></div>`
   return { credit, markup: picture + creditMarkup(credit), picture }
 }
