@@ -52,11 +52,6 @@ effectiveUntil = 2027-03-22
 reason = "domutils 3.2.2, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-select at 6, and the fix is in domutils 4.1.0. Exposed: an icon file made to harm could stop or slow that build."
 
 [[IgnoredVulns]]
-id = "GHSA-wp8c-jm64-5g84"
-effectiveUntil = 2027-03-22
-reason = "parse5 7.3.0, through Lit's server renderer, a development dependency of the Helix packages that their tests use. Its newest, 4.1.0, holds parse5 at 7, and the fix is in 8.1.1. Exposed: nothing we publish."
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
 effectiveUntil = 2027-03-22
 reason = "chrono is unmaintained, with no flaw known and no newer version to take. sqlx and our own crates use it. Exposed: a flaw found later would not be fixed upstream."

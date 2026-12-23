@@ -90,7 +90,8 @@
     "node": ">=22.18"
   },
   "overrides": {
-    "@lezer/highlight": "1.2.5"
+    "@lezer/highlight": "1.2.5",
+    "parse5": "^8.1.1"
   },
   "packageManager": "bun@1.4.3",
   "workspaces": [
