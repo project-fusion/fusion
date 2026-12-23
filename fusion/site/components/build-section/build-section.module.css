@@ -42,6 +42,17 @@
   display: inline-flex;
   gap: var(--helix-space-2xs);
   justify-self: start;
+  position: relative;
+}
+
+/* The link is 20 pixels of text on a line of its own, so its press reaches
+   `--helix-size-target` in a transparent box, as the site's other onward links
+   do. */
+.onward::after {
+  content: "";
+  inset-block: calc((var(--helix-size-target) - 100%) / -2);
+  inset-inline: 0;
+  position: absolute;
 }
 
 /* **The pictures share one cell**, so the card is as tall as the tallest
