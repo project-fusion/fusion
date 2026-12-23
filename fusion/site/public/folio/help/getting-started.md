@@ -49,8 +49,8 @@ A workspace holds your site and the people who work on it.
 2. Choose **Build the First Draft**. Folio is added to your workspace, and the
    AI Assistant drafts your first pages for you to review.
 
-To start from a ready site, choose **Start from a template**, then **Choose a
-Template**.
+To start from sample pages, choose **Make a starter site**, then **Make the
+Starter Site**.
 
 To add Folio later:
 
