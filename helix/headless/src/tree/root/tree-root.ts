@@ -15,6 +15,7 @@ import {
   MixinControllerActive,
   ReorderController,
   requestReorder,
+  rowKeyClaimed,
   scrollItemIntoView,
   selectsAll,
   slottedWords,
@@ -895,7 +896,7 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
     }
     /* A key pressed in a row's actions is the control's: Space on a menu
        button opens the menu, and the arrows move inside it. */
-    if (current.fromActions(event)) {
+    if (current.fromActions(event) || rowKeyClaimed(event, current)) {
       return
     }
     if (this.multiple && this.handleMultiple(current, event)) {

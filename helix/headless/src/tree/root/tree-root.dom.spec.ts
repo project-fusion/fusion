@@ -625,3 +625,40 @@ test('a branch of check marks counts the leaves at every depth under it, and no 
   await host.updateComplete
   expect((host as unknown as { values: string[] }).values).toEqual(['deep', 'shallow'])
 })
+
+/* A row that types and a row that presses keep their own keys: every one of
+   these was taken by the row, so a field in it took no Space and no Enter. */
+describe('a control a page puts in a row', () => {
+  const press = (target: Element, key: string): boolean =>
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, key }),
+    )
+
+  const row = async (slotted: string): Promise<Tree & { active: string }> => {
+    const host = (await mount(`
+      <helix-headless-tree label="Files" selection-mode="multiple">
+        <helix-headless-tree-item value="a">A ${slotted}</helix-headless-tree-item>
+        <helix-headless-tree-item value="b">B</helix-headless-tree-item>
+      </helix-headless-tree>`)) as Tree & { active: string }
+    await host.updateComplete
+    return host
+  }
+
+  test.each(['input', 'textarea', 'select'])('a %s keeps every key', async (name) => {
+    const host = await row(`<${name} slot="end"></${name}>`)
+    const field = host.querySelector(name) as HTMLElement
+    for (const key of [' ', 'Enter', 'b', 'ArrowDown', 'ArrowRight', 'Home']) {
+      expect([key, press(field, key)]).toEqual([key, true])
+    }
+    expect(host.active).toBe('')
+  })
+
+  test('a button keeps its press, and the row keeps its own', async () => {
+    const host = await row('<button slot="end">More</button>')
+    const button = host.querySelector('button') as HTMLElement
+    expect([press(button, ' '), press(button, 'Enter')]).toEqual([true, true])
+    expect(host.active).toBe('')
+    expect(press(host.querySelector('[value="a"]') as Element, ' ')).toBe(false)
+    expect(host.active).toBe('a')
+  })
+})

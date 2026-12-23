@@ -15,6 +15,7 @@ import {
   prunedValue,
   requestValue,
   rovingStop,
+  rowKeyClaimed,
   type SelectionMode,
   slottedWords,
   typeaheadByWords,
@@ -374,7 +375,7 @@ export class HelixHeadlessTagGroup extends HelixElement {
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     const tag = this.tagOf(event)
-    if (!tag || tag.disabled || event.altKey) {
+    if (!tag || tag.disabled || event.altKey || rowKeyClaimed(event, tag)) {
       return
     }
     if (isHeldPress(event)) {
