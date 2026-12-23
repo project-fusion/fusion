@@ -4,6 +4,7 @@ import {
   FRAME_POLICY,
   RESTRICTED_FRAME_POLICY,
 } from './utils/content-policy/content-policy'
+import { frameScriptRules } from './utils/frame-version/frame-version'
 import { SITE } from './utils/site/site'
 
 /** The browser features no page here uses, turned off. */
@@ -145,6 +146,8 @@ const config: NextConfig = {
         ],
         source: '/sandbox/restricted.html',
       },
+      /* The preview's script, kept for a year at the address of this version. */
+      ...frameScriptRules('public/sandbox/frame.html'),
       /**
        * The brand faces, fetchable by the sandbox frame.
        *
