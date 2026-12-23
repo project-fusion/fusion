@@ -47,3 +47,8 @@
 - application "Visits a month by source":
   - status
 - paragraph: "Visits a month by source, Jun: Total 1,165; Search 56%, Direct 19%, Referral 11%, Social 15%."
+- list "Visits a month by source":
+  - listitem: Search
+  - listitem: Direct
+  - listitem: Referral
+  - listitem: Social
