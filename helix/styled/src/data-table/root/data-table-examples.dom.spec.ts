@@ -32,6 +32,17 @@ beforeAll(async () => {
 /* Browser only: happy-dom does not run a script inserted by script. */
 const run = hasLayout() ? test : (): void => {}
 
+/**
+ * Runs an example's script as a page does, in a block of its own so two runs
+ * can declare the same names. A string handed to `Function` is refused by a
+ * page whose policy has no `unsafe-eval`, as fusion.dev's has not.
+ */
+const runInline = (code: string): void => {
+  const script = document.createElement('script')
+  script.text = `{${code}}`
+  document.body.append(script)
+}
+
 const type = (control: HTMLInputElement | HTMLTextAreaElement, text: string): void => {
   control.value = text
   control.dispatchEvent(
@@ -383,7 +394,7 @@ describe('the serving example', () => {
     const served = [...files.querySelectorAll('helix-table-cell')].map(box)
     expect(served).toHaveLength(12)
     expect(rows(files)).toHaveLength(0)
-    new Function(String(script).replace('</script>', ''))()
+    runInline(String(script).replace('</script>', ''))
     await idle()
     const drawn = [...(files.shadowRoot?.querySelectorAll('[part~="cell"]') ?? [])].map(box)
     expect(drawn).toEqual(served)
@@ -467,7 +478,7 @@ describe('a data table that serves its first page, before it upgrades', () => {
     const upgraded = layout(files)
     const before = layout(await unupgraded(String(markup), files.getBoundingClientRect().width))
     expect(before).toEqual(upgraded)
-    new Function(String(script).replace('</script>', ''))()
+    runInline(String(script).replace('</script>', ''))
     await idle()
     expect(layout(files)).toEqual(upgraded)
   })

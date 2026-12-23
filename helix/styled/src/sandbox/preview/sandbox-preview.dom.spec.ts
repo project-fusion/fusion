@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
-import { hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { hasLayout, hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 import { compilers } from '../compile.js'
 
 beforeAll(async () => {
@@ -31,6 +31,24 @@ afterEach(() => {
 
 const preview = async (attributes = 'src="/frame.html"'): Promise<Preview> =>
   (await mount(`<helix-sandbox-preview ${attributes}></helix-sandbox-preview>`)) as Preview
+
+/**
+ * Runs the script of a document that never ran it, as that document's own. In
+ * a browser it is written into the page: a string handed to `Function` is
+ * refused by a page whose policy has no `unsafe-eval`, as fusion.dev's has not.
+ */
+const runAs = (script: HTMLScriptElement): void => {
+  const code = script.textContent ?? ''
+  const own = { currentScript: script }
+  if (!hasLayout()) {
+    new Function('document', code)(own)
+    return
+  }
+  Object.assign(window, { specDocument: own })
+  const inline = document.createElement('script')
+  inline.text = `((document) => {${code}\n})(window.specDocument)`
+  document.body.append(inline)
+}
 
 /** Presses the button outside the frame that starts dictation, and stops it, once its words have stood a second. */
 const dictate = async (host: Preview): Promise<void> => {
@@ -651,6 +669,14 @@ describe('the preview states', () => {
   test('stays `failed` for every throwing source, not only the first, and sends once a burst', async () => {
     const host = (await preview()) as Preview & { source: string }
     const frame = part(host, 'frame') as HTMLIFrameElement
+    /* The frame's own load sends the source again, and over a network it comes
+       later than the waits below. */
+    if (hasLayout()) {
+      await Promise.race([
+        new Promise((resolve) => frame.addEventListener('load', resolve, { once: true })),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ])
+    }
     /* A window of the page's own stands in for the frame's. The frame is on an
        opaque origin, so in a browser its `postMessage` cannot be replaced. */
     const stand = document.createElement('iframe')
@@ -914,7 +940,7 @@ describe('the error, and the controls', () => {
     Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
     /* The tab's script, which a document made by a spec does not run. */
     const script = tabDocument.querySelector('script') as HTMLScriptElement
-    new Function('document', script.textContent ?? '')({ currentScript: script })
+    runAs(script)
     tab.dispatchEvent(
       new MessageEvent('message', {
         data: { id: 3, lang: 'en-US', type: 'helix-speech-start' },
