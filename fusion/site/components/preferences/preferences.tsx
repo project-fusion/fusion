@@ -147,8 +147,8 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
             a guess at what every other field does, and so the group is named
             once rather than visibly and again through `aria-label`. */}
         <helix-toggle-group
-          class="siteEven"
           label="Color mode"
+          layout="even"
           onChange={(event) => choose(event.currentTarget.value as ColorMode)}
           value={mode}
         >
@@ -216,8 +216,8 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
             it from any page, rather than as a button over the light itself.
             The device's reduced-motion setting stills it whatever this says. */}
         <helix-toggle-group
-          class="siteEven"
           label="Background motion"
+          layout="even"
           onChange={(event) => chooseMotion(event.currentTarget.value as Motion)}
           value={motion}
         >

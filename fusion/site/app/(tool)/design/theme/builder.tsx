@@ -1448,30 +1448,28 @@ export function ThemeBuilder({
               not the same problem: a card sits on a ground the theme knows and a
               menu floats over whatever the reader scrolled under it. `space` is
               offered here and refused there for that reason. */}
-            <div className="themeEven">
-              <helix-toggle-group
-                label="Separation, in flow"
-                onChange={(event) => setSurface(event.currentTarget.value as Mechanism)}
-                value={surface}
-              >
-                <helix-toggle value="border">Border</helix-toggle>
-                <helix-toggle value="shadow">Shadow</helix-toggle>
-                <helix-toggle value="fill">Fill</helix-toggle>
-                <helix-toggle value="space">Space</helix-toggle>
-              </helix-toggle-group>
-            </div>
+            <helix-toggle-group
+              label="Separation, in flow"
+              layout="even"
+              onChange={(event) => setSurface(event.currentTarget.value as Mechanism)}
+              value={surface}
+            >
+              <helix-toggle value="border">Border</helix-toggle>
+              <helix-toggle value="shadow">Shadow</helix-toggle>
+              <helix-toggle value="fill">Fill</helix-toggle>
+              <helix-toggle value="space">Space</helix-toggle>
+            </helix-toggle-group>
 
-            <div className="themeEven themeEvenThree">
-              <helix-toggle-group
-                label="Separation, floating"
-                onChange={(event) => setFloating(event.currentTarget.value as Mechanism)}
-                value={floating}
-              >
-                <helix-toggle value="shadow">Shadow</helix-toggle>
-                <helix-toggle value="border">Border</helix-toggle>
-                <helix-toggle value="fill">Fill</helix-toggle>
-              </helix-toggle-group>
-            </div>
+            <helix-toggle-group
+              label="Separation, floating"
+              layout="even"
+              onChange={(event) => setFloating(event.currentTarget.value as Mechanism)}
+              value={floating}
+            >
+              <helix-toggle value="shadow">Shadow</helix-toggle>
+              <helix-toggle value="border">Border</helix-toggle>
+              <helix-toggle value="fill">Fill</helix-toggle>
+            </helix-toggle-group>
 
             {/*
              * *Material was an axis the engine took and this could not reach.**

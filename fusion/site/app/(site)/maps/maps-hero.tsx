@@ -583,8 +583,8 @@ export function MapsHero({
             and a second height in a row that had one of each. */}
         {still ? null : (
           <helix-toggle-group
-            class="siteEven"
             label="Walker"
+            layout="even"
             onChange={(event) => setWalking(event.currentTarget.value === 'walking')}
             value={walking ? 'walking' : 'paused'}
           >

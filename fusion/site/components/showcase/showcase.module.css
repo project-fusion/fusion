@@ -114,17 +114,6 @@
   .showcaseSwitch::part(track)::before {
     display: none;
   }
-
-  .showcaseSwitch::part(track) {
-    grid-template-columns: none;
-  }
-}
-
-/* Four views of one width need 315 pixels, which a phone under 384 has not. */
-@media (width < 24rem) {
-  .showcaseSwitch::part(track) {
-    display: inline-flex;
-  }
 }
 
 /*
