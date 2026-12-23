@@ -183,6 +183,30 @@ export function checksBegan(status: Status): string | null {
 }
 
 /**
+ * What Incident History says with no report to show.
+ *
+ * **"No incidents" only where no check has failed.** A failed day stands in red
+ * or amber over this line, whether or not anyone wrote a report of it, so then
+ * the line speaks of reports alone. It does the same with no status to read.
+ *
+ * @param status - The whole answer, or null when the console gave none
+ * @param now - Milliseconds now
+ * @param reported - Whether any incident was ever reported
+ */
+export function emptyHistory(status: Status | null, now: number, reported: boolean): string {
+  const failed = status?.components.some(({ days }) =>
+    lastDays(days, now).some((day) => ['down', 'partial'].includes(dayState(day))),
+  )
+  const began = status ? checksBegan(status) : null
+  if (failed || !began) {
+    return reported ? `No incident reports in the last ${WINDOW} days.` : 'No incident reports yet.'
+  }
+  return reported
+    ? `No incidents in the last ${WINDOW} days.`
+    : `No incidents since checks began on ${longDay(began)}.`
+}
+
+/**
  * The incidents that started in the last `span` days or are still ongoing,
  * newest first.
  *

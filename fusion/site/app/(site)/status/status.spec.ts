@@ -3,6 +3,7 @@ import {
   checksBegan,
   dayState,
   duration,
+  emptyHistory,
   headline,
   lastDays,
   readStatus,
@@ -147,6 +148,38 @@ describe('checksBegan', () => {
       }),
     ).toBe('2026-12-09')
     expect(checksBegan({ at: '2026-12-13T00:00:00Z', components: [] })).toBeNull()
+  })
+})
+
+describe('emptyHistory', () => {
+  const now = Date.parse('2026-12-22T12:00:00Z')
+  const status = (ok: number) => ({
+    at: '2026-12-22T12:00:00Z',
+    components: [
+      { days: [{ day: '2026-12-09', ok: 288, total: 288 }], name: 'App', state: 'up' as const },
+      { days: [{ day: '2026-12-20', ok, total: 288 }], name: 'API', state: 'up' as const },
+    ],
+  })
+
+  test('says there were no incidents only while every day answered', () => {
+    expect(emptyHistory(status(288), now, false)).toBe(
+      'No incidents since checks began on December 9, 2026.',
+    )
+    expect(emptyHistory(status(288), now, true)).toBe('No incidents in the last 90 days.')
+  })
+
+  test('speaks of reports alone once a day failed, in part or whole', () => {
+    for (const ok of [287, 0]) {
+      expect(emptyHistory(status(ok), now, false)).toBe('No incident reports yet.')
+      expect(emptyHistory(status(ok), now, true)).toBe('No incident reports in the last 90 days.')
+    }
+  })
+
+  test('claims nothing with no status or no checks', () => {
+    expect(emptyHistory(null, now, false)).toBe('No incident reports yet.')
+    expect(emptyHistory({ at: '2026-12-22T12:00:00Z', components: [] }, now, false)).toBe(
+      'No incident reports yet.',
+    )
   })
 })
 
