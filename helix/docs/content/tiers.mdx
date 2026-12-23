@@ -18,7 +18,8 @@ depends only on the packages below it.
 | `@fusion.dev/helix` | Presentation: tokens, parts, and the visual axes | `headless`, `styles` |
 
 `@fusion.dev/helix-theme` and `@fusion.dev/helix-icons` ship beside the stack.
-Neither is a tier, and you do not need either one to render a component.
+Neither is a tier. `helix-icons` installs with the core and headless tiers, and
+`helix-theme` is optional.
 
 There is no React package. We generate the framework typings into
 `@fusion.dev/helix` and `@fusion.dev/helix-headless`, and the bridge that
@@ -44,7 +45,8 @@ The headless tier owns what a component is and does:
 - internal state
 - form participation
 
-It ships no CSS, no token references, and none of the visual axes.
+It ships only the CSS a component cannot work without, no token references, and
+none of the visual axes.
 
 The styled tier extends the headless tier and adds only presentation. Token
 references live in the styled tier.

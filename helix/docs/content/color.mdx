@@ -227,8 +227,8 @@ roles. Helix has fewer because code in documentation only needs to be read.
 
 ### Scrollbars
 
-`Scroll Area`, `Chat`, and `Virtual List` color their scrollbars with three
-tokens:
+`Scroll Area`, `Chat`, `Virtual List`, `Log`, and `Terminal` color their
+scrollbars with three tokens:
 
 - `--helix-scrollbar-thumb-color` is the thumb at rest. It is a mid gray that
   measures at least 3:1 against the page and every surface, in both modes. It
@@ -243,7 +243,7 @@ tokens:
 
 Each of the three reads its own hook first, such as `--scroll-area-thumb-color`
 or `--chat-scrollbar-thumb-color`, so you can recolor one scroller and leave
-the rest. Set the tokens to recolor all three. Other families that scroll keep
+the rest. Set the tokens to recolor all five. Other families that scroll keep
 the browser's own scrollbar.
 
 ## Why Colors Use OKLCH
@@ -290,9 +290,8 @@ The engine can solve only the pairs it knows about, so we check two things:
 - We compare the engine's surface model with what the components paint.
 - We measure every pair on a rendered page.
 
-The second check finds pairs that no single CSS rule states. Only eleven rules
-in the library set an ink and a ground together. Another 165 set only an ink,
-and 112 set only a ground. The cascade combines them into the rest of the
+The second check finds pairs that no single CSS rule states. Few rules
+in the library set an ink and a ground together. Most set only one of the two. The cascade combines them into the rest of the
 pairs, and each of those pairs must still be readable.
 
 ## Use Only Semantic Tokens

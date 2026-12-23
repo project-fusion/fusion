@@ -24,7 +24,8 @@ Knowing how they work helps you avoid most overlay problems.
 
 ## Overlays Render in the Top Layer
 
-Every overlay uses the popover API, so the browser draws it in the top layer.
+The browser draws every overlay in the top layer. `Dialog`, `Drawer`, and
+`Lightbox` use the native `<dialog>` element, and the others use the Popover API.
 The top layer is above everything on the page, and these do not affect it:
 
 - `z-index`

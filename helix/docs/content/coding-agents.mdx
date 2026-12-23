@@ -68,12 +68,14 @@ directory you own. You add the link or the line, and you can delete it.
 ## Install the Helix MCP Server
 
 ```sh
-helix mcp init --client claude
+npm install --save-dev @fusion.dev/helix-cli
+npx helix mcp init --client claude
 ```
 
 `helix mcp` answers from the Helix packages your project installs: families,
 examples, import lines, tokens, and the theme a brand color produces. It runs on
-your machine, talks to a client you chose, and makes no network requests.
+your machine and talks to a client you chose. It makes no network requests,
+except that `helix_check_page` opens the page you name.
 [The Helix MCP server](#the-helix-mcp-server) lists the tools.
 
 `--client` writes the server into the project file that client reads:
@@ -197,7 +199,7 @@ go stale as soon as you paste it.
 ## The Helix MCP Server
 
 ```sh
-helix mcp init --client claude
+npx helix mcp init --client claude
 ```
 
 `helix mcp` runs an MCP server over stdio. It answers from the Helix packages
@@ -249,8 +251,8 @@ worse than a warning above it, and an agent does not read warnings.
 
 You run `helix mcp` yourself, and we do not host it. A server we operated would
 be one more service between you and your own tokens. `helix mcp` is a
-subcommand of a binary you installed. It talks to a client you chose and makes
-no network requests.
+subcommand of a binary you installed. It talks to a client you chose. It makes
+no network requests, except that `helix_check_page` opens the page you name.
 
 ## What We Do Not Publish for Agents
 
