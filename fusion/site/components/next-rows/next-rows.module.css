@@ -1,0 +1,52 @@
+/* The rows a document ends on: what to read or open next. */
+
+/* A row that is a link. **No rules between the rows.** A hairline above every
+   row plus a fill on hover is two separators for one boundary: the wash says
+   where a row begins and ends more exactly than a line between them does, and it
+   says it on the row the reader is actually pointing at. **Inset, and pulled
+   back by the same amount.** The padding gives the wash room, so it reads as a
+   row containing the text rather than a stripe behind it, and the negative
+   margin puts the text back on the article's own measure, so nothing moves when
+   the fill appears and the column of prose above still lines up with the titles
+   below. */
+.row {
+  border-radius: var(--helix-radii-sm);
+  color: inherit;
+  display: block;
+  margin-inline: calc(var(--helix-space-md) * -1);
+  padding: var(--helix-space-md);
+  text-decoration: none;
+  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+}
+
+.row:hover {
+  background-color: color-mix(in oklab, var(--helix-color-foreground) 4%, transparent);
+}
+
+/* The arrow leans the way the row goes: a static glyph is a picture of a
+   direction rather than a sign of one, since nothing about it answers the
+   pointer. */
+.row helix-icon {
+  --icon-size: var(--helix-size-icon-sm);
+
+  transition: translate var(--helix-duration-fast) var(--helix-easing-standard);
+}
+
+.row:hover helix-icon {
+  translate: var(--helix-space-2xs) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row helix-icon {
+    transition: none;
+  }
+
+  .row:hover helix-icon {
+    translate: none;
+  }
+}
+
+/* The arrow holds the end of the row rather than wrapping under it. */
+.inner > helix-flex:first-child {
+  min-inline-size: 0;
+}

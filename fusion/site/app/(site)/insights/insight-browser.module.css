@@ -61,3 +61,12 @@
   position: absolute;
   z-index: var(--helix-layer-base);
 }
+
+/* **No sort on a phone while the list is newest first**, which is the order it
+   is wanted in: the one control took a second row of the bar to itself. A link
+   that names another order still shows it, so a reader can change it back. */
+@media (width < 40rem) {
+  .sort[data-order="newest"] {
+    display: none;
+  }
+}

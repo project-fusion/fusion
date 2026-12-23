@@ -8,7 +8,18 @@ import { MdxPage, mdxPageMetadata, type PageShape } from '@/components/mdx-page/
  */
 const PAGES: Record<string, PageShape> = {
   security: { outline: true, reference: true },
-  thesis: { hero: true },
+  thesis: {
+    hero: true,
+    next: [
+      { body: 'The design system.', href: '/design', name: 'Helix' },
+      { body: 'Memory and provenance for AI.', href: '/cortex', name: 'Cortex' },
+      {
+        body: 'Work with the people who built both.',
+        href: '/company/services',
+        name: 'Services',
+      },
+    ],
+  },
 }
 
 export const dynamicParams = false

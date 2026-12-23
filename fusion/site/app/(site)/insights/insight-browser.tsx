@@ -199,7 +199,12 @@ export function InsightBrowser({
             </helix-select>
           )}
         </helix-flex>
-        <helix-flex align-items="center" className={filterBar.filterSort} gap="sm">
+        <helix-flex
+          align-items="center"
+          className={`${filterBar.filterSort} ${styles.sort}`}
+          data-order={order}
+          gap="sm"
+        >
           {/* The count is announced and not shown. Filtering is a change
                 nothing else reports, so a reader who cannot see the grid shrink
                 needs to be told; a reader who can see it is being told twice. */}

@@ -4,7 +4,7 @@
 /* ======================================================== insights ======= */
 
 /* Four across, stepping down as the window narrows. The summary is clamped to
-   two lines: unclamped, it ran to whatever length the essay's own description
+   three lines: unclamped, it ran to whatever length the essay's own description
    happened to be, four and five sentences in places, so the tallest card in a
    row set the height of all of them. **Four at most**, since the shell holds
    the band's 90rem: five tracks from 1600 left four posts beside an empty
