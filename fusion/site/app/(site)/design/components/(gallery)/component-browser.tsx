@@ -2,16 +2,19 @@
 
 import type { HelixInput } from '@fusion.dev/helix'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
+import { ArrivingFilter } from '@/components/arriving-filter/arriving-filter'
 import { plainText } from '@/components/code-text/code-text'
 import { FilterBar, filterBar } from '@/components/filter-bar/filter-bar'
 import { GridBand } from '@/components/grid-band/grid-band'
 import { HeroField } from '@/components/hero-field/hero-field'
 import { PageHero, pageHero } from '@/components/page-hero/page-hero'
 import type { stageAppearance } from '@/content/verticals/verticals'
+import { useAddressChoices } from '@/hooks/use-address-choices/use-address-choices'
 import { useSearchKey } from '@/hooks/use-search-key/use-search-key'
+import { FamilyCard } from './family-card'
 import styles from './gallery.module.css'
+import { SORTS } from './sorts'
 
 /**
  * One family, reduced to what searching and filtering need.
@@ -24,6 +27,7 @@ export interface BrowsableFamily {
   aliases: string[]
   category: string
   label: string
+  since: string
   slug: string
   status: string
   summary: string
@@ -41,32 +45,17 @@ const titleCase = (word: string): string => word.charAt(0).toUpperCase() + word.
  * a value interpolated into CSS is a value interpolated into CSS.
  */
 export function ComponentBrowser({
-  children,
   eyebrow,
   index,
-  initialCategory,
-  initialQuery,
-  initialStatus,
   lede,
-  order,
-  sorts,
   stage,
   stageTone,
   title,
 }: {
-  children: ReactNode
   /** The vertical's own name, worn as the eyebrow over the product's. */
   eyebrow: string
   index: BrowsableFamily[]
-  /** From the URL, applied on the server so a shared link is already filtered. */
-  initialCategory: string
-  initialQuery: string
-  initialStatus: string
   lede: string
-  /** The sort in force, which the server already applied. */
-  order: string
-  /** The sorts it will accept, so the options cannot name one it ignores. */
-  sorts: string[]
   stage: string
   /* The return of `stageAppearance`, which is a union rather than a string:
      typing it as one puts the widening on this side of the boundary, where the
@@ -74,29 +63,12 @@ export function ComponentBrowser({
   stageTone: ReturnType<typeof stageAppearance>
   title: string
 }) {
-  /* Seeded from the URL, and written onto the controls as `default-value`
-     rather than `value`: the point is where they start, so a shared link shows
-     its filters in the controls and not only in the grid. */
-  const [query, setQuery] = useState(initialQuery)
-  const [category, setCategory] = useState(initialCategory || ALL)
-  const [status, setStatus] = useState(initialStatus || ALL)
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
-
-  /**
-   * Mirrors a filter into the URL without a navigation.
-   */
-  const mirror = (key: string, value: string): void => {
-    const next = new URLSearchParams(params)
-    if (value && value !== ALL) {
-      next.set(key, value)
-    } else {
-      next.delete(key)
-    }
-    const search = next.toString()
-    window.history.replaceState(null, '', search ? `${pathname}?${search}` : pathname)
-  }
+  const [{ category, q: query, sort, status }, choose] = useAddressChoices({
+    category: ALL,
+    q: '',
+    sort: 'name',
+    status: ALL,
+  })
 
   /* The categories present, read off the families exactly as the statuses are.
      A closed list lives in `metadata.ts`, which is where the vocabulary is
@@ -125,14 +97,13 @@ export function ComponentBrowser({
      visit, and took a screen reader past the heading that says what the page
      is. The `/` beside the field reaches it from anywhere. */
 
-  /* A navigation rather than state, because the server owns the order. `scroll:
-     false` so choosing a sort does not throw the reader back to the top of a
-     page they were already reading down. */
-  const sortBy = (value: string) => {
-    const next = new URLSearchParams(params)
-    next.set('sort', value)
-    router.push(`${pathname}?${next}`, { scroll: false })
-  }
+  /* **Sorted in the document and not with `order`**, which moves only the paint:
+     focus and the reading order would keep walking the old one. The cards are
+     keyed, so React moves the elements it has. */
+  const ordered = useMemo(
+    () => [...index].sort(SORTS[Object.hasOwn(SORTS, sort) ? sort : 'name']),
+    [index, sort],
+  )
 
   const { hidden, shown } = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -167,14 +138,15 @@ export function ComponentBrowser({
     category !== ALL ? 'All categories' : '',
     status !== ALL ? 'All statuses' : '',
   ].filter(Boolean)
-  const choose = resets.length > 0 ? `choose ${resets.join(' and ')}` : ''
+  const advice = resets.length > 0 ? `choose ${resets.join(' and ')}` : ''
   const emptyHint =
-    query.trim() || !choose
-      ? `Try a shorter word${choose ? `, or ${choose}` : ''}.`
-      : `${choose.charAt(0).toUpperCase()}${choose.slice(1)}.`
+    query.trim() || !advice
+      ? `Try a shorter word${advice ? `, or ${advice}` : ''}.`
+      : `${advice.charAt(0).toUpperCase()}${advice.slice(1)}.`
 
   return (
     <>
+      <ArrivingFilter />
       <PageHero backdrop={<HeroField />} className={styles.designHero}>
         {/*
          *  Eyebrow, title and lede are one block, and the lede belongs inside
@@ -209,15 +181,14 @@ export function ComponentBrowser({
         <helix-input
           className={pageHero.heroSearch}
           data-chrome-control
-          default-value={initialQuery}
           label="Search components"
           onInput={(event) => {
-            setQuery(event.currentTarget.value)
-            mirror('q', event.currentTarget.value)
+            choose('q', event.currentTarget.value)
           }}
           placeholder={`Search ${index.length} components…`}
           ref={search}
           type="search"
+          value={query}
         >
           <span className={pageHero.keysOnly} slot="end">
             <helix-kbd keys="/" onhelix-shortcut={focusSearch} within="document"></helix-kbd>
@@ -258,12 +229,11 @@ export function ComponentBrowser({
           <helix-select
             className={filterBar.filterControl}
             data-chrome-control
-            default-value={category}
             label="Category"
             onChange={(event) => {
-              setCategory(event.currentTarget.value)
-              mirror('category', event.currentTarget.value)
+              choose('category', event.currentTarget.value)
             }}
+            value={category}
           >
             <helix-icon name="funnel-simple" slot="start"></helix-icon>
             <helix-icon name="caret-down" slot="indicator"></helix-icon>
@@ -278,12 +248,11 @@ export function ComponentBrowser({
             <helix-select
               className={filterBar.filterControl}
               data-chrome-control
-              default-value={status}
               label="Status"
               onChange={(event) => {
-                setStatus(event.currentTarget.value)
-                mirror('status', event.currentTarget.value)
+                choose('status', event.currentTarget.value)
               }}
+              value={status}
             >
               <helix-icon name="funnel-simple" slot="start"></helix-icon>
               <helix-icon name="caret-down" slot="indicator"></helix-icon>
@@ -308,16 +277,16 @@ export function ComponentBrowser({
           <helix-select
             className={filterBar.filterControl}
             data-chrome-control
-            default-value={order}
             label="Sort"
-            onChange={(event) => sortBy(event.currentTarget.value)}
+            onChange={(event) => choose('sort', event.currentTarget.value)}
+            value={sort}
           >
             {/* A different mark from the filters', because it does a
                   different thing: a funnel takes rows away, and this only
                   changes the order they are in. */}
             <helix-icon name="arrows-out-line-vertical" slot="start"></helix-icon>
             <helix-icon name="caret-down" slot="indicator"></helix-icon>
-            {sorts.map((name) => (
+            {Object.keys(SORTS).map((name) => (
               <helix-option key={name} value={name}>
                 {titleCase(name)}
               </helix-option>
@@ -344,7 +313,11 @@ export function ComponentBrowser({
             {emptyHint}
           </helix-empty>
         ) : null}
-        {children}
+        <helix-grid className={styles.familyGrid} columns={5} gap="2xl">
+          {ordered.map((family) => (
+            <FamilyCard family={family} key={family.slug} />
+          ))}
+        </helix-grid>
       </GridBand>
     </>
   )

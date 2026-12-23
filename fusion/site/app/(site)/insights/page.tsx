@@ -2,8 +2,6 @@ import { InsightCard } from '@/components/insight-card/insight-card'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { INSIGHTS } from '../../../content/insights'
 import { InsightBrowser } from './insight-browser'
-import styles from './page.module.css'
-import { SORTS } from './sorts'
 
 export const metadata = pageMetadata({
   description: 'The arguments behind what we build, written where they can be checked.',
@@ -13,33 +11,16 @@ export const metadata = pageMetadata({
 
 /**
  * Insights: a hero, a filter bar, and a grid of posts.
+ *
+ * Built once and served from the cache. The search, the filters, and the sort
+ * are the browser's, read from the address by `InsightBrowser`.
  */
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ kind?: string; q?: string; sort?: string; topic?: string }>
-}) {
-  const { kind, q, sort, topic } = await searchParams
-  const order = sort && sort in SORTS ? sort : 'newest'
-  const insights = [...INSIGHTS].sort(SORTS[order])
-
-  return (
-    <InsightBrowser
-      index={insights}
-      /* Seeded from the URL on the server, so a shared link arrives already
-         filtered rather than rendering every post and hiding most of them a
-         frame later. */
-      initialKind={kind ?? ''}
-      initialQuery={q ?? ''}
-      initialTopic={topic ?? ''}
-      order={order}
-      sorts={Object.keys(SORTS)}
-    >
-      <helix-grid className={styles.insightGrid} columns={4} gap="xl">
-        {insights.map((insight) => (
-          <InsightCard insight={insight} key={insight.slug} slug />
-        ))}
-      </helix-grid>
-    </InsightBrowser>
+export default function Page() {
+  const cards = Object.fromEntries(
+    INSIGHTS.map((insight) => [
+      insight.slug,
+      <InsightCard insight={insight} key={insight.slug} slug />,
+    ]),
   )
+  return <InsightBrowser cards={cards} index={INSIGHTS} />
 }

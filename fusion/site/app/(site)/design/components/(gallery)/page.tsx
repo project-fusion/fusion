@@ -1,13 +1,9 @@
-import { ComponentArt } from '@fusion.dev/helix-gallery'
-import Link from 'next/link'
-import { CodeText } from '@/components/code-text/code-text'
+import { ComponentArtDefs } from '@fusion.dev/helix-gallery'
 import { PRODUCTS } from '@/content/products/products'
 import { findVertical, stageAppearance } from '@/content/verticals/verticals'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { getFamilies } from '../../../../../content/catalog/catalog'
 import { ComponentBrowser } from './component-browser'
-import styles from './gallery.module.css'
-import { SORTS } from './sorts'
 
 const vertical = findVertical('/helix')
 const product = PRODUCTS.find((entry) => entry.href === '/helix')
@@ -24,103 +20,46 @@ export const metadata = pageMetadata({
 })
 
 /**
- * Sorting is a URL parameter and the server does it. Searching and filtering
- * are not, and the client does those.
+ * The gallery, built once and served from the cache.
  *
- * The split is not arbitrary. Filtering hides cards, which CSS can do without
- * touching the DOM, so the order a keyboard walks and the order a reader sees
- * stay the same thing. Sorting *reorders*, and the obvious client-side trick,
- * `order` on the grid items, moves only the paint: focus order and the reading
- * order of the accessibility tree would still follow the DOM, so a reader
- * tabbing through a grid sorted Z to A would visit it A to Z. That is a
- * 2.4.3 failure introduced for a convenience.
+ * Searching, filtering, and sorting are the browser's, read from the address by
+ * `ComponentBrowser`, so this reads no request.
  */
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string; q?: string; sort?: string; status?: string }>
-}) {
+export default function Page() {
   if (!vertical) {
     return null
   }
 
-  const { category, q, sort, status } = await searchParams
-  const order = sort && sort in SORTS ? sort : 'name'
-  const families = [...getFamilies()].sort(SORTS[order])
+  const families = [...getFamilies()].sort((a, b) => a.label.localeCompare(b.label))
 
   const index = families.map((family) => ({
     aliases: family.aliases,
     category: family.category,
     label: family.label,
+    since: family.since,
     slug: family.slug,
     status: family.status,
     summary: family.summary,
   }))
 
   return (
-    <ComponentBrowser
-      eyebrow={product?.name ?? vertical.name}
-      index={index}
-      /* Seeded from the URL on the server, so a shared link arrives already
-         filtered rather than rendering all sixty-five and hiding most of them a
-         frame later. */
-      initialCategory={category ?? ''}
-      initialQuery={q ?? ''}
-      initialStatus={status ?? ''}
-      /* The hero's own copy, not the vertical's.
-       *
-       * `vertical.name` and `vertical.summary` are shared data: the masthead,
-       * the landing page and the metadata title all read them, so repurposing
-       * either to say something about Helix would change four places to fix
-       * one. The eyebrow names the vertical, and the heading and the line under
-       * it are this page's, written for the front of a gallery. */
-      lede="The DNA every Fusion interface is built from, and yours to build on."
-      order={order}
-      sorts={Object.keys(SORTS)}
-      stage={vertical.stage}
-      stageTone={stageAppearance(vertical.stage)}
-      title="Components"
-    >
-      <helix-grid className={styles.familyGrid} columns={5} gap="2xl">
-        {families.map((family) => (
-          <Link
-            aria-label={family.label}
-            className={styles.familyCard}
-            data-card
-            data-slug={family.slug}
-            href={`/design/components/${family.slug}`}
-            key={family.slug}
-          >
-            <helix-card separation="outlined">
-              <ComponentArt slug={family.slug} />
-              <helix-flex align-items="center" gap="sm" justify-content="between" slot="header">
-                <helix-text as="h2" scale="title">
-                  {family.label}
-                </helix-text>
-                {/* An icon for the stage, beside the name. A worded tag
-                      competes with the name for the reader's eye, and a small
-                      mark keeps the name first. The icon carries its own
-                      accessible name, so a screen reader announces the same
-                      thing the tooltip shows. Same mark and same words as the
-                      sandbox's own tree. */}
-                {family.status === 'experimental' && (
-                  <helix-tooltip content="Experimental. The API can change." placement="top">
-                    {/* Neutral. The warning tone read as a fault, and an
-                          experimental component is at a stage. The tooltip
-                          names the stage. */}
-                    <helix-tag className={styles.statusMark}>
-                      <helix-icon label="Experimental" name="flask"></helix-icon>
-                    </helix-tag>
-                  </helix-tooltip>
-                )}
-              </helix-flex>
-              <helix-text emphasis="muted" scale="caption">
-                <CodeText>{family.summary}</CodeText>
-              </helix-text>
-            </helix-card>
-          </Link>
-        ))}
-      </helix-grid>
-    </ComponentBrowser>
+    <>
+      <ComponentArtDefs />
+      <ComponentBrowser
+        eyebrow={product?.name ?? vertical.name}
+        index={index}
+        /* The hero's own copy, not the vertical's.
+         *
+         * `vertical.name` and `vertical.summary` are shared data: the masthead,
+         * the landing page and the metadata title all read them, so repurposing
+         * either to say something about Helix would change four places to fix
+         * one. The eyebrow names the vertical, and the heading and the line under
+         * it are this page's, written for the front of a gallery. */
+        lede="The DNA every Fusion interface is built from, and yours to build on."
+        stage={vertical.stage}
+        stageTone={stageAppearance(vertical.stage)}
+        title="Components"
+      />
+    </>
   )
 }

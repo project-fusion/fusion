@@ -344,40 +344,18 @@ const art: Record<string, ReactNode> = {
 }
 
 /**
- * The card art for one family.
+ * What every drawing paints with: the shadow, the dot lattice, and its fade.
  *
- * `aria-hidden`, deliberately. The card already carries the family's name as a
- * heading and its summary as prose, so a description of the picture would be a
- * third telling of the same thing. "Three rounded rectangles offset diagonally"
- * is noise to anyone who cannot see it and has just been told this is Button.
+ * **Once in a page that shows any art.** `url(#helixArtShadow)` resolves in the
+ * whole document, so one definition serves every card. One in each card put the
+ * same kilobyte in a gallery page 150 times, and as many elements under one id.
  *
- * The `slot` is here rather than on the call site because the wrapper is here:
- * slot assignment reads the light-DOM element, so the attribute has to land on
- * the `<svg>` itself.
- *
- * No background, no border and no radius of its own. The media region runs edge
- * to edge inside the card and the card's `overflow: hidden` clips it to the
- * corner, so anything stated here would be a second frame inside the first.
- *
- * `artBody` wraps the drawing so the baseline hover motion in `gallery.css` has
- * something to move that is not the whole `<svg>`. The dot lattice is a
- * substrate: it is the field the geometry was measured against, and a field
- * that swells with the thing measured on it is not a field.
- *
- * The shadow filter lives here rather than in each drawing. A `<filter>` has to
- * be in the same document fragment as the shape referencing it, and every card
- * gets its own `<svg>`, so a single shared definition is impossible: the honest
- * choice is one identical `defs` per card, written once here. Its id is the same
- * in all of them, which is legal because each is scoped to its own SVG, and
- * `url(#helixArtShadow)` resolves within the one it is written in.
+ * Sized to nothing rather than `display: none`, which some browsers take as
+ * leave to drop the filter and the mask with it.
  */
-export function ComponentArt({ slug }: { slug: string }) {
-  const body = art[slug]
-  if (!body) {
-    return null
-  }
+export function ComponentArtDefs() {
   return (
-    <svg aria-hidden="true" className="componentArt" slot="media" viewBox="0 0 320 200">
+    <svg aria-hidden="true" className="componentArtDefs" height="0" width="0">
       <defs>
         <filter
           className="artShadow"
@@ -410,6 +388,41 @@ export function ComponentArt({ slug }: { slug: string }) {
           <rect fill="url(#helixArtFade)" height="200" width="320" x="0" y="0" />
         </mask>
       </defs>
+    </svg>
+  )
+}
+
+/**
+ * The card art for one family.
+ *
+ * `aria-hidden`, deliberately. The card already carries the family's name as a
+ * heading and its summary as prose, so a description of the picture would be a
+ * third telling of the same thing. "Three rounded rectangles offset diagonally"
+ * is noise to anyone who cannot see it and has just been told this is Button.
+ *
+ * The `slot` is here rather than on the call site because the wrapper is here:
+ * slot assignment reads the light-DOM element, so the attribute has to land on
+ * the `<svg>` itself.
+ *
+ * No background, no border and no radius of its own. The media region runs edge
+ * to edge inside the card and the card's `overflow: hidden` clips it to the
+ * corner, so anything stated here would be a second frame inside the first.
+ *
+ * `artBody` wraps the drawing so the baseline hover motion in `gallery.css` has
+ * something to move that is not the whole `<svg>`. The dot lattice is a
+ * substrate: it is the field the geometry was measured against, and a field
+ * that swells with the thing measured on it is not a field.
+ *
+ * The shadow and the lattice's paint come from `ComponentArtDefs`, which the page
+ * renders once.
+ */
+export function ComponentArt({ slug }: { slug: string }) {
+  const body = art[slug]
+  if (!body) {
+    return null
+  }
+  return (
+    <svg aria-hidden="true" className="componentArt" slot="media" viewBox="0 0 320 200">
       <rect
         fill="url(#helixArtGrid)"
         height="200"
