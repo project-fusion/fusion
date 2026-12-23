@@ -76,14 +76,14 @@
     "watch": "turbo watch frame catalog --filter=@fusion.dev/site"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.17.0",
-    "@biomejs/biome": "^2.6.10",
+    "@anthropic-ai/sdk": "1.23.0",
+    "@biomejs/biome": "^2.6.11",
     "@fusion.dev/scripts": "workspace:*",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@types/bun": "^1.4.5",
-    "@types/node": "^22.20.7",
-    "turbo": "^2.11.13",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "@types/node": "^22.20.8",
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2"
   },
   "engines": {
     "bun": ">=1.4.3",

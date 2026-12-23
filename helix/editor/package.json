@@ -35,7 +35,7 @@
     "prosemirror-commands": "^1.7.2",
     "prosemirror-dropcursor": "^1.8.4",
     "prosemirror-gapcursor": "^1.4.1",
-    "prosemirror-history": "^1.5.2",
+    "prosemirror-history": "^1.5.3",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-schema-list": "^1.6.1"
@@ -43,11 +43,11 @@
   "devDependencies": {
     "@fusion.dev/helix-headless": "workspace:*",
     "@fusion.dev/helix-testing": "workspace:*",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.7",
-    "prosemirror-view": "^1.44.0"
+    "prosemirror-view": "^1.44.4"
   },
   "homepage": "https://fusion.dev",
   "keywords": [
