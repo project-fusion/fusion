@@ -189,9 +189,11 @@ for (const [width, height] of SIZES) {
   const box = page.locator('[class*="mapsHeroFrame"] [class*="mapsCanvas"]')
   await page.waitForSelector('[class*="mapsHeroFrame"] canvas', { state: 'attached' })
   await page.waitForTimeout(1500)
-  /* The walk is the live map's alone, and a highway beside it was taken for it. */
+  /* Without the walk, which a highway beside it was taken for. */
   await page.evaluate(() => {
-    for (const line of document.querySelectorAll('[class*="mapsHero"] helix-map-route')) {
+    for (const line of document.querySelectorAll(
+      '[class*="mapsHero"] :is(helix-map-route, [data-walk])',
+    )) {
       line.remove()
     }
   })

@@ -7,12 +7,16 @@ import { HERO_VIEWS, type HeroLayout, PLACES, trimOf } from './hero'
 /** The hero at a window's size, as `maps.module.css` lays it out. */
 const laid = (width: number, height: number) => {
   const layout: HeroLayout = width <= 768 ? 'narrow' : width < 1280 ? 'middle' : 'wide'
-  const tall = layout === 'narrow' ? Math.min(height * 0.62, 512) : Math.min(height * 0.84, 800)
-  const inset = Math.min(Math.max(width * 0.06, 24), 112)
-  const start = Math.max(0, (width - 1440) / 2 - inset)
-  const words = layout === 'narrow' ? 0 : start + Math.min(768, width * 0.52)
+  /* The page's type grows with a window past 1440, from 16 pixels to 20. */
+  const rem = Math.min(Math.max(16, 16 + (width - 1440) * 0.0036), 20)
+  const tall = Math.min(
+    ...(layout === 'narrow' ? [height * 0.62, 32 * rem] : [height * 0.84, 50 * rem]),
+  )
+  const inset = Math.min(Math.max(width * 0.06, 1.5 * rem), 7 * rem)
+  const start = Math.max(0, (width - 90 * rem) / 2 - inset)
+  const words = layout === 'narrow' ? 0 : start + Math.min(48 * rem, width * 0.52)
   /* The map ends above its credit, a line of 1.75rem. */
-  return { anchor: (words + width) / 2, height: tall - 28, layout, width, words }
+  return { anchor: (words + width) / 2, height: tall - 1.75 * rem, layout, width, words }
 }
 
 /** Half of a marker's width, and a few pixels of air. */
@@ -86,7 +90,7 @@ describe('the hero cameras', () => {
 describe('the wide camera', () => {
   test.each([600, 900, 1400])('reads one level of tiles at a window %d tall', (height) => {
     const { view } = HERO_VIEWS.wide
-    const box = laid(1920, height)
+    const box = laid(1440, height)
     expect(Math.floor(cameraFor(view, box, box.anchor).zoom)).toBe(Math.floor(view.zoom))
   })
 })

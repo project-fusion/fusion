@@ -53,11 +53,18 @@
     black calc(var(--_maps-to) - 3%),
     transparent var(--_maps-to)
   );
-  max-inline-size: none;
 }
 
 .mapsPicture[data-layout="wide"] {
   display: block;
+}
+
+/* The walk behind a walker who stands still is quieter, as the live map draws
+   it. One who walks starts at the first place, with nothing behind. */
+@media (prefers-reduced-motion: reduce) {
+  .mapsPicture [data-walk="behind"] {
+    opacity: 0.4;
+  }
 }
 
 /* Where the camera's center stands: a point the live map measures, so the

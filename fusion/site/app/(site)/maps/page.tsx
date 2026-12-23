@@ -6,7 +6,7 @@ import { Lede } from '@/components/lede/lede'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Snippet } from '@/components/snippet/snippet'
 import { GOOGLE_FACES } from '@/content/faces/faces.generated'
-import { HERO_VIEWS, trimOf } from '@/content/maps/hero'
+import { HERO_VIEWS, type HeroView, STANDS, trimOf } from '@/content/maps/hero'
 import {
   ELEVATION,
   MAP_BASICS,
@@ -19,8 +19,10 @@ import {
   type MapFeature,
   RADAR,
 } from '@/content/maps/maps'
+import { WALK } from '@/content/maps/routes'
 import { stageAppearance } from '@/content/verticals/verticals'
 import { snapshotOf } from '@/utils/map-snapshot/map-snapshot'
+import { withWalk } from '@/utils/map-snapshot/with-walk'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { propertiesOf, sentIntent } from '@/utils/scope-theme/scope-theme'
 import { type Params, queryFrom, settingsFrom } from '@/utils/theme-defaults/theme-defaults'
@@ -96,6 +98,10 @@ function Features({ features }: { features: readonly MapFeature[] }) {
   )
 }
 
+/** A hero picture with the walk through its places drawn on it. */
+const walked = (picture: string, { view }: HeroView): string =>
+  withWalk(picture, view, WALK.path, STANDS)
+
 export const metadata = pageMetadata({
   description: MAPS.lede,
   path: '/maps',
@@ -149,7 +155,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
         painted={painted}
         pictures={
           narrow?.picture && middle?.picture && wide?.picture
-            ? { middle: middle.picture, narrow: narrow.picture, wide: wide.picture }
+            ? {
+                middle: walked(middle.picture, HERO_VIEWS.middle),
+                narrow: walked(narrow.picture, HERO_VIEWS.narrow),
+                wide: walked(wide.picture, HERO_VIEWS.wide),
+              }
             : undefined
         }
         sent={sent}
