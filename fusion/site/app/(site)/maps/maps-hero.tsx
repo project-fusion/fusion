@@ -99,7 +99,7 @@ const opening = (box: Element, anchor: Element): Camera => {
 export function MapsHero({
   credit = [],
   painted,
-  pictures,
+  pictures = {},
   sent,
 }: {
   /**
@@ -110,8 +110,12 @@ export function MapsHero({
   credit?: readonly CreditPart[]
   /** The sent theme as the server derived it, so it is in the first paint. */
   painted?: Record<string, string>
-  /** The map drawn on the server for each layout, as markup, shown until MapLibre has drawn. */
-  pictures?: Record<HeroLayout, string> | undefined
+  /**
+   * The map drawn on the server for each layout, as markup, shown until
+   * MapLibre has drawn. Each stands alone: a tile that ran out of time costs
+   * its own layout's picture.
+   */
+  pictures?: Partial<Record<HeroLayout, string | undefined>>
   /** A theme the builder sent, which the page opens in. */
   sent?: SentTheme
 }) {
@@ -460,19 +464,20 @@ export function MapsHero({
             tiles', the same for every view, in the frame's credit strip
             until MapLibre writes its own, and written whether or not the
             pictures were drawn. */}
-        {pictures
-          ? LAYOUTS.map((layout) => (
-              <div
-                className={`${styles.mapsSnapshot} ${styles.mapsPicture}`}
-                // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG this site drew on its server from map tiles
-                dangerouslySetInnerHTML={{ __html: pictures[layout] }}
-                data-helix-map-snapshot=""
-                data-layout={layout}
-                key={layout}
-                style={edgesOf(layout)}
-              />
-            ))
-          : null}
+        {LAYOUTS.map((layout) => {
+          const picture = pictures[layout]
+          return picture ? (
+            <div
+              className={`${styles.mapsSnapshot} ${styles.mapsPicture}`}
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG this site drew on its server from map tiles
+              dangerouslySetInnerHTML={{ __html: picture }}
+              data-helix-map-snapshot=""
+              data-layout={layout}
+              key={layout}
+              style={edgesOf(layout)}
+            />
+          ) : null
+        })}
         {/* Where the camera's center stands, which the map reads. */}
         <div aria-hidden="true" className={styles.mapsAnchor} ref={anchor} />
         <MapCredit credit={credit} />

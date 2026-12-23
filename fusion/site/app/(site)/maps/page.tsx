@@ -98,9 +98,9 @@ function Features({ features }: { features: readonly MapFeature[] }) {
   )
 }
 
-/** A hero picture with the walk through its places drawn on it. */
-const walked = (picture: string, { view }: HeroView): string =>
-  withWalk(picture, view, WALK.path, STANDS)
+/** A hero picture with the walk through its places drawn on it, or none where none was drawn. */
+const walked = (picture: string | undefined, { view }: HeroView): string | undefined =>
+  picture ? withWalk(picture, view, WALK.path, STANDS) : undefined
 
 export const metadata = pageMetadata({
   description: MAPS.lede,
@@ -153,15 +153,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       <MapsHero
         credit={credit}
         painted={painted}
-        pictures={
-          narrow?.picture && middle?.picture && wide?.picture
-            ? {
-                middle: walked(middle.picture, HERO_VIEWS.middle),
-                narrow: walked(narrow.picture, HERO_VIEWS.narrow),
-                wide: walked(wide.picture, HERO_VIEWS.wide),
-              }
-            : undefined
-        }
+        pictures={{
+          middle: walked(middle?.picture, HERO_VIEWS.middle),
+          narrow: walked(narrow?.picture, HERO_VIEWS.narrow),
+          wide: walked(wide?.picture, HERO_VIEWS.wide),
+        }}
         sent={sent}
       />
       {/* **One field behind every band**, the landing page's, so the glass
