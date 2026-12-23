@@ -9,7 +9,7 @@ Folio is where you and your team edit your website. These pages walk you
 through each task.
 
 - [Getting Started](/folio/help/getting-started): sign in, create a
-  workspace, add Folio, and make your first page.
+  workspace, add Folio, make your first page, and publish your site.
 - [Editing and Publishing](/folio/help/editing-and-publishing): drafts,
   changes, approvals, and publishing.
 - [Inviting Your Team](/folio/help/inviting-your-team): invitations and
