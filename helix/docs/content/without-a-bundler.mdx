@@ -13,12 +13,12 @@ step, you can use the Helix styles. The elements need a bundler for now.
 
 ## Use the Styles Alone
 
-Install the styles and copy their `dist` folder to where you serve files from:
+Install the styles and copy the package to where you serve files from:
 
 ```sh
 npm install @fusion.dev/helix-styles
 mkdir -p vendor
-cp -r node_modules/@fusion.dev/helix-styles/dist vendor/helix-styles
+cp -r node_modules/@fusion.dev/helix-styles vendor
 ```
 
 Link `helix.css` by its path:
@@ -34,7 +34,7 @@ Link `helix.css` by its path:
     />
     <title>Orders</title>
     <link
-      href="/vendor/helix-styles/helix.css"
+      href="/vendor/helix-styles/dist/helix.css"
       rel="stylesheet"
     />
   </head>
