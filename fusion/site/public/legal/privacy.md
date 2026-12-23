@@ -29,7 +29,9 @@ sends the emails. If you do not confirm an address, we delete it after 3 days.
 
 Every email has a link to unsubscribe, which deletes your address from our list
 at once. Copies stay in our database backups for up to 7 days, and Resend keeps
-each email it sent for 30 days.
+each email it sent for 30 days. If an email to your address bounces, or you mark
+one as spam, Resend also keeps your address on a list of addresses it no longer
+sends to, until we remove it.
 
 To stop someone using the form to flood an inbox, we also keep a coded form of
 the email address and of the network address that asked, for 30 days. We cannot
