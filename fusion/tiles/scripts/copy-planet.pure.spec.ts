@@ -367,15 +367,26 @@ describe('the tile server', () => {
     await expect(read()).rejects.toThrow('with 3 bytes')
   })
 
-  test('tries twice more where storage fails, and not where it refuses', async () => {
+  test('names the domain of its store, and not the account in front of it', () => {
+    const { store: name } = configFromEnv({
+      TILES_BASE_URL: 'https://tiles.test',
+      TILES_S3_ACCESS_KEY_ID: ID,
+      TILES_S3_ENDPOINT: 'https://account.storage.example.com/storage/v1/s3/',
+      TILES_S3_SECRET_ACCESS_KEY: SECRET,
+      TILES_VERSIONS: 'v',
+    })
+    expect(name).toBe('example.com')
+  })
+
+  test('tries three times more where storage fails, and not where it refuses', async () => {
     const down = () => new Response(null, { status: 503 })
-    const mended = reader(down, down, good)
+    const mended = reader(down, down, down, good)
     expect((await mended.read()).data.byteLength).toBe(4)
     const failing = reader(down)
     await expect(failing.read()).rejects.toThrow('503')
-    expect(failing.state.reads).toBe(3)
+    expect(failing.state.reads).toBe(4)
     const refusing = reader(() => new Response(null, { status: 403 }))
     await expect(refusing.read()).rejects.toThrow('403')
     expect(refusing.state.reads).toBe(1)
-  })
+  }, 10_000)
 })

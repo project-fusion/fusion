@@ -52,6 +52,12 @@ export interface TilesConfig {
   base: string
   /** Opens the archive of one planet version. */
   source: (version: string) => Source
+  /**
+   * The store's domain, such as `tigris.dev`, which `/health` names: two stores
+   * holding one planet answer the same bytes, so nothing else tells them apart.
+   * The domain alone, since the rest of a host can name an account.
+   */
+  store: string
   /** The planet versions this server will read, such as `2026-11-22`. */
   versions: readonly string[]
 }
@@ -59,8 +65,15 @@ export interface TilesConfig {
 /** How long one read from storage may take, its body included, in milliseconds. */
 const READ_TIMEOUT = 5000
 
-/** How many times a read is tried, and the wait before each try after the first. */
-const READ_WAITS = [0, 100, 400]
+/**
+ * How many times a read is tried, and the wait before each try. The last wait
+ * outlasts a short burst of 429 or 503, and is less than a map takes to look
+ * broken.
+ */
+const READ_WAITS = [0, 100, 400, 1500]
+
+/** No try starts later than this after the first, in milliseconds, so a store that stalls is not waited on four times. */
+const READ_LIMIT = 8000
 
 /**
  * Reads a planet PMTiles from an S3 store, one signed range at a time.
@@ -82,13 +95,20 @@ export class S3Source implements Source {
 
   async getBytes(offset: number, length: number, signal?: AbortSignal): Promise<RangeResponse> {
     let failure: unknown
+    const began = Date.now()
     for (const pause of READ_WAITS) {
+      if (Date.now() - began + pause > READ_LIMIT) {
+        break
+      }
       if (pause > 0) {
         await new Promise((done) => setTimeout(done, pause))
       }
       signal?.throwIfAborted()
       try {
         const timeout = AbortSignal.timeout(READ_TIMEOUT)
+        /* `fetch` asks for `accept-encoding: identity` itself with a range, so
+           the length is the file's. Named here too, it would be sent twice,
+           and not as it was signed. */
         const response = await this.client.fetch(this.url, {
           headers: { range: `bytes=${offset}-${offset + length - 1}` },
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -145,6 +165,7 @@ export function configFromEnv(env: Record<string, string | undefined> = processE
     base: need('TILES_BASE_URL').replace(/\/$/, ''),
     source: (version) =>
       new S3Source(client, `${endpoint}/${bucket}/basemap/planet-${version}.pmtiles`),
+    store: new URL(endpoint).hostname.split('.').slice(-2).join('.'),
     versions: need('TILES_VERSIONS')
       .split(',')
       .map((v) => v.trim())
@@ -180,8 +201,8 @@ export function createServer(config: TilesConfig) {
 
   return {
     /**
-     * The root's answer plus each planet's state: its header read from
-     * storage, which the archive keeps, so a warm instance answers without a
+     * The root's answer plus the store's domain and each planet's state: its
+     * header read from storage, which the archive keeps, so a warm instance answers without a
      * read. 503 when any planet cannot be read.
      */
     async health(version: string = release()): Promise<Response> {
@@ -202,6 +223,7 @@ export function createServer(config: TilesConfig) {
         service: SERVICE,
         status: ok ? 'ok' : 'degraded',
         storage,
+        store: config.store,
         version,
       })
     },

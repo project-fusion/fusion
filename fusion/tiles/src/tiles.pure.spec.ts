@@ -44,6 +44,7 @@ function server() {
     serve: createServer({
       base: 'https://tiles.test',
       source: () => source,
+      store: 'store.test',
       versions: ['2026-11-22'],
     }),
     source,
@@ -62,6 +63,7 @@ describe('storage errors', () => {
     const serve = createServer({
       base: 'https://tiles.test',
       source: () => flaky,
+      store: 'store.test',
       versions: ['2026-11-22'],
     })
     expect((await serve.tileJson('2026-11-22')).status).toBe(502)
@@ -114,6 +116,7 @@ describe('tile', () => {
     const serve = createServer({
       base: 'https://tiles.test',
       source: () => failing,
+      store: 'store.test',
       versions: ['v'],
     })
     const response = await serve.tile('v', 12, x, y)
@@ -172,6 +175,7 @@ describe('the convention every Fusion API host follows', () => {
       service: SERVICE,
       status: 'ok',
       storage: { '2026-11-22': 'ok' },
+      store: 'store.test',
       version: 'abc123',
     })
   })
@@ -184,6 +188,7 @@ describe('the convention every Fusion API host follows', () => {
     const serve = createServer({
       base: 'https://tiles.test',
       source: () => failing,
+      store: 'store.test',
       versions: ['v'],
     })
     const response = await serve.health('abc123')
@@ -201,6 +206,7 @@ describe('the convention every Fusion API host follows', () => {
     const serve = createServer({
       base: 'https://tiles.test',
       source: () => failing,
+      store: 'store.test',
       versions: ['v'],
     })
     const response = await serve.tileJson('v')

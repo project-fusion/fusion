@@ -9,7 +9,7 @@ Map's tiles come from Fusion's own domain.
 | `/basemap/<version>.json` | TileJSON, with the OpenFreeMap, OpenMapTiles and OpenStreetMap attribution |
 | `/basemap/<version>/{z}/{x}/{y}.mvt` | One gzipped vector tile; 204 where the planet holds none |
 | `/` | `200 {"service": "fusion-tiles", "status": "ok", "version", "docs"}`, the version being the commit |
-| `/health` | The same, plus `storage` with each planet's state; 503 when a planet cannot be read |
+| `/health` | The same, plus `store` with the storage service's domain and `storage` with each planet's state; 503 when a planet cannot be read |
 | Any other address | `404 {"error": "not_found", "message", "service", "docs"}` |
 
 Every Fusion API host answers its root, `/health` and unknown addresses this
@@ -32,7 +32,8 @@ so a tile the edge has not cached usually costs one range read.
 
 A read takes exactly the bytes it asked for: any status but 206 is refused
 before its body is read, so a store that ignored `Range` could not send the
-whole planet. Each read has 5 seconds, and one that fails is tried twice more.
+whole planet. Each read has 5 seconds, and one that fails is tried up to three times more,
+within 8 seconds.
 
 ## Environment
 
