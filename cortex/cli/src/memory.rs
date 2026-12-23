@@ -848,7 +848,9 @@ impl Memory {
     /// left the file since: a line changed, recorded, and changed back is what
     /// the file says now. Where the text that replaced it is still there, as
     /// in a journal, it stays replaced. Text recorded and changed back before
-    /// any pass read it is not seen here: `--again` records it.
+    /// any pass read it is not seen here: `--again` records it. A journal's
+    /// newer line that is reworded has left the file as it was, so the line
+    /// it replaced is recorded again with it.
     ///
     /// # Errors
     ///
@@ -896,19 +898,18 @@ impl Memory {
             }
             Some(last)
         };
-        // Whether what an episode of `file` stated was replaced by text that
+        // Whether anything an episode of `file` stated was replaced by text that
         // is no longer in the file.
         let undone = |episode: &Episode, file: &str| {
             let Some(facts) = resting.get(&episode.id) else {
                 return false;
             };
-            facts.iter().all(|fact| !fact.is_current())
-                && facts
-                    .iter()
-                    .filter_map(|fact| standing(fact))
-                    .flat_map(|by| &by.derived_from)
-                    .filter_map(|id| text_of(held.episodes.get(id)?))
-                    .any(|text| text.0 == file && !now.contains(&text))
+            facts
+                .iter()
+                .filter_map(|fact| standing(fact))
+                .flat_map(|by| &by.derived_from)
+                .filter_map(|id| text_of(held.episodes.get(id)?))
+                .any(|text| text.0 == file && !now.contains(&text))
         };
         let known: HashSet<(String, String, &str)> = held
             .episodes
