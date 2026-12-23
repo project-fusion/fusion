@@ -446,6 +446,14 @@ describe('mapSnapshot', () => {
     expect(markup).not.toMatch(/<img|<b|javascript:|onerror/)
   })
 
+  test('keeps its own size in a smaller box, past a page’s reset for images', async () => {
+    const { picture } = await mapSnapshot(view, {
+      fetch: serving([]),
+      tiles: 'https://tiles.test/tiles.json',
+    })
+    expect(picture).toMatch(/<svg [^>]*style="[^"]*max-width:none/)
+  })
+
   test('carries no credit where its tiles name none', async () => {
     const snapshot = await mapSnapshot(view, {
       fetch: serving([]),
