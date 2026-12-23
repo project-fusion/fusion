@@ -39,14 +39,25 @@ fact, so a question finds a fact that says the same thing in other words.
 
 ## Walk Through a Week of Notes
 
-The repository holds a week of notes in `cortex/cli/demo/notes`, one file for
-each day. The question at the end needs three of them: Monday sets the release
-date, Tuesday says who reviews migrations, and Wednesday says that reviewer is
-out. Run the commands from `cortex/cli/demo`.
+[The repository](https://github.com/project-fusion/fusion) holds a week of
+notes in `cortex/cli/demo/notes`, one file for each day. The question at the
+end needs three of them: Monday sets the release date, Tuesday says who reviews
+migrations, and Wednesday says that reviewer is out. Run the commands from
+`cortex/cli/demo`.
 
-The transcripts below come from the `scripted` provider, which answers from
-`cortex/cli/demo/week.json` and needs no model, so they name the model
-`scripted/week`. The ids are shortened, and differ on every run.
+The transcripts of the week come from the `scripted` provider, which answers
+from `week.json` in that folder and needs no model, so they name the model
+`scripted/week`. The ids are shortened, and differ on every run. To run the
+week by hand on the script, set these first. The store is a file of its own, so
+the week stays out of your memory:
+
+```bash
+export CORTEX_PROVIDER=scripted CORTEX_MODEL=week CORTEX_EMBEDDER=scripted
+export CORTEX_SCRIPT=week.json CORTEX_STORE=/tmp/cortex-week.db
+```
+
+The script knows the week's notes and its one question. Another note or
+question needs a model.
 
 ### Record Each Day and Consolidate It
 
@@ -70,6 +81,7 @@ Read 3 episodes and wrote 3 facts.
     01a17a1d-d343-…  confidence 0.95, personal, workspace, vector scripted/week
     episode 01a17a1d-d328-…  notes/monday.md, paragraph 1, October 19, 2026
       Planning for 0.12: we agreed to ship it on Thursday, October 22.
+  …
 ```
 
 The model reads a day's episodes beside the facts already held. A fact that
@@ -201,6 +213,7 @@ answer 01a17a1d-d44e-…  scripted/week, October 26, 2026
   Release 0.12 ships on Thursday, October 22. Priya reviews every schema migration, …
   question Who reviews the 0.12 schema migration, and when does the release ship?
   context 01a17a1d-d44e-…  recall/1, 8 facts placed
+    …
     fact Sam covers Priya's reviews while she is out.
       01a17a1d-d3b3-…  confidence 0.78, workspace
       placed: weighted/1 0.77: overlap/2 0.25 weighed 0.30, vector/1 scripted/week 0.99 weighed 0.70
@@ -211,6 +224,7 @@ answer 01a17a1d-d44e-…  scripted/week, October 26, 2026
       placed: weighted/1 0.69: overlap/2 0.00 weighed 0.30, vector/1 scripted/week 0.98 weighed 0.70
       episode 01a17a1d-d39a-…  notes/wednesday.md, paragraph 1, October 21, 2026
         Priya is out on Thursday, October 22. Sam covers her reviews while she is out.
+    …
 ```
 
 The fact that Priya is out shares no word with the question, and its vector
@@ -227,7 +241,7 @@ difference between the answers comes from the model.
 cortex replay --model qwen3:1.7b
 ```
 
-On the script, the other model is `large`:
+On the script, the other model is `large`, as in `cortex replay --model large`:
 
 ```text
 changes
@@ -247,6 +261,10 @@ cortex forget notes/wednesday.md
 
 ```text
 Forgot 2 episodes.
+  episode 01a17a1d-d39a-…  notes/wednesday.md, paragraph 1, October 21, 2026
+    Priya is out on Thursday, October 22. Sam covers her reviews while she is out.
+  episode 01a17a1d-d39b-…  notes/wednesday.md, paragraph 2, October 21, 2026
+    The design review moved to next Tuesday.
 
 Removed 3 facts that rested on nothing else.
   fact Priya is out on Thursday, October 22.
@@ -298,12 +316,13 @@ migration before it ships.
 
 ## Run the Walkthrough Without a Model
 
-`cortex/cli/demo/session.sh` runs every step above. By default it runs on the
-`scripted` provider and embedder, which answer from `cortex/cli/demo/week.json`,
-so it needs no model and prints the same answers every time. The transcripts on
-this page come from that script. `cargo test -p fusion-cortex-cli` runs the
-same session on SQLite, and on Postgres where `CORTEX_POSTGRES_URL` names a
-database.
+`cortex/cli/demo/session.sh` runs the week: it records and consolidates each
+day, asks the question, and runs `why`, `replay`, and `forget`. By default it
+runs on the `scripted` provider and embedder, which answer from
+`cortex/cli/demo/week.json`, so it needs no model and prints the same answers
+every time. It keeps its memory in a temporary folder. `cargo test -p
+fusion-cortex-cli` runs the same session on SQLite, and on Postgres where
+`CORTEX_POSTGRES_URL` names a database. Run it from the top of the repository:
 
 ```bash
 cortex/cli/demo/session.sh

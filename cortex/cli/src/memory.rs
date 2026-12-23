@@ -1031,7 +1031,10 @@ impl Memory {
                 Err(error) => report.warnings.push(format!(
                     "{} embedded nothing: {}",
                     embedder.model(),
-                    stopped(&format!("local/{}", embedder.model()), &error)
+                    stopped(
+                        &crate::models::puller(embedder.model(), embedder.is_local()),
+                        &error
+                    )
                 )),
             }
         }
