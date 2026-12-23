@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolve } from './bump.mjs'
+import { RELEASE_DOCS, stampRelease } from './lib/release-docs.mjs'
 
 /* From this file rather than the working directory: `turbo run test` runs each
    package in its own, and the repository root is what this reads from. */
@@ -112,6 +113,40 @@ describe("the Action's docs", () => {
       expect(source).not.toContain('action@main')
       expect(script).toContain(page)
     }
+  })
+})
+
+describe('the docs that name a release', () => {
+  const page = 'helix/docs/content/without-a-bundler.mdx'
+  const source = readFileSync(join(ROOT, page), 'utf8')
+
+  test('are each stamped, and committed with the stamp', () => {
+    const script = readFileSync(join(ROOT, '.github/scripts/stamp-manifests.sh'), 'utf8')
+    const [added] = script.match(/^ *git add -- .+$/m) ?? []
+    for (const [path, pattern] of Object.entries(RELEASE_DOCS)) {
+      const stamped = stampRelease(readFileSync(join(ROOT, path), 'utf8'), pattern, '98.76.54')
+      expect(stamped).toContain('98.76.54')
+      expect(added?.split(' ')).toContain(path)
+    }
+  })
+
+  test('move every jsDelivr address to the release', () => {
+    const stamped = stampRelease(source, RELEASE_DOCS[page], '98.76.54')
+    const addresses = stamped.match(/cdn\.jsdelivr\.net\/npm\/@fusion\.dev\/[\w-]+@[^/]+/g)
+    expect(addresses).toHaveLength(4)
+    for (const address of addresses) {
+      expect(address).toEndWith('@98.76.54')
+    }
+  })
+
+  test('keep the version in a sentence about an older one', () => {
+    const said = 'Up to version 0.316.2, it'
+    expect(source).toContain(said)
+    expect(stampRelease(source, RELEASE_DOCS[page], '98.76.54')).toContain(said)
+  })
+
+  test('name no release where a page has none', () => {
+    expect(stampRelease('Up to version 0.316.2', RELEASE_DOCS[page], '98.76.54')).toBeUndefined()
   })
 })
 

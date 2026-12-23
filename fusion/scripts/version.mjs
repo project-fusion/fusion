@@ -77,10 +77,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { argument, flag } from '@fusion.dev/scripts/argv'
 import { DOMAINS, domainOf, manifests, root } from '@fusion.dev/scripts/workspace'
-
-/** The pages that show Helix's GitHub Action, each at a release's tag. */
-const ACTION_DOCS = ['helix/cli/npm/visual/README.md', 'helix/docs/content/visual-testing.mdx']
-const ACTION_TAG = /helix-v\d+\.\d+\.\d+/
+import { RELEASE_DOCS, stampRelease } from './lib/release-docs.mjs'
 
 const LEVELS = ['major', 'minor', 'patch']
 
@@ -278,21 +275,22 @@ if (flag('write')) {
     written.push(`${DOMAINS[domain]}/plugin/${manifest}`)
   }
 
-  /* **The tag the docs tell a reader to run Helix's Action at.** `@main` would
-     hand their workflow whatever merged last. A release's own tag exists once it
-     has promoted, before the stamp reaches `main`. A prerelease is never tagged,
-     and neither is the resting `0.0.0-dev`, so both leave the last one. */
+  /* **The release the docs tell a reader to use**: the tag to run Helix's Action
+     at, and the version in Helix's addresses on jsDelivr. `@main` would hand a
+     workflow whatever merged last. A release's own tag exists, and npm has its
+     packages, before the stamp reaches `main`. A prerelease is never tagged, and
+     neither is the resting `0.0.0-dev`, so both leave the last one. */
   if (domain === 'helix' && !version.includes('-')) {
-    for (const page of ACTION_DOCS) {
+    for (const [page, pattern] of Object.entries(RELEASE_DOCS)) {
       const file = join(root, page)
-      const source = readFileSync(file, 'utf8')
+      const stamped = stampRelease(readFileSync(file, 'utf8'), pattern, version)
       /* Said and passed over, since the number is spent by now. A page that
-         lost its tag fails `bump.spec.mjs` on the pull request that lost it. */
-      if (!ACTION_TAG.test(source)) {
-        console.error(`${page} names no \`helix-v…\` tag to stamp.`)
+         lost its release fails `bump.spec.mjs` on the pull request that lost it. */
+      if (stamped === undefined) {
+        console.error(`${page} names no release to stamp.`)
         continue
       }
-      writeFileSync(file, source.replaceAll(new RegExp(ACTION_TAG, 'g'), `helix-v${version}`))
+      writeFileSync(file, stamped)
       written.push(page)
     }
   }
