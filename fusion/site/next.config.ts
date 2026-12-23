@@ -160,6 +160,16 @@ const config: NextConfig = {
         source: '/fonts/:file*',
       },
       /**
+       * **`/email/fusion-mark.png` answers for good.** Every email Fusion sends
+       * points at it, and an email already in somebody's inbox cannot be
+       * changed: moving or removing the file breaks the mark in all of them.
+       * To change the drawing, add a file under a new name and leave this one.
+       */
+      {
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+        source: '/email/:file*',
+      },
+      /**
        * The 3D models the Graph examples draw their notes on, fetchable by the
        * sandbox frame, for the reason the faces are: three.js reads a model
        * with `fetch`, which from an opaque origin is a CORS request. Models
