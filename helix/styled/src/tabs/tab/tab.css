@@ -186,12 +186,15 @@ slot[name="dismiss-icon"]::slotted(*) {
   position: absolute;
 }
 
-/* **The last tab's box ends with the tab.** A strip as wide as its tabs clips
-   what passes its end, so no press reached the box there, and it still counted
-   as more to scroll: one tab narrower than the target, "zsh" at 19.8 pixels,
-   scrolled by two, and the strip faded the end of a name that fit. */
-:host(:last-of-type) [part="tab"]::after {
-  inset-inline-end: max(0px, calc((var(--helix-size-target) - 100%) / -2));
+/* **The last tab's box ends with the tab, except on touch.** A strip as wide as
+   its tabs clips what passes its end, and the box still counted as more to
+   scroll: one tab narrower than the target, "zsh" at 19.8 pixels, scrolled by
+   two, and the strip faded the end of a name that fit. A strip with room to
+   spare clips nothing there, and a finger needs the whole target. */
+@media not (pointer: coarse) {
+  :host(:last-of-type) [part="tab"]::after {
+    inset-inline-end: max(0px, calc((var(--helix-size-target) - 100%) / -2));
+  }
 }
 
 /* The clip that keeps a long label to one line took the box as well. */
