@@ -37,20 +37,17 @@ const applyMotion = (motion: Motion): void => {
   document.documentElement.dataset.motion = motion
 }
 
-/** What the engine found when it measured the reader's palette, as one line. */
-const contrastResult = ({
-  collisions,
-  violations,
-}: {
-  collisions: readonly string[]
-  violations: readonly string[]
-}): string => {
+/**
+ * What the engine found when it measured the reader's palette, as one line.
+ *
+ * Roles that came out close to one another are the theme builder's to report: a
+ * reader here picked a color for the page and has no role to change.
+ */
+const contrastResult = ({ violations }: { violations: readonly string[] }): string => {
   if (violations.length > 0) {
-    return violations.length === 1
-      ? '1 pair fails contrast'
-      : `${violations.length} pairs fail contrast`
+    return 'Some text is hard to read in this color'
   }
-  return collisions.length > 0 ? 'Roles too close to tell apart' : 'Every pair passes contrast'
+  return 'Text is readable in this color'
 }
 
 interface Props {

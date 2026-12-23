@@ -5,4 +5,44 @@
   --color-picker-grid-ratio: 5 / 2;
 
   inline-size: 100%;
+  /* The field over it, and the space between the two. */
+  scroll-margin-block-start: calc(var(--helix-size-control) + var(--helix-space-xl));
+}
+
+/* The element's own button, which opens the floating picker. */
+.field::part(trigger) {
+  display: none;
+}
+
+/* The same button, for the picker under the field: a square as tall as the
+   field, with the color in it. */
+.trigger {
+  align-items: center;
+  align-self: stretch;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  flex: none;
+  inline-size: var(--helix-size-control);
+  justify-content: center;
+  padding: 0;
+}
+
+.trigger:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: calc(var(--helix-size-focus-offset) * -1);
+}
+
+.chip {
+  block-size: var(--helix-size-icon);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-sm);
+  box-sizing: border-box;
+  inline-size: var(--helix-size-icon);
+}
+
+.chip[data-empty] {
+  border-color: var(--helix-color-foreground-subtle);
+  border-style: dashed;
 }
