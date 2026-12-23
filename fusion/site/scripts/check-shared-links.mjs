@@ -11,8 +11,11 @@
  *   whatever the link says about the panes.
  * - While it runs the line above it stays, and nothing it does reaches another
  *   address: a request, a picture, a form, or a move of its frame.
- * - Choosing one of our examples after it leaves nothing of it.
+ * - Choosing one of our examples after it leaves nothing of it running, even
+ *   where it keeps moving its own frame.
  * - What a reader types runs, and runs again after a reload.
+ * - An example that asks to dictate starts nothing without a press on the
+ *   page's own button.
  * - A theme link's font stylesheet waits for Load Stylesheet.
  *
  * Run after `next build`: `bun run shared-links`, or `--origin` with the
@@ -68,8 +71,20 @@ const CHANGED = `<p id="said">Changed</p>
   document.querySelector('#post').onclick = () => document.querySelector('form').submit()
 </script>`
 
-/** What a reader types. */
-const TYPED = '<p id="said">Typed</p>'
+/** Asks the page to listen, as a field's dictation button does. */
+const DICTATES = `<p id="said">Asked</p><script>
+  parent.postMessage({ id: 1, lang: 'en-US', type: 'helix-speech-start' }, '*')
+</script>`
+
+/** Moves its own frame over and over, and asks to dictate each time. */
+const STAYS = `<p id="stays">Stays</p><script>
+  let count = 0
+  setInterval(() => {
+    count += 1
+    location.href = '/sandbox/restricted.html?' + count
+    parent.postMessage({ id: count, lang: 'en-US', type: 'helix-speech-start' }, '*')
+  }, 1)
+</script>`
 
 const failures = []
 const check = (name, held, said) => {
@@ -92,6 +107,25 @@ try {
     left.push(new URL(route.request().url()).pathname)
     return route.fulfill({ body: '', contentType: 'text/css' })
   })
+  /* A recognizer that says when it is started, in place of the microphone. */
+  await context.addInitScript(() => {
+    window.listened = []
+    class Recognizer {
+      start() {
+        window.listened.push('start')
+      }
+      stop() {
+        window.listened.push('stop')
+        this.onend?.()
+      }
+      abort() {
+        this.stop()
+      }
+    }
+    window.SpeechRecognition = Recognizer
+    window.webkitSpeechRecognition = Recognizer
+  })
+
   const run = (page) => page.getByRole('button', { name: 'Run Example' })
   const notice = (page) => page.getByText('Fusion did not write it.')
   const frame = (page) => page.frameLocator('helix-sandbox-preview iframe')
@@ -158,7 +192,7 @@ try {
   check('nothing it did reached another address', left.length === 0, left)
   await posting.close()
 
-  const leaving = await open(`/design/sandbox?e=card.preview#m=${encode(CHANGED)}`)
+  const leaving = await open(`/design/sandbox?e=card.preview#m=${encode(STAYS)}`)
   await run(leaving).click()
   await settle(leaving)
   await leaving
@@ -172,7 +206,7 @@ try {
       .filter((one) => new URL(one.url()).pathname.startsWith('/sandbox/'))
       .map(async (one) => [
         new URL(one.url()).pathname,
-        await one.evaluate(() => document.querySelector('#said') !== null),
+        await one.evaluate(() => document.querySelector('#stays') !== null),
       ]),
   )
   check(
@@ -180,17 +214,26 @@ try {
     drawn.length === 1 && drawn[0][0] === '/sandbox/frame.html' && !drawn[0][1],
     drawn,
   )
+  check(
+    'and no request of the last one is heard',
+    (await leaving.locator('helix-sandbox-preview [part="dictation"]').count()) === 0,
+    drawn,
+  )
   await leaving.close()
 
   const typing = await open('/design/sandbox?e=card.preview')
   await typing.locator('helix-sandbox-editor').first().click()
   await typing.keyboard.press('ControlOrMeta+A')
-  await typing.keyboard.insertText(TYPED)
-  await frame(typing).getByText('Typed').waitFor()
+  await typing.keyboard.insertText(DICTATES)
+  await frame(typing).getByText('Asked').waitFor()
   await settle(typing)
   check('what a reader types runs', (await source(typing)) === 'frame.html', await source(typing))
+  const listened = () => typing.evaluate(() => window.listened)
+  check('an example cannot start dictation', (await listened()).length === 0, await listened())
+  await typing.locator('helix-sandbox-preview [part="dictation"]').click()
+  check('a press on the page starts it', (await listened()).join() === 'start', await listened())
   await typing.reload({ waitUntil: 'load' })
-  await frame(typing).getByText('Typed').waitFor({ timeout: 15_000 })
+  await frame(typing).getByText('Asked').waitFor({ timeout: 15_000 })
   check('and runs again after a reload', (await run(typing).count()) === 0, typing.url())
   const copied = await open(typing.url().slice(origin.length))
   check('the same address, from a link, waits', (await run(copied).count()) === 1, typing.url())
