@@ -56,36 +56,40 @@ export function Example() {
       >
         <helix-headless-tree-item
           default-open
-          value="start"
+          value="install"
         >
-          Getting started
+          Installation
           <helix-headless-tree-item
-            default-open
             slot="children"
-            value="install"
+            value="windows"
           >
-            Installation
-            <helix-headless-tree-item
-              slot="children"
-              value="any-framework"
-            >
-              Windows
-            </helix-headless-tree-item>
-            <helix-headless-tree-item
-              slot="children"
-              value="react"
-            >
-              macOS
-            </helix-headless-tree-item>
+            Windows
           </helix-headless-tree-item>
           <helix-headless-tree-item
             slot="children"
-            value="theming"
+            value="macos"
+          >
+            macOS
+          </helix-headless-tree-item>
+        </helix-headless-tree-item>
+        <helix-headless-tree-item
+          default-open
+          value="reference"
+        >
+          Reference
+          <helix-headless-tree-item
+            slot="children"
+            value="commands"
+          >
+            Commands
+          </helix-headless-tree-item>
+          <helix-headless-tree-item
+            slot="children"
+            value="configuration"
           >
             Configuration
           </helix-headless-tree-item>
         </helix-headless-tree-item>
-        <helix-headless-tree-item value="changelog">Changelog</helix-headless-tree-item>
       </helix-headless-tree>
     </div>
   )

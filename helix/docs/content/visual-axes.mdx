@@ -185,8 +185,8 @@ Each suits a different kind of tree.
 
 | Value | The tree it suits | What moves |
 |---|---|---|
-| `heading` | A documentation sidebar, where a branch names the list it holds and is not a page | The branch, which takes the rail heading in the muted ink. Its children keep the size they had, in the full foreground |
-| `peer` | A file explorer, where every row is the same kind of thing | Nothing. Only the indent shows depth |
+| `heading` | A list in titled sections, where a branch names the list it holds and never stands beside a page | The branch, which takes the rail heading in the muted ink. Its children keep the size they had, in the full foreground |
+| `peer` | A file explorer, or a documentation sidebar where groups and pages share a level | Nothing. Only the indent shows depth |
 | `subordinate` | Side navigation, a categorization, a facet list | The nested row, one step down the type scale and no further |
 
 `heading` and `subordinate` work differently. `subordinate` depends on depth and
@@ -196,6 +196,10 @@ turns the parent into a heading. As a result:
 - Under `heading`, a branch at any depth is a heading.
 - Under `subordinate`, the step down stops after one level.
 - Both leave a top-level leaf beside a branch alone, for opposite reasons.
+
+Use `peer` when a group and a page can stand at the same level. Under `heading`
+the two would differ in size and ink side by side. Where a group is not a page,
+add `selection-mode="leaf"`, so pressing the group only opens and closes it.
 
 ## What Each Emphasis Draws
 

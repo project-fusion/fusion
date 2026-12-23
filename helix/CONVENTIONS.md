@@ -899,7 +899,7 @@ differs before any rule is written; and `nesting` says what depth is, a row one
 step in being the same kind of thing as the row above it (`peer`, a file
 explorer), a subordinate kind (`subordinate`, a categorization or a facet
 list), or a row whose parent is the name of the list holding it (`heading`, a
-documentation sidebar, where the branch changes and the rows under it do not),
+list in titled sections, where the branch changes and the rows under it do not),
 which is as true of a tree nobody has styled.
 
 **`appearance` is not a property and must not be reintroduced.** `helix component`'s `axes`
