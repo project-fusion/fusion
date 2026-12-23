@@ -20,8 +20,13 @@ comments are rewritten only when the code around them changes.
    reader needs instructions, such as which keys move between markers. Helix's
    own introduction and install lines may say once which frameworks it runs
    in, because that is what you install.
-5. **Labels name the action and its object.** "Customize the map", "Build your
-   theme". Never a bare verb such as "Try it", and avoid "this", which depends
+5. **Controls take the fewest words the screen allows.** In an app, a button, a
+   menu item, or a status is "Edit", "Publish", or "In review". Name the object
+   only where the screen does not show it, or where two actions could be
+   confused. Put detail in a tooltip or a hover card that also opens by tap and
+   by keyboard. An action that cannot be undone still says what it does, such as
+   "Delete Workspace". On the marketing pages, a link or a button names where it
+   leads, such as "Customize the Map". Avoid "this" everywhere, since it depends
    on where the reader thinks they are.
 6. **"You" for the reader, "we" for Fusion.** Not "a reader", "a page" or
    "somebody".
@@ -41,8 +46,8 @@ comments are rewritten only when the code around them changes.
     particle is capitalized: "Turn Layers On and Off". A heading written as a
     sentence, with its period, stays sentence case. A navigation item that
     names a page is that page's title, so it is Title Case too, and so are
-    filter items. Buttons and menu items are Title Case: "Upload Files",
-    "Send the Invitation", "Sign Out". Labels, tags, captions, and body text
+    filter items. Buttons and menu items are Title Case: "Publish", "Sign Out",
+    "Mark as Read". Labels, tags, captions, and body text
     stay sentence case. `fusion x prose` checks the spelling. Write dates
     as "September 15, 2026", with the month spelled out.
 13. **Use the serial comma.** Write "places, routes, and live positions", with a
@@ -67,7 +72,7 @@ for them.
 | Marketing body | Short facts, no adjectives doing the work | Your brand colors the main roads. Labels meet your contrast target. |
 | Guide | Task first, then the example, then why | Install the connector, write the map, then connect it. |
 | Reference | What each option does, one line each | `passed`: marks a place as visited. It is drawn muted, and its name ends with "passed". |
-| Interface | Action and object, as few words as possible | Customize the map. Press a count to zoom in. |
+| Interface | The fewest words the screen allows | Publish. In review. Press a count to zoom in. |
 | Error | What went wrong and what to do | `--helix-color-foreground` is not defined. Load `@fusion.dev/helix-styles`. |
 
 ## Before and after
@@ -79,5 +84,6 @@ for them.
 | Maps in your theme that a screen reader can find. | Add places, routes, and live positions to a map, styled with your theme. |
 | Helix draws no tiles. `Map` is the frame around a map a renderer draws, MapLibre or Leaflet or one of your own: a named region, pan and zoom as buttons, and the tiles' credit. | Helix Maps puts a frame around a map drawn by MapLibre, Leaflet, or a renderer of your own. The frame adds pan and zoom buttons and a place for the map credit. |
 | A place the map knows by its coordinates and a reader knows by its name. | A named place on the map, placed by its latitude and longitude. |
-| Try it | Customize the map |
+| Try it, on a marketing page | Customize the Map |
+| Send the Invitation, in a dialog titled "Invite Someone" | Send |
 | …so an interface is consistent because there was nothing else to choose. | Every component uses the same tokens, so your interface stays consistent. |
