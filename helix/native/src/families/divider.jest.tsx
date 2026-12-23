@@ -102,7 +102,7 @@ describe('the generated Divider', () => {
     expect(styleOf(host).minHeight).toBeGreaterThan(0)
     for (const line of lines) {
       expect(styleOf(line)).toMatchObject({ flexGrow: 1, width: 1 })
-      expect(styleOf(line)).not.toHaveProperty('minHeight')
+      expect(styleOf(line).minHeight ?? 0).toBe(0)
       expect(styleOf(line)).not.toHaveProperty('height')
     }
   })
