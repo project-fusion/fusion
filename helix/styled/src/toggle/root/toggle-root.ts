@@ -21,6 +21,7 @@ import { styles } from './toggle-root.css.js'
  * @anatomy item
  * @anatomy label
  * @practice Set `bleed` on a `marker="segmented"` group that starts a line on the content keyline. - The thumb then hangs 12px before the keyline as a selected row's fill does, and the first label lands on it.
+ * @practice {even} Set `layout="even"` on two to four choices whose words differ in length. - Every choice is then as wide as the widest, so none looks like the main one.
  * @documentation https://fusion.dev/design/components/toggle
  *
  * @slot - The item's label.
