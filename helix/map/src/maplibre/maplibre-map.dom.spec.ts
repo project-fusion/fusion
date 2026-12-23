@@ -211,34 +211,48 @@ describe('a frame on a MapLibre map', () => {
     }),
   )
 
+  /** The empty TileJSON the spec's tiles come from. Only its address differs from its fallback's. */
+  const tiles = (name: string): string =>
+    `data:application/json,${encodeURIComponent(JSON.stringify({ name, tilejson: '3.0.0', tiles: [] }))}`
+  const base = {
+    ...STYLE,
+    layers: [
+      ...STYLE.layers,
+      { id: 'building', source: 'base', type: 'fill' },
+      { id: 'road', source: 'base', type: 'line' },
+    ],
+    metadata: { 'helix:fallbacks': { tiles: tiles('fallback') } },
+    sources: {
+      base: { data: { features: [], type: 'FeatureCollection' }, type: 'geojson' },
+      tiles: { type: 'raster', url: tiles('first') },
+    },
+  }
+  const imagery: MapLayerSpec = {
+    color: 'red',
+    frame: 0,
+    frames: ['data:image/png;base64,{z}{x}{y}'],
+    ground: true,
+    id: 'p',
+    kind: 'raster',
+    label: 'Satellite imagery',
+    points: [],
+  }
+  const county = { id: 'county', source: 'base', type: 'fill' }
+  /** The map's layers in order, without the frame's own routes and areas. */
+  const orderOf = (map: MapLibreMap): string[] =>
+    (map.getStyle()?.layers ?? [])
+      .map((layer) => layer.id)
+      .filter((id) => !/^helix-(area|route)/.test(id))
+  const OVER_THE_LAND = ['land', 'building', 'helix-raster-p-0', 'road', 'county']
+
   /* What tells the page's layers from the style's: MapLibre keeps the style it
-     was set with apart from what is added, and copies a style set again. Both
-     are held here on MapLibre itself, since the driver's specs stand in for it. */
+     was set with apart from what is added. A source that moves to its fallback
+     sets the style again with the page's layers in it, which MapLibre copies as
+     it diffs, and keeps the list of as it builds one from scratch. All are held
+     here on MapLibre itself, since the driver's specs stand in for it. */
   drawn('puts imagery over the style’s land and under a fill the page added on top', () =>
     onMap(async ({ map }) => {
       expect(await until(() => map.getLayer('land') !== undefined)).toBe(true)
-      const area = { data: { features: [], type: 'FeatureCollection' }, type: 'geojson' }
-      const base = {
-        ...STYLE,
-        layers: [
-          ...STYLE.layers,
-          { id: 'building', source: 'base', type: 'fill' },
-          { id: 'road', source: 'base', type: 'line' },
-        ],
-        sources: { base: area },
-      }
-      const order = (): string[] => (map.getStyle()?.layers ?? []).map((layer) => layer.id)
-      const imagery: MapLayerSpec = {
-        color: 'red',
-        frame: 0,
-        frames: ['data:image/png;base64,{z}{x}{y}'],
-        ground: true,
-        id: 'p',
-        kind: 'raster',
-        label: 'Satellite imagery',
-        points: [],
-      }
-      const county = { id: 'county', source: 'base', type: 'fill' }
       let shown: MapLayerSpec[] = []
       const layers = mapLibreDriver(map).layers?.(() => shown)
       /* Twice, since the second style takes the first one's added layers away. */
@@ -248,17 +262,39 @@ describe('a frame on a MapLibre map', () => {
         map.addLayer(county as never)
         shown = [imagery]
         layers?.update()
-        expect(order().filter((id) => !/^helix-(area|route)/.test(id))).toEqual([
-          'land',
-          'building',
-          'helix-raster-p-0',
-          'road',
-          'county',
-        ])
+        expect(orderOf(map)).toEqual(OVER_THE_LAND)
         shown = []
         layers?.update()
       }
       layers?.stop()
     }),
   )
+
+  for (const diff of [true, false]) {
+    drawn(
+      `keeps a fill the page added over the imagery after a source moves to its fallback, where MapLibre ${diff ? 'diffs the style' : 'builds the style from scratch'}`,
+      () =>
+        onMap(async ({ map }) => {
+          expect(await until(() => map.getLayer('land') !== undefined)).toBe(true)
+          map.setStyle(base as never, { diff: true })
+          map.addLayer(county as never)
+          const setStyle = map.setStyle.bind(map)
+          let moved = 0
+          map.setStyle = (style) => {
+            moved += 1
+            return setStyle(style, { diff })
+          }
+          /* As MapLibre reports a tile its server refused. The frame hears it. */
+          const reports = map as unknown as { fire(type: string, properties: object): void }
+          reports.fire('error', { error: { status: 503 }, sourceId: 'tiles' })
+          expect(moved).toBe(1)
+          expect(await until(() => map.style?.stylesheet?.layers !== undefined)).toBe(true)
+          expect(map.style?.stylesheet?.layers?.map((layer) => layer.id)).toContain('county')
+          const layers = mapLibreDriver(map).layers?.(() => [imagery])
+          layers?.update()
+          expect(orderOf(map)).toEqual(OVER_THE_LAND)
+          layers?.stop()
+        }),
+    )
+  }
 })
