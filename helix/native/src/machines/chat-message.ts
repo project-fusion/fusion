@@ -8,6 +8,8 @@ import { locale as localeOf } from '@fusion.dev/helix-core/capabilities/locale'
 import { authorWords, relativeTime, TURN_WORDS, turnName } from '@fusion.dev/helix-core/chat'
 import {
   Children,
+  createContext,
+  createElement,
   type ReactNode,
   useContext,
   useEffect,
@@ -22,6 +24,15 @@ import { ChatContext } from './chat'
 import { useWallClock } from './clocks'
 import { boundTo, given, tell } from './props'
 import { wordsOf } from './words'
+
+/** Whether what is drawn stands in a chat message. */
+const InMessage = createContext(false)
+
+/**
+ * Whether the component is drawn in a chat message, whose passage of prose
+ * takes a turn's values, as the base layer's rules give it on the web.
+ */
+export const useInMessage = (): boolean => useContext(InMessage)
 
 const wordsIn = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -119,5 +130,6 @@ export const useChatMessage = (family: Family, props: Props, use: MachineUse): B
       },
       retry: { view: { onPress: retry } },
     },
+    provide: (drawn) => createElement(InMessage.Provider, { value: true }, drawn),
   }
 }

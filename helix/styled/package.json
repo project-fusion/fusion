@@ -517,6 +517,14 @@
       "types": "./dist/map/index.d.ts",
       "default": "./dist/map/index.js"
     },
+    "./markdown": {
+      "react-native": {
+        "types": "./dist/markdown/index.native.d.ts",
+        "default": "./dist/markdown/index.native.js"
+      },
+      "types": "./dist/markdown/index.d.ts",
+      "default": "./dist/markdown/index.js"
+    },
     "./megamenu": {
       "react-native": {
         "types": "./dist/megamenu/index.native.d.ts",
@@ -998,6 +1006,14 @@
     "./vue": {
       "types": "./types/vue.d.ts",
       "default": "./dist/typings.js"
+    },
+    "./voice-level": {
+      "react-native": {
+        "types": "./dist/voice-level/index.native.d.ts",
+        "default": "./dist/voice-level/index.native.js"
+      },
+      "types": "./dist/voice-level/index.d.ts",
+      "default": "./dist/voice-level/index.js"
     },
     "./words": {
       "types": "./types/words.d.ts",

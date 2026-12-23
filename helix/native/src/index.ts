@@ -28,6 +28,7 @@ export type {
   TokenValues,
   UseBehavior,
 } from './contract'
+export { useInMessage } from './machines/chat-message'
 export { useCountdown, useDelay, useWallClock } from './machines/clocks'
 export { behaviorFor } from './machines/compose'
 export type { DataTableHandle } from './machines/data-table-handle'
@@ -45,7 +46,13 @@ export { element } from './render/element'
 export { FieldsetDisabled } from './render/fieldset'
 export { useOpenPhase } from './render/fit'
 export { hookPrefix, regionNames } from './render/made'
-export { motionPaused, onMotionChange, pauseMotion, useMotionPaused } from './render/motion'
+export {
+  motionPaused,
+  onMotionChange,
+  pauseMotion,
+  useMotionPaused,
+  useReducedMotion,
+} from './render/motion'
 export type { OpenPhase } from './render/opening'
 export { ScrollArea } from './render/scroll'
 export { followLink, type SectionAbout, scrollToSection, useSection } from './render/sections'

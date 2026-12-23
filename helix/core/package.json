@@ -174,6 +174,10 @@
       "types": "./dist/utils/map/map.d.ts",
       "default": "./dist/utils/map/map.js"
     },
+    "./markdown": {
+      "types": "./dist/utils/markdown/markdown.d.ts",
+      "default": "./dist/utils/markdown/markdown.js"
+    },
     "./menu-items": {
       "types": "./dist/utils/menu-items/menu-items.d.ts",
       "default": "./dist/utils/menu-items/menu-items.js"
@@ -278,6 +282,10 @@
     "./virtual-list": {
       "types": "./dist/utils/virtual-list/virtual-list.d.ts",
       "default": "./dist/utils/virtual-list/virtual-list.js"
+    },
+    "./voice-level": {
+      "types": "./dist/utils/voice-level/voice-level.d.ts",
+      "default": "./dist/utils/voice-level/voice-level.js"
     },
     "./words": {
       "types": "./dist/words/index.d.ts",

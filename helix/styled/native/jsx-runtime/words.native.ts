@@ -47,7 +47,7 @@ const marginsOf = (box: Readonly<Record<string, unknown>>): Record<string, unkno
   )
 
 /** The text style a quote, or a heading cell of a table, gives the words inside it. */
-export const proseInk = React.createContext<Readonly<Record<string, string>>>({})
+export const proseInk = React.createContext<Readonly<Record<string, number | string>>>({})
 
 /**
  * Words in the text style the region around gives, as a `span` inherits it,

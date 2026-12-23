@@ -176,7 +176,7 @@ export const columnShares = (head: string[]): number[] => {
 const LONGEST_NAME = 200
 
 /** The words some nodes draw. */
-const wordsOf = (nodes: MarkdownNode[]): string =>
+export const wordsOf = (nodes: MarkdownNode[]): string =>
   nodes
     .map((node) =>
       typeof node === 'string' ? node : node.tag === 'br' ? ' ' : wordsOf(node.children),

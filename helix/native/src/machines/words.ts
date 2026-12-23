@@ -17,6 +17,19 @@ const flat = (content: unknown): unknown[] =>
         ? []
         : [content]
 
+/**
+ * How a component that draws its words from a prop, as Markdown draws its
+ * `text`, says them to what is around it.
+ */
+type Said = { readonly textContent?: (props: unknown) => string } | null
+
+const saidBy = (element: ReactElement): string | undefined => {
+  const type: unknown = element.type
+  return typeof type === 'function' || typeof type === 'object'
+    ? (type as Said)?.textContent?.(element.props)
+    : undefined
+}
+
 /** The text of one child and of everything it holds, in order, as `textContent` reads a node. */
 export const textOf = (child: unknown): string =>
   typeof child === 'string' || typeof child === 'number'
@@ -24,7 +37,7 @@ export const textOf = (child: unknown): string =>
     : Array.isArray(child)
       ? child.map(textOf).join('')
       : isValidElement(child)
-        ? flat(childrenOf(child)).map(textOf).join('')
+        ? (saidBy(child) ?? flat(childrenOf(child)).map(textOf).join(''))
         : ''
 
 /**
@@ -33,9 +46,9 @@ export const textOf = (child: unknown): string =>
  * child's text has its runs of white space made one, and the children are
  * joined by a space, as the web's `slottedWords` reads the default slot.
  *
- * **Only `children` is read.** A component that draws words from another
- * prop, or a nested element's named region, has words this cannot see until
- * it draws.
+ * **Only `children` is read, and a component's own `textContent`.** A component
+ * that draws words from another prop and has none, or a nested element's named
+ * region, has words this cannot see until it draws.
  */
 export const wordsOf = (content: unknown): string =>
   flat(content)

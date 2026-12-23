@@ -67,20 +67,27 @@ const listed = read<{ examples: Readonly<Record<string, readonly Listed[]>> }>(
    alone. One that sets its hooks in a `style` draws the same on a phone. */
 const SHEET = /^import '\.\/[^']+\.css'/m
 
+/* **A family written by hand for a phone has no entry in `api.json` there**,
+   which the compiler writes from its form, so the package's own export says so. */
+const entries = read<{ exports: Readonly<Record<string, object | string>> }>(
+  '@fusion.dev/helix/package.json',
+).exports
+const drawn = (family: ApiFamily): boolean =>
+  family.platforms?.['react-native'] !== undefined ||
+  'react-native' in Object(entries[`./${family.slug}`])
+
 const imports: string[] = []
-const families = api.families
-  .filter((family) => family.platforms?.['react-native'] !== undefined)
-  .map((family) => {
-    const examples = (listed[family.slug] ?? [])
-      .filter((example) => example.tier === 'styled' && example.tsx !== '')
-      .map((example) => {
-        const name = `${family.slug}_${example.slug}`.replace(/-/g, '_')
-        imports.push(
-          `import { Example as ${name} } from 'helix-example:${family.slug}/${example.slug}'`,
-        )
-        const description =
-          example.platforms?.['react-native']?.description ?? example.description ?? ''
-        return `    {
+const families = api.families.filter(drawn).map((family) => {
+  const examples = (listed[family.slug] ?? [])
+    .filter((example) => example.tier === 'styled' && example.tsx !== '')
+    .map((example) => {
+      const name = `${family.slug}_${example.slug}`.replace(/-/g, '_')
+      imports.push(
+        `import { Example as ${name} } from 'helix-example:${family.slug}/${example.slug}'`,
+      )
+      const description =
+        example.platforms?.['react-native']?.description ?? example.description ?? ''
+      return `    {
       code: ${JSON.stringify(runs(example.tsx.trimEnd()))},
       description: ${JSON.stringify(description)},
       Example: ${name},
@@ -88,8 +95,8 @@ const families = api.families
       slug: ${JSON.stringify(example.slug)},
       styled: ${SHEET.test(example.tsx)},
     },`
-      })
-    return `  {
+    })
+  return `  {
     examples: [
 ${examples.join('\n')}
     ],
@@ -97,7 +104,7 @@ ${examples.join('\n')}
     slug: ${JSON.stringify(family.slug)},
     summary: ${JSON.stringify(family.summary ?? '')},
   },`
-  })
+})
 
 writeFileSync(
   join(here, OUT),

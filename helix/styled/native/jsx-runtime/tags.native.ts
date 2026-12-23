@@ -61,6 +61,7 @@ import { HelixListItem } from '../list/index.native'
 import { HelixListbox } from '../listbox/index.native'
 import { HelixLoader } from '../loader/index.native'
 import { HelixLog, HelixLogGroup, HelixLogLine } from '../log/index.native'
+import { HelixMarkdown } from '../markdown/index.native'
 import { HelixMegamenu, HelixMegamenuGroup, HelixMegamenuItem } from '../megamenu/index.native'
 import { HelixMenu, HelixMenuItem, HelixMenuSection } from '../menu/index.native'
 import { HelixMeter, HelixMeterSegment } from '../meter/index.native'
@@ -129,6 +130,7 @@ import {
   HelixVideoPlaylistMenu,
 } from '../video-playlist/index.native'
 import { HelixVirtualList } from '../virtual-list/index.native'
+import { HelixVoiceLevel } from '../voice-level/index.native'
 import { CODE_TAGS } from './code-tags.native'
 import { ButtonGroup, List, Steps, Tabs, TagGroup } from './held.native'
 import { MAP_TAGS } from './map-tags.native'
@@ -149,7 +151,6 @@ import {
   Table,
   TableBody,
   TableHead,
-  Turn,
 } from './prose.native'
 import {
   Anchor,
@@ -177,10 +178,6 @@ const Link = (props: Props) =>
         } as React.ComponentProps<typeof HelixButton>,
         props.children as React.ReactNode,
       )
-
-/** A chat message, whose passage takes the values the base layer gives a turn. */
-const ChatMessage = (props: React.ComponentProps<typeof HelixChatMessage>) =>
-  React.createElement(Turn, null, React.createElement(HelixChatMessage, props))
 
 /**
  * A connection a board reads, which draws nothing itself, as on the web: the
@@ -232,7 +229,7 @@ export const TAGS: Readonly<Record<string, unknown>> = {
   'helix-carousel': HelixCarousel,
   'helix-chat': HelixChat,
   'helix-chat-composer': HelixChatComposer,
-  'helix-chat-message': ChatMessage,
+  'helix-chat-message': HelixChatMessage,
   'helix-checkbox': HelixCheckbox,
   'helix-checkbox-group': HelixCheckboxGroup,
   'helix-code': HelixCode,
@@ -282,6 +279,7 @@ export const TAGS: Readonly<Record<string, unknown>> = {
   'helix-log-group': HelixLogGroup,
   'helix-log-line': HelixLogLine,
   ...MAP_TAGS,
+  'helix-markdown': HelixMarkdown,
   'helix-megamenu': HelixMegamenu,
   'helix-megamenu-group': HelixMegamenuGroup,
   'helix-megamenu-item': HelixMegamenuItem,
@@ -375,6 +373,7 @@ export const TAGS: Readonly<Record<string, unknown>> = {
   'helix-video-playlist-item': HelixVideoPlaylistItem,
   'helix-video-playlist-menu': HelixVideoPlaylistMenu,
   'helix-virtual-list': HelixVirtualList,
+  'helix-voice-level': HelixVoiceLevel,
   hr: Rule,
   i: Emphasis,
   legend: Legend,

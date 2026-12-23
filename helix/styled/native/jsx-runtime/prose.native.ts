@@ -6,25 +6,33 @@
 import type { Row as ChartRow, RowCell } from '@fusion.dev/helix-core/chart'
 import * as React from 'react'
 import { ScrollView, Text, View } from 'react-native'
-import { publishChartSource, type Tokens, useInheritedText, useTokens } from '../helix-native'
+import {
+  publishChartSource,
+  type Tokens,
+  useInheritedText,
+  useInMessage,
+  useTokens,
+} from '../helix-native'
 import { type Props, proseInk, Span } from './words.native'
 
 type Kind = 'document' | 'plain' | 'turn'
 
 interface Scope {
+  /** Whether a heading has room above it, as one in a Markdown document has. */
+  readonly headed: boolean
   readonly kind: Kind
   /** The components a passage spaces as it spaces a `pre`, a `table`, or a `blockquote`. */
   readonly spaced: ReadonlySet<unknown>
 }
 
-const ScopeContext = React.createContext<Scope>({ kind: 'plain', spaced: new Set() })
+const ScopeContext = React.createContext<Scope>({
+  headed: false,
+  kind: 'plain',
+  spaced: new Set(),
+})
 
-/** Whether what is drawn stands in a chat message, as the base layer's turn rules read it. */
-const InTurn = React.createContext(false)
-
-/** Draws what it holds in a chat message's turn. */
-export const Turn = ({ children }: Props) =>
-  React.createElement(InTurn.Provider, { value: true }, children)
+/** The size of the heading the words stand in, which code and a link in it follow. */
+export const HeadingSize = React.createContext<number | undefined>(undefined)
 
 const points = (tokens: Tokens, name: string): number => {
   const value = tokens[name]
@@ -106,7 +114,7 @@ const heading = (level: Level) => {
             : { letterSpacing: -0.01 * size, lineHeight: 0.99 * size + 0.5 * rem }),
         } as never,
       },
-      children,
+      React.createElement(HeadingSize.Provider, { value: size }, children),
     )
   }
   Heading.displayName = level
@@ -152,6 +160,12 @@ const gapsOf = (
       marginTop: at.first ? 0 : points(tokens, 'space-md'),
     }
   }
+  if (scope.headed && HEADING_TYPES.has(type)) {
+    return {
+      marginBottom: at.last ? 0 : points(tokens, 'space-xs'),
+      marginTop: at.first ? 0 : points(tokens, 'space-md'),
+    }
+  }
   const keeps = scope.spaced.has(type) || BLOCKS.has(type)
   return keeps && !at.last && scope.kind !== 'plain'
     ? { marginBottom: points(tokens, 'space-sm') }
@@ -162,7 +176,7 @@ const gapsOf = (
  * **What a passage holds, each block a set distance from the next**, with
  * nothing hanging off either end, as the recipe's `:last-child` rule says.
  */
-const Flow = ({ children }: Props) => {
+export const Flow = ({ children }: Props) => {
   const tokens = useTokens()
   const scope = React.useContext(ScopeContext)
   const held = flowed(children)
@@ -183,11 +197,15 @@ const Flow = ({ children }: Props) => {
 }
 
 /** A passage under `data-prose`, as the element that says so draws what it holds. */
-export const Prose = ({ children, spaced }: Props) => {
-  const turn = React.useContext(InTurn)
+export const Prose = ({ children, headed, spaced }: Props) => {
+  const turn = useInMessage()
   const value = React.useMemo<Scope>(
-    () => ({ kind: turn ? 'turn' : 'document', spaced: spaced as ReadonlySet<unknown> }),
-    [spaced, turn],
+    () => ({
+      headed: headed === true,
+      kind: turn ? 'turn' : 'document',
+      spaced: spaced as ReadonlySet<unknown>,
+    }),
+    [headed, spaced, turn],
   )
   return React.createElement(
     ScopeContext.Provider,
@@ -220,7 +238,13 @@ const list = (ordered: boolean) => {
     const items = React.Children.toArray(children).filter((child) => React.isValidElement(child))
     return React.createElement(
       View,
-      { style: { paddingLeft: listPadding(tokens, kind) } },
+      {
+        style: {
+          /* A list in an item is in that item's rhythm. */
+          marginTop: depth > 0 && kind !== 'plain' ? points(tokens, 'space-2xs') : 0,
+          paddingLeft: listPadding(tokens, kind),
+        },
+      },
       ...items.map((item, index) =>
         React.createElement(
           ListContext.Provider,
@@ -251,36 +275,52 @@ const itemSpace = (tokens: Tokens, kind: Kind): Record<string, number> => {
   return kind === 'document' ? { marginVertical: points(tokens, 'space-2xs') } : {}
 }
 
-/** An item, with its marker in the padding of its list, as a browser hangs one. */
-export const ListItem = ({ children }: Props) => {
+/**
+ * An item, with its marker in the padding of its list, as a browser hangs one.
+ * `box` stands where the marker would, as a task's box does.
+ */
+export const ListItem = ({ box, children }: Props) => {
   const tokens = useTokens()
   const text = useInheritedText()
+  const ink = React.useContext(proseInk)
   const { kind } = React.useContext(ScopeContext)
   const about = React.useContext(ListContext)
+  const place = {
+    marginRight: points(tokens, 'space-2xs'),
+    position: 'absolute',
+    right: '100%',
+    top: kind === 'turn' ? points(tokens, 'space-2xs') : 0,
+  } as const
+  const size = Number(text.fontSize ?? points(tokens, 'text-md'))
+  const line = Number(ink.lineHeight ?? text.lineHeight ?? size)
+  const marker =
+    box !== undefined
+      ? React.createElement(
+          View,
+          { style: { ...place, height: line, justifyContent: 'center' } },
+          box as React.ReactNode,
+        )
+      : about === undefined
+        ? null
+        : React.createElement(
+            Text,
+            {
+              accessibilityElementsHidden: true,
+              allowFontScaling: false,
+              importantForAccessibility: 'no' as const,
+              style: [
+                { color: color(tokens, 'color-foreground'), fontSize: points(tokens, 'text-md') },
+                text,
+                ink,
+                place,
+              ] as never,
+            },
+            about.marker,
+          )
   return React.createElement(
     View,
     { style: itemSpace(tokens, kind) },
-    about === undefined
-      ? null
-      : React.createElement(
-          Text,
-          {
-            accessibilityElementsHidden: true,
-            allowFontScaling: false,
-            importantForAccessibility: 'no' as const,
-            style: [
-              { color: color(tokens, 'color-foreground'), fontSize: points(tokens, 'text-md') },
-              text,
-              {
-                marginRight: points(tokens, 'space-2xs'),
-                position: 'absolute',
-                right: '100%',
-                top: kind === 'turn' ? points(tokens, 'space-2xs') : 0,
-              },
-            ] as never,
-          },
-          about.marker,
-        ),
+    marker,
     React.createElement(Flow, null, children),
   )
 }
@@ -289,6 +329,7 @@ export const ListItem = ({ children }: Props) => {
 
 /** A quote: a rule on its edge, and in a turn a note in Callout's shape. */
 export const Quote = ({ children }: Props) => {
+  const around = React.useContext(proseInk)
   const tokens = useTokens()
   const { kind } = React.useContext(ScopeContext)
   const thick = points(tokens, 'border-thick')
@@ -307,7 +348,7 @@ export const Quote = ({ children }: Props) => {
       },
       React.createElement(
         proseInk.Provider,
-        { value: { color: color(tokens, 'color-foreground-muted') } },
+        { value: { ...around, color: color(tokens, 'color-foreground-muted') } },
         React.createElement(Flow, null, children),
       ),
     )
@@ -518,10 +559,20 @@ const UNSEEN = {
   width: 1,
 } as const
 
+/** How wide each column of a table with set shares is at the least, on average, in rems. */
+const COLUMN_REMS = 7
+
+/**
+ * A table. **With `shares`, each column keeps the part of the width it is
+ * given**, so a row that arrives moves no column, and a table wider than the
+ * passage scrolls across inside it.
+ */
 export const Table = ({ children, ...props }: Props) => {
   const tokens = useTokens()
   const { kind } = React.useContext(ScopeContext)
-  const shares = React.useMemo(() => sharesOf(children), [children])
+  const [width, setWidth] = React.useState(0)
+  const fixed = props.shares as readonly number[] | undefined
+  const shares = React.useMemo(() => fixed ?? sharesOf(children), [children, fixed])
   const id = typeof props.id === 'string' ? props.id : ''
   /* A table with an id is a source a chart's `for` reads, as on the web. */
   React.useEffect(
@@ -544,13 +595,28 @@ export const Table = ({ children, ...props }: Props) => {
           paddingHorizontal: points(tokens, 'space-sm'),
         }
       : {}
+  const rows = React.createElement(
+    SharesContext.Provider,
+    { value: shares },
+    React.Children.toArray(children),
+  )
+  if (fixed === undefined) {
+    return React.createElement(View, { style: box }, rows)
+  }
+  /* **Its width is measured**, since a view that scrolls across lays out what
+     it holds with no width to share between the columns. */
+  const least = fixed.length * COLUMN_REMS * points(tokens, 'space-md')
   return React.createElement(
     View,
     { style: box },
     React.createElement(
-      SharesContext.Provider,
-      { value: shares },
-      React.Children.toArray(children),
+      ScrollView,
+      {
+        horizontal: true,
+        onLayout: (event) => setWidth(event.nativeEvent.layout.width),
+        scrollEnabled: width === 0 || least > width,
+      },
+      React.createElement(View, { style: { width: Math.max(least, width) } }, rows),
     ),
   )
 }
@@ -587,8 +653,13 @@ const cellSpace = (tokens: Tokens, kind: Kind): Record<string, number> =>
         paddingVertical: points(tokens, 'space-2xs'),
       }
 
+/* React Native draws `right` at the end of the line in a right-to-left app. */
+const ALIGNED: Readonly<Record<string, string>> = { center: 'center', end: 'right', start: 'left' }
+
 const cell = (heads: boolean) => {
-  const Cell = ({ children }: Props) => {
+  const Cell = ({ children, ...props }: Props) => {
+    const around = React.useContext(proseInk)
+    const align = ALIGNED[String(props['data-align'])]
     const tokens = useTokens()
     const { kind } = React.useContext(ScopeContext)
     const shares = React.useContext(SharesContext)
@@ -616,7 +687,13 @@ const cell = (heads: boolean) => {
       },
       React.createElement(
         proseInk.Provider,
-        { value: ink },
+        {
+          value: {
+            ...around,
+            ...ink,
+            ...(align === undefined ? {} : { textAlign: align }),
+          },
+        },
         React.createElement(Flow, null, children),
       ),
     )

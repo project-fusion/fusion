@@ -1,14 +1,21 @@
-export type { MarkdownAlertKind, MarkdownAlign, MarkdownBlock, MarkdownItem } from './blocks.js'
-export { type InlineOptions, type MarkdownInline, parseInline } from './inline.js'
-export * from './root/markdown-root.js'
-export { type MarkdownRead, MarkdownStream, visibleText } from './stream.js'
 export {
+  type InlineOptions,
+  type MarkdownAlertKind,
+  type MarkdownAlign,
+  type MarkdownBlock,
   type MarkdownElement,
+  type MarkdownInline,
+  type MarkdownItem,
   type MarkdownNode,
   type MarkdownOptions,
+  type MarkdownRead,
+  MarkdownStream,
   type MarkdownTags,
   markdownNodes,
   markdownToHtml,
+  parseInline,
   safeUrl,
-} from './tree.js'
+  visibleText,
+} from '@fusion.dev/helix-core/markdown'
+export * from './root/markdown-root.js'
 export { MarkdownWriter } from './writer.js'

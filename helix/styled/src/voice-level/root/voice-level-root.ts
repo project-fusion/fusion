@@ -9,9 +9,6 @@ import {
   words,
   writtenNumbers,
 } from '@fusion.dev/helix-core'
-import type { CSSResultGroup, PropertyValues, TemplateResult } from 'lit'
-import { html } from 'lit'
-import { property } from 'lit/decorators.js'
 import {
   bandFor,
   barCount,
@@ -26,7 +23,10 @@ import {
   type VoiceLevelPattern,
   WAVE_LINES,
   waveAt,
-} from '../draw.js'
+} from '@fusion.dev/helix-core/voice-level'
+import type { CSSResultGroup, PropertyValues, TemplateResult } from 'lit'
+import { html } from 'lit'
+import { property } from 'lit/decorators.js'
 import { styles } from './voice-level-root.css.js'
 
 /** What an unreadable color is drawn as: mid gray, which shows on either mode's ground. */

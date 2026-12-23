@@ -205,7 +205,7 @@ describe('markdown', () => {
   })
 
   test('takes over served text that lies side by side, and keeps its nodes as it changes', async () => {
-    const { markdownToHtml } = await import('../tree.js')
+    const { markdownToHtml } = await import('@fusion.dev/helix-core/markdown')
     const tags = {
       callout: 'helix-headless-callout',
       checkbox: 'helix-headless-checkbox',
@@ -242,7 +242,7 @@ describe('markdown', () => {
   /* WebKit's parser cuts a text this long in two. Cut by hand as well, since
      nothing else here does. */
   test('takes over a served text a browser split, and adds to its end', async () => {
-    const { markdownToHtml } = await import('../tree.js')
+    const { markdownToHtml } = await import('@fusion.dev/helix-core/markdown')
     const long = 'x'.repeat(70_000)
     for (const text of [`${long} *em* tail`, `\`\`\`\n${long}\n\`\`\``]) {
       const host = document.createElement('div')
@@ -391,7 +391,7 @@ describe('markdown streamed one character at a time', () => {
     element.streaming = false
     await element.updateComplete
     expect(replaced).toBe(0)
-    const { markdownToHtml } = await import('../tree.js')
+    const { markdownToHtml } = await import('@fusion.dev/helix-core/markdown')
     expect(element.innerHTML).toBe(
       markdownToHtml(REPLY, {
         tags: {

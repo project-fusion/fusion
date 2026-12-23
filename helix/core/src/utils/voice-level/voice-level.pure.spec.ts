@@ -13,7 +13,7 @@ import {
   unit,
   WAVE_LINES,
   waveAt,
-} from './draw.js'
+} from './voice-level.js'
 
 describe('voice level drawing', () => {
   test('the envelope is tallest in the middle and falls off evenly to both ends', () => {
