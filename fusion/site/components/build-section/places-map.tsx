@@ -94,7 +94,13 @@ export function PlacesMap() {
   }, [])
 
   return (
-    <helix-map class={styles.map} gestures="cooperative" label="Map of Austin" ref={frame}>
+    <helix-map
+      class={styles.map}
+      data-site-near-map=""
+      gestures="cooperative"
+      label="Map of Austin"
+      ref={frame}
+    >
       <div className={styles.canvas} ref={container} />
       {failed ? (
         <helix-text scale="caption" slot="footer">
