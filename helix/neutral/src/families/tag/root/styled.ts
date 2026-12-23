@@ -260,7 +260,17 @@ export default styles(
             },
           ),
         ]),
-        native([rule({ active: true }, { backgroundColor: token('color-press') })]),
+        native([
+          rule(
+            { active: true },
+            {
+              backgroundColor: scheme(
+                mix(own.tagColor, 16, 'transparent'),
+                mix(own.tagColor, 19, 'transparent'),
+              ),
+            },
+          ),
+        ]),
       ]),
       /* The press reaches `--helix-size-target`, in a transparent box, so nothing drawn
        moves. Where the control is already that size the box sits inside it. */
