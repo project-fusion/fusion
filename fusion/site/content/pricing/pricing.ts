@@ -90,7 +90,7 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
   about: `${WORDS[plan.sites] ?? count(plan.sites)} ${plan.sites === 1 ? 'site' : 'sites'} ${where(
     plan,
     'on a Fusion address',
-  )}${plan.approvalSteps ? ', and approvals' : ''}.`,
+  )}.`,
   lead: plan.plan === 'site',
   name: plan.name,
   per:
@@ -100,8 +100,7 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
     plural(plan.editors, 'editor', 'editors'),
     usage(plan, ' of AI usage'),
     // Pages, media, bandwidth and approvals are in the comparison under the
-    // cards, and Team's line under its name says it has approvals, so a card
-    // holds the limits that tell the plans apart.
+    // cards, so a card holds the limits that tell the plans apart.
     ...(plan.badge ? [] : ['No "Made with Fusion" badge']),
   ],
   ...(plan.badge ? { note: 'A small "Made with Fusion" badge' } : {}),
@@ -138,6 +137,9 @@ export const SET_FOR_YOU = 'Set for you'
 /** A feature a plan does not have. */
 const NONE = 'No'
 
+/** A feature the table gives a plan, and Folio does not have yet. */
+const LATER = 'Coming later'
+
 const row = (name: string, priced: (plan: Plan) => string, contact: string[]): LimitRow => ({
   name,
   values: [...TABLE.plans.map(priced), ...contact],
@@ -161,9 +163,11 @@ export const LIMITS: LimitRow[] = [
     (plan) => `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} a month`,
     [SET_FOR_YOU, SET_FOR_YOU],
   ),
-  row('Approvals with several steps', (plan) => (plan.approvalSteps ? 'Yes' : NONE), [
-    'Yes',
-    'Yes',
+  // Folio reads no `approvalSteps` yet: every plan has approvals with one
+  // step. Say `Yes` here on the day it does.
+  row('Approvals with several steps', (plan) => (plan.approvalSteps ? LATER : NONE), [
+    LATER,
+    LATER,
   ]),
 ]
 
