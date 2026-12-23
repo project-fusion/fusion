@@ -898,13 +898,19 @@ describe('the error, and the controls', () => {
     }) as unknown as Window
     const original = window.open
     window.open = (() => tab) as unknown as typeof window.open
+    /* A browser takes only a window or a port as the source of a message. */
+    const stand = document.createElement('iframe')
+    document.body.append(stand)
+    const target = stand.contentWindow as Window
+    const sent: (string | undefined)[] = []
+    target.postMessage = ((message: { type?: string }) =>
+      sent.push(message.type)) as unknown as Window['postMessage']
     restore = () => {
       window.open = original
+      stand.remove()
     }
     ;(part(host, 'open') as HTMLButtonElement).click()
     const frame = tabDocument.querySelector('iframe') as HTMLIFrameElement
-    const sent: (string | undefined)[] = []
-    const target = { postMessage: (message: { type?: string }) => sent.push(message.type) }
     Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
     /* The tab's script, which a document made by a spec does not run. */
     const script = tabDocument.querySelector('script') as HTMLScriptElement
@@ -913,7 +919,7 @@ describe('the error, and the controls', () => {
       new MessageEvent('message', {
         data: { id: 3, lang: 'en-US', type: 'helix-speech-start' },
         origin: 'null',
-        source: target as unknown as Window,
+        source: target,
       }),
     )
     const button = tabDocument.querySelector('button') as HTMLButtonElement
