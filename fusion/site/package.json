@@ -23,6 +23,7 @@
     "preferences": "bun scripts/check-preferences.mjs",
     "routes": "bun scripts/check-routes.mjs",
     "routes-check": "bun scripts/check-routes.mjs --check",
+    "shared-links": "bun scripts/check-shared-links.mjs",
     "specs": "bun scripts/build-specs.mjs",
     "speech-copy": "bun scripts/copy-speech.mjs",
     "start": "next start",

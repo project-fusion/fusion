@@ -301,3 +301,36 @@ helix-sandbox-editor::part(editor) {
 .themeStage[data-pane="audit"] helix-sandbox::part(body) {
   display: none;
 }
+
+/* The preview, under a line that asks before a link's font stylesheet loads. */
+.themePreview {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.themePreview helix-sandbox-preview {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.themeFonts {
+  align-items: center;
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-warning) 20%,
+    var(--helix-color-background)
+  );
+  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  color: var(--helix-color-foreground);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--helix-text-sm);
+  gap: var(--helix-space-xs) var(--helix-space-md);
+  padding: var(--helix-space-xs) var(--helix-space-md);
+}
+
+.themeFonts p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

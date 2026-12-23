@@ -33,6 +33,7 @@ import {
   PREVIEW_MATERIALS,
   type PreviewMaterial,
 } from '@/utils/preview-material/preview-material'
+import { differs, isOwn, ownState } from '@/utils/shared-edit/shared-edit'
 import { useSiteScheme } from '@/utils/site-scheme/site-scheme'
 import type { Family, FamilyListing } from '../../../../content/catalog/catalog'
 import { useApiTier } from '../../../../hooks/use-api-tier/use-api-tier'
@@ -207,12 +208,17 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
       ? null
       : {
           ...readHashState(window.location.hash),
+          own: isOwn(window.history.state),
           ...(({ example, family }) => ({ example, family }))(readUrlState(window.location.search)),
         },
   )
 
   const [markup, setMarkup] = useState('')
   const [css, setCss] = useState(CSS_START)
+  /* Whether the editor was filled from a link with code that is not our
+     example's, and whether the reader has pressed Run since. */
+  const [arrivedEdited, setArrivedEdited] = useState(false)
+  const [ran, setRan] = useState(false)
   /* The line under the code when the Material setting dresses the example:
      which attributes the preview set, on which tags, that the source leaves
      out. Read off what is in the editor, so an edit that adds a material
@@ -351,9 +357,11 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
     setShowRail(url.panes.includes('rail'))
 
     const stored = readArrangement()
+    /* Code in a link is in the language the link names, or HTML. */
+    const coded = arrived.current?.markup != null
     // Only when the address did not say. A link that names a language is a
     // statement about what to show; what this browser last chose is not.
-    if (stored.syntax && !new URLSearchParams(window.location.search).has('x')) {
+    if (stored.syntax && !coded && !new URLSearchParams(window.location.search).has('x')) {
       setSyntax(stored.syntax)
     }
     if (typeof stored.split === 'number') {
@@ -530,6 +538,20 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
     const declared = LAYOUTS.find((one) => one.value === listed.layout)
     setLayout(declared?.value ?? DEFAULTS.layout)
   }, [read, family.slug, listed])
+
+  /* **Someone else's code, for as long as it is on screen.** Edited further it
+     is still theirs, and put back to our example it is ours again. Until the
+     sources have arrived there is nothing to compare it with. */
+  const authored = example
+    ? { css: example.css || CSS_START, markup: syntax === 'html' ? example.html : example.tsx }
+    : undefined
+  const foreign = arrivedEdited && (!authored || differs({ css, markup }, authored))
+  const held = foreign && !ran
+  useEffect(() => {
+    if (arrivedEdited && !foreign) {
+      setArrivedEdited(false)
+    }
+  }, [arrivedEdited, foreign])
   const current = SYNTAXES.find((entry) => entry.value === syntax) ?? SYNTAXES[0]
 
   const select = useCallback((value: string) => {
@@ -697,9 +719,13 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
             },
           )
         : window.location.hash
-    window.history.replaceState(null, '', `${window.location.pathname}${query}${hash}`)
+    /* Before the seeding the address is still the one the page arrived at, and
+       so is whose it is. */
+    const mine = seeded.current && example ? hash !== '' && !foreign : isOwn(window.history.state)
+    window.history.replaceState(ownState(mine), '', `${window.location.pathname}${query}${hash}`)
   }, [
     read,
+    foreign,
     direction,
     exampleSlug,
     familySlug,
@@ -780,16 +806,30 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
       if (meant) {
         arrived.current = null
       }
-      const seed = carried?.markup ?? (syntax === 'html' ? example.html : example.tsx)
-      pristine.current = seed
+      const authored = {
+        css: example.css || CSS_START,
+        markup: syntax === 'html' ? example.html : example.tsx,
+      }
+      const theirs = carried !== null && !carried.own && differs(carried, authored)
+      setArrivedEdited(theirs)
+      setRan(false)
+      if (theirs) {
+        /* **The code is on screen beside what it draws**, whatever the link or
+           this browser says about the panes, in the file that was changed. */
+        setShowEditor(true)
+        setSplit((was) => (was < 25 || was > 75 ? 50 : was))
+        setPane(carried.markup !== null && carried.markup !== authored.markup ? 'source' : 'css')
+      }
+      const seed = carried?.markup ?? authored.markup
+      pristine.current = authored.markup
       setMarkup(seed)
       /* The example's own stylesheet where it ships one, and the placeholder
          where it does not. Pushed at the preview here as well as in the effect
          that follows every edit: that effect runs after this render, so seeding
          only the state showed one frame of the example unstyled, which on the
          examples that lay themselves out is the whole preview jumping. */
-      setCss(carried?.css ?? (example.css || CSS_START))
-      if (preview.current) {
+      setCss(carried?.css ?? authored.css)
+      if (preview.current && !theirs) {
         preview.current.styles = carried?.css ?? example.css
       }
       /* Output belongs to the example that wrote it. Carrying it across reads
@@ -827,8 +867,14 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
   // is named `source` and holds whichever syntax is selected, so converting it
   // and handing over the result is the consumer's job rather than a rule the
   // component has to guess at.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `foreign` is the preview's key, and a new preview holds no example yet
   useEffect(() => {
     if (!preview.current) {
+      return
+    }
+    if (held) {
+      preview.current.source = ''
+      preview.current.styles = ''
       return
     }
     /* Who was typing, before the preview is handed anything.
@@ -874,7 +920,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
        effect already re-ran on every example change through `markup`, which is
        reseeded by the effect above; naming it makes that a fact the dependency
        list states rather than one it relies on. */
-  }, [css, example?.html, markup, syntax])
+  }, [css, example?.html, foreign, held, markup, syntax])
 
   // Switching files moves focus into the file switched to. It is what you were
   // going to do anyway, and it is also what corrects the status bar: the editor
@@ -1510,17 +1556,41 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
 
             {/* `color-mode` reaches the frame's own document, which inherits
                 nothing from this host; `data-color-mode` styles the host. */}
-            <helix-sandbox-preview
-              color-mode={previewTheme ?? siteTheme}
-              data-color-mode={previewTheme ?? siteTheme}
-              direction={direction === 'rtl' ? 'rtl' : undefined}
-              floating-material={floatingMaterialOf(material)}
-              layout={layout === 'padded' ? undefined : layout}
-              ref={preview}
-              relay={PREVIEW_RELAY}
-              slot="preview"
-              src="/sandbox/frame.html"
-            ></helix-sandbox-preview>
+            <div className={styles.previewPane} slot="preview">
+              {/* Above the frame, in this page, where the example cannot reach
+                  it, for as long as the code is not ours. */}
+              {foreign && !held ? (
+                <p className={styles.sharedNotice}>
+                  Someone changed this example. Fusion did not write it.
+                </p>
+              ) : null}
+              <div className={styles.previewStage}>
+                <div className={styles.previewFrame} inert={held}>
+                  {/* A new frame when the code goes from a reader's to ours or
+                      back, so nothing of the last one is left in it. */}
+                  <helix-sandbox-preview
+                    color-mode={previewTheme ?? siteTheme}
+                    data-color-mode={previewTheme ?? siteTheme}
+                    direction={direction === 'rtl' ? 'rtl' : undefined}
+                    floating-material={floatingMaterialOf(material)}
+                    key={foreign ? 'theirs' : 'ours'}
+                    layout={layout === 'padded' ? undefined : layout}
+                    ref={preview}
+                    relay={PREVIEW_RELAY}
+                    restricted={foreign}
+                    src={foreign ? '/sandbox/restricted.html' : '/sandbox/frame.html'}
+                  ></helix-sandbox-preview>
+                </div>
+                {held ? (
+                  <div className={styles.sharedHeld}>
+                    <helix-text as="p">Someone changed this example.</helix-text>
+                    <helix-button emphasis="solid" onClick={() => setRan(true)}>
+                      Run Example
+                    </helix-button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
 
             {/*
              *  The panel's tabs are `helix-tabs`, not a second tab set built

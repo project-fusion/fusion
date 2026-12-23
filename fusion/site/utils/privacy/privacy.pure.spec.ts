@@ -84,7 +84,7 @@ describe('the Privacy Policy', () => {
     const services: Record<string, string> = {
       'https://app.fusion.dev': 'app.fusion.dev',
       'https://basemap.nationalmap.gov': 'The U.S. Geological Survey',
-      'https://s3.amazonaws.com': 'Amazon Web Services',
+      'https://s3.amazonaws.com/elevation-tiles-prod/': 'Amazon Web Services',
       'https://tiles.fusion.dev': 'tiles.fusion.dev',
       'https://tiles.openfreemap.org': 'OpenFreeMap',
     }

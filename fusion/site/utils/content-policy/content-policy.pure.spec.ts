@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test'
+import { getFamilies } from '../../content/catalog/catalog'
 import config from '../../next.config'
-import { CONTENT_POLICY, contentPolicy, directivesOf } from './content-policy'
+import {
+  CONTENT_POLICY,
+  contentPolicy,
+  directivesOf,
+  FRAME_POLICY,
+  RESTRICTED_FRAME_POLICY,
+} from './content-policy'
 
 const directives = directivesOf(contentPolicy(false))
 
@@ -19,7 +26,7 @@ describe('CONTENT_POLICY', () => {
       "'self'",
       'https://tiles.fusion.dev',
       'https://tiles.openfreemap.org',
-      'https://s3.amazonaws.com',
+      'https://s3.amazonaws.com/elevation-tiles-prod/',
       'https://basemap.nationalmap.gov',
       'https://app.fusion.dev',
     ])
@@ -45,6 +52,12 @@ describe('CONTENT_POLICY', () => {
   })
 })
 
+describe('the image service', () => {
+  test("resizes the site's own pictures and nothing else", () => {
+    expect(config.images?.localPatterns).toEqual([{ pathname: '/media/**', search: '' }])
+  })
+})
+
 describe('the headers', () => {
   test('every page is sent the policy enforced, and not report-only', async () => {
     const rules = (await config.headers?.()) ?? []
@@ -64,11 +77,57 @@ describe('the sandbox frame', () => {
     const frame = rules.find((rule) => rule.source === '/sandbox/frame.html')
     expect(frame?.headers).toContainEqual({
       key: 'Content-Security-Policy',
-      value: "frame-ancestors 'self'",
+      value: FRAME_POLICY,
     })
     expect(frame?.headers).toContainEqual({
       key: 'Content-Security-Policy-Report-Only',
       value: CONTENT_POLICY,
+    })
+  })
+
+  test('a form in it raises submit and is never sent', () => {
+    expect(FRAME_POLICY).toBe("frame-ancestors 'self'; form-action 'none'")
+  })
+
+  describe('for an example that is not ours', () => {
+    const policy = directivesOf(RESTRICTED_FRAME_POLICY)
+
+    test('is the policy its document is served with, enforced', async () => {
+      const rules = (await config.headers?.()) ?? []
+      const page = rules.find((rule) => rule.source === '/sandbox/restricted.html')
+      expect(page?.headers).toContainEqual({
+        key: 'Content-Security-Policy',
+        value: RESTRICTED_FRAME_POLICY,
+      })
+    })
+
+    test('sends to no address our own examples do not use', () => {
+      expect(policy.get('default-src')).toEqual(["'none'"])
+      expect(policy.get('form-action')).toEqual(["'none'"])
+      expect(policy.get('base-uri')).toEqual(["'none'"])
+      expect(policy.get('connect-src')).toEqual([
+        "'self'",
+        'https://tiles.fusion.dev',
+        'https://tiles.openfreemap.org',
+        'https://s3.amazonaws.com/elevation-tiles-prod/',
+        'https://basemap.nationalmap.gov',
+      ])
+      for (const sources of policy.values()) {
+        expect(sources.filter((one) => ['*', 'http:', 'https:'].includes(one))).toEqual([])
+      }
+    })
+
+    /* An edit of one of our examples has to draw as the example does. */
+    test('loads every picture and film our examples load', () => {
+      const allowed = [...policy.values()].flat()
+      const missing = getFamilies()
+        .flatMap((family) => family.examples)
+        .flatMap((one) => [...one.html.matchAll(/\b(?:src|poster)="(https:\/\/[^"/]+)[^"]*"/g)])
+        .map((match) => match[1] as string)
+        /* `example.invalid` is there to fail to load. */
+        .filter((host) => host !== 'https://example.invalid')
+        .filter((host) => !allowed.some((source) => source.startsWith(host)))
+      expect([...new Set(missing)]).toEqual([])
     })
   })
 })

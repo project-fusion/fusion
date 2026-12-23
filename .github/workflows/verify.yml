@@ -1595,6 +1595,10 @@ jobs:
       - name: Move the site's preferences
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}  # dialect:quoted, GitHub's function
         run: bun run --cwd fusion/site preferences
+      # And a link that carries somebody's code or stylesheet waits for a press.
+      - name: Open the site's shared links
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}  # dialect:quoted, GitHub's function
+        run: bun run --cwd fusion/site shared-links
       # Pictured whether the hydration check passed or not, so a run reports both.
       - name: Picture the site
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}  # dialect:quoted, GitHub's function

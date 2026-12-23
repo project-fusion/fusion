@@ -221,3 +221,48 @@ helix-tree-item:focus-within .docsJump {
     );
   }
 }
+
+/* The preview, under a line of ours where the example is not. */
+.previewPane {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.previewStage {
+  flex: 1;
+  min-block-size: 0;
+  position: relative;
+}
+
+.previewFrame,
+.previewFrame helix-sandbox-preview {
+  block-size: 100%;
+}
+
+.sharedNotice {
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-warning) 20%,
+    var(--helix-color-background)
+  );
+  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  color: var(--helix-color-foreground);
+  font-size: var(--helix-text-sm);
+  margin: 0;
+  padding: var(--helix-space-xs) var(--helix-space-md);
+}
+
+.sharedHeld {
+  align-items: center;
+  background-color: var(--helix-color-background);
+  color: var(--helix-color-foreground);
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-md);
+  inset: 0;
+  justify-content: center;
+  padding: var(--helix-space-lg);
+  position: absolute;
+  text-align: center;
+}

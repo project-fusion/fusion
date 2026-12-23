@@ -72,6 +72,7 @@ interface RenderMessage {
   direction?: 'ltr' | 'rtl'
   floatingMaterial?: 'clear' | 'frosted' | 'glass'
   layout?: 'padded' | 'centered' | 'fullscreen' | 'hug'
+  restricted?: boolean
   source?: string
   styles?: string
   type?: string
@@ -307,6 +308,22 @@ window.addEventListener('error', (event) => {
   post({ level: 'error', text: event.message, type: 'helix-preview-console' })
 })
 
+/* A form an example leaves to the browser would replace the preview with a
+   page saying it was blocked. Last, so the example's own listeners have run. */
+window.addEventListener('submit', (event) => event.preventDefault())
+
+/** Whether this is `restricted.html`, read before an example can change the page. */
+const RESTRICTED = document.documentElement.hasAttribute('data-restricted')
+
+/* The policy blocks quietly, so the console says what it was. */
+if (RESTRICTED) {
+  document.addEventListener('securitypolicyviolation', ({ blockedURI, effectiveDirective }) => {
+    if (!blockedURI.startsWith(location.href.replace(/\/sandbox\/.*$/, '/'))) {
+      console.warn(`Blocked in a shared example: ${blockedURI} (${effectiveDirective})`)
+    }
+  })
+}
+
 window.addEventListener('message', (event: MessageEvent<RenderMessage>) => {
   // The window, not the origin. This document's parent is the sandbox and
   // nothing else can be, where the origin of a sandboxed frame's parent is not
@@ -319,9 +336,15 @@ window.addEventListener('message', (event: MessageEvent<RenderMessage>) => {
     direction = 'ltr',
     floatingMaterial,
     layout = 'padded',
+    restricted = false,
     source = '',
     styles = '',
   } = event.data
+  /* **An example that is not ours is drawn by `restricted.html` alone**, which
+     carries the policy. This document leaves it alone. */
+  if (restricted && !RESTRICTED) {
+    return
+  }
   document.documentElement.dir = direction
   host.dataset.layout = layout
   /* **Both, because they answer different questions.** `color-scheme` is what
