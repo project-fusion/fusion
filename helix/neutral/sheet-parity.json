@@ -3234,6 +3234,10 @@
       "- :host(:state(selected)) :hover[part=\"tab\"] { box-shadow }: var(--_tab-selected-shadow,none)",
       "- :host(:state(selected)) :hover[part=\"tab\"] { color }: var(--tabs-tab-selected-color,var(--helix-color-foreground))"
     ],
+    "The compiler writes `coarsePointer: false` as `(pointer: fine)`, where main negates `(pointer: coarse)`. The two differ only on a device with no pointer at all, where no press lands on the box.": [
+      "+ @media (pointer:fine) :host(:last-of-type) [part=\"tab\"]::after { inset-inline-end }: max(0px,(var(--helix-size-target)- 100%)/-2)",
+      "- @media not(pointer:coarse) :host(:last-of-type) [part=\"tab\"]::after { inset-inline-end }: max(0px,(var(--helix-size-target)- 100%)/-2)"
+    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part=\"dismiss-mark\"] { block-size }: var(--helix-size-icon-tight)",
       "+ [part=\"dismiss-mark\"] { inline-size }: var(--helix-size-icon-tight)",

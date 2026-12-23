@@ -149,6 +149,24 @@ export default styles(
         }),
       ]),
     ]),
+    /* **The last tab's box ends with the tab, except on touch.** A strip as wide
+       as its tabs clips what passes its end, and the box still counted as more to
+       scroll: one tab narrower than the target scrolled by two pixels, and the
+       strip faded the end of a name that fit. A finger needs the whole target. */
+    on({ part: 'tab', selector: ':host(:last-of-type) [part="tab"]::after' }, [
+      web([
+        rule(
+          { coarsePointer: false },
+          {
+            insetInlineEnd: fn(
+              'max',
+              '0px',
+              quotient(difference(token('size-target'), '100%'), '-2'),
+            ),
+          },
+        ),
+      ]),
+    ]),
     on('label', [
       rule({
         display: 'block',

@@ -158,7 +158,15 @@ export default styles(
       /* The links passed in on the web. */
       /* Written out: a rule on a link passed in reads no attribute and no interaction of the link. */
       on({ part: 'nav', selector: '::slotted(a)' }, [
-        web([rule({ ...link, marginInlineStart: hook.rail(token('border-thick')) })]),
+        web([
+          rule({
+            ...link,
+            /* The words on the middle of a row taller than they are, as a touch row
+               is, so the mark beside the current one is centered on them. */
+            alignContent: 'center',
+            marginInlineStart: hook.rail(token('border-thick')),
+          }),
+        ]),
       ]),
       /* Written out, as the link above. Rows sit against each other, so a box reaching
          past a row would take the press from the row beside it. On a touch screen the
