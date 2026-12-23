@@ -135,6 +135,17 @@ const compilerAt = (cdn: string): Transform => {
 }
 
 /**
+ * The name a source map comment starts with, joined as the module runs.
+ *
+ * **Written whole, it broke the library on jsDelivr.** A CDN that bundles a
+ * package minifies it and then cuts each source map comment to the end of its
+ * line. It cut the one in the string below too, and all of the code after it on
+ * that line, so `@fusion.dev/helix/+esm` did not parse. A minifier folds two
+ * strings that are added, or placed in a template, into one. It leaves a `join`.
+ */
+const MAP_NAME = ['source', 'MappingURL'].join('')
+
+/**
  * A module file compiled to JavaScript, with its source map inline, for the
  * frame to load as its other modules.
  *
@@ -163,7 +174,7 @@ export const compile = async (cdn: string, path: string, source: string): Promis
       ],
     })
     const map = JSON.stringify({ ...sourceMap, sourcesContent: [source] })
-    return `${code}\n//# sourceMappingURL=data:application/json;charset=utf-8,${encodeURIComponent(map)}`
+    return `${code}\n//# ${MAP_NAME}=data:application/json;charset=utf-8,${encodeURIComponent(map)}`
   } catch (error) {
     return `throw new SyntaxError(${JSON.stringify((error as Error).message)})`
   }

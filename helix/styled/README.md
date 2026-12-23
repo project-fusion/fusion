@@ -8,9 +8,8 @@ or in none.
 npm install @fusion.dev/helix @fusion.dev/helix-styles
 ```
 
-The elements need a bundler, such as Vite. They import their dependencies by
-bare specifiers, which a browser resolves only through an import map. Import the
-stylesheet and each family you use from your app's entry module:
+For an app, use a bundler, such as Vite. Import the stylesheet and each family
+you use from your app's entry module:
 
 ```js
 import '@fusion.dev/helix-styles/helix.css'
@@ -20,6 +19,9 @@ import '@fusion.dev/helix/button'
 ```html
 <helix-button emphasis="solid" tone="primary">Save</helix-button>
 ```
+
+For a page with no build step, load the same families from a CDN, as
+[Without a Bundler](https://fusion.dev/design/docs/without-a-bundler) shows.
 
 Import each family from its subpath, as `@fusion.dev/helix/button` above. The
 stylesheet is `@fusion.dev/helix-styles`' `helix.css`, which carries the tokens, the

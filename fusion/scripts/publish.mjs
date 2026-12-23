@@ -67,7 +67,7 @@ import { argument, flag } from '@fusion.dev/scripts/argv'
 import { NOTICES } from '@fusion.dev/scripts/crate-notices'
 import { minifyJson } from '@fusion.dev/scripts/minify-json'
 import { changedFields, readTarball } from '@fusion.dev/scripts/read-tarball'
-import { stripMapComment } from '@fusion.dev/scripts/strip-map-comment'
+import { holdsMapComment, stripMapComment } from '@fusion.dev/scripts/strip-map-comment'
 import { DOMAINS, domainOf, manifests, publishes, root } from '@fusion.dev/scripts/workspace'
 
 const fail = (message) => {
@@ -584,6 +584,16 @@ const squeeze = (directory, manifest) => {
   }
 }
 
+/** The files in a package's `dist` that hold a source map comment inside their code. */
+const mapCommentsIn = (directory) => {
+  const dist = join(root, directory, 'dist')
+  return existsSync(dist)
+    ? readdirSync(dist, { recursive: true })
+        .filter((file) => /\.[cm]?js$/.test(file))
+        .filter((file) => holdsMapComment(readFileSync(join(dist, file), 'utf8')))
+    : []
+}
+
 /**
  * Refuses a package whose `files` names something absent, before any of the
  * domain is published.
@@ -608,6 +618,9 @@ const squeeze = (directory, manifest) => {
  *
  * **And its licenses are beside it**, in the file `crate-licenses.mjs` wrote
  * where the binary was built.
+ *
+ * **Every built file is also held to what a CDN can bundle**: a source map
+ * comment inside its code is cut there, and the file no longer parses.
  */
 const incomplete = (directory, manifest) => {
   const problems = []
@@ -615,6 +628,12 @@ const incomplete = (directory, manifest) => {
     if (!entry.includes('*') && !existsSync(join(root, directory, entry))) {
       problems.push(`\`files\` names \`${entry}\` and there is none`)
     }
+  }
+  for (const file of mapCommentsIn(directory)) {
+    problems.push(
+      `\`dist/${file}\` holds a source map comment inside its code, which jsDelivr cuts to the ` +
+        "end of its line. Join its name as the code runs: `['source', 'MappingURL'].join('')`",
+    )
   }
   const rust = manifest.os !== undefined || manifest.files?.includes('wasm')
   if (!rust || problems.length > 0) {
