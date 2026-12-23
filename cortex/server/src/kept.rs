@@ -555,47 +555,68 @@ mod tests {
 
     #[test]
     fn a_read_kept_as_a_write_ends_what_is_kept_is_gone_after_it() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+
         // Each round, a read begun before a write is kept on one thread
         // while the write ends what is kept on another: whichever comes
-        // first, nothing from before the write is left.
+        // first, nothing from before the write is left. The two meet within
+        // nanoseconds, so the threads spin to start together, each a little
+        // later in some rounds than in others; a barrier wakes them too far
+        // apart to meet.
+        const ROUNDS: usize = 200_000;
+        let until = |count: &AtomicUsize, round: usize| {
+            let mut spun = 0_u32;
+            while count.load(SeqCst) < round {
+                spun = spun.wrapping_add(1);
+                if spun % 4096 == 0 {
+                    std::thread::yield_now();
+                } else {
+                    std::hint::spin_loop();
+                }
+            }
+        };
         let answers = Answers::default();
+        let organization = Uuid::now_v7();
         let (wake, _) = watch::channel(0_u64);
-        let start = std::sync::Barrier::new(2);
-        let rounds: Vec<Uuid> = (0..20_000).map(|_| Uuid::now_v7()).collect();
-        std::thread::scope(|threads| {
+        let (begun, ended) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let stale = std::thread::scope(|threads| {
             threads.spawn(|| {
-                for organization in &rounds {
-                    start.wait();
-                    answers.forget(*organization);
-                    start.wait();
+                for round in 1..=ROUNDS {
+                    until(&begun, round);
+                    for _ in 0..round % 64 {
+                        std::hint::spin_loop();
+                    }
+                    answers.forget(organization);
+                    ended.store(round, SeqCst);
                 }
             });
             let mut stale = 0;
-            for organization in &rounds {
+            for round in 1..=ROUNDS {
                 let under = Under {
                     wake: wake.subscribe(),
                     seen: 0,
-                    generation: answers.generation(*organization),
+                    generation: answers.generation(organization),
                     unsure: 0,
                     listening: true,
                 };
-                start.wait();
-                answers.keep(
-                    *organization,
-                    "facts",
-                    under,
-                    Kept {
-                        status: StatusCode::OK,
-                        headers: HeaderMap::new(),
-                        body: Bytes::from_static(b"{}"),
-                    },
-                    0,
-                );
-                start.wait();
-                stale += answers.count(*organization);
+                let answer = Kept {
+                    status: StatusCode::OK,
+                    headers: HeaderMap::new(),
+                    body: Bytes::from_static(b"{}"),
+                };
+                begun.store(round, SeqCst);
+                for _ in 0..(round / 64) % 64 {
+                    std::hint::spin_loop();
+                }
+                answers.keep(organization, "facts", under, answer, 0);
+                until(&ended, round);
+                stale += answers.count(organization);
             }
-            assert_eq!(stale, 0, "answers from before a write, kept after it");
+            stale
         });
+        // Counted, and judged once both threads are done: a panic between
+        // rounds would leave the other waiting.
+        assert_eq!(stale, 0, "answers from before a write, kept after it");
     }
 
     #[test]
