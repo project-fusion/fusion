@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { AppShot } from '@/components/app-shot/app-shot'
 import { Band, band } from '@/components/band/band'
+import { BuildSection } from '@/components/build-section/build-section'
 import { Claim } from '@/components/claim/claim'
 import { CoverageBand } from '@/components/coverage-band/coverage-band'
 import { DerivationDiagrams } from '@/components/derivation-diagram/derivation-diagram'
@@ -92,6 +93,10 @@ export default async function Home() {
         <Band cardId="platform-card" id="platform">
           <PlatformDiagrams className={band.bandSection} />
         </Band>
+
+        {/* **What a product built here can hold**, live, before the four cards
+          that name the bands below them (the owner, December 22, 2026). */}
+        <BuildSection />
 
         {/* The problem, before the answer. A reader who recognizes themselves in
           this reads the next band; one who does not was never the buyer. */}

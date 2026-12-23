@@ -1,0 +1,106 @@
+/* The home page's section on building with Helix and Cortex. */
+
+.choices {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The chosen one is marked by the line beside it, in the accent. */
+.choice {
+  border-inline-start: var(--helix-border-thick) solid var(--helix-material-border);
+  display: grid;
+  gap: var(--helix-space-2xs);
+  padding: var(--helix-space-sm) var(--helix-space-md);
+}
+
+.choice[data-chosen] {
+  border-inline-start-color: var(--helix-color-accent);
+}
+
+.pick {
+  background: none;
+  border: 0;
+  border-radius: var(--helix-radii-sm);
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: var(--helix-space-3xs);
+  padding: 0;
+  text-align: start;
+}
+
+.pick:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: var(--helix-space-2xs);
+}
+
+/* A quiet link with an arrow after it, as the page's other sections draw one. */
+.onward {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--helix-space-2xs);
+  justify-self: start;
+}
+
+/* **The pictures share one cell**, so the card is as tall as the tallest
+   whichever is chosen, and choosing one never moves the page. */
+.stage {
+  --_build-chart-size: 30rem;
+
+  align-content: center;
+  display: grid;
+}
+
+.view {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+.view:not([data-chosen]) {
+  visibility: hidden;
+}
+
+/* The map as tall as a chart and the two lines under it. */
+.map {
+  --map-block-size: calc(var(--_build-chart-size) + var(--helix-space-sm) + 2.5rem);
+}
+
+.canvas {
+  block-size: 100%;
+  inline-size: 100%;
+}
+
+/* The server's picture of the map, over the canvas until the live map has drawn. */
+.picture {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.chart {
+  display: grid;
+  gap: var(--helix-space-sm);
+}
+
+/* The drawing on the band's own glass, with no fill and no edge of its own. */
+.chartFrame {
+  --graph-background-color: transparent;
+  --graph-block-size: var(--_build-chart-size);
+  --graph-border-color: transparent;
+}
+
+/* Two lines, so the card holds still as the words change. */
+.said {
+  min-block-size: 2lh;
+}
+
+@media (width < 40rem) {
+  .stage {
+    --_build-chart-size: 28rem;
+
+    scroll-margin-block-start: var(--helix-size-header);
+  }
+}
