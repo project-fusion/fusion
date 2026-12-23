@@ -12,6 +12,7 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "assets": [{ "glob": "**/*", "input": "public" }],
             "browser": "src/main.ts",
             "outputPath": "dist",
             "styles": [

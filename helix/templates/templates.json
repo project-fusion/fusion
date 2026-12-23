@@ -5,6 +5,7 @@
       "description": "React and TypeScript on Vite. The shortest path to a running app.",
       "id": "react-vite",
       "named": [
+        "README.md",
         "index.html",
         "package.json"
       ],
@@ -14,6 +15,7 @@
       "description": "React and TypeScript on the Next.js App Router, with the three pages as real routes.",
       "id": "react-nextjs",
       "named": [
+        "README.md",
         "app/layout.tsx",
         "package.json"
       ],
@@ -23,6 +25,7 @@
       "description": "Vue and TypeScript on Vite.",
       "id": "vue-vite",
       "named": [
+        "README.md",
         "index.html",
         "package.json"
       ],
@@ -32,6 +35,7 @@
       "description": "Angular and TypeScript on the Angular CLI.",
       "id": "angular",
       "named": [
+        "README.md",
         "angular.json",
         "package.json",
         "src/index.html"
@@ -42,6 +46,7 @@
       "description": "Svelte and TypeScript on Vite.",
       "id": "svelte-vite",
       "named": [
+        "README.md",
         "index.html",
         "package.json"
       ],
@@ -51,6 +56,7 @@
       "description": "Solid and TypeScript on Vite.",
       "id": "solid-vite",
       "named": [
+        "README.md",
         "index.html",
         "package.json"
       ],

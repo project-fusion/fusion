@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "dev": "vite",
     "diagnostics": "helix diagnostics",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "scan": "helix scan"
   },
   "dependencies": {
     "@fusion.dev/helix": "^__HELIX_VERSION__",
