@@ -72,7 +72,7 @@ for attempt in 1 2 3 4; do
   # that may write to `main`.
   bun install --lockfile-only --ignore-scripts >/dev/null
 
-  git add -- '**/package.json' '**/src/version.ts' '**/plugin/plugin.json' '**/plugin/.claude-plugin/plugin.json' '**/plugin/.cursor-plugin/plugin.json' helix/cli/npm/visual/README.md helix/docs/content/visual-testing.mdx bun.lock
+  git add -- '**/package.json' '**/src/version.ts' '**/plugin/plugin.json' '**/plugin/.claude-plugin/plugin.json' '**/plugin/.cursor-plugin/plugin.json' helix/cli/npm/visual/README.md helix/docs/content/visual-testing.mdx helix/docs/content/without-a-bundler.mdx bun.lock
   if git diff --cached --quiet; then
     echo "Nothing to stamp: the manifests already read $VERSION." >> "$GITHUB_STEP_SUMMARY"
     exit 0
