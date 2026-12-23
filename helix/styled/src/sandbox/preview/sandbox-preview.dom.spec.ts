@@ -629,7 +629,8 @@ describe('the preview states', () => {
       await new Promise((resolve) => setTimeout(resolve, 16))
     }
     expect(hasState(host, 'blank')).toBe(false)
-  })
+    /* The waits above can come to 3.9 seconds, and a test is given two. */
+  }, 6000)
 
   test('is `failed` after an uncaught error, until the next source is sent', async () => {
     const host = (await preview()) as Preview & { source: string }
