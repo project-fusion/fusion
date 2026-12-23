@@ -39,7 +39,7 @@ export default function Page() {
       name={product.name}
       proofs={PROOFS}
       proofsLede={HARTLEY_DOES}
-      proofsTitle="Any Model, a Full Record, and Your Approval"
+      proofsTitle="Any Model, a Record, and Your Approval"
       secondary={{ href: '#models', label: 'See What Hartley Does' }}
       shot={CONVERSATION}
       stage={product.state}
