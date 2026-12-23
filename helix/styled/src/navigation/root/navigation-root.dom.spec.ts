@@ -305,7 +305,19 @@ describe('a row too narrow for its destinations', () => {
       expect(Math.abs(marker.left - more.getBoundingClientRect().left)).toBeLessThan(1)
     })
 
-    test('in a browser, draws the button as a glyph alone where even the name does not fit', async () => {
+    test('in a browser, reads More, marked as the current one, where the name does not fit and More does', async () => {
+      const nav = await narrow(120)
+      const more = part(nav, 'more') as HTMLElement
+      const name = more.getBoundingClientRect().width
+      ;(nav.parentElement as HTMLElement).style.inlineSize = `${Math.floor(name) - 6}px`
+      await until(() => !(part(nav, 'more-label') as HTMLElement).hidden)
+      expect((part(nav, 'more-current') as HTMLElement).hidden).toBe(true)
+      expect(more.hasAttribute('data-compact')).toBe(false)
+      expect(more.hasAttribute('data-current')).toBe(true)
+      expect(more.getAttribute('aria-label')).toBe('Overview, more destinations')
+    })
+
+    test('in a browser, draws the button as a glyph alone where no words fit', async () => {
       const nav = await narrow(48)
       const more = part(nav, 'more') as HTMLElement
       expect(more.hasAttribute('data-compact')).toBe(true)

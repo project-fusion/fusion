@@ -191,8 +191,9 @@ const warned = new WeakSet<HelixHeadlessNavigation>()
  * The current destination stays on the row, so the marker has somewhere to
  * be: where it would fold, the one before it folds instead. Where the button
  * and the current destination do not both fit, every destination folds and
- * the button names the current one. Where even that does not fit, the button
- * is a glyph alone, named for the current one. Each row in the menu is a link
+ * the button names the current one. Where that name does not fit, the button
+ * reads `more-label` and is drawn as the current one, and where neither fits it
+ * is a glyph alone. Screen readers hear the current one's name in all three. Each row in the menu is a link
  * to the same address, and the current one is checked.
  *
  * A destination that folds is `hidden`: the link, or the list item that holds
@@ -468,7 +469,10 @@ export class HelixHeadlessNavigation extends HelixElement {
     /* The destinations are the page's, and a write before React hydrates them
        is a mismatch React reports and never repairs. */
     ready: () => untilReactHydrated(this),
-    steps: () => (this.folds && this.foldOrder.length > 0 ? this.foldOrder.length + 1 : 0),
+    steps: () =>
+      this.folds && this.foldOrder.length > 0
+        ? this.foldOrder.length + (this.currentFoldable ? 2 : 1)
+        : 0,
   })
 
   /**
@@ -530,17 +534,23 @@ export class HelixHeadlessNavigation extends HelixElement {
 
   /**
    * How the overflow button reads at step `step`. Once every destination has
-   * folded it is `named` for the current one, and past that, where even that
-   * does not fit, it is `compact`: a glyph alone, named for screen readers.
+   * folded it is `named` for the current one. Past that, where the name does
+   * not fit, it is `worded`: `more-label`, still marked as the current one. Past
+   * that it is `compact`, a glyph alone. All three are `named` for screen readers.
    */
-  private buttonAt(step: number): { compact: boolean; label: string; named: boolean } {
+  private buttonAt(step: number): {
+    compact: boolean
+    label: string
+    named: boolean
+    worded: boolean
+  } {
     /* Nothing folded reads no destination, as on a server, which has none to read. */
     if (step === 0) {
-      return { compact: false, label: this.moreLabel, named: false }
+      return { compact: false, label: this.moreLabel, named: false, worded: true }
     }
     const order = this.foldOrder
     const current = this.currentFoldable
-    const compact = order.length > 0 && step > order.length
+    const compact = order.length > 0 && step > order.length + (current ? 1 : 0)
     const named = current !== undefined && order.length > 0 && step >= order.length
     const link = named && current ? linkOf(current) : null
     const name = link ? nameOf(link) : ''
@@ -548,6 +558,7 @@ export class HelixHeadlessNavigation extends HelixElement {
       compact,
       label: named ? formatWords(this, 'currentLabel', { name }) : this.moreLabel,
       named,
+      worded: !compact && (!named || step > order.length),
     }
   }
 
@@ -575,7 +586,7 @@ export class HelixHeadlessNavigation extends HelixElement {
         this.hid.delete(item)
       }
     }
-    const { compact, label, named } = this.buttonAt(step)
+    const { compact, label, named, worded } = this.buttonAt(step)
     const menu = this.partNamed('overflow')
     if (menu) {
       menu.hidden = folded.size === 0
@@ -595,8 +606,8 @@ export class HelixHeadlessNavigation extends HelixElement {
     const caret = this.renderRoot.querySelector<HTMLElement>('slot[name="more-icon"]')
     const glyph = this.renderRoot.querySelector<HTMLElement>('slot[name="menu-icon"]')
     if (words && current && caret && glyph) {
-      words.hidden = named || compact
-      current.hidden = !named || compact
+      words.hidden = !worded
+      current.hidden = worded || compact
       caret.hidden = compact
       glyph.hidden = !compact
     }
@@ -754,7 +765,7 @@ export class HelixHeadlessNavigation extends HelixElement {
     const menu = this.tag('menu')
     const item = this.tag('menu-item')
     const step = this.fold.step
-    const { compact, label, named } = this.buttonAt(step)
+    const { compact, label, named, worded } = this.buttonAt(step)
     const current = named ? this.currentFoldable : undefined
     const currentLink = current ? linkOf(current) : null
     const currentName = currentLink ? nameOf(currentLink) : ''
@@ -778,8 +789,8 @@ export class HelixHeadlessNavigation extends HelixElement {
         ?data-current=${named && !compact}
         ?data-compact=${compact}
       >
-        <span part="more-label" ?hidden=${named || compact}>${this.moreLabel}</span>
-        <span part="more-current" ?hidden=${!named || compact}>${currentName}</span>
+        <span part="more-label" ?hidden=${!worded}>${this.moreLabel}</span>
+        <span part="more-current" ?hidden=${worded || compact}>${currentName}</span>
         <slot name="menu-icon" ?hidden=${!compact}
           ><svg part="more-glyph" aria-hidden="true" data-glyph fill="currentColor" viewBox=${list.viewBox}>
             ${unsafeSVG(list.content)}
