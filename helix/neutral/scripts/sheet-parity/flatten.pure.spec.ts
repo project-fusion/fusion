@@ -24,6 +24,26 @@ describe('flatten', () => {
     ])
   })
 
+  test('reads a named slot and what names it as one place, and a list of nots as each', () => {
+    expect(keys(':host slot[name="x"]::slotted(*), a:not([b]):not([c]) { color: red }')).toEqual(
+      keys('::slotted([slot="x"]), a:not([b], [c]) { color: red }'),
+    )
+    expect(keys('slot[name="x"]::slotted(svg) { color: red }')).not.toEqual(
+      keys('::slotted([slot="x"]) { color: red }'),
+    )
+  })
+
+  test('reads calc() inside a math function as the parentheses it is', () => {
+    const value = (css: string) => [...flatten(css).values()][0]?.value
+    expect(value('a { width: max(0px, calc((1lh - 2px) / 2)) }')).toBe(
+      value('a { width: max(0px, (1lh - 2px) / 2) }'),
+    )
+    expect(value('a { width: calc(calc(1px + 2px) * 2) }')).toBe(
+      value('a { width: calc((1px + 2px) * 2) }'),
+    )
+    expect(value('a { width: calc(1px + 2px) }')).not.toBe(value('a { width: calc(1px + 3px) }'))
+  })
+
   test('drops comments and whitespace from values', () => {
     const [one] = [
       ...flatten('a { color: color-mix( in oklab , red 0.5% , blue ) /* why */ }').values(),

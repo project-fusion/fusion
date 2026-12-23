@@ -28,8 +28,53 @@ export interface Declared {
   readonly value: string
 }
 
+/** Where the parenthesis opened at `open` closes. */
+const closing = (text: string, open: number): number => {
+  let depth = 0
+  for (let at = open; at < text.length; at += 1) {
+    if (text[at] === '(') {
+      depth += 1
+    } else if (text[at] === ')') {
+      depth -= 1
+      if (depth === 0) {
+        return at
+      }
+    }
+  }
+  return text.length - 1
+}
+
+/**
+ * A `calc()` inside a math function is a pair of parentheses, and one that is
+ * a whole argument of `min()`, `max()` or `clamp()` is not even that.
+ */
+const plainMath = (text: string): string => {
+  let out = text
+  let from = 0
+  for (;;) {
+    const match = /\b(calc|clamp|max|min)\(/.exec(out.slice(from))
+    if (!match) {
+      return out
+    }
+    const open = from + match.index + match[0].length - 1
+    const close = closing(out, open)
+    let body = out.slice(open + 1, close).replace(/\bcalc\(/g, '(')
+    if (match[1] !== 'calc') {
+      body = splitTop(body)
+        .map((one) =>
+          one.startsWith('(') && closing(one, 0) === one.length - 1 ? one.slice(1, -1) : one,
+        )
+        .join(',')
+    }
+    out = `${out.slice(0, open + 1)}${body}${out.slice(close)}`
+    from = open + 1
+  }
+}
+
 /** Whitespace, case and the forms of one value that mean the same. */
-const tidy = (text: string): string =>
+const tidy = (text: string): string => plainMath(tidyText(text))
+
+const tidyText = (text: string): string =>
   text
     .replace(/\s+/g, ' ')
     .replace(/\s*([(),>+~])\s*/g, '$1')
@@ -82,22 +127,6 @@ const splitTop = (list: string): string[] => {
   return parts.map((part) => part.trim())
 }
 
-/** Where the parenthesis opened at `open` closes. */
-const closing = (text: string, open: number): number => {
-  let depth = 0
-  for (let at = open; at < text.length; at += 1) {
-    if (text[at] === '(') {
-      depth += 1
-    } else if (text[at] === ')') {
-      depth -= 1
-      if (depth === 0) {
-        return at
-      }
-    }
-  }
-  return text.length - 1
-}
-
 /**
  * One selector per alternative of each `:is()` and `:where()` in it, which
  * match the same elements as the list written out.
@@ -115,6 +144,32 @@ const expand = (selector: string): string[] => {
     expand(`${before}${one}${after}`),
   )
 }
+
+/** `:not(a, b)` as `:not(a):not(b)`, which match the same elements. */
+const splitNots = (selector: string): string => {
+  let out = selector
+  let from = 0
+  for (;;) {
+    const found = out.indexOf(':not(', from)
+    if (found === -1) {
+      return out
+    }
+    const close = closing(out, found + 4)
+    const each = splitTop(out.slice(found + 5, close)).map((one) => `:not(${one})`)
+    out = `${out.slice(0, found)}${each.join('')}${out.slice(close + 1)}`
+    from = found + 5
+  }
+}
+
+/**
+ * What a named slot is given, as the elements that name it: both match the
+ * same ones, and the compiler writes the slot's own form.
+ */
+const slottedByName = (selector: string): string =>
+  selector.replace(
+    /(^|[\s>+~])slot\[name="([^"]+)"\]::slotted\(\*?/g,
+    (_, before, name) => `${before}::slotted([slot="${name}"]`,
+  )
 
 /** Where the simple selector starting at `at` ends. */
 const simpleEnd = (selector: string, at: number): number => {
@@ -168,8 +223,8 @@ const sortCompounds = (selector: string): string => {
     }
     const end = simpleEnd(selector, at)
     const token = selector.slice(at, end)
-    const host = /^:host\((.*)\)$/.exec(token)
-    compound.push(host ? `:host(${sortCompounds(host[1] as string)})` : token)
+    const inner = /^(:host|::slotted)\((.*)\)$/.exec(token)
+    compound.push(inner ? `${inner[1]}(${sortCompounds(inner[2] as string)})` : token)
     at = end
   }
   if (compound.length > 0) {
@@ -183,7 +238,7 @@ const splitList = (list: string): string[] =>
   splitTop(list)
     .map(tidySelector)
     .flatMap(expand)
-    .map((one) => sortCompounds(one.replace(/^:host (?=\S)/, '')))
+    .map((one) => sortCompounds(slottedByName(splitNots(one.replace(/^:host (?=\S)/, '')))))
 
 /** A nested rule's selectors inside its parent's, `&` standing for the parent. */
 const nest = (outer: string[], inner: string[]): string[] =>

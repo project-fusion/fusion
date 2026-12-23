@@ -12,8 +12,9 @@
  * folder. `--ledger` prints every difference found as ledger entries, to
  * review and accept, and exits 0.
  *
- * A shared sheet main's element imports and the generated element no longer
- * does, such as `shared/floating/entrance.css`, is folded into the reference,
+ * A second sheet main's element imports and the generated element no longer
+ * does, such as `shared/floating/entrance.css` or `chat/typing.css`, is folded
+ * into the reference,
  * since the family's source now writes it.
  */
 
@@ -67,9 +68,9 @@ const atRef = (path: string): string | undefined => {
   }
 }
 
-/** The shared sheets a module imports, as paths from the repository root. */
+/** The sheets a module imports, as paths from the repository root. */
 const sharedImports = (module: string, source: string): string[] =>
-  [...source.matchAll(/from '((?:\.\.\/)+shared\/[^']+)\.css\.js'/g)].map((match) =>
+  [...source.matchAll(/from '(\.\.?\/[^']+)\.css\.js'/g)].map((match) =>
     normalize(join(dirname(module), `${match[1]}.css`)),
   )
 
@@ -99,7 +100,7 @@ for (const path of generated) {
   }
   const kept = new Set(sharedImports(module, ours))
   for (const shared of sharedImports(module, theirs)) {
-    if (!kept.has(shared)) {
+    if (shared !== sheet && !kept.has(shared)) {
       written += `\n${atRef(shared) ?? ''}`
     }
   }
