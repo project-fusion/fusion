@@ -17,6 +17,26 @@
   display: flex;
   flex-direction: column;
   overflow: clip;
+  position: relative;
+}
+
+/* **What a reader waits in front of.** Both tools are Helix elements from edge to
+   edge, and `helix.css` hides an element until its definition loads, so at 720
+   kbit/s the Theme Builder was blank for over 7 seconds (measured December 22,
+   2026). The site's own loading mark stands there until `HelixElements` marks
+   the document. Over the tool and never in its layout, so nothing moves when it
+   goes. Only where there is a tool to wait for: the sandbox's specs page sits in
+   this shell too, and loads no elements. */
+.arriving {
+  display: none;
+  inset-block-start: 0;
+  inset-inline: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+:global(html:not([data-helix-elements])) .sandboxShell:has(helix-app-header) > .arriving {
+  display: block;
 }
 
 .workbenchHeader {

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Loading from '@/app/loading'
 import styles from '../tool-shell.module.css'
 
 /**
@@ -8,5 +9,12 @@ import styles from '../tool-shell.module.css'
  * around it is a row taken from the thing being examined.
  */
 export default function SandboxLayout({ children }: { children: ReactNode }) {
-  return <div className={styles.sandboxShell}>{children}</div>
+  return (
+    <div className={styles.sandboxShell}>
+      <div className={styles.arriving}>
+        <Loading />
+      </div>
+      {children}
+    </div>
+  )
 }
