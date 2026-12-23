@@ -19,7 +19,7 @@ import { Lede } from '@/components/lede/lede'
 import { MapCredit } from '@/components/map-credit/map-credit'
 import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
 import { ThemeTry } from '@/components/theme-try/theme-try'
-import { HERO_VIEWS, type HeroLayout, PLACES, trimOf } from '@/content/maps/hero'
+import { HERO_VIEWS, type HeroLayout, PLACES, STANDS, trimOf } from '@/content/maps/hero'
 import { MAP_FAILED, MAPS, MAPS_HERO } from '@/content/maps/maps'
 import { WALK } from '@/content/maps/routes'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer/use-coarse-pointer'
@@ -309,7 +309,7 @@ export function MapsHero({
              everything a live position shows, its heading and the route behind
              it, without it moving, and not standing on the first place, whose
              letter it would hide for good. */
-          walker.description = walkingTo(standAt(total * 0.35))
+          walker.description = walkingTo(standAt(total * STANDS))
         } else {
           let elapsed = 0
           let last = performance.now()

@@ -74,6 +74,12 @@ export const HERO_VIEWS = {
   },
 } as const satisfies Record<HeroLayout, HeroView>
 
+/**
+ * How much of the walk is behind the walker for a reader who asked for less
+ * motion, who sees it stand partway and not on the first place.
+ */
+export const STANDS = 0.35
+
 /** The smallest patch of ground and the shortest hairline the pictures keep, in pixels. */
 const LEAST = 24
 

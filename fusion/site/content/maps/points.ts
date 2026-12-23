@@ -14,9 +14,10 @@ export const AUSTIN_PLACES = 3252
  */
 export const POINTS_VIEW = {
   center: { lat: 30.32, lng: -97.755 },
-  /* Drawn as large as the demo's box gets, its column's width by 34rem at
-     most, so any box shows the snapshot's middle and none runs past it. */
-  height: 560,
-  width: 760,
+  /* Drawn a little larger than the demo's box gets, 1058 by 680 in a window of
+     2560 and wider, where the page's type has grown as far as it does. So any
+     box shows the snapshot's middle, and none runs past it. */
+  height: 700,
+  width: 1080,
   zoom: 9.6,
 }
