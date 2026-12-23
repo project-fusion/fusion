@@ -54,4 +54,18 @@ describe('sandbox editor words', () => {
     await settle(host)
     expect(named(host)).toBe('Quelltext')
   })
+  /* Tab indents here, so the way out has to be said to a reader who cannot
+     see it. Text nobody can change keeps no key, and is not described. */
+  test('describes how to leave the text, while it can be changed', async () => {
+    const host = (await editor()) as Updatable & { readOnly: boolean }
+    const region = () => host.shadowRoot?.querySelector('[contenteditable]') as HTMLElement
+    const id = region().getAttribute('aria-describedby') ?? ''
+    expect(host.shadowRoot?.getElementById(id)?.textContent).toBe(
+      'Tab indents. To leave, press Escape and then Tab.',
+    )
+    host.readOnly = true
+    await settle(host)
+    expect(region().hasAttribute('aria-describedby')).toBe(false)
+    expect(named(host)).toBe('Example source')
+  })
 })

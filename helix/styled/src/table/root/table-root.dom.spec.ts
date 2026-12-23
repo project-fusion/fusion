@@ -19,6 +19,23 @@ const markup = `
     </helix-table-row>
   </helix-table>`
 
+/* Only a browser measures. */
+const run = hasLayout() ? test : (): void => {}
+
+describe('the hidden status line', () => {
+  /* Placed in the page instead, it made WebKit draw a frame with a table in it
+     over the frame's neighbors. */
+  run('is placed in the table and not in the page', async () => {
+    const table = await mount(markup)
+    table.style.marginBlockStart = '120px'
+    table.style.marginInlineStart = '80px'
+    const line = (part(table, 'live') as HTMLElement).getBoundingClientRect()
+    const box = table.getBoundingClientRect()
+    expect(Math.round(line.top - box.top)).toBe(0)
+    expect(Math.round(line.left - box.left)).toBe(0)
+  })
+})
+
 describe('table structure', () => {
   test('the whole chain a screen reader walks is present', async () => {
     // A grid of divs is not a table to anything reading it, so every role is
