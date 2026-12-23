@@ -304,18 +304,27 @@ impl Shared {
     }
 
     /// How to sign in to the service at `base`, which it says to anyone:
-    /// `GET /v1/sign-in`. Nothing is sent but the question.
+    /// `GET /v1/sign-in`. Nothing is sent but the question. `None` where the
+    /// service answers 404, as one from before it could say does.
     ///
     /// # Errors
     ///
     /// [`Error::Transport`] where the service cannot be reached, and
-    /// [`Error::Storage`] where it does not say, or `base` is not `https`.
-    pub async fn door(base: impl Into<String>) -> Result<Door> {
+    /// [`Error::Storage`] for any other refusal, an answer that does not
+    /// read, or a `base` that is not `https`.
+    pub async fn door(base: impl Into<String>) -> Result<Option<Door>> {
         let asking = Self::new(base, Uuid::nil(), "")?;
-        let answer = asking
-            .send(reqwest::Method::GET, "/v1/sign-in", None)
+        let (status, answer) = asking
+            .answered(reqwest::Method::GET, "/v1/sign-in", None)
             .await?;
+        if status == 404 {
+            return Ok(None);
+        }
+        if !(200..300).contains(&status) {
+            return Err(refused(status, &answer));
+        }
         serde_json::from_value(answer)
+            .map(Some)
             .map_err(|error| Error::Storage(format!("the service's sign-in did not read: {error}")))
     }
 
@@ -382,6 +391,21 @@ impl Shared {
         path: &str,
         body: Option<Value>,
     ) -> Result<Value> {
+        let (status, answer) = self.answered(method, path, body).await?;
+        if (200..300).contains(&status) {
+            Ok(answer)
+        } else {
+            Err(refused(status, &answer))
+        }
+    }
+
+    /// The service's answer to a request, whatever its status.
+    async fn answered(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<(u16, Value)> {
         let mut request = self.client.request(method, format!("{}{path}", self.base));
         if !self.token.is_empty() {
             request = request.bearer_auth(&self.token);
@@ -394,12 +418,10 @@ impl Shared {
         let response = request.send().await.map_err(|error| transport(&error))?;
         let status = response.status().as_u16();
         let bytes = response.bytes().await.map_err(|error| transport(&error))?;
-        let answer: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-        if (200..300).contains(&status) {
-            Ok(answer)
-        } else {
-            Err(refused(status, &answer))
-        }
+        Ok((
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        ))
     }
 
     async fn organization_call(

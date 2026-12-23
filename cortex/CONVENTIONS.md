@@ -276,8 +276,9 @@ spine, not a module.
   platform's page as its own, which the command cannot see, so **a sign-in
   comes back to a path that names its service** (`login::landing`), and a
   platform registers its own service's path alone, on each of the three ports,
-  with no wildcard. A config file that names a platform its service does not is
-  refused.
+  with no wildcard. Fusion's is `/callback/memory.fusion.dev`. `/callback` alone
+  names no service, so no platform registers it. A config file that names a
+  platform or an approval page its service does not is refused.
 - **Stored text goes to a terminal through `render::line` or `indented`**,
   which take out control characters and what a reader cannot see. A fact can be
   a stranger's words, and one printed raw can redraw the screen around it.

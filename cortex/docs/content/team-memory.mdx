@@ -27,6 +27,14 @@ Name the organization to skip the question:
 cortex login --organization "Acme"
 ```
 
+If the browser shows an error about `redirect_uri`, your `cortex` is out of date.
+Press Control-C in the terminal, update it, and sign in again:
+
+```bash
+npm install --global @fusion.dev/cortex-cli@latest
+cortex login
+```
+
 The sign-in is kept in a file only you can read. An owner adds team memory to an
 organization in its settings, and adds you as a member.
 
