@@ -11,6 +11,7 @@
  *   whatever the link says about the panes.
  * - While it runs the line above it stays, and nothing it does reaches another
  *   address: a request, a picture, a form, or a move of its frame.
+ * - Choosing one of our examples after it leaves nothing of it.
  * - What a reader types runs, and runs again after a reload.
  * - A theme link's font stylesheet waits for Load Stylesheet.
  *
@@ -67,7 +68,7 @@ const CHANGED = `<p id="said">Changed</p>
   document.querySelector('#post').onclick = () => document.querySelector('form').submit()
 </script>`
 
-/** What a reader types over our example. */
+/** What a reader types. */
 const TYPED = '<p id="said">Typed</p>'
 
 const failures = []
@@ -156,6 +157,30 @@ try {
   await settle(posting)
   check('nothing it did reached another address', left.length === 0, left)
   await posting.close()
+
+  const leaving = await open(`/design/sandbox?e=card.preview#m=${encode(CHANGED)}`)
+  await run(leaving).click()
+  await settle(leaving)
+  await leaving
+    .locator('helix-tree-item[value^="card/"]:not([value="card/preview"])')
+    .first()
+    .click()
+  await settle(leaving)
+  const drawn = await Promise.all(
+    leaving
+      .frames()
+      .filter((one) => new URL(one.url()).pathname.startsWith('/sandbox/'))
+      .map(async (one) => [
+        new URL(one.url()).pathname,
+        await one.evaluate(() => document.querySelector('#said') !== null),
+      ]),
+  )
+  check(
+    'our example after it has a frame of its own',
+    drawn.length === 1 && drawn[0][0] === '/sandbox/frame.html' && !drawn[0][1],
+    drawn,
+  )
+  await leaving.close()
 
   const typing = await open('/design/sandbox?e=card.preview')
   await typing.locator('helix-sandbox-editor').first().click()
