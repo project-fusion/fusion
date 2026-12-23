@@ -1,7 +1,7 @@
 {
   "name": "@fusion.dev/helix-testing",
   "description": "Shared spec helpers for DOM and server-rendered component tests.",
-  "version": "0.313.6",
+  "version": "0.314.0",
   "private": true,
   "license": "MIT",
   "repository": {
