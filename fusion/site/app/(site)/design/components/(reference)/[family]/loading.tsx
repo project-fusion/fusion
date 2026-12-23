@@ -1,4 +1,4 @@
-import { docsShell } from '@/components/docs-shell/docs-shell'
+import { DocsRail, docsShell } from '@/components/docs-shell/docs-shell'
 import loading from './loading.module.css'
 
 /**
@@ -67,14 +67,14 @@ export default function Loading() {
           </div>
         </article>
 
-        {/* The outline: its label, then a short column of links whatever the
+        {/* The tier, then the outline: its label, then a short column of links whatever the
             family. */}
-        <aside className={docsShell.docsRail}>
-          <div className={loading.railHead}>
+        <DocsRail>
+          <div className={`${docsShell.docsRailTitle} ${loading.railHead}`}>
             <div className={loading.railHeadText} data-skeleton="text" />
           </div>
-          {/* Import, Preview, API reference and Examples, which every family
-              has, and the element under API reference that most have one of. */}
+          {/* Import, Preview, API Reference and Examples, which every family
+              has, and the element under API Reference that most have one of. */}
           <div className={loading.rail}>
             {[0, 1, 2, 3, 4].map((entry) => (
               <div className={loading.railRow} key={entry}>
@@ -82,7 +82,7 @@ export default function Loading() {
               </div>
             ))}
           </div>
-        </aside>
+        </DocsRail>
       </div>
 
       <p className={loading.announcement} role="status">

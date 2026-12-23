@@ -17,12 +17,18 @@ const PRESS =
  * Headless first and styled second, the order the tiers are in: styled extends
  * headless. Styled is the one the pages start on.
  */
-export function TierChoice() {
+export function TierChoice({
+  placement,
+}: {
+  /** `start` puts the label on the control's line. Without it, the label stands over the control. */
+  placement?: 'start'
+}) {
   const tier = useApiTier()
   return (
     <>
       <helix-toggle-group
-        label="API reference"
+        label="API Reference"
+        label-placement={placement}
         onChange={(event) => chooseApiTier(event.currentTarget.value as ApiTier)}
         suppressHydrationWarning
         value={tier}

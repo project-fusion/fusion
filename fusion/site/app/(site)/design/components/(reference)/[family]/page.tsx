@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { type CSSProperties, Fragment } from 'react'
 import { CodeText, plainText } from '@/components/code-text/code-text'
-import { docsShell } from '@/components/docs-shell/docs-shell'
+import { DocsRail, docsShell } from '@/components/docs-shell/docs-shell'
 import { SectionHeading } from '@/components/section-heading/section-heading'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import {
@@ -47,7 +47,7 @@ const SECTIONS = [
   { id: 'import', label: 'Import' },
   { id: 'preview', label: 'Preview' },
   { id: 'guidelines', label: 'Guidelines' },
-  { id: 'api', label: 'API reference' },
+  { id: 'api', label: 'API Reference' },
 ] as const
 
 /**
@@ -950,7 +950,7 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
               the component does not offer it, which is the component being right
               about how far apart two things in one flow should ever be. */}
           <helix-flex direction="column" gap="2xl" id="api">
-            <SectionHeading as="h2" label="API reference" target="api">
+            <SectionHeading as="h2" label="API Reference" target="api">
               API Reference
             </SectionHeading>
             {family.elements.map((element) => (
@@ -1012,7 +1012,7 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
         </helix-flex>
       </article>
 
-      <aside className={docsShell.docsRail}>
+      <DocsRail>
         {/*
          *  `Outline` rather than a hand-rolled list: it computes what is current
          *             from where the headings actually are and writes `aria-current` onto
@@ -1020,9 +1020,9 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
          *             could go.
          */}
         <helix-text class={docsShell.docsRailTitle} emphasis="muted" scale="label">
-          On this page
+          On This Page
         </helix-text>
-        <helix-outline label="On this page">
+        <helix-outline label="On This Page">
           {SECTIONS.filter((section) => section.id !== 'guidelines' || guided).map((section) => (
             <a href={`#${section.id}`} key={section.id} suppressHydrationWarning>
               {section.label}
@@ -1045,7 +1045,7 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
             </a>
           )}
         </helix-outline>
-      </aside>
+      </DocsRail>
     </>
   )
 }

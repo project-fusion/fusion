@@ -6,7 +6,7 @@ import type { OutlineEntry } from '@/utils/outline/outline'
 export function PageOutline({
   className,
   entries,
-  label = 'On this page',
+  label = 'On This Page',
 }: {
   /** Class for the visible heading, so a caller can match its own rail. */
   className?: string

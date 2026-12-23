@@ -22,7 +22,7 @@ export interface DocSection {
    * A path is read in order and its pages carry an explicit `order`. Every
    * other section sorts its pinned entry first and the rest alphabetically,
    * which is the right shape when a reader arrives knowing what they are
-   * looking for. Getting started is the only path today.
+   * looking for. Getting Started is the only path today.
    */
   path?: boolean
   /** Display name, and the value a page's `section` frontmatter matches. */
@@ -38,7 +38,7 @@ export interface DocSection {
  * alphabetization expresses that.
  */
 export const docSections: DocSection[] = [
-  { path: true, title: 'Getting started' },
+  { path: true, title: 'Getting Started' },
   { title: 'Foundations' },
   { title: 'Theming' },
   { title: 'Essentials' },
