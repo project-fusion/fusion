@@ -8,8 +8,9 @@
 #
 # **And on a pull request that could break one**, at the placeholder. It uploads
 # one file, the `helix` for Apple silicon, for a few days, so a Mac can run the
-# pull request's compiler without building it. A platform that stops compiling would otherwise be found by
-# the release, which then ships nothing of that domain until somebody fixes it.
+# pull request's compiler without building it. A platform that stops compiling
+# would otherwise be found by the release, which then ships nothing of that
+# domain until somebody fixes it.
 #
 # **One build serves many releases.** The binary reads its version from the
 # package installed beside it rather than compiling one in, so the cache below
