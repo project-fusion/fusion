@@ -71,6 +71,7 @@
   max-block-size: var(--log-max-block-size, 30rem);
   min-block-size: 0;
   overflow: hidden;
+  position: relative;
   tab-size: 4;
 }
 

@@ -6,6 +6,7 @@
   gap: var(--table-export-gap, var(--helix-space-lg));
   /* The narrowest supported column, 280. At 18rem the panel ran 8 past it. */
   min-inline-size: 17.5rem;
+  position: relative;
 }
 
 /* Every group is a `Radio Group`, so its choices are the ones every other set

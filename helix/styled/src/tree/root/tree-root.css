@@ -1,5 +1,6 @@
 :host {
   display: block;
+  position: relative;
 }
 
 /* **Items slide to their new places at the pace of a change that answers a

@@ -8,7 +8,14 @@
    The standard clip rather than `display: none` or `visibility: hidden`, both of
    which take the region out of the accessibility tree along with the picture,
    which is the one thing it is here to stay in. Compose it first, so a
-   family's own sheet can still place its region. */
+   family's own sheet can still place its region.
+
+   **The host is positioned, so the region is placed in the component.** Left
+   unpositioned, the region belonged to the page and stood at its corner: past
+   any scroller the component was in, and in WebKit a frame holding a Table was
+   drawn over its neighbors. Measured on December 23, 2026, in Chromium: twelve
+   families did it. Menu still does, since its host is `display: contents` and
+   has no box to place anything in. */
 [part="live"] {
   block-size: 1px;
   clip-path: inset(50%);

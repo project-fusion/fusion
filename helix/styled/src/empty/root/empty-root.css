@@ -13,6 +13,7 @@
   /* A long unbroken word breaks inside the block. */
   overflow-wrap: anywhere;
   padding: var(--empty-padding, var(--helix-space-2xl));
+  position: relative;
   text-align: center;
 }
 
