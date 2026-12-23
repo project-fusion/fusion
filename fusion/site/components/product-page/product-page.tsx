@@ -111,7 +111,7 @@ export function ProductPage({
               {words.title} <span className={hero.tDisplayAccent}>{words.accent}</span>
             </h1>
 
-            <Lede>{words.lede}</Lede>
+            <Lede balance>{words.lede}</Lede>
 
             <helix-flex class={hero.heroActions} direction="column" gap="md">
               <helix-flex

@@ -15,7 +15,10 @@
   /* The paragraph on the name's baseline, where it started at the top of the
      name's 24px line box and stood above it. */
   align-items: baseline;
-  flex: 1 1 auto;
+  /* From one width, so every step breaks alike. From its content's width, the
+     step with the shortest paragraph kept its number beside the name at 768
+     while the other two wrapped under theirs. */
+  flex: 1 1 20rem;
   min-inline-size: 0;
 }
 
