@@ -76,7 +76,8 @@ loop that restarts loads its trace and continues from the last node.
 - `Sqlite` keeps traces in a SQLite file.
 - `Postgres` keeps traces in a Postgres database, local or hosted.
 - All three pass the same conformance suite, and `store::open` picks a backend
-  by its connection string, as the Choosing storage guide describes.
+  by its connection string, as [Choosing Storage](/cortex/docs/storage)
+  describes.
 
 Deleting a node removes everything derived from it, in every trace the store
 holds.

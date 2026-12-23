@@ -22,11 +22,11 @@ If a system that remembers you stores that memory on someone else's server, you
 still depend on that server.
 
 Cortex keeps its data in SQLite on your machine by default. Trace and Engram
-each have a SQLite store and a Postgres store behind one trait, and the
-Choosing storage guide shows how to pick one by its connection string. Team
-memory, which you share with your organization, is a hosted service you sign in
-to. The `Provider` trait has an `is_local` flag, so
-a product can tell you whether your data left the device:
+each have a SQLite store and a Postgres store behind one trait, and [Choosing
+Storage](/cortex/docs/storage) shows how to pick one by its connection string.
+Team memory, which you share with your organization, is a hosted service you
+sign in to. The `Provider` trait has an `is_local` flag, so a product can tell
+you whether your data left the device:
 
 [//]: # (rust:fusion-cortex-core::provider::MockProvider)
 

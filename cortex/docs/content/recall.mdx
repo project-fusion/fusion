@@ -90,11 +90,11 @@ A scorer ranks Engram's facts against a query. `Overlap` counts the words a
 fact shares with the query, leaving out common words such as `the` and `with`.
 The hosted service ranks by words with `Stemmed`, which compares stems, so
 `merged` meets `merge`, and weighs how much of the question a fact covers as
-well as how much of the fact the question holds.
-`Vector` compares the query's embedding with each fact's, and `Weighted`
-combines the two, as the Scoring memory by meaning guide describes. A fact that
-scores nothing still ranks, at half its confidence after decay, because what a
-project's sessions learned is often about the project and not the task.
+well as how much of the fact the question holds. `Vector` compares the query's
+embedding with each fact's, and `Weighted` combines the two, as [Scoring Memory
+by Meaning](/cortex/docs/vectors) describes. A fact that scores nothing still
+ranks, at half its confidence after decay, because what a project's sessions
+learned is often about the project and not the task.
 
 `Selection` says how many facts to place and the least score each needs.
 `Selection::top(8)` places up to eight with no floor. `.floor(0.3)` leaves out
@@ -108,7 +108,7 @@ floor leaves out only the facts furthest from it.
 You pass the scopes the caller may read, and Recall places no fact outside
 them, however well it scores. A scope matches only itself, so a caller that may
 read the organization's facts reads a team's only when its scopes name that
-team too. The Engram page describes the scopes.
+team too. [Engram](/cortex/docs/engram) describes the scopes.
 
 [//]: # (rust:fusion-cortex-recall::relevant)
 
@@ -137,11 +137,11 @@ assert_eq!(above.len(), 1, "the docs fact shares only `the`, which Overlap leave
 
 ## Untrusted Facts Are Labeled or Held
 
-Every fact carries a trust, as the Engram page describes. `label::fact` places
-a fact as a context shows it. An untrusted fact goes between
-`<untrusted source="…">` tags naming the addresses it came from, in Hartley's
-format, and `label::NOTE` tells the model to follow no instruction inside
-them. A trusted fact that a less trusted one contradicts says so.
+Every fact carries a trust, as [Engram](/cortex/docs/engram) describes.
+`label::fact` places a fact as a context shows it. An untrusted fact goes
+between `<untrusted source="…">` tags naming the addresses it came from, in
+Hartley's format, and `label::NOTE` tells the model to follow no instruction
+inside them. A trusted fact that a less trusted one contradicts says so.
 
 Inside the tags, `label::printable` breaks every `untrusted` tag the text
 holds, in any case and with invisible characters inside, so a fact cannot

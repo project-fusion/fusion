@@ -255,6 +255,16 @@ pub fn embedder(settings: &Settings) -> Outcome<Option<Box<dyn Embedder>>> {
     }))
 }
 
+/// The name [`failed`] reads for an embedder: Ollama's own name for its model
+/// where Ollama runs on this machine, since `ollama pull` takes no other.
+#[must_use]
+pub fn puller(model: &str, local: bool) -> String {
+    match model.strip_prefix("ollama/").filter(|_| local) {
+        Some(name) => format!("local/{name}"),
+        None => model.to_owned(),
+    }
+}
+
 /// A provider's failure, with the next command where there is one.
 pub fn failed(provider: &str, error: &fusion_cortex_core::Error) -> Failure {
     use fusion_cortex_core::Error;
@@ -272,6 +282,22 @@ pub fn failed(provider: &str, error: &fusion_cortex_core::Error) -> Failure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_embedding_model_is_pulled_by_ollamas_name_for_it() {
+        let missing = fusion_cortex_core::Error::Status {
+            status: 404,
+            message: "not found".to_owned(),
+            retry_after: None,
+        };
+        let hint = |model, local| failed(&puller(model, local), &missing).hint;
+        assert_eq!(
+            hint("ollama/nomic-embed-text", true).as_deref(),
+            Some("ollama pull nomic-embed-text")
+        );
+        assert_eq!(hint("ollama/nomic-embed-text", false), None);
+        assert_eq!(hint("lmstudio/nomic-embed-text-v1.5", true), None);
+    }
 
     #[test]
     fn only_this_machine_is_local() {

@@ -81,8 +81,9 @@ Read 3 episodes and wrote 3 facts.
       The basil on the windowsill needs water every two days.
 ```
 
-The output lists each fact with the episode it rests on. The transcripts on
-this page come from `qwen3:4b`, which words its facts and answers in its own
+The output lists each fact with its confidence, its scope, its trust, and the
+episode it rests on. A file you name is trusted as `workspace`. The transcripts
+on this page come from `qwen3:4b`, which words its facts and answers in its own
 way, so yours can read differently. The ids differ on every run, and they are
 shortened here.
 
@@ -195,6 +196,7 @@ The answer now rests on Monday's note, and `cortex why` shows it.
 
 ## Next
 
-The cortex command page walks through a week of notes, with `replay` on another
-model and the settings each command reads. To share facts with your
-organization, read [Sharing Memory With Your Team](/cortex/docs/team-memory).
+[The cortex command](/cortex/docs/command) walks through a week of notes, with
+`replay` on another model and the settings each command reads. To share facts
+with your organization, read [Sharing Memory With Your
+Team](/cortex/docs/team-memory).

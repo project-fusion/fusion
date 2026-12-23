@@ -234,7 +234,8 @@ Each backend finds the nearest facts its own way:
 - **Postgres without `pgvector`** stores each vector as `real[]` and ranks the
   facts in Rust, as SQLite does.
 
-The Choosing storage guide describes when a Postgres store uses `pgvector`.
+[Choosing Storage](/cortex/docs/storage) describes when a Postgres store uses
+`pgvector`.
 
 ## Test Without a Model
 
