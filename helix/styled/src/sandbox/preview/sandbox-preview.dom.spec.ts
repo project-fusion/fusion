@@ -888,6 +888,40 @@ describe('the error, and the controls', () => {
       ['end', undefined],
     ])
   })
+
+  test('takes the button in the tab away as its frame loads, and sends the example', async () => {
+    const host = await preview('src="/frame.html" controls')
+    const tabDocument = document.implementation.createHTMLDocument('')
+    const tab = Object.assign(new EventTarget(), {
+      document: tabDocument,
+      opener: window,
+    }) as unknown as Window
+    const original = window.open
+    window.open = (() => tab) as unknown as typeof window.open
+    restore = () => {
+      window.open = original
+    }
+    ;(part(host, 'open') as HTMLButtonElement).click()
+    const frame = tabDocument.querySelector('iframe') as HTMLIFrameElement
+    const sent: (string | undefined)[] = []
+    const target = { postMessage: (message: { type?: string }) => sent.push(message.type) }
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
+    /* The tab's script, which a document made by a spec does not run. */
+    const script = tabDocument.querySelector('script') as HTMLScriptElement
+    new Function('document', script.textContent ?? '')({ currentScript: script })
+    tab.dispatchEvent(
+      new MessageEvent('message', {
+        data: { id: 3, lang: 'en-US', type: 'helix-speech-start' },
+        origin: 'null',
+        source: target as unknown as Window,
+      }),
+    )
+    const button = tabDocument.querySelector('button') as HTMLButtonElement
+    expect(button.hidden).toBe(false)
+    frame.onload?.(new Event('load'))
+    expect(button.hidden).toBe(true)
+    expect(sent).toEqual(['helix-preview-render'])
+  })
 })
 
 /**
