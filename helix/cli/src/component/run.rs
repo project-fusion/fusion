@@ -18,7 +18,7 @@ use std::sync::Arc;
 use fusion_rules::error::Failure;
 use fusion_rules::exit::Code;
 use fusion_rules::style::Paint;
-use fusion_rules::{measure, only_known, payload, tui, verdict};
+use fusion_rules::{failed, measure, only_known, payload, tui, verdict};
 
 use crate::args::{ComponentAudit, Rules};
 use crate::component::{all, plugins, Context, Report, Rule, Settings};
@@ -259,6 +259,9 @@ fn said(reports: &[(&Rule, Report)], listed: serde_json::Value) -> serde_json::V
 }
 
 /// Findings to stderr, so a caller piping stdout keeps a clean stream.
+///
+/// The failed rules once more at the end, by name and place, since a log is
+/// read from its foot and the findings above can stand far apart in it.
 fn speak(reports: &[(&Rule, Report)], paint: Paint) {
     for (rule, report) in reports.iter().filter(|(_, report)| !report.ok()) {
         eprintln!("{} {}", paint.bold(rule.name), paint.dim(rule.summary));
@@ -266,6 +269,14 @@ fn speak(reports: &[(&Rule, Report)], paint: Paint) {
             eprintln!("  {}", finding.file);
             eprintln!("    {}", finding.message);
             eprintln!("{}", paint.dim(&format!("    {}", finding.detail)));
+        }
+    }
+    let again = failed(reports);
+    if !again.is_empty() {
+        let plural = if again.len() == 1 { "" } else { "s" };
+        eprintln!("\n{NOUN}: {} rule{plural} failed", again.len());
+        for line in again {
+            eprintln!("{line}");
         }
     }
 }

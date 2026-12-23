@@ -321,6 +321,11 @@ fn report(
             "\nfusion: {total} finding{plural} across {} rules",
             failed.len()
         );
+        /* Once more by name and place, since a log is read from its foot and
+        the findings above can stand far apart in it. */
+        for line in fusion_rules::failed(&reports) {
+            eprintln!("{line}");
+        }
         return Ok(Code::Failed);
     }
 
