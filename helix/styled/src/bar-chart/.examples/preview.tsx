@@ -74,6 +74,7 @@ export function Example() {
         for="signups"
         stacked
       ></helix-bar-chart>
+      <helix-legend for="signups"></helix-legend>
       <table
         data-hidden-visually
         id="net"

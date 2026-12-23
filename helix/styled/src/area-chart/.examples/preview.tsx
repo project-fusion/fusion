@@ -65,6 +65,7 @@ export function Example() {
       </table>
 
       <helix-area-chart for="visits"></helix-area-chart>
+      <helix-legend for="visits"></helix-legend>
     </helix-flex>
   )
 }
