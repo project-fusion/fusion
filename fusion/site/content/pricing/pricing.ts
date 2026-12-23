@@ -47,15 +47,16 @@ const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eig
 const price = (plan: Plan) => `$${count(plan.monthlyCents / 100)}`
 
 /**
- * What the plan's AI usage is, with `noun` after the first amount: "$0.20 of AI
- * usage a day, up to $3 a month", where the noun belongs with the first figure.
+ * What the plan's AI usage is, with `noun` after the first amount: "Up to $0.20
+ * of AI usage a day, at most $3 a month", where the noun belongs with the first
+ * figure. It is a limit, since all free accounts share a daily one.
  */
 const usage = (plan: Plan, noun = '') => {
   const ai: Usage = plan.ai
   if (ai.dailyMicros !== undefined) {
     const most =
-      ai.monthlyMostMicros === undefined ? '' : `, up to ${dollars(ai.monthlyMostMicros)} a month`
-    return `${dollars(ai.dailyMicros)}${noun} a day${most}`
+      ai.monthlyMostMicros === undefined ? '' : `, at most ${dollars(ai.monthlyMostMicros)} a month`
+    return `Up to ${dollars(ai.dailyMicros)}${noun} a day${most}`
   }
   return `${dollars(ai.monthlyMicros ?? 0)}${noun} a month`
 }
@@ -182,7 +183,7 @@ export const QUESTIONS = [
     name: 'Do I Need a Card to Start?',
   },
   {
-    body: 'Someone who changes a site. Viewers and approvers are free on every plan.',
+    body: 'Someone who changes a site. Viewers and clients are free on every plan, and a client can approve changes.',
     name: 'Who Counts as an Editor?',
   },
   {

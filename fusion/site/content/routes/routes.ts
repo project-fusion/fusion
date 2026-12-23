@@ -184,7 +184,7 @@ const PROSE: Route[] = [
     title: 'Security',
   },
   {
-    description: 'Whether each Fusion service is answering now, and its last 30 days.',
+    description: 'Whether each Fusion service is answering now, and its last 90 days.',
     kind: 'page',
     path: '/status',
     priority: 0.4,

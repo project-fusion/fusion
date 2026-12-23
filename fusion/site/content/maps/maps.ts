@@ -87,7 +87,7 @@ export const MAP_PILLARS: readonly MapPillar[] = [
     facts: [
       'Add markers, routes, areas, and live positions as elements inside the map.',
       'Set their colors with the same tones as other Helix components.',
-      'Add terrain, 3D buildings, satellite imagery, and weather radar the same way.',
+      'Add satellite imagery and weather radar the same way. With MapLibre, add terrain and 3D buildings.',
       'Change an attribute and the map updates.',
     ],
     name: 'HTML elements',
@@ -283,7 +283,7 @@ export const MAPS: PageCopy = {
       title: 'Six Parts, From Elements to Tiles',
     },
   ],
-  lede: 'Interactive maps styled with your theme. Add places, routes, live positions, terrain, and thousands of data points to a map drawn by MapLibre or Leaflet.',
+  lede: 'Interactive maps styled with your theme. Add places, routes, live positions, and thousands of data points to a map drawn by MapLibre or Leaflet. Add terrain with MapLibre.',
   source: 'rendered by the page, which reads this module',
   title: 'Maps',
 }
