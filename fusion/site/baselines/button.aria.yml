@@ -198,6 +198,7 @@
       - link "Link to Preview":
         - /url: "#preview"
     - iframe
+    - status
     - separator "Resize preview pane"
     - button "index.html" [pressed]
     - button "styles.css"

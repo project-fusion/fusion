@@ -15,6 +15,7 @@
 - textbox "Example, as HTML"
 - separator "Resize source pane"
 - iframe
+- status
 - separator "Resize panel"
 - tablist "Panel":
   - tab "Console" [selected]
