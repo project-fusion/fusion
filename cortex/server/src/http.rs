@@ -85,7 +85,8 @@ const EACH: usize = 64;
 /// sign-in: one exchanged for a token, or an ask for a source. Nobody is
 /// known yet, so they count against no organization, and a flood of them
 /// leaves the rest of the places to people signed in. More than
-/// [`crate::REQUESTS_EACH`], so one address never holds them all.
+/// [`crate::REQUESTS_EACH`], so one address that waits for its answers never
+/// holds them all.
 const SIGNING_IN: usize = 128;
 
 /// The service: an authorizer the host supplies, the organizations' stores,

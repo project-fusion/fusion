@@ -692,7 +692,8 @@ const CHANGED_BACK: &str = r#"{"replies": [
         {"confidence": 0.9, "episodes": [1], "contradicts": 1,
          "statement": "Deploys are on Tuesdays."}]}},
     {"when": ["Deploys are on Fridays"], "reply": {"facts": [
-        {"confidence": 0.9, "episodes": [1], "statement": "Deploys are on Fridays."}]}}
+        {"confidence": 0.9, "episodes": [1], "statement": "Deploys are on Fridays."},
+        {"confidence": 0.5, "episodes": [1], "statement": "The API is in Go."}]}}
 ]}"#;
 
 #[test]
@@ -712,10 +713,10 @@ fn a_line_changed_back_is_recorded_again_and_a_journal_s_old_line_is_not() {
     let path = file.to_str().unwrap();
     let write = |text: &str| std::fs::write(&file, text).unwrap();
 
-    write("Deploys are on Fridays.\n");
+    write("Deploys are on Fridays. The API is in Go.\n");
     assert_eq!(counted(&run.json(&["ingest", path])), (1, 0));
     run.json(&["consolidate"]);
-    write("Deploys are on Fridays.\n\nDeploys moved to Tuesdays.\n");
+    write("Deploys are on Fridays. The API is in Go.\n\nDeploys moved to Tuesdays.\n");
     assert_eq!(counted(&run.json(&["ingest", path])), (1, 1));
     let moved = run.json(&["consolidate"]);
     assert!(
@@ -726,7 +727,7 @@ fn a_line_changed_back_is_recorded_again_and_a_journal_s_old_line_is_not() {
     // Both lines are there, so the old one stays replaced.
     assert_eq!(counted(&run.json(&["ingest", path])), (0, 2));
     // The new one is gone, so the file says Fridays again.
-    write("Deploys are on Fridays.\n");
+    write("Deploys are on Fridays. The API is in Go.\n");
     assert_eq!(counted(&run.json(&["ingest", path])), (1, 0));
     assert_eq!(counted(&run.json(&["ingest", path])), (0, 1), "once");
 }

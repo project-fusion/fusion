@@ -52,9 +52,9 @@ pub const REQUESTS_EACH: usize = 64;
 pub const CONNECTIONS_EACH: usize = 250;
 
 /// The most requests with no token of the service's under way at once, from
-/// every address together: a person with many addresses still leaves half of
-/// [`CONNECTIONS`] to the people signed in.
-pub const REQUESTS_UNKNOWN: usize = 500;
+/// every address together: a person with many addresses still leaves a
+/// quarter of [`CONNECTIONS`] to the people signed in.
+pub const REQUESTS_UNKNOWN: usize = 750;
 
 /// How long the service waits for a client to take more of an answer before
 /// it closes the connection. Long, since a system says a connection has room
@@ -64,8 +64,9 @@ pub const REQUESTS_UNKNOWN: usize = 500;
 /// own timeout or the end of its token.
 pub const TAKEN_WITHIN: Duration = Duration::from_secs(120);
 
-/// The most of an answer handed over at once. One handed over whole would
-/// give its client's place back before the client had read any of it.
+/// The most of an answer handed over at once, and the most that waits to be
+/// written. One handed over whole would give its client's place back before
+/// the client had read any of it.
 const PIECE: usize = 64 * 1024;
 
 /// How long [`Front::serve`] waits after a connection could not be accepted,
@@ -188,7 +189,10 @@ impl hyper::body::Body for Holding {
             }
         }
         let most = self.left.len().min(PIECE);
-        Poll::Ready(Some(Ok(Frame::data(self.left.split_to(most)))))
+        // A copy, since a slice would keep the whole answer in memory after
+        // the place is given back, until its last piece is written.
+        let piece = Bytes::copy_from_slice(&self.left.split_to(most));
+        Poll::Ready(Some(Ok(Frame::data(piece))))
     }
 
     fn is_end_stream(&self) -> bool {
@@ -476,6 +480,7 @@ impl Front {
         let _ = hyper::server::conn::http1::Builder::new()
             .timer(TokioTimer::new())
             .header_read_timeout(headers_within)
+            .max_buf_size(PIECE)
             .serve_connection(TokioIo::new(Taken::new(stream, taken_within)), service)
             .await;
     }
@@ -682,7 +687,7 @@ mod tests {
     }
 
     /// An answer of many pieces.
-    const LARGE: usize = 1024 * 1024;
+    const LARGE: usize = 256 * 1024;
 
     #[tokio::test(start_paused = true)]
     async fn a_client_that_takes_nothing_is_closed_and_one_that_reads_slowly_is_not() {
