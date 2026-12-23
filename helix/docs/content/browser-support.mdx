@@ -40,14 +40,15 @@ not yet checked whether VoiceOver still reads the name.
 |---|---|
 | Custom elements and shadow DOM | Everything |
 | `ElementInternals` | Form participation, and ARIA that has to cross a shadow boundary |
-| Popover API | Every overlay: menu, tooltip, select, combobox, dialog |
+| Popover API | Overlays such as menus, tooltips, selects, comboboxes, and popovers |
+| `<dialog>` | `Dialog`, `Drawer`, and `Lightbox` |
 | `light-dark()` | Every color token, and each component color that differs between the modes |
 | `oklch()` | Every color in the system |
 | Relative colors, `oklch(from ...)` | The brand and accent ramps, the strong and subtle tones, and a few chart marks |
 | `:has()` | Relational styling, mostly of slotted content |
 | `@starting-style` | Entry transitions on overlays |
-| `:state()` | Every boolean state the library publishes: `open`, `checked`, `selected`, `invalid`, `read`, `has-label`, `settled`, `empty`, `controls` |
-| `CSS.highlights` | Filter-match highlighting, in `Command` and `Combobox` |
+| `:state()` | The states the library publishes, such as `open`, `checked`, `selected`, and `invalid` |
+| `CSS.highlights` | Highlighting matched text, in `Command`, `Combobox`, `Listbox`, `Menu`'s filter, `Find`, `Log`, and `Data Table` |
 | Scroll-driven animations | The edge fade on a strip or table with more to scroll |
 
 Positioning uses `@floating-ui/dom`. We chose this on purpose, and it is the one
@@ -60,14 +61,14 @@ features.
 **Check for `light-dark()`, relative colors, and the Popover API.** They are
 the newest features Helix requires. Every token uses `light-dark()` to set both
 color modes in one declaration. The brand and accent ramps are computed from
-your seed colors with `oklch(from ...)`. Every overlay uses the Popover API to
-draw in the top layer.
+your seed colors with `oklch(from ...)`. Menus, tooltips,
+selects, and other light overlays use the Popover API to draw in the top layer.
 
 None of them has a useful fallback:
 
 - A browser without `light-dark()` shows no color at all.
 - A browser without relative colors draws no primary or accent color.
-- A browser without the Popover API renders overlays in the page flow.
+- A browser without the Popover API renders those overlays in the page flow.
 
 The first versions with all three are Chromium 123, Safari 18, and Firefox 128.
 
@@ -130,11 +131,10 @@ In Next.js, add `browserslist` to `package.json`:
 
 ## Browsers Without `CSS.highlights`
 
-`Command` and `Combobox` use the CSS Custom Highlight API to highlight the
-matched text in their filtered results. Without it, the results still filter,
-sort, and select correctly, and the match is not highlighted.
-
-Nothing else in Helix uses it.
+Components that filter or search use the CSS Custom Highlight API to highlight
+the matched text, such as `Command`, `Combobox`, and `Find`. Without it, the
+results still filter, sort, and select correctly, and the match is not
+highlighted.
 
 ## Browsers Without Scroll-Driven Animations
 

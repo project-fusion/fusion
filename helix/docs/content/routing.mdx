@@ -171,22 +171,27 @@ That is expected.
 | `Tree.Item` | Changes the ARIA shape, as above. A linked branch navigates from its row and opens from its chevron. |
 | `Menu.Item` | The row becomes the anchor and carries `menuitem`. Takes `target`, `rel` and `download`. |
 | `Tab` | The tab becomes the anchor and carries `tab`. Takes `target` and `rel`. `helix-before-select` comes first, and canceling it keeps the browser from following. |
+| `Option` | The option follows the link and stays an option. See [`Option` takes an `href`](#option-takes-an-href). |
+| `Breadcrumb`, `Drilldown.Item`, `List.Item`, `Megamenu.Item`, `Navigation.Item`, `SpeedDial.Item`, `Tag` | The item is a link when `href` is set. |
+| `Table.Row` | A press on the row follows the link. |
+| `Pagination` | Each page is a link. `{page}` in the `href` is replaced with the page number. |
+| `SkipLink` | Moves focus to the element the fragment names, `#main` by default. |
 
 `Button` never renders an anchor, because a router renders its own `<a>` and
 cannot render one inside the button's shadow root. For a link that looks like a
 button, put the `data-button` recipe on your own anchor, such as
 `<Link data-button="solid" href="/pricing">`, which draws the same control.
 
-Other components that should navigate do not take an `href` yet. To make one
-navigate, slot a link into it. `Tree.Item` follows a slotted anchor when you
-press anywhere in the row or use the keyboard, so a tree item can navigate
-without an `href`.
+To make any other component navigate, slot a link into it. `Tree.Item` follows a
+slotted anchor when you press anywhere in the row or use the keyboard, so a tree
+item can navigate without an `href`.
 
-## `Option` Cannot Take an `href`
+## `Option` Takes an `href`
 
 A command palette is a common place to want links in a list, because its
-entries are often half commands and half destinations. It is the one place
-where Helix cannot offer an `href`.
+entries are often half commands and half destinations. Set `href` on an option,
+and choosing it follows the link and selects nothing. The option draws no
+anchor, for the reasons below.
 
 A listbox cannot move focus to its options. A combobox keeps focus in its text
 field while the arrow keys move through the list, so it has to use
@@ -209,14 +214,13 @@ with the link as its child. A sibling option with plain text has the correct
 name. Moving the role onto the anchor works for `treeitem` and `menuitem`, and
 it cannot work here.
 
-No arrangement of the markup meets both of these constraints.
+So Helix keeps `role="option"` on the host, and follows the `href` when the
+option is chosen. Command, Control, and Shift open it in a new tab or a new
+window, as they do for a link.
 
-**In a command palette, navigate from the `helix-before-select` event.** Listen for
-`helix-before-select` on `helix-command` and call your router. A palette entry is a
-command, and "go to Settings" is a command that navigates. Command palettes in
-other applications work the same way. You lose the gestures that only a real
-anchor has:
+**To use your own router, listen for `helix-before-select`.** The event carries
+the option's `href`. Cancel it to keep the browser from following, then call
+your router. You lose what only a real anchor has:
 
 - middle-click
-- a modified click
 - the destination in the status bar

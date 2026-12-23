@@ -52,8 +52,8 @@ separation](./surfaces-and-separation).
 
 ### Reduced Motion
 
-Fifty-nine stylesheets respond to `prefers-reduced-motion` individually. Each
-component needs its own rule because the base layer's global rule is
+Each component that animates responds to `prefers-reduced-motion` in its own
+stylesheet. It needs its own rule because the base layer's global rule is
 `*, *::before, *::after` in the document, and `*` does not cross a shadow
 boundary. That rule reaches your prose and none of the components. The build
 fails when a component animates without responding to `prefers-reduced-motion`.
