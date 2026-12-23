@@ -20,3 +20,8 @@ it cannot statically scope; `turbo run content` writes them and
 `typecheck` both run the generator first, because a task that reads a generated
 file and does not depend on the one that writes it passes only while an earlier
 run has left the file behind.
+
+**A legal page keeps its earlier versions.** Before its text changes, copy the
+file to `<page>-<date>.mdx`, with the version's date as `updated` and
+`/legal/<page>/<date>` as `path`, and link it from the current page. The site
+marks it as replaced and leaves it out of the sitemap, `llms.txt`, and search.
