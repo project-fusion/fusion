@@ -163,6 +163,14 @@ export function BrandField({
     }
   }, [field, inline, onBrand, onEntered, open])
 
+  /* Reset writes the field without an event, so the open picker is told here. */
+  useEffect(() => {
+    const el = picker.current
+    if (inline && open && el && !brand && !entered && el.value !== SITE_BRAND) {
+      el.value = SITE_BRAND
+    }
+  }, [brand, entered, inline, open])
+
   return (
     <>
       <helix-color-input
