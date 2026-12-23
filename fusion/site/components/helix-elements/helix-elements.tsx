@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { loadFamilies, loadUndefined, wholeLibrary } from './loading'
 
 /*
  * The one route that must not have the library, and why it cannot say so itself.
@@ -42,9 +43,51 @@ const listenWhereTheBrowserCannot = async (): Promise<void> => {
   registerSpeechEngine(fallbackSpeech(browserSpeech, moonshineSpeech({ worker: '/helix-speech/' })))
 }
 
+/** The header's families at rest, asked for first. */
+const BAR = [
+  'skip-link',
+  'app-header',
+  'flex',
+  'text',
+  'navigation',
+  'megamenu',
+  'button',
+  'icon-button',
+  'icon',
+  'tooltip',
+  'kbd',
+]
+
+/** The path a link in the event's way leads to, on this site and not this page. */
+const pathAhead = (event: Event): string | undefined => {
+  for (const node of event.composedPath()) {
+    if (node instanceof HTMLAnchorElement && node.href) {
+      const { origin, pathname } = new URL(node.href)
+      return origin === location.origin && pathname !== location.pathname ? pathname : undefined
+    }
+  }
+  return undefined
+}
+
 /**
- * Registers every Helix element the site uses, and the dictation engine,
- * after React has hydrated.
+ * Registers the Helix elements a page draws, and the dictation engine, after
+ * React has hydrated.
+ *
+ * **A page loads the families it draws, and no others.** The whole library is
+ * 619 KB compressed, about half of a first visit, and a page draws 20 to 50 of
+ * its 150 families. Measured on fusion.dev on December 23, 2026, as a phone on
+ * a slow line, with each page's own families in the library's place: 328 to
+ * 485 KB less on each of ten pages. Which families those are is read from the
+ * page, so there is no list to keep. A tag that appears later, such as in a
+ * menu that opens, brings its family then.
+ *
+ * **The whole library loads when a reader reaches for another page**, by
+ * pointing at, pressing, or focusing a link to one. `ElementsReady` holds the
+ * move until it is in, so every element of the next page is defined as it is
+ * drawn.
+ *
+ * `whole` loads it at once: the sandbox and the theme builder draw any family
+ * a reader picks.
  *
  * **The effect buys load order, not hydration safety.** The definitions leave
  * the critical path and arrive after the page does, measured at 169ms against a
@@ -52,40 +95,26 @@ const listenWhereTheBrowserCannot = async (): Promise<void> => {
  * `@fusion.dev/helix-styles/helix.css` covers, hiding `:not(:defined)` by visibility
  * so the page does not reflow when the definitions land.
  */
-export function HelixElements(): null {
+export function HelixElements({ whole = false }: { whole?: boolean }): null {
   const [, setRegistered] = useState(false)
 
   useEffect(() => {
     let live = true
-    /* **The bar's families first, then the library.** `helix.css` hides a tag
+    /* **The bar's families first, then the page's.** `helix.css` hides a tag
        until its definition loads, and a hidden link takes no focus, so until
        then the bar can neither be seen nor used: a key pressed on the Helix
        product 300 ms into a cold load did nothing. With the whole library in
        one import the megamenu was defined 348 to 366 ms into a cold load of the
        home page and about 1,300 ms at a quarter of the CPU, measured on October
        25, 2026. With the bar's own families asked for first, 168 to 235 ms and
-       815 ms, and the rest of the library arrives when it did. The bar at rest
-       is these; its drawer, tree, and palette open later and come with the
-       rest.
+       815 ms. The bar at rest is these; its drawer, tree, and palette open
+       later and come with the page's.
 
        **Flex and Text are the bar's too**, being the wordmark's row and its
        name. Left to the library, the bar showed about 200ms with the mark and
        no name, 66 wide where the lockup is 99, and the sections stood 122
        pixels left of center until the name arrived and moved them. */
-    const elements = Promise.allSettled([
-      import('@fusion.dev/helix/skip-link'),
-      import('@fusion.dev/helix/app-header'),
-      import('@fusion.dev/helix/flex'),
-      import('@fusion.dev/helix/text'),
-      import('@fusion.dev/helix/navigation'),
-      import('@fusion.dev/helix/megamenu'),
-      import('@fusion.dev/helix/button'),
-      import('@fusion.dev/helix/icon-button'),
-      import('@fusion.dev/helix/icon'),
-      import('@fusion.dev/helix/tooltip'),
-      import('@fusion.dev/helix/kbd'),
-      import('@fusion.dev/helix'),
-    ])
+    const elements = Promise.all([loadFamilies(BAR), whole ? wholeLibrary() : loadUndefined()])
     /* **A mark on the document once the elements are in and drawn**, for an
        entrance that has to wait for them. The first frame after the
        definitions styles and lays out every element that just upgraded: 200ms
@@ -111,10 +140,40 @@ export function HelixElements(): null {
         setRegistered(true)
       }
     })
+    if (whole) {
+      return () => {
+        live = false
+      }
+    }
+    /* Tags that appear after this. One look a frame, however many arrive. A
+       look already due is left to come: on a page that changes in every frame,
+       putting it off again would mean that it never came. */
+    let look = 0
+    const watch = new MutationObserver(() => {
+      look ||= requestAnimationFrame(() => {
+        look = 0
+        void loadUndefined()
+      })
+    })
+    watch.observe(document.body, { childList: true, subtree: true })
+    const reach = (event: Event) => {
+      if (pathAhead(event)) {
+        void wholeLibrary()
+      }
+    }
+    const reaches = ['pointerover', 'pointerdown', 'focusin'] as const
+    for (const name of reaches) {
+      document.addEventListener(name, reach, { passive: true })
+    }
     return () => {
       live = false
+      cancelAnimationFrame(look)
+      watch.disconnect()
+      for (const name of reaches) {
+        document.removeEventListener(name, reach)
+      }
     }
-  }, [])
+  }, [whole])
 
   return null
 }

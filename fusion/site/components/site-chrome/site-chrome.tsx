@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { CardEdgeWatch } from '@/components/card-edge-watch/card-edge-watch'
 import { HashTarget } from '@/components/hash-target/hash-target'
+import { ElementsReady } from '@/components/helix-elements/elements-ready'
 import { HelixElements } from '@/components/helix-elements/helix-elements'
 import { SiteFooter } from '@/components/site-footer/site-footer'
 import { SiteNav } from '@/components/site-nav/site-nav'
@@ -74,7 +75,7 @@ export function SiteChrome({
         path={path}
       />
       <main id="main" style={{ viewTransitionName: 'site-content' }}>
-        {children}
+        <ElementsReady>{children}</ElementsReady>
       </main>
 
       <SiteFooter />
