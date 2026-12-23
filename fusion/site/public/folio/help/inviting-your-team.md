@@ -23,7 +23,8 @@ invited, then chooses the button with your workspace's name under **Join Your
 Team**.
 
 Under each invitation that is still open, **Resend** emails it again, and the
-button with a trash icon, **Revoke**, cancels it.
+button with a trash icon, **Revoke**, cancels it. After you resend an
+invitation, only the link in the newest email works.
 
 ## Workspace Roles
 
