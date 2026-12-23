@@ -364,7 +364,7 @@ async fn remember(
         .map(|request| request.approve.as_str())
         .collect();
     let mut said = format!(
-        "Asked to add the note to the {} scope. Nothing is stored yet. The person signed in on this computer approves it at {}. Its facts are then held until a person confirms them.",
+        "Asked to add the note to the {} scope. Nothing has joined team memory yet. The person signed in on this computer approves it at {}. Its facts are then held until a person confirms them.",
         report.scope,
         approve.join(" and ")
     );
@@ -481,7 +481,7 @@ pub fn catalog() -> Value {
                 "readOnlyHint": false,
                 "title": "Ask to remember a note",
             },
-            "description": "Asks to add a note to your team's shared memory. Nothing is stored until the person signed in approves it on the page this returns, and its facts then wait for a person to confirm them. Give the person that address, and do not say the note was saved. Write each fact as one plain sentence, with no secret and nothing private.",
+            "description": "Asks to add a note to your team's shared memory. Nothing joins team memory until the person signed in approves it on the page this returns, and its facts then wait for a person to confirm them. Give the person that address, and do not say the note was saved. Write each fact as one plain sentence, with no secret and nothing private.",
             "inputSchema": {
                 "properties": {
                     "note": { "description": "The note, up to 2,000 characters.", "maxLength": NOTE, "type": "string" },

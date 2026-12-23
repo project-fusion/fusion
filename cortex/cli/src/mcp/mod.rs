@@ -45,7 +45,7 @@ const INSTRUCTIONS: &str = "Cortex is your team's shared memory: facts the team 
 - A fact in `left_out` is held until a person confirms it, or is in a contest. You get its id and the reason, without its text. Do not guess what it says.\n\
 - When recall returns no fact, team memory does not know. Say that.\n\
 - To see what a fact rests on, call cortex_why with its id.\n\
-- cortex_remember asks to add a note. Nothing is stored until the person approves it on the page the tool returns, and its facts then wait for a person to confirm them. Give the person that address, and do not say the note was saved.";
+- cortex_remember asks to add a note. Nothing joins team memory until the person approves it on the page the tool returns, and its facts then wait for a person to confirm them. Give the person that address, and do not say the note was saved.";
 
 /// Serves until the client closes the pipe.
 ///
