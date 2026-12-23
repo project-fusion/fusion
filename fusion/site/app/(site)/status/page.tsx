@@ -1,6 +1,7 @@
-import { INCIDENTS } from '@/content/status/incidents'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { DayBars } from './day-bars'
+import { everyIncident, readIncidents } from './incidents'
+import { OutageForm } from './outage-form'
 import styles from './page.module.css'
 import {
   dayState,
@@ -49,9 +50,9 @@ const DAY_LABEL = {
 } as const
 
 export default async function Page() {
-  const status = await readStatus()
+  const [status, posted] = await Promise.all([readStatus(), readIncidents()])
   const now = status ? Date.parse(status.at) : Date.now()
-  const incidents = recentIncidents(INCIDENTS, now)
+  const incidents = recentIncidents(everyIncident(posted), now)
   const open = incidents.filter((incident) => !incident.resolved)
 
   return (
@@ -70,11 +71,7 @@ export default async function Page() {
             We check each service every five minutes.
             {status ? ` Updated ${when(status.at)}.` : ' Try again in a few minutes.'}
           </helix-text>
-          <helix-flex data-density="lg" gap="sm" wrap>
-            <a data-button="outlined" href="/status/feed.xml">
-              Subscribe in a Feed Reader
-            </a>
-          </helix-flex>
+          <OutageForm />
         </helix-flex>
       </section>
 
@@ -123,7 +120,7 @@ export default async function Page() {
           </helix-text>
           {incidents.length === 0 ? (
             <helix-text as="p" class={styles.empty} emphasis="muted">
-              {emptyHistory(status, now, INCIDENTS.length > 0)}
+              {emptyHistory(status, now, posted !== null)}
             </helix-text>
           ) : (
             <ol className={styles.incidents}>

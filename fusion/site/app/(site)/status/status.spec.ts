@@ -162,24 +162,28 @@ describe('emptyHistory', () => {
   })
 
   test('says there were no incidents only while every day answered', () => {
-    expect(emptyHistory(status(288), now, false)).toBe(
+    expect(emptyHistory(status(288), now, true)).toBe(
       'No incidents since checks began on December 9, 2026.',
     )
-    expect(emptyHistory(status(288), now, true)).toBe('No incidents in the last 90 days.')
+    expect(emptyHistory(status(288), Date.parse('2027-04-01T12:00:00Z'), true)).toBe(
+      'No incidents in the last 90 days.',
+    )
   })
 
   test('speaks of reports alone once a day failed, in part or whole', () => {
     for (const ok of [287, 0]) {
-      expect(emptyHistory(status(ok), now, false)).toBe('No incident reports yet.')
       expect(emptyHistory(status(ok), now, true)).toBe('No incident reports in the last 90 days.')
     }
   })
 
   test('claims nothing with no status or no checks', () => {
-    expect(emptyHistory(null, now, false)).toBe('No incident reports yet.')
-    expect(emptyHistory({ at: '2026-12-22T12:00:00Z', components: [] }, now, false)).toBe(
-      'No incident reports yet.',
-    )
+    const none = 'No incident reports in the last 90 days.'
+    expect(emptyHistory(null, now, true)).toBe(none)
+    expect(emptyHistory({ at: '2026-12-22T12:00:00Z', components: [] }, now, true)).toBe(none)
+  })
+
+  test('says so when the reports themselves could not be read', () => {
+    expect(emptyHistory(status(288), now, false)).toContain('could not be read')
   })
 })
 

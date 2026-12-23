@@ -30,13 +30,15 @@ export function contentPolicy(development = process.env.NODE_ENV === 'developmen
     "font-src 'self' data:",
     /* app.fusion.dev for the account's name in the menu, from `/auth/presence`
        (`components/site-account`), and nothing else of the app's.
+       console.fusion.dev takes the outage email form on `/status`
+       (`OUTAGE_EMAILS`).
        tiles.openfreemap.org is where Helix reads the map from when
        tiles.fusion.dev fails (`OPENFREEMAP_TILES`). basemap.nationalmap.gov
        has the photographs Satellite and Hybrid draw (`IMAGERY`), which
        MapLibre fetches, so `img-src` does not name it.
        s3.amazonaws.com is named with the terrain's own bucket. `bun run map-layers`
        turns on every layer and fails when one is blocked. */
-    "connect-src 'self' https://tiles.fusion.dev https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/ https://basemap.nationalmap.gov https://app.fusion.dev",
+    `connect-src 'self' https://tiles.fusion.dev https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/ https://basemap.nationalmap.gov https://app.fusion.dev https://console.fusion.dev${development ? ' http://localhost:3001' : ''}`,
     "worker-src 'self' blob:",
     "frame-src 'self'",
     "frame-ancestors 'self'",
