@@ -49,6 +49,20 @@ describe('a module in TypeScript or JSX', () => {
     })
   })
 
+  /* A CDN such as jsDelivr minifies the library and then cuts each source map
+     comment to the end of its line, inside a string too. */
+  test('holds no source map comment of its own, minified or not', async () => {
+    for (const minify of [false, true]) {
+      const built = await Bun.build({
+        entrypoints: [join(import.meta.dir, 'compile.ts')],
+        minify,
+      })
+      const code = await built.outputs[0]?.text()
+      expect(code).toContain('application/json')
+      expect(code).not.toMatch(/\/\/[#@] sourceMappingURL=/)
+    }
+  })
+
   test('reads `.ts` as TypeScript, `.tsx` as TypeScript with JSX, and `.jsx` as JSX, to the automatic runtime', async () => {
     stub('test:/')
     await compile('test:/', 'a.ts', '')
