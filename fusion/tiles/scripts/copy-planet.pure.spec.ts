@@ -208,6 +208,15 @@ describe('the copy', () => {
     expect(to.state).toMatchObject({ completed: 1, refused: 0, writes: 4 })
   })
 
+  test('counts every part, where several are sent at once', async () => {
+    const from = origin(planet, 5 * MIB)
+    const to = store()
+    const said: string[] = []
+    const log = (line: string) => said.push(line)
+    await copyPlanet({ ...quiet, client: client(), log, source: from.url, target: to.target })
+    expect(said.some((line) => line.startsWith('100.0%'))).toBe(true)
+  })
+
   test('carries on from the parts the store holds, over several pages of them', async () => {
     const from = origin(planet, 5 * MIB)
     const to = store({ page: 2 })

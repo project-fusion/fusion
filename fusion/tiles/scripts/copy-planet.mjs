@@ -335,7 +335,9 @@ export async function copyPlanet({
     return data.length
   }
   await inLanes(left, lanes, async (one) => {
-    done += await send(one)
+    /* `done += await` reads the count before it waits, so the lanes undo each other's. */
+    const sent = await send(one)
+    done += sent
     if (Date.now() - told > 15_000 || done === size) {
       told = Date.now()
       const rate = (done - before) / Math.max(told - started, 1) / 1000
@@ -353,7 +355,8 @@ export async function copyPlanet({
     log(`The parts hash to ${whole}. Reading the ${held.length} held from before again.`)
     let mended = 0
     await inLanes(held, lanes, async (one) => {
-      mended += (await send(one)) > 0 ? 1 : 0
+      const sent = await send(one)
+      mended += sent > 0 ? 1 : 0
     })
     log(`${mended} of them were not the source's, and are now.`)
     whole = etagOf(tags)
