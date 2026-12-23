@@ -31,6 +31,9 @@ import { ComponentPreview, type PreviewLayout } from './preview'
 import { SandboxLink } from './sandbox-link'
 import { TierAddress } from './tier-address'
 
+/** An address that names no page is a 404. */
+export const dynamicParams = false
+
 /**
  * One component family, in full.
  */

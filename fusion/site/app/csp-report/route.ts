@@ -1,5 +1,5 @@
 import { after } from 'next/server'
-import { toEvents } from '@/utils/csp-report/csp-report'
+import { perMinute, toEvents } from '@/utils/csp-report/csp-report'
 import { SITE } from '@/utils/site/site'
 
 /**
@@ -25,6 +25,9 @@ import { SITE } from '@/utils/site/site'
 const SINK = process.env.FUSION_ERRORS_URL ?? 'https://console.fusion.dev/v1/errors'
 const BODY_LIMIT = 64 * 1024
 
+/** The most this instance forwards in a minute. */
+const room = perMinute(60)
+
 const done = () => new Response(null, { status: 204 })
 
 export async function POST(request: Request): Promise<Response> {
@@ -43,7 +46,7 @@ export async function POST(request: Request): Promise<Response> {
     return done()
   }
   const events = toEvents(body, new Date().toISOString(), process.env.VERCEL_GIT_COMMIT_SHA)
-  if (events.length > 0) {
+  if (events.length > 0 && room()) {
     after(async () => {
       try {
         await fetch(SINK, {

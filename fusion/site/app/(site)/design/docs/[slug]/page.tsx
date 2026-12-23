@@ -8,6 +8,9 @@ import { outlineOf } from '@/utils/outline/outline'
 import { renderMdx } from '../../../../../utils/mdx/mdx'
 import prose from './page.module.css'
 
+/** An address that names no page is a 404. */
+export const dynamicParams = false
+
 /**
  * One documentation page.
  *

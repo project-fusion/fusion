@@ -1,4 +1,5 @@
 import sharp from 'sharp'
+import { isPlainAddress } from '@/utils/plain-address/plain-address'
 import { cleanRadar } from '@/utils/radar/radar'
 
 /**
@@ -18,7 +19,8 @@ import { cleanRadar } from '@/utils/radar/radar'
  * **One URL for one tile, and no deeper than the radar is sharp.** A number
  * with a leading zero is refused, so `05` and `5` are not two entries in every
  * cache, and zoom stops at `DEEPEST`, past which MapLibre enlarges the last
- * tiles. A failure is not cached, and the source is given `PATIENCE`.
+ * tiles. An address with a query is not a tile's. A failure is not cached, and
+ * the source is given `PATIENCE`.
  */
 const SOURCE = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913'
 
@@ -45,15 +47,17 @@ const whole = (value: string): number | undefined =>
   /^(0|[1-9]\d{0,6})$/.test(value) ? Number(value) : undefined
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ ago: string; x: string; y: string; z: string }> },
 ) {
-  const { ago, x, y, z } = await params
+  const names = await params
+  const { ago, x, y, z } = names
   const minutes = whole(ago)
   const zoom = whole(z)
   const column = whole(x)
   const row = whole(y.replace(/\.png$/, ''))
   if (
+    !isPlainAddress(request.url, names) ||
     minutes === undefined ||
     minutes > 50 ||
     minutes % 5 !== 0 ||
@@ -64,7 +68,7 @@ export async function GET(
     column >= 2 ** zoom ||
     row >= 2 ** zoom
   ) {
-    return new Response('Not a radar tile', { status: 404 })
+    return new Response('Not a radar tile', { headers: FAILED, status: 404 })
   }
 
   const frame = minutes === 0 ? '' : `-m${String(minutes).padStart(2, '0')}m`

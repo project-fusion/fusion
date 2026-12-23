@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { blockedSource, pagePath, toEvents } from './csp-report'
+import { blockedSource, pagePath, perMinute, toEvents } from './csp-report'
 
 const at = '2026-12-13T12:00:00.000Z'
 
@@ -95,4 +95,9 @@ describe('toEvents', () => {
     expect(toEvents({ nope: 1 }, at)).toEqual([])
     expect(toEvents('text', at)).toEqual([])
   })
+})
+
+test('takes so many a minute, and starts again the next', () => {
+  const room = perMinute(2)
+  expect([room(0), room(1), room(59_999), room(60_000)]).toEqual([true, true, false, true])
 })
