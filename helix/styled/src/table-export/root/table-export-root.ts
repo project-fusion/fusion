@@ -31,6 +31,7 @@ import '../../radio/index.js'
  * @documentation https://fusion.dev/design/components/table-export
  *
  * @cssproperty --table-export-gap - The space between the groups.
+ * @cssproperty --table-export-inline-size - The width of the panel where it sizes its container, such as a Popover. Defaults to 17.5rem, and never wider than the column it is in.
  * @cssproperty --table-export-segment-background-color - The fill of the track a segmented group sits in.
  */
 @customElement('helix-table-export')

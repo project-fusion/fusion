@@ -15,7 +15,7 @@
    has no height, and takes back the gap it is given. */
 :host::before {
   content: "";
-  inline-size: 17.5rem;
+  inline-size: var(--table-export-inline-size, 17.5rem);
   margin-block-end: calc(var(--table-export-gap, var(--helix-space-lg)) * -1);
   max-inline-size: 100%;
 }
