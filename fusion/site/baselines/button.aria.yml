@@ -16,11 +16,8 @@
   - /url: https://app.fusion.dev
 - main:
   - navigation "Helix documentation":
-    - text: API reference
-    - radio "Headless"
-    - radio "Styled" [checked]
     - tree "Helix documentation":
-      - treeitem "Getting started" [level=1]
+      - treeitem "Getting Started" [level=1]
       - treeitem "Foundations" [level=1]
       - treeitem "Theming" [level=1]
       - treeitem "Essentials" [level=1]
@@ -253,9 +250,9 @@
       - listitem:
         - code: ::part(text)
         - text: The button's words, which the styled button trims to their capitals and baseline so the letters sit at the middle in any font.
-    - heading "API Reference Link to API reference" [level=2]:
+    - heading "API Reference Link to API Reference" [level=2]:
       - text: API Reference
-      - link "Link to API reference":
+      - link "Link to API Reference":
         - /url: "#api"
     - heading "Root Link to Root" [level=3]:
       - text: Root
@@ -396,8 +393,11 @@
       - text: slots.
     - status
   - complementary:
-    - text: On this page
-    - navigation "On this page":
+    - text: API Reference
+    - radio "Headless"
+    - radio "Styled" [checked]
+    - text: On This Page
+    - navigation "On This Page":
       - list:
         - listitem:
           - link "Import":
@@ -409,7 +409,7 @@
           - link "Guidelines":
             - /url: "#guidelines"
         - listitem:
-          - link "API reference":
+          - link "API Reference":
             - /url: "#api"
           - list:
             - listitem:
