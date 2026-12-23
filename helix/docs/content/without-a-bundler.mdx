@@ -25,6 +25,11 @@ open it:
       href="https://cdn.jsdelivr.net/npm/@fusion.dev/helix-styles@0.316.2/dist/helix.css"
       rel="stylesheet"
     />
+    <style>
+      body {
+        padding: var(--helix-space-lg);
+      }
+    </style>
     <script type="module">
       import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.316.2/button/+esm'
       import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.316.2/dialog/+esm'
@@ -39,7 +44,7 @@ open it:
       })
     </script>
   </head>
-  <body style="padding: 24px">
+  <body>
     <h1>Orders</h1>
     <helix-button
       emphasis="solid"
