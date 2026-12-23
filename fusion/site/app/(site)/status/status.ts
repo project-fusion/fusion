@@ -49,8 +49,11 @@ export async function readStatus(fetcher: typeof fetch = fetch): Promise<Status 
 /** How many days the page draws. A phone shows the last 30 of them. */
 export const WINDOW = 90
 
-/** The fewest days the console answers with once its checks are that old. */
-const MONTH = 30
+/**
+ * The days a phone draws, and the fewest the console answers with once its
+ * checks are that old.
+ */
+export const MONTH = 30
 
 /**
  * The share of answered probes, as the page prints it: rounded down to two
@@ -71,16 +74,21 @@ export function share(days: readonly Day[]): string | null {
 }
 
 /**
- * The last {@link WINDOW} UTC days, oldest first, each with its probes or none, so a day
+ * The last UTC days, oldest first, each with its probes or none, so a day
  * with no probes shows as a gap.
  *
  * @param days - The component's days
  * @param now - Milliseconds now
+ * @param span - How many days
  */
-export function lastDays(days: readonly Day[], now: number): (Day | { day: string })[] {
+export function lastDays(
+  days: readonly Day[],
+  now: number,
+  span = WINDOW,
+): (Day | { day: string })[] {
   const byDay = new Map(days.map((day) => [day.day, day]))
-  return Array.from({ length: WINDOW }, (_, index) => {
-    const day = new Date(now - (WINDOW - 1 - index) * 86_400_000).toISOString().slice(0, 10)
+  return Array.from({ length: span }, (_, index) => {
+    const day = new Date(now - (span - 1 - index) * 86_400_000).toISOString().slice(0, 10)
     return byDay.get(day) ?? { day }
   })
 }
@@ -99,9 +107,10 @@ export function lastDays(days: readonly Day[], now: number): (Day | { day: strin
  *
  * @param days - The component's days
  * @param now - Milliseconds now
+ * @param span - The days the bars draw, which the figure covers
  */
-export function uptime(days: readonly Day[], now: number): string {
-  const drawn = lastDays(days, now)
+export function uptime(days: readonly Day[], now: number, span = WINDOW): string {
+  const drawn = lastDays(days, now, span)
   const checked = drawn.filter((day): day is Day => 'total' in day && day.total > 0)
   const figure = share(checked)
   const first = checked[0]
@@ -116,7 +125,7 @@ export function uptime(days: readonly Day[], now: number): string {
      window opens on a day without one. */
   const opens = drawn[0]?.day ?? first.day
   if (days.some(({ day, total }) => total > 0 && day <= opens)) {
-    return `${figure} uptime over ${WINDOW} days`
+    return `${figure} uptime over ${span} days`
   }
   /* A window of 30 days, counted back from this moment, touches 31. */
   if (measured === MONTH || measured === MONTH + 1) {

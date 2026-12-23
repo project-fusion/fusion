@@ -67,6 +67,18 @@ describe('uptime', () => {
     )
   })
 
+  test('a phone gets the figure for the 30 days it draws', () => {
+    const days = [
+      { day: '2026-10-01', ok: 0, total: 288 },
+      { day: '2026-11-23', ok: 288, total: 288 },
+      { day: '2026-12-22', ok: 287, total: 288 },
+    ]
+    expect(uptime(days, now, 30)).toBe('99.82% uptime over 30 days')
+    expect(uptime([{ day: '2026-12-09', ok: 1, total: 1 }], now, 30)).toBe(
+      '100% uptime since December 9',
+    )
+  })
+
   test('says when there is nothing to count', () => {
     expect(uptime([], now)).toBe('No checks yet')
   })
