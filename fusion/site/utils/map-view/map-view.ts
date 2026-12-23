@@ -1,10 +1,10 @@
-import type { MapView } from '@fusion.dev/helix-map/snapshot'
-
 /**
  * Framing a map around its places, shared by the Maps page and the theme
  * builder's Map layout, which put a panel over a map the same way and would
  * otherwise each have to learn the same two things about it.
  */
+
+import type { MapView } from '@fusion.dev/helix-map/snapshot'
 
 /** A place as a map is framed around it. */
 export interface Placed {
