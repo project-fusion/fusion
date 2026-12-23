@@ -229,10 +229,11 @@ export default styles(
         color: token('color-foreground-muted'),
         inlineSize: own.objectInspectorToggle,
         marginInlineEnd: token('space-2xs'),
-        /* The caret turns as its row opens and shuts, as a tree's chevron does.
+        /* The caret turns as its row opens and shuts, as a tree's chevron does
+           and at its pace.
            A phone draws a caret of its own for each, so it changes at once. */
         web: {
-          transition: ['rotate', token('duration-fast'), token('easing-standard')],
+          transition: ['rotate', token('duration-normal'), token('easing-emphasized')],
           verticalAlign: '-0.125em',
         },
       }),

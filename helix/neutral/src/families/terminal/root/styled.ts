@@ -218,7 +218,8 @@ export default styles(
           display: 'block',
           flex: [1, 1, 'auto'],
           fontFamily: token('font-sans'),
-          fontSize: token('text-sm'),
+          /* The size of the name over a Code Block and a Code Editor. */
+          fontSize: token('text-xs'),
           fontWeight: token('weight-medium'),
           minInlineSize: 0,
           overflow: 'hidden',
@@ -234,7 +235,7 @@ export default styles(
             color: token('color-foreground'),
             flex: [1, 0, 'auto'],
             fontFamily: token('font-sans'),
-            fontSize: token('text-sm'),
+            fontSize: token('text-xs'),
             fontWeight: token('weight-medium'),
             maxInlineSize: '60%',
           }),
@@ -280,7 +281,9 @@ export default styles(
           minBlockSize: 0,
           padding: hook.padding,
           position: 'relative',
-          web: { overflow: 'auto' },
+          /* The characters written, as in a Code Block: a ligature draws `!=`
+             as one. */
+          web: { fontVariantLigatures: 'none', overflow: 'auto' },
         }),
         native([rule({ flex: [1, 1, 0], overflow: 'hidden' })]),
       ]),

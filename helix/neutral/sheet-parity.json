@@ -3684,6 +3684,8 @@
       "- [part=\"media\"] ::slotted(*) { object-fit }: cover"
     ],
     "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :active:not(:disabled):not([aria-disabled=\"true\"])[part~=\"item\"] { background-color }: var(--helix-color-press)",
+      "- :host(:not([disabled])) :active[part~=\"item\"] { background-color }: var(--helix-color-press)",
       "+ ::slotted([slot=\"media\"]) { block-size }: 100%",
       "+ ::slotted([slot=\"media\"]) { display }: block",
       "+ ::slotted([slot=\"media\"]) { inline-size }: 100%",

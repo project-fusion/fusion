@@ -85,6 +85,8 @@ export default styles(
       web([
         rule({ disabled: false, hover: true }, { backgroundColor: hook.itemHoverBackgroundColor }),
       ]),
+      /* A press is a step past the hover, as a tree row's is. */
+      rule({ active: true, disabled: false }, { backgroundColor: token('color-press') }),
       rule(
         { disabled: true },
         { opacity: token('opacity-disabled'), web: { cursor: 'not-allowed' } },

@@ -86,6 +86,9 @@ export default styles(
       /* Under the pointer the edge is muted, over the ring's edge and a
          wrong box's alike. */
       rule({ formDisabled: false, hover: true }, { borderColor: token('color-foreground-muted') }),
+      /* A held press takes the full ink, a step past the hover: the box takes
+         focus, and its ring, when the press lifts. */
+      rule({ active: true, formDisabled: false }, { borderColor: token('color-foreground') }),
       rule(
         { formDisabled: true },
         { web: { cursor: 'not-allowed' }, opacity: token('opacity-disabled') },

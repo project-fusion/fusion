@@ -111,6 +111,11 @@ export default styles(
         }),
       ]),
     ]),
+    /* **The figure is never broken inside itself**, whatever the column it is in
+       says of its words. A Stat breaks a long word where it has to, which broke
+       "12.4%" into "12." and "4%" beside a label. The label still breaks. */
+    on('value', [web([rule({ overflowWrap: 'normal' })])]),
+    on({ region: 'default' }, [web([rule({ overflowWrap: 'normal' })])]),
     /* A glyph of the page's own takes the arrow's size and its color. */
     on({ region: ['icon', 'up-icon', 'down-icon', 'neutral-icon'], slotted: '*' }, [
       rule({
