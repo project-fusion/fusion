@@ -16,6 +16,50 @@ interface RunMessage {
 }
 
 /**
+ * Gives the page the stylesheet the sandbox's preview has, in place of the
+ * site's own, and resolves once it has loaded.
+ *
+ * **The specs measure Helix, and the site's sheets are the site's.** They tint
+ * the neutrals and set the type, and the production build writes `oklch()` as
+ * `lab()`, so six specs that pass on CI's page failed on fusion.dev, measured
+ * December 23, 2026. CI loads this same file: see `run-browser-specs.mjs`.
+ */
+const plain = (): Promise<void> =>
+  new Promise((done) => {
+    const sheet = document.createElement('link')
+    sheet.rel = 'stylesheet'
+    sheet.href = '/sandbox/frame.css'
+    sheet.onload = () => {
+      for (const one of document.styleSheets) {
+        one.disabled = one.ownerNode !== sheet
+      }
+      done()
+    }
+    /* Without the file, the specs run on the site's sheets. */
+    sheet.onerror = () => done()
+    document.head.append(sheet)
+  })
+
+/**
+ * Takes React's marks off the document, and returns what puts them back.
+ *
+ * **Helix waits for React on a page React renders.** Popover, Menu, Megamenu,
+ * Kbd and Navigation write onto a page's own elements once React has reached
+ * them, or after five seconds. React never reaches an element a spec makes, so
+ * eleven specs gave up first. While the specs own the body, it is not React's.
+ */
+const takeMarks = (): (() => void) => {
+  const page = document as unknown as Record<string, unknown>
+  const held = Object.entries(page).filter(([key]) => /^_reactListening|^__react/.test(key))
+  for (const [key] of held) {
+    Reflect.deleteProperty(page, key)
+  }
+  return () => {
+    Object.assign(page, Object.fromEntries(held))
+  }
+}
+
+/**
  * Runs `work` against a body of its own, and gives React's back afterwards.
  *
  * **The specs own `document.body`, and so does React.** Every spec mounts by
@@ -35,9 +79,11 @@ const aside = async <T,>(work: () => Promise<T>): Promise<T> => {
   const owned = document.body
   const stage = owned.cloneNode(false) as HTMLElement
   owned.replaceWith(stage)
+  const returnMarks = takeMarks()
   try {
     return await work()
   } finally {
+    returnMarks()
     if (stage.isConnected) {
       stage.replaceWith(owned)
     }
@@ -100,7 +146,7 @@ export function SpecFrame() {
     }
 
     window.addEventListener('message', onMessage)
-    post({ type: 'helix-specs-ready' })
+    void plain().then(() => post({ type: 'helix-specs-ready' }))
     return () => window.removeEventListener('message', onMessage)
   }, [])
 
