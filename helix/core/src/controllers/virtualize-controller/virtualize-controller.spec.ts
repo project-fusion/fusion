@@ -937,6 +937,24 @@ describe('a reader in the middle of a fling', () => {
     return controller
   }
 
+  test('gives a line the host drew above the set its room out of the spacer', async () => {
+    const { box, fire } = touchable(500, 100)
+    const controller = connected(box, () => [])
+    box.scrollTop = 450
+    fire('scroll')
+    expect(controller.displace(40)).toBe(true)
+    expect(box.scrollTop).toBe(450)
+    // Forty short of the room its items take, which the line has.
+    expect(controller.window.before - controller.window.first * 10).toBe(-40)
+
+    await still()
+    controller.hostUpdated()
+    expect(box.scrollTop).toBe(490)
+    expect(controller.window.before).toBe(controller.window.first * 10)
+    // At rest, the host puts its reader back itself.
+    expect(controller.displace(-40)).toBe(false)
+  })
+
   test('holds a correction in the spacer, and writes the scroll offset once the box is still', async () => {
     /* A row above the reader turning out taller moves them down. Written to
        the scroll offset during a fling, the correction ends the fling on iOS,

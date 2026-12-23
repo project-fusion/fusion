@@ -1127,6 +1127,29 @@ export class VirtualizeController implements ReactiveController {
   }
 
   /**
+   * Tells the controller the host drew `by` pixels more above the set while the
+   * reader scrolls, or fewer where `by` is negative.
+   *
+   * For a host with a line of its own above the items, such as the words that
+   * say older turns are loading. The spacer gives the line its room, so the rows
+   * stay where they are and no scroll offset is written, which would end a fling
+   * on iOS. The two are squared once the box is still, as a measured row is.
+   *
+   * Call it from `updated`, once the line is drawn. Answers whether the rows are
+   * held by the render it asks for. A box at rest is the host's to put back.
+   */
+  displace(by: number): boolean {
+    if (by === 0 || !this.scrolling()) {
+      return false
+    }
+    this.drift -= by
+    this.settling = 0
+    this.measure()
+    this.host.requestUpdate()
+    return true
+  }
+
+  /**
    * How tall item `index` is: what was measured, or the estimate.
    *
    * For a host that draws an item outside the window, the row holding focus

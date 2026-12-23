@@ -590,7 +590,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
   private readonly end = new FollowEnd(() => this.log)
 
   /** The turn at the top of the reader's view, and how far below the top it sat. */
-  private anchor: { at: number; id: unknown; offset: number } | undefined = undefined
+  private anchor: { among: number; at: number; id: unknown; offset: number } | undefined = undefined
 
   /** Whether `helix-history` has been fired for this arrival at the top. */
   private asked = false
@@ -918,7 +918,12 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     }
     const found = turns[low]
     this.anchor = found
-      ? { at: log.scrollTop, id: found.id, offset: found.element.getBoundingClientRect().top - top }
+      ? {
+          among: turns.length,
+          at: log.scrollTop,
+          id: found.id,
+          offset: found.element.getBoundingClientRect().top - top,
+        }
       : undefined
   }
 
@@ -965,6 +970,55 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     if (Math.abs(moved) >= 1) {
       log.scrollTop += moved
     }
+  }
+
+  /** Where the turns fed as data started before the render that draws or clears the loading line. */
+  private turnsFrom: number | undefined = undefined
+
+  /** How far down the log's content the turns fed as data start, where they are drawn. */
+  private turnsStart(): number | undefined {
+    const log = this.log
+    const before = this.fed ? log?.querySelector('[part="before"]') : undefined
+    return log && before
+      ? before.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop
+      : undefined
+  }
+
+  /**
+   * Notes the reader's place before the loading line is drawn or cleared above
+   * them, where the log has moved and its scroll event has not arrived. Noted
+   * after the line moved it, the turn being read was left 83 pixels off in
+   * WebKit, on December 23, 2026.
+   *
+   * **Not where the turns changed too.** They may be in the page already, above
+   * the reader, and the place noted before them is the one to put back.
+   */
+  private noteBeforeLine(changed: boolean): void {
+    const log = this.log
+    const anchor = this.anchor
+    this.turnsFrom = this.turnsStart()
+    if (!log || !anchor || changed || (!this.fed && this.messages.length !== anchor.among)) {
+      return
+    }
+    if (Math.abs(log.scrollTop - anchor.at) >= 1) {
+      this.remember()
+    }
+  }
+
+  /**
+   * Holds the reader while the loading line comes or goes above turns fed as
+   * data. `restore` writes nothing while they scroll, and the controller knows
+   * the turns and not the line: a wheel moving as it arrived left the turn
+   * being read 67.5 pixels off, in Chromium and WebKit, on December 23, 2026.
+   * Answers whether the next render moves the turns back.
+   */
+  private holdLine(): boolean {
+    const from = this.turnsFrom
+    this.turnsFrom = undefined
+    if (from === undefined || (this.pinned && !this.end.left())) {
+      return false
+    }
+    return this.virtualize.displace((this.turnsStart() ?? from) - from)
   }
 
   /** Fires `helix-history` once for each time the reader reaches the top. */
@@ -1241,6 +1295,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     this.countRegions()
     if (changed.has('history')) {
       this.asked = false
+      this.noteBeforeLine(changed.has('turns'))
       /* Said through the region that is always there. The line itself was a
          status inserted with its words already in it, which a screen reader
          reads inconsistently at best. */
@@ -1341,13 +1396,18 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     if (!this.follow()) {
       this.restore()
     }
+    const held = this.fed && this.holdLine()
     if (this.fed) {
       this.virtualize.measure()
       this.settleDrawn()
     }
     this.watchSizes()
     this.markScroller()
-    this.remember()
+    /* Held, the turns move back in the next render, before the frame, so the
+       place noted before the line is the reader's. */
+    if (!held) {
+      this.remember()
+    }
     this.reachHistory()
     this.announce()
     this.followRemoved()

@@ -571,6 +571,38 @@ describe('scrolling away from the newest turn', () => {
     expect(fromEnd(element)).toBeLessThan(2)
   })
 
+  /* The line is drawn above the reader, in the frame their scroll is in and
+     before its event has arrived. */
+  for (const [kind, fed] of [
+    ['fed as data', true],
+    ['written as children', false],
+  ] as const) {
+    browser(`keeps the turn being read as the loading line comes and goes, ${kind}`, async () => {
+      const element = await long('history="more"')
+      if (!fed) {
+        const written = element.turns.map(({ author = '', text: words }) => turn(author, words))
+        element.turns = []
+        element.append(...written)
+        await frames(4)
+      }
+      const log = box(element)
+      log.scrollTop = 2000
+      await frames(20)
+      const top = log.getBoundingClientRect().top
+      const read = [
+        ...element.querySelectorAll('helix-headless-chat-message'),
+        ...log.querySelectorAll('helix-headless-chat-message'),
+      ].find((one) => one.getBoundingClientRect().bottom > top) as HTMLElement
+      for (const history of ['loading', 'more']) {
+        const was = read.getBoundingClientRect().top
+        log.scrollTop -= 60
+        element.history = history
+        await frames(20)
+        expect(Math.abs(read.getBoundingClientRect().top - was - 60)).toBeLessThan(2)
+      }
+    })
+  }
+
   browser('asks for history once the reader reaches the top, and not as it opens', async () => {
     const element = await long('history="more"')
     let asked = 0
