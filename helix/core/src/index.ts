@@ -232,6 +232,7 @@ export {
   type Window as VirtualizeWindow,
 } from './controllers/virtualize-controller/virtualize-controller.js'
 export { Waterfall } from './controllers/virtualize-controller/waterfall.js'
+export { WordsDirectionController } from './controllers/words-direction-controller/words-direction-controller.js'
 export { eventsForTag, registerElementEvents } from './events/element-events.js'
 export {
   type ActivateDetail,

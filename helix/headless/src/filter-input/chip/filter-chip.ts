@@ -4,6 +4,7 @@ import {
   labelWith,
   MixinDismissible,
   slottedWords,
+  WordsDirectionController,
   words,
 } from '@fusion.dev/helix-core'
 import { x } from '@fusion.dev/helix-icons'
@@ -76,6 +77,9 @@ import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
  */
 @customElement('helix-headless-filter-chip')
 export class HelixHeadlessFilterChip extends MixinDismissible(HelixElement) {
+  /** Keeps `dir="auto"` off a slot another slot is passed into, which crashes Chrome 160. */
+  protected readonly wordsDirection = new WordsDirectionController(this)
+
   /**
    * The key this family's words are registered under, its styled tag:
    * `registerWords('de', { 'helix-filter-chip': { dismissLabel: 'Filter entfernen' } })`.

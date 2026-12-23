@@ -8,6 +8,7 @@ import {
   MixinSelectableItem,
   plainClick,
   reflectElements,
+  WordsDirectionController,
   words,
 } from '@fusion.dev/helix-core'
 import { x } from '@fusion.dev/helix-icons'
@@ -56,6 +57,9 @@ import { property } from 'lit/decorators.js'
  */
 @customElement('helix-headless-tab')
 export class HelixHeadlessTab extends MixinDismissible(MixinSelectableItem(HelixElement)) {
+  /** Keeps `dir="auto"` off a slot another slot is passed into, which crashes Chrome 160. */
+  protected readonly wordsDirection = new WordsDirectionController(this)
+
   /** On the page's list of controls, where a command palette and a shortcut overlay find it. */
   protected readonly listed = new ListedController(
     this,

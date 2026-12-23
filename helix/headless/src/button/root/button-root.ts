@@ -13,6 +13,7 @@ import {
   StatusController,
   submitsOnEnter,
   supportsInvokers,
+  WordsDirectionController,
   words,
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
@@ -122,6 +123,9 @@ const afterDispatch = (click: Event, then: () => void): void => {
  */
 @customElement('helix-headless-button')
 export class HelixHeadlessButton extends HelixFormElementBase {
+  /** Keeps `dir="auto"` off a slot another slot is passed into, which crashes Chrome 160. */
+  protected readonly wordsDirection = new WordsDirectionController(this)
+
   /** On the page's list of controls, where a command palette and a shortcut overlay find it. */
   protected readonly listed = new ListedController(
     this,
