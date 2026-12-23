@@ -311,7 +311,6 @@ helix-sandbox-editor::part(editor) {
 
 .themePreview helix-sandbox-preview {
   flex: 1;
-  min-block-size: 0;
 }
 
 .themeFonts {
