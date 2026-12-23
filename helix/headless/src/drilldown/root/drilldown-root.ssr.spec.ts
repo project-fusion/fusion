@@ -44,4 +44,12 @@ describe('drilldown server output', () => {
       ),
     ).toEqual(['label'])
   })
+
+  test('a named `page` is served as the top page, since a server has no rows to find it among', () => {
+    const markup = ssr(
+      html`<helix-headless-drilldown label="Settings" page="billing"></helix-headless-drilldown>`,
+    )
+    expect(hasPart(markup, 'page')).toBe(true)
+    expect(hasPart(markup, 'header')).toBe(false)
+  })
 })
