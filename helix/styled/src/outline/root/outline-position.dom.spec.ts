@@ -23,7 +23,8 @@ if (hasLayout()) {
     /* The whole component is this rule, and only a browser has the boxes to
        apply it to. Sections are taller than the window on purpose, so scrolling
        genuinely moves one heading past the reading line while leaving the next
-       one below it. */
+       one below it. The last one fills the window at least, or a tall window
+       cannot scroll it to the top. */
     const build = async (): Promise<Nav> => {
       const nav = (await mount(
         `<helix-outline label="On this page">
@@ -33,7 +34,7 @@ if (hasLayout()) {
         </helix-outline>
         <div id="one" style="height: 800px">One</div>
         <div id="two" style="height: 800px">Two</div>
-        <div id="three" style="height: 800px">Three</div>`,
+        <div id="three" style="height: 800px; min-height: 100vh">Three</div>`,
       )) as Nav
       await nav.updateComplete
       return nav
