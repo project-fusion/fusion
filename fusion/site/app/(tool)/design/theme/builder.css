@@ -308,10 +308,9 @@ helix-sandbox-editor::part(editor) {
    choices or three need, the group wraps as it did. */
 .themeEven {
   container-type: inline-size;
-}
-
-.themeEven > helix-toggle-group {
-  inline-size: 100%;
+  /* A column, so the group fills it as it fills the panel's own. */
+  display: flex;
+  flex-direction: column;
 }
 
 @container (inline-size >= 18.375rem) {
