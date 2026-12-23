@@ -813,31 +813,31 @@ main :is(helix-text, helix-flex):not(:defined, :not(:defined, helix-flex, helix-
   display: block;
 }
 
-:where(helix-text:is([as="h1"], [as="h2"], [as="h3"], [as="h4"]):not(:defined, [scale])) {
+:where(helix-text:is([as="h1"], [as="h2"], [as="h3"], [as="h4"]):not(:defined, helix-text[scale])) {
   font-weight: var(--helix-weight-semibold);
   letter-spacing: var(--helix-tracking-tight);
   line-height: var(--helix-leading-heading);
 }
 
-:where(helix-text[as="h1"]:not(:defined, [scale])) {
+:where(helix-text[as="h1"]:not(:defined, helix-text[scale])) {
   font-family: var(--helix-font-display);
   font-size: var(--helix-text-3xl);
 }
 
-:where(helix-text[as="h2"]:not(:defined, [scale])) {
+:where(helix-text[as="h2"]:not(:defined, helix-text[scale])) {
   font-size: var(--helix-text-2xl);
 }
 
-:where(helix-text[as="h3"]:not(:defined, [scale])) {
+:where(helix-text[as="h3"]:not(:defined, helix-text[scale])) {
   font-size: var(--helix-text-xl);
 }
 
-:where(helix-text[as="h4"]:not(:defined, [scale])) {
+:where(helix-text[as="h4"]:not(:defined, helix-text[scale])) {
   font-size: var(--helix-text-lg);
   letter-spacing: var(--helix-tracking-normal);
 }
 
-:where(helix-text[as="p"]:not(:defined, [scale])) {
+:where(helix-text[as="p"]:not(:defined, helix-text[scale])) {
   font-size: var(--helix-text-md);
   line-height: var(--helix-leading-normal);
 }
