@@ -905,6 +905,13 @@ main helix-outline:not(:defined) > a {
   padding-inline: var(--helix-space-sm);
 }
 
+/* A link takes Outline's touch size, or the box grows by 160 pixels on a phone. */
+@media (pointer: coarse) {
+  main helix-outline:not(:defined) > a {
+    min-block-size: var(--helix-size-target);
+  }
+}
+
 /* **Tags and code at their own size**, so the line they stand in does not change
    height, and a paragraph with a path in it does not take one more line. */
 :where(main helix-tag:not(:defined)) {
