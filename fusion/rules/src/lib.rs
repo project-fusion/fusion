@@ -284,6 +284,49 @@ pub fn verdict<C>(reports: &[(&Rule<C>, Report)]) -> Code {
     }
 }
 
+/// How many places [`failed`] names for one rule before it counts the rest.
+const PLACES: usize = 5;
+
+/// The rules that failed once more, each by name and place, a line to a rule.
+///
+/// **For the last lines a command prints.** Each finding is printed whole
+/// where its rule reports it, so two failed rules can stand a long way apart in
+/// a CI log, and a reader who found one had no sign of the other. A rule that
+/// failed in many places names the first five and counts the rest, so the list
+/// stays short enough to be read at a glance.
+///
+/// Returned rather than printed, like every measurement here: the caller owns
+/// the stream and the line above.
+#[must_use]
+pub fn failed<C>(reports: &[(&Rule<C>, Report)]) -> Vec<String> {
+    let failed: Vec<&(&Rule<C>, Report)> =
+        reports.iter().filter(|(_, report)| !report.ok()).collect();
+    let width = failed
+        .iter()
+        .map(|(rule, _)| rule.name.len())
+        .max()
+        .unwrap_or(0);
+    failed
+        .iter()
+        .map(|(rule, report)| {
+            let mut places: Vec<&str> = Vec::new();
+            for finding in &report.findings {
+                if !places.contains(&finding.file.as_str()) {
+                    places.push(&finding.file);
+                }
+            }
+            let rest = places.len().saturating_sub(PLACES);
+            places.truncate(PLACES);
+            let more = if rest == 0 {
+                String::new()
+            } else {
+                format!(" and {rest} more")
+            };
+            format!("x {:<width$}  {}{more}", rule.name, places.join(", "))
+        })
+        .collect()
+}
+
 /// Every rule and what it found, as JSON for a caller that parses it.
 ///
 /// **The contract, on every verb, always.** A command with a human form and no
@@ -369,4 +412,58 @@ pub fn fix<C>(
         crate::say!("{label}: {} file{plural} written", wrote.len());
     }
     Ok(Code::Ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{failed, Finding, Report, Rule, Runner};
+
+    fn rule(name: &'static str) -> Rule<()> {
+        Rule {
+            fix: None,
+            name,
+            run: Runner::Source(|()| report(&[])),
+            summary: "",
+        }
+    }
+
+    fn report(places: &[&str]) -> Report {
+        Report {
+            checked: 1,
+            findings: places
+                .iter()
+                .map(|place| Finding {
+                    detail: String::new(),
+                    file: (*place).to_owned(),
+                    message: String::new(),
+                })
+                .collect(),
+            notes: Vec::new(),
+            unit: "files",
+        }
+    }
+
+    #[test]
+    fn every_failed_rule_is_named_with_its_places_and_a_clean_one_is_not() {
+        let (examples, slots, tokens) = (rule("examples"), rule("slots"), rule("tokens"));
+        let reports = [
+            (&examples, report(&["docs/page.mdx:42"])),
+            (&slots, report(&[])),
+            (&tokens, report(&["a.css:4", "a.css:4", "b.css:9"])),
+        ];
+        assert_eq!(
+            failed(&reports),
+            [
+                "x examples  docs/page.mdx:42",
+                "x tokens    a.css:4, b.css:9"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_rule_that_failed_in_many_places_counts_the_ones_past_five() {
+        let tokens = rule("tokens");
+        let reports = [(&tokens, report(&["a", "b", "c", "d", "e", "f", "g"]))];
+        assert_eq!(failed(&reports), ["x tokens  a, b, c, d, e and 2 more"]);
+    }
 }
