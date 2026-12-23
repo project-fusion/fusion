@@ -203,7 +203,8 @@
   display: block;
   flex: 1 1 auto;
   font-family: var(--helix-font-sans);
-  font-size: var(--helix-text-sm);
+  /* The size of the name over a Code Block and a Code Editor. */
+  font-size: var(--helix-text-xs);
   font-weight: var(--helix-weight-medium);
   min-inline-size: 0;
   overflow: hidden;
@@ -259,6 +260,8 @@
   color: var(--terminal-color);
   font-family: var(--terminal-font-family, var(--helix-font-mono));
   font-size: var(--terminal-font-size, var(--helix-text-sm));
+  /* The characters written, as in a Code Block: a ligature draws `!=` as one. */
+  font-variant-ligatures: none;
   min-block-size: 0;
   /* A grid fixed wider or taller than the frame, with `columns` and `rows`,
      scrolls rather than being cut off. A fitted grid never overflows. */
