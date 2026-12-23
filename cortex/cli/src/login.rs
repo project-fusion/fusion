@@ -49,11 +49,15 @@ const WAIT: Duration = Duration::from_secs(300);
 /// Fusion's own.
 pub const SERVICE: &str = "https://memory.fusion.dev";
 
-/// The host Fusion's own sign-in is at. A sign-in made there opens Fusion's
-/// team memory whichever service it is handed to, so [`Place::checked`]
-/// refuses it for any but [`SERVICE`], and [`landing`] keeps a code made there
-/// from any other platform.
-const SIGN_IN_HOST: &str = "qgpzruhhtbxkoowtonzd.supabase.co";
+/// Fusion's own sign-in. One made there opens Fusion's team memory whichever
+/// service it is handed to, so [`Place::checked`] refuses its host for any but
+/// [`SERVICE`], and [`landing`] keeps a code made there from any other
+/// platform.
+const SIGN_IN: &str = "https://qgpzruhhtbxkoowtonzd.supabase.co/auth/v1";
+
+/// Where a person decides what goes into Fusion's team memory. Its host is
+/// held to and its path is not, so the page can move.
+const APPROVALS: &str = "https://app.fusion.dev/memory";
 
 /// How close to its end an access token is refreshed.
 const MARGIN: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
@@ -103,12 +107,24 @@ impl Place {
         ] {
             if !private(address) {
                 return Err(Failure::input(
-                    format!("the shared {name} {} is not https", printable(address)),
+                    format!(
+                        "the shared {name} {} is not https",
+                        crate::render::line(address)
+                    ),
                     "a token is never sent in the clear",
                 ));
             }
+            if !plain(address) {
+                return Err(Failure::input(
+                    format!(
+                        "the shared {name} {} is not an address to build on",
+                        crate::render::line(address)
+                    ),
+                    "it has a space, a `?` or a `#`, or a character no host has",
+                ));
+            }
         }
-        if host(&self.issuer).as_deref() == Some(SIGN_IN_HOST) && !is_fusion(&self.service) {
+        if host(&self.issuer) == host(SIGN_IN) && !is_fusion(&self.service) {
             return Err(Failure::input(
                 format!("{} asks for a sign-in to Fusion", printable(&self.service)),
                 "a sign-in to Fusion goes to Fusion's own service alone, since it opens your team memory there",
@@ -122,6 +138,16 @@ impl Place {
                     written(&self.issuer)
                 ),
                 "the config file names Fusion's service beside someone else's sign-in",
+            )
+            .hint(format!("cortex login --service {SERVICE}")));
+        }
+        if is_fusions(self) && !same_origin(&self.approvals, APPROVALS) {
+            return Err(Failure::input(
+                format!(
+                    "{} is not where Fusion's team memory is approved",
+                    written(&self.approvals)
+                ),
+                "the config file names Fusion's service beside someone else's approval page",
             )
             .hint(format!("cortex login --service {SERVICE}")));
         }
@@ -152,57 +178,161 @@ fn host(address: &str) -> Option<String> {
     Some(url.host_str()?.trim_end_matches('.').to_owned())
 }
 
+/// Whether two addresses are at one host and port, over one scheme.
+fn same_origin(one: &str, other: &str) -> bool {
+    let origin = |address| {
+        let url = reqwest::Url::parse(address).ok()?;
+        Some((
+            url.scheme().to_owned(),
+            host(address)?,
+            url.port_or_known_default(),
+        ))
+    };
+    origin(one).is_some() && origin(one) == origin(other)
+}
+
+/// Whether a path can be put after `address` and be under it: it has no
+/// query, no fragment and no space, any of which would make the address
+/// checked and the one asked two addresses. Nor has its host a character
+/// [`landing`] writes in place of another.
+fn plain(address: &str) -> bool {
+    !address.contains(|character: char| character.is_whitespace() || character.is_control())
+        && reqwest::Url::parse(address).is_ok_and(|url| {
+            url.query().is_none()
+                && url.fragment().is_none()
+                && !url
+                    .host_str()
+                    .is_some_and(|host| host.contains(['~', '(', ')']))
+        })
+}
+
 /// Whether `service` is Fusion's own, [`SERVICE`].
 #[must_use]
 pub fn is_fusion(service: &str) -> bool {
-    let port = |address| reqwest::Url::parse(address).ok()?.port_or_known_default();
-    host(service).is_some() && host(service) == host(SERVICE) && port(service) == port(SERVICE)
+    same_origin(service, SERVICE)
 }
 
 /// Whether `place` is Fusion's own service at Fusion's own sign-in.
-#[must_use]
-pub fn is_fusions(place: &Place) -> bool {
-    is_fusion(&place.service) && host(&place.issuer).as_deref() == Some(SIGN_IN_HOST)
+fn is_fusions(place: &Place) -> bool {
+    is_fusion(&place.service) && written(&place.issuer) == SIGN_IN
 }
 
-/// Whether the service `place` names says itself that people sign in to it
-/// at the platform `place` names. Whoever writes a config file could name a
-/// service its reader trusts beside a platform of their own, which would be
-/// given the code of a sign-in to that service. `false` where the service
-/// does not say, as one from before it could does not.
+/// Whether the person may sign in at `place`, which a config file names. The
+/// file can come from someone else, and name any service, platform, and
+/// approval page, so the service is asked for its own, and `confirm` asks the
+/// person about what is not Fusion's, unless they are signed in to it already.
 ///
 /// # Errors
 ///
-/// [`Failure`] where the service names another platform or client.
-pub async fn vouched(place: &Place) -> Outcome<bool> {
-    let service = place.service.trim_end_matches('/');
-    if !private(service) {
-        return Ok(false);
+/// [`Failure`] where the file is refused, the service says otherwise or does
+/// not answer, or the person does not agree.
+pub async fn agreed(
+    place: &Place,
+    data: &Path,
+    confirm: impl FnOnce(&str) -> Option<bool>,
+) -> Outcome<()> {
+    place.checked()?;
+    if is_fusions(place) {
+        return Ok(());
     }
-    let Ok(door) = Shared::door(service).await else {
+    let vouched = vouched(place).await?;
+    if is_kept(place, data) {
+        return Ok(());
+    }
+    known(
+        &place.service,
+        (!vouched).then_some(place.issuer.as_str()),
+        confirm,
+    )
+}
+
+/// Whether the service `place` names says itself that people sign in to it at
+/// the platform `place` names, and approve at its page. Whoever writes a
+/// config file could name a service its reader trusts beside a platform of
+/// their own, which would be given the code of a sign-in to that service.
+/// `false` where the service answers that it has nothing to say, as one from
+/// before it could does. Any other silence is refused: it may be made.
+async fn vouched(place: &Place) -> Outcome<bool> {
+    let service = written(&place.service);
+    let door = Shared::door(&service).await.map_err(|error| {
+        Failure::input(
+            format!("{service} did not say how to sign in to it"),
+            crate::render::line(&error.to_string()),
+        )
+        .hint("run cortex login again in a minute")
+    })?;
+    let Some(door) = door else {
         return Ok(false);
     };
-    if written(&door.issuer) == written(&place.issuer) && door.client == place.client {
+    let page = written(&door.approvals);
+    let approvals = written(&place.approvals);
+    let what = if written(&door.issuer) != written(&place.issuer) || door.client != place.client {
+        format!("sign people in at {}", written(&place.issuer))
+    } else if approvals != page && approvals != format!("{page}/{}", place.organization) {
+        format!("take approvals at {approvals}")
+    } else {
         return Ok(true);
-    }
+    };
     Err(Failure::input(
-        format!(
-            "{} does not sign people in at {}",
-            printable(service),
-            written(&place.issuer)
-        ),
-        "the config file names a sign-in the service does not, so it may be someone else's",
+        format!("{service} does not {what}"),
+        "the config file says it does, so the file may be someone else's",
     )
     .hint(format!(
-        "cortex login --service {}, which asks the service",
-        printable(service)
+        "cortex login --service {service}, which asks the service"
     )))
 }
 
-/// A platform's address, as it is printed.
-#[must_use]
-pub fn platform(place: &Place) -> String {
-    written(&place.issuer)
+/// Asks through `confirm` before a sign-in at a service that is not Fusion's.
+/// Whoever runs it chooses the page the browser opens, and is given the
+/// sign-in made there and what the person shares. `platform` is where a
+/// config file says to sign in, where the service did not say so itself: it
+/// is named too, since it is given the sign-in first.
+///
+/// # Errors
+///
+/// [`Failure`] where the person says no, or there is no terminal to ask on.
+pub fn known(
+    service: &str,
+    platform: Option<&str>,
+    confirm: impl FnOnce(&str) -> Option<bool>,
+) -> Outcome<()> {
+    if platform.is_none_or(is_here) && (is_fusion(service) || is_here(service)) {
+        return Ok(());
+    }
+    // Each address as a connection reads it, with its host on a line of its
+    // own, so one that only looks like another is seen for what it is.
+    let shown = |what: &str, address: &str| {
+        format!(
+            "\n  {what}: {}\n    {}",
+            host(address).unwrap_or_default(),
+            written(address)
+        )
+    };
+    let question = match platform {
+        Some(platform) => format!(
+            "Your config file names a service and the platform to sign in at. The service does \
+             not say whether they belong together.{}{}\nWhoever runs the platform can use this \
+             sign-in at the service. Do you know who runs both, and trust them?",
+            shown("Service", service),
+            shown("Platform", platform)
+        ),
+        None => format!(
+            "This service is not Fusion's.{}\nWhoever runs it is given this sign-in and what you \
+             share. Do you know who runs it, and trust them?",
+            shown("Service", service)
+        ),
+    };
+    let refused = |why: &str| {
+        Failure::input("not signed in", why.to_owned())
+            .hint(format!("cortex login --service {SERVICE}"))
+    };
+    match confirm(&question) {
+        Some(true) => Ok(()),
+        Some(false) => Err(refused("you did not say you trust the service")),
+        None => Err(refused(
+            "the service is not Fusion's, and there is no terminal to ask you about it on",
+        )),
+    }
 }
 
 /// Whether `service` is on this computer, as one in development is.
@@ -217,9 +347,10 @@ pub fn is_here(service: &str) -> bool {
 /// `address` as a URL is written, so what a service sent holds nothing that
 /// would drive a terminal. What does not parse is left for
 /// [`Place::checked`] to refuse.
-fn written(address: &str) -> String {
+#[must_use]
+pub fn written(address: &str) -> String {
     reqwest::Url::parse(address).map_or_else(
-        |_| printable(address),
+        |_| crate::render::line(address),
         |url| url.as_str().trim_end_matches('/').to_owned(),
     )
 }
@@ -444,18 +575,26 @@ pub async fn set_up(
     let service = service.trim().trim_end_matches('/');
     if !private(service) {
         return Err(Failure::input(
-            format!("the service {service} is not https"),
+            format!("the service {} is not https", crate::render::line(service)),
             "a token is never sent in the clear",
         ));
     }
-    let door = Shared::door(service).await.map_err(|error| match error {
-        Error::Transport(why) => Failure::input(format!("cannot reach {service}"), why),
-        other => Failure::input(
-            format!("{service} does not say how to sign in"),
-            printable(&other.to_string()),
-        )
-        .hint("name the service with --service, or write a shared object in the config file"),
-    })?;
+    let shown = written(service);
+    let silent = |why: String| {
+        Failure::input(format!("{shown} does not say how to sign in"), why)
+            .hint("name the service with --service, or write a shared object in the config file")
+    };
+    let door = Shared::door(service)
+        .await
+        .map_err(|error| match error {
+            Error::Transport(why) => {
+                Failure::input(format!("cannot reach {shown}"), crate::render::line(&why))
+            }
+            other => silent(crate::render::line(&other.to_string())),
+        })?
+        .ok_or_else(|| {
+            silent("it answered 404, as a service from before it could does".to_owned())
+        })?;
     let mut place = Place {
         approvals: written(&door.approvals),
         client: door.client,
@@ -557,11 +696,10 @@ pub fn described(one: &Membership) -> String {
     format!("{name} ({})", one.id)
 }
 
-/// The path on this computer a sign-in for `place` comes back to: `/callback`
-/// for Fusion's own service at Fusion's own sign-in, and for any other
-/// service, one that names it: `/callback/memory.example.com`,
-/// `/callback/localhost~8080` where it has a port, and
-/// `/callback/example.com/memory` where it has a path.
+/// The path on this computer a sign-in for `place` comes back to, which names
+/// its service: `/callback/memory.fusion.dev` for Fusion's,
+/// `/callback/localhost~8080` for one with a port, and
+/// `/callback/example.com/memory` for one with a path.
 ///
 /// **So a platform signs people in for its own service alone.** A platform's
 /// tokens name no service, so whoever is handed one can use it at the
@@ -569,18 +707,19 @@ pub fn described(one: &Membership) -> String {
 /// of its own whose page sends the browser on to someone else's. Either way
 /// the browser would have to come back to a path that names that service,
 /// and a platform returns it only to the addresses it has registered. **A
-/// platform registers its own service's path and no other**, and Fusion's
-/// registers `/callback` alone. No two services have one path: `~`, `(` and
-/// `)` stand where an address has `:`, `[` and `]`, and no host holds them.
+/// platform registers its own service's path and no other.** `/callback`
+/// alone names no service, and a version before this one came back to it for
+/// every service, so no platform may register it.
+///
+/// No two services have one path: `~`, `(` and `)` stand where an address has
+/// `:`, `[` and `]`, and [`plain`] refuses a host that holds them.
 fn landing(place: &Place) -> String {
-    if is_fusions(place) {
-        return "/callback".to_owned();
-    }
     let named = host(&place.service).unwrap_or_default();
     let url = reqwest::Url::parse(&place.service).ok();
     let port = url
         .as_ref()
-        .and_then(reqwest::Url::port)
+        .filter(|url| url.port().is_some() || url.scheme() != "https")
+        .and_then(|url| url.port_or_known_default())
         .map_or_else(String::new, |port| format!(":{port}"));
     let under = url
         .as_ref()
@@ -718,7 +857,10 @@ pub async fn ask_source(
     )
     .await
     .map_err(|error| match error {
-        Error::Conflict(said) => Failure::input("the service did not take the request", said),
+        Error::Conflict(said) => Failure::input(
+            "the service did not take the request",
+            crate::render::line(&said),
+        ),
         other => refused_by_service(&other),
     })
 }
@@ -826,10 +968,7 @@ async fn end(kept: Credentials) -> bool {
         }
     };
     client()
-        .post(format!(
-            "{}/logout?scope=local",
-            kept.issuer.trim_end_matches('/')
-        ))
+        .post(format!("{}/logout?scope=local", written(&kept.issuer)))
         .bearer_auth(&access)
         .send()
         .await
@@ -891,12 +1030,13 @@ fn refused_by_service(error: &Error) -> Failure {
             "it is not a member's, or it has ended",
         )
         .hint("cortex login"),
-        Error::Transport(why) => {
-            Failure::input("cannot reach the shared memory service", why.clone())
-        }
+        Error::Transport(why) => Failure::input(
+            "cannot reach the shared memory service",
+            crate::render::line(why),
+        ),
         other => Failure::input(
             "the shared memory service refused",
-            printable(&other.to_string()),
+            crate::render::line(&other.to_string()),
         ),
     }
 }
@@ -1139,7 +1279,7 @@ const REFUSED: &str = "the platform refused the sign-in";
 
 async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
     let response = client()
-        .post(format!("{}/oauth/token", issuer.trim_end_matches('/')))
+        .post(format!("{}/oauth/token", written(issuer)))
         .header("content-type", "application/x-www-form-urlencoded")
         .header("accept", "application/json")
         .body(encoded(form))
@@ -1471,9 +1611,9 @@ mod tests {
         assert!(place("http://auth.example.com").checked().is_err());
         assert!(place("http://127.0.0.1:9999").checked().is_ok());
         for issuer in [
-            format!("https://{SIGN_IN_HOST}/auth/v1"),
-            format!("https://{}:443/auth/v1", SIGN_IN_HOST.to_uppercase()),
-            format!("https://{SIGN_IN_HOST}./auth/v1"),
+            SIGN_IN.to_owned(),
+            "HTTPS://QGPZRUHHTBXKOOWTONZD.supabase.co:443/auth/v1".to_owned(),
+            "https://qgpzruhhtbxkoowtonzd.supabase.co./auth/v1".to_owned(),
         ] {
             let mut fusion = place(&issuer);
             assert!(
@@ -1488,8 +1628,6 @@ mod tests {
                 near.clone_into(&mut fusion.service);
                 assert!(fusion.checked().is_err(), "{near}");
             }
-            SERVICE.clone_into(&mut fusion.service);
-            assert!(fusion.checked().is_ok());
         }
         assert_eq!(
             written("https://x.example/\u{1b}]52;c\u{7}/v1"),
@@ -1591,14 +1729,12 @@ mod tests {
 
     #[test]
     fn a_sign_in_comes_back_to_a_path_that_names_its_service() {
-        let fusion = format!("https://{SIGN_IN_HOST}/auth/v1");
         let at = |issuer: &str, service: &str| {
             let mut place = place(issuer);
             place.service = service.to_owned();
             landing(&place)
         };
-        assert_eq!(at(&fusion, SERVICE), "/callback", "as registered");
-        assert_eq!(at(&fusion.to_uppercase(), SERVICE), "/callback");
+        assert_eq!(at(SIGN_IN, SERVICE), "/callback/memory.fusion.dev");
         // A platform of a hostile service's, and one it names that is not
         // its own: neither comes back to a path another service registered.
         let theirs = "https://sign-in.acme.example/auth/v1";
@@ -1612,6 +1748,8 @@ mod tests {
         );
         for (service, path) in [
             ("http://localhost:8080", "/callback/localhost~8080"),
+            ("http://localhost", "/callback/localhost~80"),
+            ("https://localhost", "/callback/localhost"),
             ("http://[::1]:8080", "/callback/(~~1)~8080"),
             // Services that share a host, or are named alike, share no path.
             ("https://host.example/acme/", "/callback/host.example/acme"),
@@ -1637,44 +1775,195 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn a_config_file_names_no_platform_its_service_does_not() {
-        let client = Uuid::from_u128(9);
-        let says = |issuer: &str, client: Uuid| {
-            let body = serde_json::json!({
-                "approvals": "https://app.example.com/memory",
-                "client": client,
-                "issuer": issuer,
-            })
-            .to_string();
-            format!(
-                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-                body.len()
-            )
-        };
-        let mut place = place(ISSUER);
-        place.client = client;
-        for (answer, kept) in [
-            (says(&format!("{ISSUER}/"), client), Some(true)),
-            (says("https://evil.example/auth/v1", client), None),
-            (says(ISSUER, Uuid::from_u128(10)), None),
-            (
-                "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
-                    .to_owned(),
-                Some(false),
-            ),
-        ] {
-            let (port, _) = answering(answer).await;
-            place.service = format!("http://127.0.0.1:{port}");
-            assert_eq!(vouched(&place).await.ok(), kept);
-        }
+    const CLIENT: Uuid = Uuid::from_u128(9);
 
-        // Fusion's own service is signed in to at Fusion alone.
-        place.service = SERVICE.to_owned();
-        assert!(place.checked().is_err());
-        place.issuer = format!("https://{SIGN_IN_HOST}/auth/v1");
-        assert!(place.checked().is_ok() && is_fusions(&place));
-        assert!(!is_fusion(&format!("{SERVICE}:8443")) && is_fusion(&format!("{SERVICE}:443")));
+    /// A service on this computer that answers `/v1/sign-in` with `status` and
+    /// `body`, and the place that names it, as a config file would.
+    async fn naming(status: &str, body: &str) -> Place {
+        let (port, _) = answering(format!(
+            "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        ))
+        .await;
+        let mut place = place(ISSUER);
+        place.client = CLIENT;
+        place.service = format!("http://127.0.0.1:{port}");
+        place
+    }
+
+    fn says(approvals: &str, client: Uuid, issuer: &str) -> String {
+        serde_json::json!({ "approvals": approvals, "client": client, "issuer": issuer })
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn a_config_file_says_nothing_its_service_does_not() {
+        const PAGE: &str = "https://app.example.com/memory";
+        for (status, body, kept) in [
+            (
+                "200 OK",
+                says(PAGE, CLIENT, &format!("{ISSUER}/")),
+                Some(true),
+            ),
+            (
+                "200 OK",
+                says(PAGE, CLIENT, "https://evil.example/auth/v1"),
+                None,
+            ),
+            ("200 OK", says(PAGE, Uuid::from_u128(10), ISSUER), None),
+            (
+                "200 OK",
+                says("https://evil.example/memory", CLIENT, ISSUER),
+                None,
+            ),
+            ("200 OK", "{}".to_owned(), None),
+            ("200 OK", "<html>".to_owned(), None),
+            ("404 Not Found", String::new(), Some(false)),
+            // Silence that someone could make is not taken for a 404.
+            ("401 Unauthorized", String::new(), None),
+            ("429 Too Many Requests", String::new(), None),
+            ("500 Internal Server Error", String::new(), None),
+            ("302 Found", String::new(), None),
+        ] {
+            let place = naming(status, &body).await;
+            assert_eq!(vouched(&place).await.ok(), kept, "{status} {body}");
+        }
+        let mut place = naming("200 OK", &says(PAGE, CLIENT, ISSUER)).await;
+        place.approvals = format!("{PAGE}/{}", place.organization);
+        assert!(
+            vouched(&place).await.unwrap(),
+            "the organization's own page"
+        );
+        // A port nothing listens on.
+        let free = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        place.service = format!("http://{}", free.local_addr().unwrap());
+        drop(free);
+        assert!(vouched(&place).await.is_err());
+    }
+
+    #[test]
+    fn fusions_service_is_signed_in_to_at_fusion_and_approved_there() {
+        let mut fusion = place(SIGN_IN);
+        fusion.service = SERVICE.to_owned();
+        fusion.approvals = format!("{APPROVALS}/{}", fusion.organization);
+        assert!(fusion.checked().is_ok() && is_fusions(&fusion));
+        for issuer in [
+            ISSUER,
+            "https://evil.example/auth/v1",
+            "https://qgpzruhhtbxkoowtonzd.supabase.co/auth/v1/evil",
+            "https://qgpzruhhtbxkoowtonzd.supabase.co:8443/auth/v1",
+        ] {
+            let mut place = fusion.clone();
+            place.issuer = issuer.to_owned();
+            assert!(place.checked().is_err(), "{issuer}");
+        }
+        for approvals in [
+            "https://evil.example/memory",
+            "https://app.fusion.dev.evil.example/memory",
+            "https://app.fusion.dev:8443/memory",
+        ] {
+            let mut place = fusion.clone();
+            place.approvals = approvals.to_owned();
+            assert!(place.checked().is_err(), "{approvals}");
+        }
+        assert!(is_fusion(&format!("{SERVICE}:443")) && is_fusion("https://Memory.Fusion.dev/"));
+        assert!(!is_fusion(&format!("{SERVICE}:8443")) && !is_fusion("http://memory.fusion.dev"));
+    }
+
+    #[test]
+    fn an_address_that_is_checked_is_the_one_that_is_asked() {
+        for address in [
+            "https://host.example/?t=evil",
+            "https://host.example/?",
+            "https://host.example/#evil",
+            "https://host.example/acme ",
+            " https://host.example/acme",
+            "https://host.example/ac\tme",
+            "https://host~8080/acme",
+        ] {
+            assert!(!plain(address), "{address:?}");
+            let (mut service, mut issuer, mut approvals) =
+                (place(ISSUER), place(ISSUER), place(ISSUER));
+            service.service = address.to_owned();
+            issuer.issuer = address.to_owned();
+            approvals.approvals = address.to_owned();
+            for place in [service, issuer, approvals] {
+                assert!(place.checked().is_err(), "{address:?}");
+            }
+        }
+        assert!(plain("https://host.example/acme/") && plain("http://[::1]:8080"));
+    }
+
+    #[test]
+    fn a_service_that_is_not_fusions_is_asked_about_as_a_connection_reads_it() {
+        let never = |_: &str| -> Option<bool> { panic!("nothing to ask") };
+        assert!(known(SERVICE, None, never).is_ok());
+        assert!(known("http://localhost:8080", None, never).is_ok());
+        assert!(known(
+            "http://localhost:8080",
+            Some("http://127.0.0.1:9000"),
+            never
+        )
+        .is_ok());
+
+        let asked = |service: &str, platform: Option<&str>| {
+            let mut question = String::new();
+            let answer = known(service, platform, |text| {
+                text.clone_into(&mut question);
+                Some(true)
+            });
+            assert!(answer.is_ok());
+            question
+        };
+        // A Cyrillic letter, and a user name that reads as Fusion's host.
+        let alike = asked("https://memory.fus\u{456}on.dev", None);
+        assert!(alike.contains("\n  Service: memory.xn--"), "{alike}");
+        assert!(!alike.contains('\u{456}'), "{alike}");
+        let mut upper = asked("HTTPS://Evil.example/x", None);
+        assert!(upper.contains("\n  Service: evil.example\n    https://evil.example/x\n"));
+        upper = asked(
+            "http://localhost:8080",
+            Some("https://evil.example/auth/v1"),
+        );
+        assert!(upper.contains("\n  Service: localhost\n"), "{upper}");
+        assert!(upper.contains("\n  Platform: evil.example\n"), "{upper}");
+        assert!(
+            upper.contains("can use this sign-in at the service"),
+            "{upper}"
+        );
+
+        let service = "https://evil.example";
+        assert!(known(service, None, |_| Some(false)).is_err());
+        assert!(known(service, None, |_| None).is_err(), "no terminal");
+    }
+
+    #[tokio::test]
+    async fn a_config_file_is_agreed_to_before_it_is_signed_in_at() {
+        let data = scratch();
+        let never = |_: &str| -> Option<bool> { panic!("nothing to ask") };
+        let mut fusion = place(SIGN_IN);
+        fusion.service = SERVICE.to_owned();
+        fusion.approvals = APPROVALS.to_owned();
+        assert!(agreed(&fusion, &data, never).await.is_ok());
+        fusion.issuer = "https://evil.example/auth/v1".to_owned();
+        assert!(agreed(&fusion, &data, never).await.is_err());
+
+        // The service says nothing, so the platform is asked about, until
+        // the person is signed in there.
+        let quiet = naming("404 Not Found", "").await;
+        assert!(agreed(&quiet, &data, |_| None).await.is_err());
+        assert!(agreed(&quiet, &data, |_| Some(true)).await.is_ok());
+        write(&data, &kept(&quiet, Utc::now())).unwrap();
+        assert!(agreed(&quiet, &data, never).await.is_ok());
+
+        // A kept sign-in vouches for no other approval page.
+        let body = says("https://app.example.com/memory", CLIENT, ISSUER);
+        let mut moved = naming("200 OK", &body).await;
+        write(&data, &kept(&moved, Utc::now())).unwrap();
+        assert!(agreed(&moved, &data, never).await.is_ok());
+        moved.approvals = "https://evil.example/memory".to_owned();
+        assert!(agreed(&moved, &data, never).await.is_err());
+        fs::remove_dir_all(&data).unwrap();
     }
 
     #[tokio::test]

@@ -463,7 +463,7 @@ pub(crate) fn refused(what: &str, error: &Error) -> Failure {
         Error::Status { status: 401, .. } => {
             Failure::input(what, "the service refused the sign-in").hint("cortex login")
         }
-        other => Failure::input(what, other.to_string()),
+        other => Failure::input(what, crate::render::line(&other.to_string())),
     }
 }
 
@@ -714,6 +714,13 @@ mod tests {
     use fusion_cortex_engram::Trust;
 
     use super::*;
+
+    #[test]
+    fn what_a_service_says_is_printed_on_one_line_and_drives_no_terminal() {
+        let said = Error::Storage("no\u{1b}[2J\nSigned in to Acme.".to_owned());
+        let failure = refused("cannot share", &said);
+        assert!(!failure.why.contains(['\u{1b}', '\n']), "{}", failure.why);
+    }
 
     #[test]
     fn a_long_text_is_cut_after_a_sentence_in_reach() {

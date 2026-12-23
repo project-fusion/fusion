@@ -51,6 +51,15 @@ cortex why
 | `sources` | Asks to let a source, such as a repository, write into team memory |
 | `logout` | Signs out, and deletes the copies of team facts on your machine |
 
+**Update `cortex` before you sign in.** An older version comes back from the
+browser to an address that Fusion no longer accepts. The browser shows an error
+about `redirect_uri`, and the command stops after five minutes. A sign-in you
+already have goes on working.
+
+```sh
+npm install --global @fusion.dev/cortex-cli@latest
+```
+
 `--json` is on every verb. [The quickstart](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/quickstart.mdx)
 runs a session from install to `forget`, and
 [the command page](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/command.mdx)
