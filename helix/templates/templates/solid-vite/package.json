@@ -24,5 +24,8 @@
   },
   "overrides": {
     "parse5": "^8.1.1"
+  },
+  "resolutions": {
+    "parse5": "^8.1.1"
   }
 }
