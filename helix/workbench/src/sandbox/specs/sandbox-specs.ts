@@ -134,6 +134,9 @@ export class HelixSandboxSpecs extends HelixElement {
   /** Whether the frame has said it is listening. */
   private ready = false
 
+  /** Whether the frame has been asked to run a family. */
+  private used = false
+
   /** Asked for before the frame was ready, and sent the moment it is. */
   private pending = ''
 
@@ -160,6 +163,14 @@ export class HelixSandboxSpecs extends HelixElement {
     frame.src = this.src
     document.body.append(frame)
     this.frame = frame
+  }
+
+  /** Takes the frame away, with the page in it. */
+  private dropFrame(): void {
+    this.frame?.remove()
+    this.frame = null
+    this.ready = false
+    this.used = false
   }
 
   /**
@@ -209,6 +220,7 @@ export class HelixSandboxSpecs extends HelixElement {
   }
 
   private request(family: string): void {
+    this.used = true
     this.frame?.contentWindow?.postMessage(
       { family, origin: window.location.origin, type: 'helix-specs-run' },
       this.frameOrigin,
@@ -231,8 +243,21 @@ export class HelixSandboxSpecs extends HelixElement {
     this.running = true
   }
 
-  /** Asks the frame, or leaves the question for when it is listening. */
+  /**
+   * Asks the frame, or leaves the question for when it is listening.
+   *
+   * **A frame runs one family, once.** A page keeps every custom element it was
+   * given, and each family's bundle carries its own copy of the headless
+   * modules, so a second family there met classes from the first one's copy:
+   * Menu failed 24 specs after four others and none alone (December 23, 2026).
+   * `run-browser-specs.mjs` gives each family a page for the same reason. A
+   * run still going ends with its page, since nobody is waiting for it.
+   */
   private send(): void {
+    if (this.used) {
+      this.dropFrame()
+      this.makeFrame()
+    }
     if (this.ready) {
       this.request(this.family)
     } else {
@@ -248,9 +273,7 @@ export class HelixSandboxSpecs extends HelixElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     window.removeEventListener('message', this.handleMessage)
-    this.frame?.remove()
-    this.frame = null
-    this.ready = false
+    this.dropFrame()
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -276,6 +299,7 @@ export class HelixSandboxSpecs extends HelixElement {
     super.updated(changed)
     if (changed.has('src') && this.frame && this.frame.src !== this.src) {
       this.ready = false
+      this.used = false
       this.frame.src = this.src
     }
     // The question goes after the render, which is what made the frame.
