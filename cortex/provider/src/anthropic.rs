@@ -684,6 +684,11 @@ data: {"type":"message_stop"}
         ] {
             assert_eq!((read(geo).inference_geo, read(geo).output), (kept, 3));
         }
+        // A ledger prices a call from these two words, under this name.
+        for (geo, word) in [("us", "us"), ("global", "global"), ("mars", "other")] {
+            let usage = read(&format!(r#","inference_geo":"{geo}""#));
+            assert_eq!(serde_json::to_value(usage).unwrap()["inference_geo"], word);
+        }
         // A trace written before the field, and one without it, stay as they were.
         let before = serde_json::json!({
             "cache_read": 0, "cache_write": 0, "input": 0, "output": 3, "reasoning": 0
