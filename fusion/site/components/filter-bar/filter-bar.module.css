@@ -18,6 +18,13 @@
   inline-size: 12rem;
 }
 
+/* The select's own height before its script arrives: its options stood in it as
+   text, and the grid under the bar moved as they left. */
+.filterControl:not(:defined) {
+  block-size: var(--helix-size-control);
+  overflow: hidden;
+}
+
 /* *Three fixed controls in a wrapping row, on a phone, is two and an orphan.**
    12rem is 192px, so a 375px screen fits two of them and drops the third onto a
    line of its own with two thirds of that line empty. The fixed width comes off

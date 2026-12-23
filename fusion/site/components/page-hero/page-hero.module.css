@@ -92,6 +92,12 @@
   }
 }
 
+/* The field's own height before its script arrives. It stood at a line of text,
+   and the grid under the hero moved as it grew. */
+.heroSearch:not(:defined) {
+  min-block-size: var(--input-size, var(--helix-size-control));
+}
+
 /* The shortcut chip on the hero's search field, which is glass. **`Kbd` ships an
    opaque key and the hero has nothing opaque on it.** Its ground is
    `surface-sunken` and its edge is a full-strength `border`, which is right on a
