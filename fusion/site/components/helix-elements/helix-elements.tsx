@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { savesData } from '@/utils/save-data/save-data'
 import { loadFamilies, loadUndefined, wholeLibrary } from './loading'
+import { whenIdle } from './when-idle'
 
 /*
  * The one route that must not have the library, and why it cannot say so itself.
@@ -81,10 +83,11 @@ const pathAhead = (event: Event): string | undefined => {
  * page, so there is no list to keep. A tag that appears later, such as in a
  * menu that opens, brings its family then.
  *
- * **The whole library loads when a reader reaches for another page**, by
- * pointing at, pressing, or focusing a link to one. `ElementsReady` holds the
- * move until it is in, so every element of the next page is defined as it is
- * drawn.
+ * **The rest of the library loads once the page is drawn and idle**, so the
+ * first move to another page seldom waits for it. A reader who reaches for a
+ * link sooner, by pointing at, pressing, or focusing one, starts it at once.
+ * With data saving on, only that starts it. `ElementsReady` holds the move
+ * until it is in, so every element of the next page is defined as it is drawn.
  *
  * `whole` loads it at once: the sandbox and the theme builder draw any family
  * a reader picks.
@@ -156,6 +159,12 @@ export function HelixElements({ whole = false }: { whole?: boolean }): null {
       })
     })
     watch.observe(document.body, { childList: true, subtree: true })
+    let callOff: (() => void) | undefined
+    void elements.then(() => {
+      if (live && !savesData()) {
+        callOff = whenIdle(() => void wholeLibrary())
+      }
+    })
     const reach = (event: Event) => {
       if (pathAhead(event)) {
         void wholeLibrary()
@@ -167,6 +176,7 @@ export function HelixElements({ whole = false }: { whole?: boolean }): null {
     }
     return () => {
       live = false
+      callOff?.()
       cancelAnimationFrame(look)
       watch.disconnect()
       for (const name of reaches) {
