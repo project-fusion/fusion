@@ -159,6 +159,31 @@ test('the push is said on the pull request of the repository, and not of a fork'
   expect(find([fork])).toBe('')
 })
 
+test('the history is read from runs of the repository, and not of a fork', () => {
+  const at = mkdtempSync(join(tmpdir(), 'helix-visual-history-'))
+  const ran = (id, name) => ({ head_repository: name && { full_name: name }, id })
+  const { asked, status } = run(
+    'bash helix/visual/action/history.sh 30 "$AT" visual-run- one.yml',
+    {
+      AT: at,
+      GITHUB_RUN_ID: '4',
+      RUN_SAYS: JSON.stringify({ artifacts: [{ expired: false, id: 9, name: 'visual-run-a' }] }),
+      RUNS: JSON.stringify({
+        workflow_runs: [
+          ran(1, 'fork/repo'),
+          ran(2, null),
+          ran(3, 'owner/repo'),
+          ran(4, 'owner/repo'),
+        ],
+      }),
+    },
+  )
+  expect(status).toBe(0)
+  expect([...asked.matchAll(/actions\/runs\/(\d+)/g)].map(([, id]) => id)).toEqual(['3'])
+  expect(readdirSync(at)).toEqual(['3-visual-run-a'])
+  rmSync(at, { force: true, recursive: true })
+})
+
 const documented = read('helix/cli/npm/visual/README.md').match(
   /```yaml\n(name: Baselines on request[\s\S]*?)```/,
 )[1]

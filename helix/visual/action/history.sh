@@ -9,6 +9,9 @@
 # whose name starts with PREFIX, `visual-run-` unless given. Needs `gh` and `GH_TOKEN` with `actions: read`.
 # A run whose artifacts have expired, or one that kept no record, is passed
 # over: history is what is left, and none is an answer too.
+#
+# **Only runs of this repository's own branches** are read, so the history is
+# the repository's own.
 set -euo pipefail
 
 count=$1
@@ -18,7 +21,7 @@ workflow=${4:-$(basename "${GITHUB_WORKFLOW_REF%%@*}")}
 mkdir -p "$dir"
 
 gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?status=completed&per_page=$count" \
-  --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID:-0}) | .id" |
+  --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID:-0} and .head_repository.full_name == \"$GITHUB_REPOSITORY\") | .id" |
   while read -r run; do
     gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
       --jq ".artifacts[] | select(.name | startswith(\"$prefix\")) | select(.expired | not) | \"\(.id) \(.name)\"" |

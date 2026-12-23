@@ -528,7 +528,8 @@ cannot change a workflow keeps that true whatever a run's artifacts hold.
   artifact named `visual-run-<job>-<index>-attempt-<n>` for `keep` days, 30 unless you set
   it. Each record names the commit and the branch it ran on.
 - **`history: 30`** reads the records of the last 30 runs of the workflow and
-  adds what they say to the summary. It reads them with the workflow's token,
+  adds what they say to the summary. Runs from a fork are left out. It reads
+  the records with the workflow's token,
   so the job needs `permissions: actions: read`. Nothing is stored outside
   your Actions artifacts.
 
