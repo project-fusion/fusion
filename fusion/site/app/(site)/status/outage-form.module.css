@@ -26,8 +26,10 @@
   margin: 0;
 }
 
+/* Out of the layout and still there for a screen reader, which can miss words
+   put in an element that was hidden. */
 .refused:empty {
-  display: none;
+  position: absolute;
 }
 
 .sent {
