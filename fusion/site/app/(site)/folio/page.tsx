@@ -7,6 +7,7 @@ const product = PRODUCTS.find((entry) => entry.href === '/folio')
 
 export const metadata = pageMetadata({
   description: product?.body ?? '',
+  image: false,
   path: '/folio',
   title: product?.name ?? 'Folio',
 })

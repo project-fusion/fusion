@@ -21,6 +21,7 @@ import styles from './page.module.css'
 
 export const metadata = pageMetadata({
   description: 'What each Fusion product costs: Folio’s plans, Hartley, Helix, Maps, and Cortex.',
+  image: false,
   path: '/pricing',
   title: 'Pricing',
 })
