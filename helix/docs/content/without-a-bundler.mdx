@@ -1,5 +1,5 @@
 ---
-description: Use the Helix styles on a page with no build step, and why the elements need a bundler for now.
+description: Use Helix elements on a page with no build step, from a CDN.
 parent: installation
 section: Getting Started
 title: Without a Bundler
@@ -8,8 +8,80 @@ trailing: true
 
 # Without a Bundler
 
-Helix ships standard ES modules and plain CSS files. On a page with no build
-step, you can use the Helix styles. The elements need a bundler for now.
+You can use Helix on a page with no build step. Save this as `index.html` and
+open it:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      content="width=device-width"
+      name="viewport"
+    />
+    <title>Orders</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/@fusion.dev/helix-styles@0.316.2/dist/helix.css"
+      rel="stylesheet"
+    />
+    <script type="module">
+      import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.316.2/button/+esm'
+      import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.316.2/dialog/+esm'
+      import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.316.2/input/+esm'
+
+      const dialog = document.querySelector('helix-dialog')
+      document.querySelector('#add').addEventListener('click', () => {
+        dialog.open = true
+      })
+      document.querySelector('#save').addEventListener('click', () => {
+        dialog.open = false
+      })
+    </script>
+  </head>
+  <body style="padding: 24px">
+    <h1>Orders</h1>
+    <helix-button
+      emphasis="solid"
+      id="add"
+      tone="primary"
+    >Add an Order</helix-button>
+    <helix-dialog>
+      <h2 slot="header">New Order</h2>
+      <helix-input label="Customer"></helix-input>
+      <helix-button
+        emphasis="solid"
+        id="save"
+        slot="footer"
+        tone="primary"
+      >Save</helix-button>
+    </helix-dialog>
+  </body>
+</html>
+```
+
+The page needs two things from Helix:
+
+- **One stylesheet**, which holds the tokens and the base styles.
+- **One import for each component you use.** Its address ends in the name in the
+  component's address on this site, then `/+esm`. For
+  [Dialog](https://fusion.dev/design/components/dialog), that is `dialog/+esm`.
+
+Keep the version in every address, and use the same one in all of them. Your page
+then changes only when you change the version.
+
+## Before You Publish
+
+- **A bundler loads faster.** This page makes about 57 requests on a first visit,
+  because [jsDelivr](https://www.jsdelivr.com) serves each part of Helix as its
+  own file. For an app, follow [Installation](./installation).
+- **Import components one by one.** The address of the whole library,
+  `helix@0.316.2/+esm`, does not run from jsDelivr.
+- **Some components log a warning.** With Table or Select, the console says that
+  an element is already registered by a different class. Both drew in our check,
+  and Select set its value in a form.
+
+We checked the page above in Chrome and WebKit on December 23, 2026.
 
 ## Use the Styles Alone
 
@@ -63,31 +135,3 @@ The styles draw headings and text, and the markup in [Recipes](./recipes), such
 as buttons, links, and prose. A native `<input>`, `<select>`, `<dialog>`, or a
 `<table>` outside prose takes the Helix font and keeps the browser's own look.
 Use the elements for those.
-
-`elements.css` hides each element until its definition loads. That takes longer
-on a page with no bundler, because the browser fetches the modules one at a time.
-
-## The Elements Need a Bundler
-
-`@fusion.dev/helix` imports its dependencies by bare specifiers, such as
-`@fusion.dev/helix-core` and `lit`. A browser resolves a bare specifier only
-through an import map. The elements import a separate subpath of
-`@fusion.dev/helix-headless` for each family, and the package's `exports` maps
-each one to an `index.js` in a folder of its own, so an import map would need an
-entry for each one. A subpath of `lit` is the path of its file, so one `"lit/"` entry
-covers all of them.
-
-To use the elements, load them through a bundler, as
-[Installation](./installation) shows. A CDN that rewrites bare specifiers into
-URLs can serve the elements to a page with no build step:
-
-```html
-<script type="module">
-  import 'https://esm.sh/@fusion.dev/helix@0.315.4/button'
-</script>
-```
-
-We loaded Button, Input, Table, and Dialog from esm.sh on December 23, 2026, and
-each one drew. The page made about a hundred requests, and the console warned
-that one internal element was registered twice, so use a bundler for an app.
-Name the version in the address, so a release never changes your page.
