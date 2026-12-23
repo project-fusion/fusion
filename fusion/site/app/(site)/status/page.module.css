@@ -73,35 +73,46 @@
   background: var(--helix-color-warning);
 }
 
-/* Thirty days as thirty bars, each filling its share of the row. */
+/* A bar a day, each filling its share of the row.
+ *
+ * **Brighter in dark than the status colors**, which are mixed for a small mark
+ * beside a word: a row of them that wide sat dim on the near-black card. One
+ * strength for the three, so none of them reads as louder than it is. */
 .days {
+  --_day-up: light-dark(var(--helix-color-success), oklch(0.7 0.15 155));
+  --_day-partial: light-dark(var(--helix-color-warning), oklch(0.7 0.15 75));
+  --_day-down: light-dark(var(--helix-color-danger), oklch(0.7 0.15 25));
   display: grid;
-  gap: var(--helix-space-2xs);
-  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 2px;
+  grid-template-columns: repeat(90, minmax(0, 1fr));
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .day {
-  /* A day with no probes is quieter than a day that has a reading: 25 of the
-     30 days were drawn as solid blocks in the border color, so the history
-     read as a wall of gray with the real days at its end. */
+  /* A day with no probes is quieter than a day that has a reading: drawn as
+     solid blocks in the border color, the history read as a wall of gray with
+     the real days at its end. */
   background: color-mix(in oklab, var(--helix-color-border) 50%, transparent);
   block-size: 1.75rem;
   border-radius: var(--helix-radii-sm);
 }
 
 .day[data-day="up"] {
-  background: var(--helix-color-success);
+  background: var(--_day-up);
 }
 
 .day[data-day="partial"] {
-  background: var(--helix-color-warning);
+  background: var(--_day-partial);
 }
 
 .day[data-day="down"] {
-  background: var(--helix-color-danger);
+  background: var(--_day-down);
+}
+
+.phone {
+  display: none;
 }
 
 .foot {
@@ -117,6 +128,21 @@
 
   .day {
     block-size: 1.25rem;
+  }
+
+  /* The last 30 days, where 90 would each be thinner than a hairline's gap. */
+  .days {
+    gap: var(--helix-space-2xs);
+    grid-template-columns: repeat(30, minmax(0, 1fr));
+  }
+
+  .day:nth-last-child(n + 31),
+  .wide {
+    display: none;
+  }
+
+  .phone {
+    display: inline;
   }
 }
 

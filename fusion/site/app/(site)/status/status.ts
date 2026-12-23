@@ -46,6 +46,12 @@ export async function readStatus(fetcher: typeof fetch = fetch): Promise<Status 
   }
 }
 
+/** How many days the page draws. A phone shows the last 30 of them. */
+export const WINDOW = 90
+
+/** The fewest days the console answers with once its checks are that old. */
+const MONTH = 30
+
 /**
  * The share of answered probes, as the page prints it: rounded down to two
  * places, so a miss never reads as 100%, or null with no probes.
@@ -65,24 +71,29 @@ export function share(days: readonly Day[]): string | null {
 }
 
 /**
- * The last 30 UTC days, oldest first, each with its probes or none, so a day
+ * The last {@link WINDOW} UTC days, oldest first, each with its probes or none, so a day
  * with no probes shows as a gap.
  *
  * @param days - The component's days
  * @param now - Milliseconds now
  */
-export function lastThirtyDays(days: readonly Day[], now: number): (Day | { day: string })[] {
+export function lastDays(days: readonly Day[], now: number): (Day | { day: string })[] {
   const byDay = new Map(days.map((day) => [day.day, day]))
-  return Array.from({ length: 30 }, (_, index) => {
-    const day = new Date(now - (29 - index) * 86_400_000).toISOString().slice(0, 10)
+  return Array.from({ length: WINDOW }, (_, index) => {
+    const day = new Date(now - (WINDOW - 1 - index) * 86_400_000).toISOString().slice(0, 10)
     return byDay.get(day) ?? { day }
   })
 }
 
 /**
- * The uptime figure with the window it covers, so two weeks of checks never
- * read as a month: "100% uptime since December 9" while the checks are
- * younger than the 30 days the bars draw, "99.98% uptime over 30 days" after.
+ * The uptime figure with the time it covers, so two weeks of checks never read
+ * as three months: "100% uptime since December 9" while the checks are younger
+ * than the days the bars draw, "99.98% uptime over 90 days" after.
+ *
+ * The console may answer with 30 days or with 90. An answer that starts 30 days
+ * back may have been cut there, so it reads "over 30 days", which is true
+ * either way, and never names that day as the one the checks began.
+ *
  * Each component answers for itself, since the console began checking them on
  * different days.
  *
@@ -90,24 +101,34 @@ export function lastThirtyDays(days: readonly Day[], now: number): (Day | { day:
  * @param now - Milliseconds now
  */
 export function uptime(days: readonly Day[], now: number): string {
-  const drawn = lastThirtyDays(days, now)
+  const drawn = lastDays(days, now)
   const checked = drawn.filter((day): day is Day => 'total' in day && day.total > 0)
   const figure = share(checked)
   const first = checked[0]
   if (figure === null || first === undefined) {
     return 'No checks yet'
   }
+  const measured =
+    Math.round(
+      (Date.parse(new Date(now).toISOString().slice(0, 10)) - Date.parse(first.day)) / 86_400_000,
+    ) + 1
   /* A day before the window means the checks are older than it, even where the
      window opens on a day without one. */
   const opens = drawn[0]?.day ?? first.day
-  const older = days.some(({ day, total }) => total > 0 && day <= opens)
-  /* Without the year, since the day is always one of the last 30. */
+  if (days.some(({ day, total }) => total > 0 && day <= opens)) {
+    return `${figure} uptime over ${WINDOW} days`
+  }
+  /* A window of 30 days, counted back from this moment, touches 31. */
+  if (measured === MONTH || measured === MONTH + 1) {
+    return `${figure} uptime over ${MONTH} days`
+  }
+  /* Without the year, since the day is always one of the last 90. */
   const since = new Date(`${first.day}T00:00:00Z`).toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',
   })
-  return `${figure} uptime ${older ? 'over 30 days' : `since ${since}`}`
+  return `${figure} uptime since ${since}`
 }
 
 /**
