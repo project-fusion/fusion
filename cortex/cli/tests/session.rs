@@ -632,3 +632,48 @@ fn a_prefix_forgets_every_source_under_it_and_a_dry_run_forgets_nothing() {
     let nothing = run.cortex(&["forget", "notes/", "--prefix"]);
     assert_eq!(nothing.status.code(), Some(3));
 }
+
+#[test]
+fn a_file_ingested_again_records_only_what_is_new_in_it() {
+    let folder = std::env::temp_dir().join(format!("cortex-again-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let run = Run::scripted(folder.join("memory.db").to_str().unwrap());
+    let file = folder.join("notes.md");
+    let path = file.to_str().unwrap();
+    let count = |report: &Value| report["episodes"].as_array().unwrap().len();
+
+    std::fs::write(&file, "Backups run at 02:00.\n\nThe API is in Go.\n").unwrap();
+    let first = run.json(&["ingest", path]);
+    assert_eq!((count(&first), &first["repeated"]), (2, &Value::from(0)));
+    let again = run.json(&["ingest", path]);
+    assert_eq!((count(&again), &again["repeated"]), (0, &Value::from(2)));
+    let told = run.cortex(&["ingest", path]);
+    assert!(told.status.success());
+    let told = String::from_utf8(told.stdout).unwrap();
+    assert!(
+        told.starts_with("Nothing new: 2 paragraphs are recorded"),
+        "{told}"
+    );
+
+    // A new paragraph at the top moves the others down, and they are the same.
+    std::fs::write(
+        &file,
+        "Deploys are on Fridays.\n\nBackups run at 02:00.\n\nThe API is in Go.\n",
+    )
+    .unwrap();
+    let more = run.json(&["ingest", path]);
+    assert_eq!((count(&more), &more["repeated"]), (1, &Value::from(2)));
+    assert_eq!(more["episodes"][0]["text"], "Deploys are on Fridays.");
+
+    // Another trust, another scope, and stdin are each recorded.
+    let lowered = run.json(&["ingest", path, "--trust", "untrusted"]);
+    assert_eq!(count(&lowered), 3);
+    let elsewhere = run.json(&["--scope", "project:checkout", "ingest", path]);
+    assert_eq!(count(&elsewhere), 3);
+    for _ in 0..2 {
+        let piped = ingest_stdin(&run, &["--json"], "Backups run at 02:00.\n");
+        let piped: Value = serde_json::from_slice(&piped.stdout).unwrap();
+        assert_eq!(count(&piped), 1);
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
