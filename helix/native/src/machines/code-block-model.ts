@@ -344,13 +344,15 @@ const PLAIN_ONLY = { blockHidden: false, sides: [], splitHidden: true } as const
 const plainPane = (given: PaneGiven, runs: readonly CodeRun[]) => {
   const name = given.label || given.language
   const lines = lineCount(given.text)
+  /* With no code there is nothing to copy. */
+  const noCopy = given.noCopy || given.text.trim() === ''
   const numbers = Array.from({ length: lines }, (_, at) => ({
     key: String(at),
     words: String(at + 1),
   }))
   return {
     ...PLAIN_ONLY,
-    ...headerOf(given, name, true),
+    ...headerOf({ ...given, noCopy }, name, true),
     copyText: given.text,
     gutterHidden: !given.lineNumbers,
     key: 'code',

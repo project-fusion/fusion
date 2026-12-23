@@ -52,6 +52,14 @@ describe('code block', () => {
     ;(globalThis as { reportError?: unknown }).reportError = undefined
   })
 
+  test('offers a copy of its code, and none where it has no code', async () => {
+    const block = await draw({}, 'const a = 1')
+    expect(screen.queryAllByRole('button').length).toBe(1)
+    await block.unmount()
+    await draw({}, '')
+    expect(screen.queryAllByRole('button')).toEqual([])
+  })
+
   test('tokens draw runs', async () => {
     await draw({ tokens: () => [{ color: '#111111', text: 'x' }] }, 'x')
     expect(JSON.stringify(screen.toJSON())).toContain('"color":"#111111"')

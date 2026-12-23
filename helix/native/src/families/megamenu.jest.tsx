@@ -159,6 +159,11 @@ describe('the generated Megamenu', () => {
     expect(focus.moved.length).toBe(0)
   })
 
+  test('draws no trigger of its own with no label', async () => {
+    await draw(megamenu({ label: '' }))
+    expect(viewsWhere((props) => roleOf(props) === 'button')).toEqual([])
+  })
+
   test('names the panel by its label and each group by its heading', async () => {
     await draw(megamenu({ defaultOpen: true }))
     expect(panel()?.props.accessibilityLabel).toBe('Products')

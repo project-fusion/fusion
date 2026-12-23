@@ -135,19 +135,21 @@ export default headless('megamenu', {
         platform="native"
       >
         <Slot name="trigger">
-          <Pressable
-            expanded={props.open}
-            part="trigger"
-            role="button"
-            selects
-          >
-            <Text part="trigger-words">{props.label}</Text>
-            <View
-              ariaHidden
-              icon="caret-down"
-              part="trigger-indicator"
-            />
-          </Pressable>
+          {props.label && (
+            <Pressable
+              expanded={props.open}
+              part="trigger"
+              role="button"
+              selects
+            >
+              <Text part="trigger-words">{props.label}</Text>
+              <View
+                ariaHidden
+                icon="caret-down"
+                part="trigger-indicator"
+              />
+            </Pressable>
+          )}
         </Slot>
       </Wrap>
       {props.open && (
