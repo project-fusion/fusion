@@ -1311,7 +1311,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
               {showEditor && (
                 <helix-toggle-group
                   aria-label="Files"
-                  class="siteEven"
+                  layout="even"
                   onChange={paneChosen}
                   separation="plain"
                   value={pane}

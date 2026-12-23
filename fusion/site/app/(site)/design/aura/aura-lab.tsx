@@ -224,9 +224,9 @@ export function AuraLab(): React.ReactElement {
                 one appearing beside a control the element has stopped
                 reading. */}
             <helix-toggle-group
-              class="siteEven"
               label="Aim"
               label-placement="start"
+              layout="even"
               onChange={(event) => {
                 const next = AIMS.find((one) => one === event.currentTarget.value)
                 if (next) {

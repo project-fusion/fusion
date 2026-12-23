@@ -347,24 +347,6 @@ helix-app-header {
   }
 }
 
-/* **A switch whose choices are one width**, the widest one's, with each label
-   centered (the owner, December 22, 2026, of the API Reference switch). Toggle
-   Group sizes each choice by its own word and has no way to ask for this yet,
-   so the track is laid out here: a grid gives every column the widest one's
-   width, where a flex row cannot. **A grid does not wrap**, so this is for a
-   group that fits its place at 390, and a page can take it back where one
-   does not. */
-:where(.siteEven)::part(track) {
-  display: inline-grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-}
-
-/* A label on the track's line, and the rule after it, keep their own widths. */
-:where(.siteEven[label-placement="start"])::part(track) {
-  grid-template-columns: auto auto;
-}
-
 /* A row of calls to action, lined up rather than sized by their words. */
 .siteActions {
   --button-inline-size: var(--helix-size-button);

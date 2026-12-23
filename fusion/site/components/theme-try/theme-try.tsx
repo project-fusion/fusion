@@ -114,8 +114,8 @@ export function ThemeTry({
         </fieldset>
         <div className={styles.tryControl}>
           <helix-toggle-group
-            class="siteEven"
             label="Mode"
+            layout="even"
             onChange={(event) => onMode(event.currentTarget.value as Mode)}
             value={mode}
           >
