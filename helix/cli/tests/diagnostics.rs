@@ -236,6 +236,11 @@ fn the_project_s_settings_are_served_to_the_page_and_only_whole() {
     let broken = Relay::start("broken-settings", Some("{ \"console\": "));
     let answer = broken.ask("GET", "/config", None, "");
     assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
+
+    let none = Relay::start("no-settings", None);
+    let answer = none.ask("GET", "/config", Some("http://localhost:5173"), "");
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(answer.ends_with("{}"), "{answer}");
 }
 
 #[test]
