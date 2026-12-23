@@ -1179,6 +1179,28 @@ impl Postgres {
         self.graph_read(reading, most, Some(extra)).await
     }
 
+    /// How many facts, replaced ones among them, and episodes a graph of
+    /// `reading` would hold, counted only as far as `most` of each, so a read
+    /// too large to send is known without reading it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store cannot be read.
+    pub async fn graph_size(&self, reading: &Reading, most: usize) -> Result<usize> {
+        let facts = readable_in(reading, "facts")?;
+        let episodes = readable_in(reading, "episodes")?;
+        let counted = format!(
+            "SELECT (SELECT count(*) FROM (SELECT 1 FROM facts WHERE {facts} LIMIT {most}) f)
+                  + (SELECT count(*) FROM (SELECT 1 FROM episodes WHERE {episodes} LIMIT {most}) e)
+                 AS held"
+        );
+        let sets = self.answers(&[counted]).await?;
+        let held: i64 = sets[0]
+            .first()
+            .map_or(Ok(0), |row| row.try_get("held").map_err(storage_error))?;
+        Ok(usize::try_from(held).unwrap_or(usize::MAX))
+    }
+
     /// The statements of [`Postgres::graph_read`]'s batch, in the order it
     /// reads their answers.
     fn graph_batch(
