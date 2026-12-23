@@ -149,6 +149,26 @@ export const useScale = (
   /** The step a drag shows, read as it lets go. */
   const showing = useRef<number | undefined>(undefined)
 
+  /** The preview last sent, so each is sent once as the step shown changes. */
+  const sent = useRef('')
+  /** Shows `at` in place of the score, or the score again, and sends the preview where it changed. */
+  const show = useCallback(
+    (at: number | undefined) => {
+      showing.current = at
+      preview(at)
+      const text = at === undefined ? '' : String(at)
+      const { events: bound, props: now, value: holding } = latest.current
+      if (text === sent.current) {
+        return
+      }
+      sent.current = text
+      if (bound.preview !== undefined) {
+        tell(family, now, bound.preview, { value: text }, senderOf(family, holding))
+      }
+    },
+    [family],
+  )
+
   /** Asks for `next`, takes it where it stands, and says whether it stands. */
   const request = useCallback(
     (next: string): boolean => {
@@ -166,6 +186,9 @@ export const useScale = (
       ) {
         return false
       }
+      /* The preview ends once the score is taken and before the field says it
+         changed, so a handler of the change reads no preview, as on the web. */
+      show(undefined)
       latest.current = { ...now, value: next }
       hold((was) => ({ ...was, value: next }))
       now.touch()
@@ -176,7 +199,7 @@ export const useScale = (
       }
       return true
     },
-    [family],
+    [family, show],
   )
   /** Takes the score back to none, through the same request, and says so. */
   const clear = useCallback(() => {
@@ -201,25 +224,6 @@ export const useScale = (
     [clear, request],
   )
 
-  /** The preview last sent, so each is sent once as the step shown changes. */
-  const sent = useRef('')
-  /** Shows `at` in place of the score, or the score again, and sends the preview where it changed. */
-  const show = useCallback(
-    (at: number | undefined) => {
-      showing.current = at
-      preview(at)
-      const text = at === undefined ? '' : String(at)
-      const { events: bound, props: now, value: holding } = latest.current
-      if (text === sent.current) {
-        return
-      }
-      sent.current = text
-      if (bound.preview !== undefined) {
-        tell(family, now, bound.preview, { value: text }, senderOf(family, holding))
-      }
-    },
-    [family],
-  )
   const tracking = useTrack({
     drag: (fraction) => {
       show(ratingAt(fraction, latest.current.scale))

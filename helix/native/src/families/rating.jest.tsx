@@ -166,7 +166,7 @@ describe('the generated Rating', () => {
     const { events, props } = heard()
     await render(<Rating {...props} label="Quality" />)
     await pressAt(110)
-    expect(events).toEqual(['preview 3', 'before-change 3', 'input 3', 'change 3', 'preview '])
+    expect(events).toEqual(['preview 3', 'before-change 3', 'preview ', 'input 3', 'change 3'])
     expect(row().props.accessibilityValue).toEqual({ text: '3 out of 5' })
   })
 
@@ -194,9 +194,9 @@ describe('the generated Rating', () => {
       'preview 2',
       'preview 5',
       'before-change 5',
+      'preview ',
       'input 5',
       'change 5',
-      'preview ',
     ])
   })
 
