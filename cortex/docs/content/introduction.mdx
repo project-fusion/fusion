@@ -6,7 +6,8 @@ description: 'What Cortex is: a memory and provenance layer for AI systems.'
 # Cortex
 
 Cortex is a memory and provenance layer for AI systems. It is written in Rust,
-keeps data on your machine by default, and works with any storage backend.
+keeps data on your machine by default, and stores it in SQLite or
+Postgres.
 
 It adds two things to a model call:
 
@@ -55,8 +56,8 @@ idea. Everything else has a descriptive name.
 ## Identifiers
 
 Ids are UUIDv7. The timestamp at the start of each id makes ids sort in the
-order they were created. An index stays in order, and a time-range scan over
-episodic memory needs no separate time column.
+order they were created. An index stays in order. An episode keeps the time
+it happened beside its id, because you can record an old note today.
 
 [//]: # (rust:fusion-cortex-core::Id)
 

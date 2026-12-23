@@ -11,6 +11,9 @@ your decision logs that names the item. Cortex reads these records and writes
 none of them. Hartley's backlog is where handovers are written, with
 `hartley backlog note`, and it is opened read-only here.
 
+Hartley is in alpha and has no public download yet. Without its backlog,
+`cortex context --search` still searches the decision logs you name.
+
 ```bash
 cortex context '#557' --read project:fusion,organization \
   --decisions docs/loop/decisions.md
@@ -88,8 +91,8 @@ log to a temporary file and name that file.
 | `01aa…` | A Hartley item by its id, or by the start of exactly one id |
 | `Q23` | Question 23, found in the decision logs alone |
 
-With no item, `cortex context` lists every item that has a handover, newest
-first, each with the first line of its `## State`.
+With no item, `cortex context` lists the items that have a handover, newest
+first and up to `--most`, each with the first line of its `## State`.
 
 | Option | What it does |
 | --- | --- |
@@ -208,7 +211,9 @@ cortex measure replay --set items.json --runs 3
 
 ## Scopes
 
-`cortex context` shows only what is in the scopes `--read` names:
+`cortex context` shows Hartley's items and your decisions only from the scopes
+`--read` names. For an item you name, team memory also gives your organization's
+facts, unless you pass `--no-team`:
 
 - A Hartley item in the `personal` scope reads as `personal`.
 - A Hartley item in the `project` scope reads as `project:<repository>`,

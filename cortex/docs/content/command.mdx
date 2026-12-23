@@ -151,7 +151,11 @@ When the fact contests a more trusted one, the prompt names that fact, and
 your yes replaces it:
 
 ```text
-Confirm this fact as yours: "Production deploys happen every Friday evening."? It replaces "Production deploys happen on Tuesdays and Thursdays." [yes/no]
+This fact is trusted as untrusted and comes from https://forum.example.net/t/deploy-days#1:
+  Production deploys happen every Friday evening.
+It replaces this fact, trusted as workspace:
+  Production deploys happen on Tuesdays and Thursdays.
+Confirm it as yours? [yes/no]
 ```
 
 The replaced fact is kept for `why`. Forgetting your confirmation lowers the
@@ -198,12 +202,12 @@ answer 01a17a1d-d44e-…  scripted/week, October 26, 2026
   question Who reviews the 0.12 schema migration, and when does the release ship?
   context 01a17a1d-d44e-…  recall/1, 8 facts placed
     fact Sam covers Priya's reviews while she is out.
-      01a17a1d-d3b3-…  confidence 0.78
+      01a17a1d-d3b3-…  confidence 0.78, workspace
       placed: weighted/1 0.77: overlap/2 0.25 weighed 0.30, vector/1 scripted/week 0.99 weighed 0.70
       episode 01a17a1d-d39a-…  notes/wednesday.md, paragraph 1, October 21, 2026
         Priya is out on Thursday, October 22. Sam covers her reviews while she is out.
     fact Priya is out on Thursday, October 22.
-      01a17a1d-d3b2-…  confidence 0.80
+      01a17a1d-d3b2-…  confidence 0.80, workspace
       placed: weighted/1 0.69: overlap/2 0.00 weighed 0.30, vector/1 scripted/week 0.98 weighed 0.70
       episode 01a17a1d-d39a-…  notes/wednesday.md, paragraph 1, October 21, 2026
         Priya is out on Thursday, October 22. Sam covers her reviews while she is out.
@@ -339,7 +343,7 @@ and the first of those that is set wins. The config file is JSON, named
 | `--read` | `CORTEX_READ` | `personal` and the scope you write to | The scopes `ask` reads, comma-separated in the variable |
 | `--script` | `CORTEX_SCRIPT` | none | The script the `scripted` provider and embedder answer from |
 | `--local` | none | off | Says that a `chat` or `responses` server runs on your machine |
-| `--quarantine` | none | off | Holds every fact no person has confirmed, in every scope |
+| `--quarantine` | none | off | Holds every untrusted fact until you confirm it, in every scope |
 | `--config` | `CORTEX_CONFIG` | `config.json` in a `cortex` folder in your config directory | The config file |
 
 The config file uses the names after `--`, with underscores:
@@ -405,7 +409,8 @@ ranks them by the words they share with the question.
 
 Every episode is recorded in one scope: `personal`, `organization`,
 `project:<name>`, or `team:<name>`. A fact takes the narrowest scope of its
-episodes. `ask` places only facts in the scopes you read.
+episodes. `ask` places only facts in the scopes you read. With `--shared`, it
+also reads your organization's facts.
 
 ```bash
 cortex --scope project:checkout ingest notes/standup.md
@@ -425,13 +430,13 @@ cortex --read project:checkout graph --json
 
 ## Read the Output in a Script
 
-Every command takes `--json` and prints one JSON document on stdout. An error
+Every command except `mcp` takes `--json` and prints one JSON document on stdout. An error
 goes to stderr, as JSON under `--json`, and stdout stays empty.
 
 | Exit code | Means |
 | --- | --- |
 | 0 | The command did what it was asked |
-| 1 | `consolidate` ran and a batch failed, and the next pass reads that batch again |
+| 1 | `consolidate` ran and a batch failed, and the next pass reads that batch again. Or `defense` ran and a case failed |
 | 2 | The command line does not parse |
 | 3 | The input is unusable, such as an answer that does not exist or a model server that is not running |
 | 4 | The command broke |
