@@ -126,10 +126,10 @@
   background: var(--_day-partial);
 }
 
-/* **Broken across the middle, so red is told from green without its color.** To
-   a reader who does not see red, the two measured 1.3 apart in light and 2.3 in
-   dark, where 10 is a clear difference. Amber stays 16 or more from green in
-   light and 9 in dark. */
+/* **Broken across the middle, so red is told from green without its color.** In
+   dark, to a reader who does not see green, the two measured 2.3 apart, where
+   10 is a clear difference. Amber measured 9 or more from green for every
+   reader in both modes. */
 .day[data-day="down"] {
   background: linear-gradient(
     var(--_day-down) calc(50% - 1.5px),

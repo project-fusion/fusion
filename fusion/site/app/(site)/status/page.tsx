@@ -59,12 +59,14 @@ export default async function Page() {
     <>
       <section className={styles.top} data-band>
         <helix-flex data-shell direction="column" gap="lg">
-          <helix-text emphasis="muted" scale="label">
-            Status
-          </helix-text>
-          <helix-text as="h1" data-measure data-section-title>
-            {open.length > 0 ? `${open[0]?.title}` : headline(status)}
-          </helix-text>
+          <helix-flex direction="column" gap="md">
+            <helix-text emphasis="muted" scale="label">
+              Status
+            </helix-text>
+            <helix-text as="h1" data-measure data-section-title>
+              {open.length > 0 ? `${open[0]?.title}` : headline(status)}
+            </helix-text>
+          </helix-flex>
           <helix-text as="p" class={styles.lede} data-measure emphasis="muted">
             We check each service every five minutes.
             {status ? ` Updated ${when(status.at)}.` : ' Try again in a few minutes.'}

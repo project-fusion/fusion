@@ -35,12 +35,14 @@ export default function Page() {
     <>
       <section className={styles.head} data-band>
         <helix-flex data-shell direction="column" gap="lg">
-          <helix-text emphasis="muted" scale="label">
-            Contact
-          </helix-text>
-          <helix-text as="h1" data-measure data-section-title>
-            {CONTACT.title}
-          </helix-text>
+          <helix-flex direction="column" gap="md">
+            <helix-text emphasis="muted" scale="label">
+              Contact
+            </helix-text>
+            <helix-text as="h1" data-measure data-section-title>
+              {CONTACT.title}
+            </helix-text>
+          </helix-flex>
           <helix-text as="p" class={styles.lede} data-measure emphasis="muted">
             One address, read by the people who would do the work.
           </helix-text>
