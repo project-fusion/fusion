@@ -74,7 +74,7 @@ export const PROOFS: readonly Proof[] = [
     shots: [
       {
         alt: 'The model picker in Hartley, open over a session. It lists Auto, Anthropic, Gemini 2.5 Pro, gpt-oss 20B, Qwen3 Coder 30B, and Your subscriptions, with sliders for effort and context.',
-        height: 902,
+        height: 908,
         name: 'models',
         width: 1440,
       },
@@ -88,8 +88,8 @@ export const PROOFS: readonly Proof[] = [
     name: 'A record you can search',
     shots: [
       {
-        alt: 'Search in Hartley. The word discount finds eight matches in the session Discount applied twice, among them a tool call and the output of a tool.',
-        height: 548,
+        alt: 'Search in Hartley. The word discount finds nine matches in the session Discount applied twice, among them the output of a tool, the session’s title, and a tool call.',
+        height: 564,
         name: 'search',
         width: 1280,
       },
@@ -103,14 +103,14 @@ export const PROOFS: readonly Proof[] = [
     name: 'Voice and approvals',
     shots: [
       {
-        alt: 'Voice mode in Hartley. Under the last reply, the voice panel says Hearing you and shows the words as they are recognized: Run the cart tests and tell me whether they pass.',
-        height: 705,
+        alt: 'Voice mode in Hartley. Under the last reply, the voice panel says Catching that and shows the words as they are recognized: Run the cart tests and tell me whether they pass.',
+        height: 802,
         name: 'voice',
         width: 1440,
       },
       {
         alt: 'An approval in Hartley. A shell command that creates a GitHub release waits under the question Allow the tool call, with the buttons Allow once, Allow shell for the session, and Do not run the call.',
-        height: 990,
+        height: 1015,
         name: 'approval',
         width: 1440,
       },
