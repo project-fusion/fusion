@@ -1746,23 +1746,27 @@ async fn an_operator_sees_an_outage_and_puts_back_only_what_no_model_read() {
     use fusion_cortex_server::unread::{resume, standing, Standing, LASTING};
     let (models, _) = answering(Vec::new());
     within(models, |world| async move {
-        for text in ["One.", "Two.", "Three.", "Four.", "Five.", "Six."] {
+        for text in ["One.", "Two.", "Three.", "Four.", "Five.", "Six.", "Seven."] {
             world.share("bob", text).await;
         }
         let held = world.stores.held(world.organization).unwrap();
         assert_eq!(standing(&held).await.unwrap(), Standing::default());
 
-        // One failing for hours, three stopped, one failed once, and one
-        // paid for three times though the store failed last.
+        // One failing for hours; three stopped, by no answer, by the store
+        // on the eighth try, and by an answer that did not read; one failed
+        // once; one paid for three times, the store failing last; and one
+        // that failed for hours, then was not tried since yesterday.
         sql(
             &world,
             &format!(
                 "INSERT INTO unread_items (episode, tries, answered, reason, failed_at, stopped_at)
-                     SELECT id, CASE place WHEN 1 THEN {LASTING} WHEN 5 THEN 1 ELSE 8 END,
-                         CASE place WHEN 6 THEN 3 ELSE 0 END,
+                     SELECT id, CASE WHEN place IN (1, 7) THEN {LASTING} WHEN place = 5 THEN 1
+                             WHEN place IN (4, 6) THEN 3 ELSE 8 END,
+                         CASE WHEN place IN (4, 6) THEN 3 WHEN place = 3 THEN 1 ELSE 0 END,
                          CASE WHEN place IN (3, 6) THEN 'store' WHEN place = 4 THEN 'unreadable'
                              ELSE 'unanswered' END,
-                         now(), CASE WHEN place IN (2, 3, 4, 6) THEN now() END
+                         now() - CASE place WHEN 7 THEN interval '13 hours' ELSE interval '0' END,
+                         CASE WHEN place IN (2, 3, 4, 6) THEN now() END
                      FROM (SELECT id, row_number() OVER (ORDER BY seq) AS place FROM episodes) e"
             ),
         )
@@ -1770,6 +1774,7 @@ async fn an_operator_sees_an_outage_and_puts_back_only_what_no_model_read() {
         let stands = |unanswered, stopped| Standing {
             unanswered,
             stopped,
+            for_a_person: 2,
         };
         assert_eq!(standing(&held).await.unwrap(), stands(1, 2));
 

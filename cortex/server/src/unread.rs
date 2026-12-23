@@ -345,15 +345,25 @@ pub(crate) async fn retry(
 /// item.
 pub const LASTING: i32 = 4;
 
+/// How long after its last failed try an item still tells of an outage. The
+/// longest wait between two tries is under 11 hours, so one not tried for
+/// longer is held back by something else, such as its organization's balance,
+/// and says nothing of whether a model answers now.
+pub const TELLS_FOR: Duration = Duration::from_hours(12);
+
 /// How an organization's unread items stand, for the operator of the service.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Standing {
     /// Items no model has answered for in [`LASTING`] tries or more, still
-    /// being tried.
+    /// being tried, the last time within [`TELLS_FOR`].
     pub unanswered: i64,
-    /// Items stopped because no model answered or the store failed, which
-    /// [`resume`] puts back.
+    /// Items stopped because no model answered or the store failed, and paid
+    /// for fewer than [`ANSWERED`] times, which [`resume`] puts back.
     pub stopped: i64,
+    /// Every other stopped item: paid for [`ANSWERED`] times, or last
+    /// answered with nothing that could be read. [`resume`] leaves them for
+    /// a person of the organization.
+    pub for_a_person: i64,
 }
 
 /// How `held`'s unread items stand.
@@ -363,16 +373,19 @@ pub struct Standing {
 /// [`Error::Storage`] where the tables cannot be read.
 pub async fn standing(held: &Database) -> fusion_cortex_core::Result<Standing> {
     let mut tx = held.begin().await?;
-    let (unanswered, stopped) = sqlx::query_as(
+    let (unanswered, stopped, for_a_person) = sqlx::query_as(
         "SELECT COUNT(*) FILTER (WHERE u.stopped_at IS NULL AND u.reason = 'unanswered'
-                    AND u.tries >= $1),
+                    AND u.tries >= $1 AND u.failed_at > now() - make_interval(secs => $3)),
                 COUNT(*) FILTER (WHERE u.stopped_at IS NOT NULL
-                    AND u.reason IN ('unanswered', 'store') AND u.answered < $2)
+                    AND u.reason IN ('unanswered', 'store') AND u.answered < $2),
+                COUNT(*) FILTER (WHERE u.stopped_at IS NOT NULL
+                    AND NOT (u.reason IN ('unanswered', 'store') AND u.answered < $2))
              FROM unread_items u JOIN episodes e ON e.id = u.episode
              WHERE e.consolidated_at IS NULL",
     )
     .bind(LASTING)
     .bind(ANSWERED)
+    .bind(TELLS_FOR.as_secs_f64())
     .fetch_one(&mut *tx)
     .await
     .map_err(storage)?;
@@ -380,6 +393,7 @@ pub async fn standing(held: &Database) -> fusion_cortex_core::Result<Standing> {
     Ok(Standing {
         unanswered,
         stopped,
+        for_a_person,
     })
 }
 
@@ -429,5 +443,9 @@ mod tests {
         assert_eq!(wait_after(2), FIRST_WAIT * 2);
         let whole: Duration = (1..TRIES).map(wait_after).sum();
         assert_eq!(whole.as_secs() / 3_600, 21);
+        assert!(
+            wait_after(TRIES - 1) + Duration::from_hours(1) < TELLS_FOR,
+            "an item still tried in an outage always tells of it"
+        );
     }
 }
