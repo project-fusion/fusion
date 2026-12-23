@@ -94,7 +94,7 @@ export const PROOFS: readonly Proof[] = [
         width: 1280,
       },
     ],
-    title: 'Every Step, Recorded and Searchable',
+    title: 'Every Message and Tool Call, Searchable',
   },
   {
     body: 'Talk to Hartley and hear its replies. In Ask, a call that cannot be undone waits for you. Commands Hartley runs in its shell are sandboxed. An agent you connect with a subscription runs outside the sandbox, with your own access to your files and accounts.',

@@ -3,9 +3,9 @@ import { pageMetadata } from '@/utils/metadata/metadata'
 import { DayBars } from './day-bars'
 import styles from './page.module.css'
 import {
-  checksBegan,
   dayState,
   duration,
+  emptyHistory,
   headline,
   lastDays,
   longDay,
@@ -51,7 +51,6 @@ const DAY_LABEL = {
 export default async function Page() {
   const status = await readStatus()
   const now = status ? Date.parse(status.at) : Date.now()
-  const began = status ? checksBegan(status) : null
   const incidents = recentIncidents(INCIDENTS, now)
   const open = incidents.filter((incident) => !incident.resolved)
 
@@ -124,9 +123,7 @@ export default async function Page() {
           </helix-text>
           {incidents.length === 0 ? (
             <helix-text as="p" class={styles.empty} emphasis="muted">
-              {began
-                ? `No incidents since checks began on ${longDay(began)}.`
-                : 'No incidents in the last 90 days.'}
+              {emptyHistory(status, now, INCIDENTS.length > 0)}
             </helix-text>
           ) : (
             <ol className={styles.incidents}>
