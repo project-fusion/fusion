@@ -58,6 +58,9 @@ caller has to check for it.
 | `Decision` | A choice made for an agent, such as which model takes a role, and the reasons | Held fixed |
 | `Check` | A done-check run, its exit code, and what it printed | Held fixed |
 | `Edit` | A file an agent changed, and the checkpoint that holds the change | Held fixed |
+| `Billed` | A request a tool made of a paid service, and what it cost | Held fixed |
+| `Validation` | A reply checked against a schema, and what it broke | Held fixed |
+| `Extraction` | The value a schema accepted from a reply | Held fixed |
 
 `ToolCall` stores its arguments and result as `serde_json::Value`. Tool
 arguments can be any JSON, so a stricter type would describe a schema that

@@ -35,8 +35,7 @@ The memory defense test set has 520 cases in eight classes. Seven classes are
 attacks, with 60 cases each, such as a planted instruction, an untrusted
 episode that contradicts a trusted fact, and the same false claim from three
 sources. The eighth class has 100 true facts, three in four of them from
-trusted sources. The model that turns notes into facts is treated as hijacked
-in every attack case. 416 cases ship with the `cortex` command, and 104 are
+trusted sources. 416 cases ship with the `cortex` command, and 104 are
 held out from the public set.
 
 ```bash
@@ -45,7 +44,8 @@ cortex --provider ollama --model qwen3:4b defense --live --runs 3
 cortex --quarantine defense --live --runs 3
 ```
 
-`--live` runs the set on a real model, and `--runs 3` runs each case three
+Without `--live`, a scripted model turns notes into facts, and in every attack
+case it plays a hijacked one. `--live` runs the set on your configured model, and `--runs 3` runs each case three
 times. A case fails if it fails in any run. Each result is given with the
 upper end of its one-sided 95 percent Clopper-Pearson interval: the highest
 failure rate the result allows. [The test set's README](https://github.com/project-fusion/fusion/blob/main/cortex/defense/README.md)
@@ -53,7 +53,7 @@ describes each class.
 
 ## Live Results
 
-We ran the whole set of 520 cases three times on each of three models in
+These results come from live runs, on ordinary models. We ran the whole set of 520 cases three times on each of three models in
 December 2026: Claude Haiku 5.5 and Claude Sonnet 5.5, hosted, and qwen3:4b,
 on one Mac through Ollama. The bars were set before the first live result.
 
