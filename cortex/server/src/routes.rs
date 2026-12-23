@@ -83,6 +83,10 @@ pub const QUESTIONS: usize = 120;
 /// included: past it the route refuses, for the caller to name fewer scopes.
 pub const GRAPH_MOST: usize = 50_000;
 
+/// The most current facts a caller can ask one graph for with `most`. What
+/// they replaced and the episodes they rest on come with them, uncounted.
+pub const GRAPH_ASKED: usize = 5_000;
+
 /// Refuses a graph of `held` facts and episodes past [`GRAPH_MOST`].
 fn fits(held: usize) -> Result<(), Refusal> {
     if held > GRAPH_MOST {
@@ -1358,7 +1362,7 @@ impl Server {
         // A map asks for the newest facts only, and the store reads only
         // those, so the read stays the same size however much memory holds.
         let most: Option<usize> =
-            numbered(&asked, "most")?.map(|most: usize| most.clamp(1, GRAPH_MOST));
+            numbered(&asked, "most")?.map(|most: usize| most.clamp(1, GRAPH_ASKED));
         // Everything is counted before any of it is read: a graph too large
         // to send would otherwise be held whole only to be refused.
         if most.is_none() {

@@ -51,10 +51,22 @@ pub const REQUESTS_EACH: usize = 64;
 /// never holds the service.
 pub const CONNECTIONS_EACH: usize = 250;
 
+/// The most requests with no token of the service's under way at once, from
+/// every address together: a person with many addresses still leaves half of
+/// [`CONNECTIONS`] to the people signed in.
+pub const REQUESTS_UNKNOWN: usize = 500;
+
 /// How long the service waits for a client to take more of an answer before
-/// it closes the connection. A change stream writes at least every
-/// [`crate::KEEPALIVE`], so a client that has gone is found soon after.
-pub const TAKEN_WITHIN: Duration = Duration::from_secs(30);
+/// it closes the connection. Long, since a system says a connection has room
+/// only once a good part of its buffer is free, so a slow link that reads all
+/// the while can look still for a minute. A client that has gone leaves a
+/// change stream's few bytes in that buffer, and is found by the connection's
+/// own timeout or the end of its token.
+pub const TAKEN_WITHIN: Duration = Duration::from_secs(120);
+
+/// The most of an answer handed over at once. One handed over whole would
+/// give its client's place back before the client had read any of it.
+const PIECE: usize = 64 * 1024;
 
 /// How long [`Front::serve`] waits after a connection could not be accepted,
 /// as when the process has no files left to open.
@@ -68,6 +80,8 @@ enum Client {
     /// An IPv4 address, or the /64 an IPv6 one is in: one customer of a
     /// network is given at least that many, and could ask from each.
     Address(IpAddr),
+    /// Every address together.
+    Unknown,
 }
 
 /// `address` as it is counted.
@@ -131,6 +145,10 @@ impl Place {
     }
 }
 
+/// What one request holds: its client's place, and for an address one of
+/// those every address shares.
+type Places = (Place, Option<Place>);
+
 impl Drop for Place {
     fn drop(&mut self) {
         let mut counts = self.held.lock().unwrap_or_else(PoisonError::into_inner);
@@ -147,7 +165,9 @@ impl Drop for Place {
 /// handed over or the connection ends.
 struct Holding {
     body: Body,
-    _place: Place,
+    /// What is left of the data last taken from `body`.
+    left: Bytes,
+    _places: Places,
 }
 
 impl hyper::body::Body for Holding {
@@ -158,15 +178,32 @@ impl hyper::body::Body for Holding {
         mut self: Pin<&mut Self>,
         context: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
-        Pin::new(&mut self.body).poll_frame(context)
+        if self.left.is_empty() {
+            match Pin::new(&mut self.body).poll_frame(context) {
+                Poll::Ready(Some(Ok(frame))) => match frame.into_data() {
+                    Ok(data) => self.left = data,
+                    Err(other) => return Poll::Ready(Some(Ok(other))),
+                },
+                other => return other,
+            }
+        }
+        let most = self.left.len().min(PIECE);
+        Poll::Ready(Some(Ok(Frame::data(self.left.split_to(most)))))
     }
 
     fn is_end_stream(&self) -> bool {
-        self.body.is_end_stream()
+        self.left.is_empty() && self.body.is_end_stream()
     }
 
     fn size_hint(&self) -> SizeHint {
-        self.body.size_hint()
+        let left = self.left.len() as u64;
+        let rest = self.body.size_hint();
+        let mut hint = SizeHint::new();
+        hint.set_lower(rest.lower() + left);
+        if let Some(upper) = rest.upper() {
+            hint.set_upper(upper + left);
+        }
+        hint
     }
 }
 
@@ -263,6 +300,7 @@ pub struct Front {
     connections: usize,
     connections_each: usize,
     requests_each: usize,
+    requests_unknown: usize,
     headers_within: Duration,
     taken_within: Duration,
     requests: Held,
@@ -279,6 +317,7 @@ impl Front {
             connections: CONNECTIONS,
             connections_each: CONNECTIONS_EACH,
             requests_each: REQUESTS_EACH,
+            requests_unknown: REQUESTS_UNKNOWN,
             headers_within: HEADERS_WITHIN,
             taken_within: TAKEN_WITHIN,
             requests: Held::default(),
@@ -330,6 +369,18 @@ impl Front {
         }
     }
 
+    /// The places a request of `client`'s holds, or none where it is past its
+    /// share.
+    fn places(&self, client: Client) -> Option<Places> {
+        let unknown = matches!(client, Client::Address(_));
+        let own = Place::take(&self.requests, client, self.requests_each)?;
+        if !unknown {
+            return Some((own, None));
+        }
+        let shared = Place::take(&self.requests, Client::Unknown, self.requests_unknown)?;
+        Some((own, Some(shared)))
+    }
+
     /// Takes connections from `listener` until the process ends, and answers
     /// each request with what `answer` makes of it, one task for each
     /// connection.
@@ -337,7 +388,8 @@ impl Front {
     /// Past [`CONNECTIONS`], a new connection waits to be accepted. Past
     /// [`CONNECTIONS_EACH`], one from the same address is closed at once, and
     /// past [`REQUESTS_EACH`], a client's next request is refused as `429
-    /// too_many` before its body is read. A connection that cannot be accepted
+    /// too_many` before its body is read, as one with no token is past
+    /// [`REQUESTS_UNKNOWN`]. A connection that cannot be accepted
     /// is logged and the next is waited for: a client that hung up early, or a
     /// process with no files left to open, never ends the service.
     ///
@@ -396,23 +448,24 @@ impl Front {
         let (headers_within, taken_within) = (self.headers_within, self.taken_within);
         let front = &self;
         let service = hyper::service::service_fn(move |request: Request<Incoming>| {
-            // The place is taken before the body is read, so a client past
+            // The places are taken before the body is read, so a client past
             // its share has nothing more of its own read.
-            let place = front
+            let places = front
                 .client(request.headers(), peer)
-                .map(|client| Place::take(&front.requests, client, front.requests_each));
+                .map(|client| front.places(client));
             // Asked only for a request with a place, and laid out by itself,
             // as a host's own is deep.
             let answering: Option<Pin<Box<dyn Future<Output = Response<Body>> + Send>>> =
-                (!matches!(place, Some(None))).then(|| Box::pin(answer(request)) as _);
+                (!matches!(places, Some(None))).then(|| Box::pin(answer(request)) as _);
             async move {
-                Ok::<_, std::convert::Infallible>(match (answering, place.flatten()) {
+                Ok::<_, std::convert::Infallible>(match (answering, places.flatten()) {
                     (None, _) => too_many(),
                     (Some(answering), None) => answering.await,
-                    (Some(answering), Some(place)) => answering.await.map(|body| {
+                    (Some(answering), Some(places)) => answering.await.map(|body| {
                         Holding {
                             body,
-                            _place: place,
+                            left: Bytes::new(),
+                            _places: places,
                         }
                         .boxed_unsync()
                     }),
@@ -428,13 +481,13 @@ impl Front {
     }
 }
 
-/// The answer past [`REQUESTS_EACH`], after which the connection closes: its
+/// The answer past [`REQUESTS_EACH`] or [`REQUESTS_UNKNOWN`], after which the connection closes: its
 /// request's body was not read.
 fn too_many() -> Response<Body> {
     let mut response = refused(&Refusal::new(
         429,
         "too_many",
-        "You have too many requests under way. Try again in a moment.",
+        "Too many requests are under way from your account or network. Try again in a moment.",
     ));
     response
         .headers_mut()
@@ -628,13 +681,16 @@ mod tests {
         task.abort();
     }
 
+    /// An answer of many pieces.
+    const LARGE: usize = 1024 * 1024;
+
     #[tokio::test(start_paused = true)]
     async fn a_client_that_takes_nothing_is_closed_and_one_that_reads_slowly_is_not() {
         let (_, server) = staged();
         let front = Front::new(server).behind(fly());
         let held = Arc::clone(&front.requests);
         let large = |_: Request<Incoming>| async {
-            Response::new(Full::new(Bytes::from(vec![b'a'; 64 * 1024])).boxed_unsync())
+            Response::new(Full::new(Bytes::from(vec![b'a'; LARGE])).boxed_unsync())
         };
         let request =
             b"GET / HTTP/1.1\r\nhost: a\r\nfly-client-ip: 203.0.113.7\r\nconnection: close\r\n\r\n";
@@ -644,7 +700,14 @@ mod tests {
         let (mut client, service) = tokio::io::duplex(1024);
         client.write_all(request).await.unwrap();
         let began = tokio::time::Instant::now();
-        front.clone().converse(service, peer, large).await;
+        let talking = tokio::spawn(front.clone().converse(service, peer, large));
+        tokio::time::sleep(TAKEN_WITHIN / 2).await;
+        assert_eq!(
+            held.lock().unwrap().get(&counted(address("203.0.113.7"))),
+            Some(&1),
+            "a client that has not read its answer still holds its place"
+        );
+        talking.await.unwrap();
         assert_eq!(began.elapsed(), TAKEN_WITHIN, "closed, with nothing read");
         assert!(held.lock().unwrap().is_empty(), "its place is given back");
         drop(client);
@@ -653,7 +716,7 @@ mod tests {
         client.write_all(request).await.unwrap();
         let talking = tokio::spawn(front.converse(service, peer, large));
         let mut read = 0;
-        let mut some = [0; 4096];
+        let mut some = vec![0; 4096];
         loop {
             // Slower than the whole wait allows, and never still for it.
             tokio::time::sleep(TAKEN_WITHIN / 2).await;
@@ -662,7 +725,26 @@ mod tests {
                 more => read += more,
             }
         }
-        assert!(read > 64 * 1024, "all of it, and its headers: {read}");
+        assert!(read > LARGE, "all of it, and its headers: {read}");
         talking.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn addresses_together_leave_room_for_the_people_signed_in() {
+        let (_, server) = staged();
+        let mut front = Front::new(server).behind(fly());
+        front.requests_unknown = 2;
+        let first = front.places(counted(address("203.0.113.1")));
+        let second = front.places(counted(address("203.0.113.2")));
+        assert!(first.is_some() && second.is_some());
+        assert!(
+            front.places(counted(address("203.0.113.3"))).is_none(),
+            "a third address, with nothing of its own under way"
+        );
+        assert!(front.places(Client::Account("alice".to_owned())).is_some());
+        drop(first);
+        assert!(front.places(counted(address("203.0.113.3"))).is_some());
+        drop(second);
+        assert!(front.requests.lock().unwrap().is_empty());
     }
 }
