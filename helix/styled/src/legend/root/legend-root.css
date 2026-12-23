@@ -162,6 +162,15 @@
   }
 }
 
+/* A press washes the swatch and the name together, with the same step past both
+   ends, and moves nothing. The swatch is the entry's, outside the button, so
+   the entry draws it: on the button alone the wash ran into the swatch. */
+[part~="entry"]:has([part="toggle"]:active) {
+  background-color: var(--helix-color-press);
+  border-radius: var(--helix-radii-sm);
+  box-shadow: 0 0 0 var(--helix-space-2xs) var(--helix-color-press);
+}
+
 /* A hidden series fades, and its swatch empties to an outline in its own
    color, so the key still says which color comes back. */
 [part~="entry-hidden"] {
@@ -333,6 +342,10 @@
   [part~="more-entry"]:hover {
     background-color: var(--helix-color-hover);
   }
+}
+
+[part~="more-entry"]:active {
+  background-color: var(--helix-color-press);
 }
 
 /* The box's label runs the row's width, so the count sits at its end. */
