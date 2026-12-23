@@ -8,7 +8,7 @@ versioned content about components, rendered by the docs site.
 | `src/art/<family>.tsx` | One drawing, named for the family it depicts |
 | `src/system.md` | The rules every drawing obeys |
 | `src/gallery.css` | The `art*` classes they paint through, and the motion |
-| `src/index.tsx` | The `<svg>`, the shared filter and the lattice, stated once |
+| `src/index.tsx` | The `<svg>`, and the shared filter and lattice as `ComponentArtDefs`, which a page renders once |
 
 **Not in `helix/styled`**, which has no React and no JSX transform and which
 every consumer installs. Not a CDN either: an external SVG in an `<img>` is cut

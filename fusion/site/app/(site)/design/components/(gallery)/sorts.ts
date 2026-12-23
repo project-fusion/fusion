@@ -1,4 +1,4 @@
-import type { Family } from '../../../../../content/catalog/catalog'
+import type { BrowsableFamily } from './component-browser'
 
 /**
  * How the grid may be ordered, and what each one compares.
@@ -7,7 +7,7 @@ import type { Family } from '../../../../../content/catalog/catalog'
  * version, so the name breaks the tie among them, which makes the order defined
  * whatever order the manifest emits them in.
  */
-export const SORTS: Record<string, (a: Family, b: Family) => number> = {
+export const SORTS: Record<string, (a: BrowsableFamily, b: BrowsableFamily) => number> = {
   category: (a, b) => a.category.localeCompare(b.category) || a.label.localeCompare(b.label),
   name: (a, b) => a.label.localeCompare(b.label),
   newest: (a, b) =>

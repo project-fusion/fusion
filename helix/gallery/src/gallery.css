@@ -16,6 +16,11 @@
   display: block;
 }
 
+/* The shared definitions, which take no room and draw nothing themselves. */
+.componentArtDefs {
+  position: absolute;
+}
+
 /*
  *  The palette, and every value in it is a semantic token.
  *

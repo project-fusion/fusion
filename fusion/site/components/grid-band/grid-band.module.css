@@ -9,3 +9,8 @@
   --site-inset: var(--site-chrome-inset);
   padding-block: var(--helix-space-2xl);
 }
+
+/* The grid of a link that names a filter, until the filter is read. */
+:global(:root[data-arriving]) .gridBand {
+  visibility: hidden;
+}

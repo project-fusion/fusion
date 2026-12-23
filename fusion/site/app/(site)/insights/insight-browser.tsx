@@ -1,14 +1,17 @@
 'use client'
 
 import type { HelixInput } from '@fusion.dev/helix'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useMemo, useRef } from 'react'
+import { ArrivingFilter } from '@/components/arriving-filter/arriving-filter'
 import { FilterBar, filterBar } from '@/components/filter-bar/filter-bar'
 import { GridBand } from '@/components/grid-band/grid-band'
 import { PageHero, pageHero } from '@/components/page-hero/page-hero'
+import { useAddressChoices } from '@/hooks/use-address-choices/use-address-choices'
 import { useSearchKey } from '@/hooks/use-search-key/use-search-key'
 import type { Insight } from '../../../content/insights'
 import styles from './insight-browser.module.css'
+import page from './page.module.css'
+import { SORTS } from './sorts'
 
 /**
  * One post, reduced to what searching and filtering need.
@@ -29,71 +32,35 @@ const titleCase = (word: string): string => word.charAt(0).toUpperCase() + word.
  *
  * Filtering hides cards, which CSS can do without touching the DOM, so the
  * order a keyboard walks and the order a reader sees stay the same thing.
- * Sorting reorders, and the obvious client-side trick, `order` on the grid
- * items, moves only the paint: focus order and the reading order of the
- * accessibility tree would still follow the DOM, so a reader tabbing through a
- * grid sorted oldest-first would visit it newest-first. That is a 2.4.3 failure
- * introduced for a convenience. Reordering on the server sidesteps it: the
- * markup arrives in the order it is shown, and the choice is shareable in a
- * link.
+ * Sorting moves the cards themselves, for the same reason.
  *
- * **The cards arrive as `children`, already rendered on the server**, so the
- * filtering cannot remove children it never had. It writes a stylesheet naming
+ * **The cards arrive already rendered on the server**, and stay in the page
+ * whatever is filtered. The filter writes a stylesheet naming
  * the slugs that did not match, which the grid's own `data-slug` attributes
  * answer. Slugs are checked against `[a-z0-9-]` before they reach that
  * stylesheet: nothing here is reader-supplied today, since they come from the
  * registry, but a value interpolated into CSS is a value interpolated into CSS.
  */
 export function InsightBrowser({
-  children,
+  cards,
   index,
-  initialKind,
-  initialQuery,
-  initialTopic,
-  order,
-  sorts,
 }: {
-  children: ReactNode
+  /** Each post's card, rendered on the server, by slug. */
+  cards: Record<string, ReactNode>
   index: BrowsableInsight[]
-  /** From the URL, applied on the server so a shared link is already filtered. */
-  initialKind: string
-  initialQuery: string
-  initialTopic: string
-  /** The sort in force, which the server already applied. */
-  order: string
-  /** The sorts it will accept, so the options cannot name one it ignores. */
-  sorts: string[]
 }) {
-  /* Seeded with `default-value` rather than `value`, because what this wants to
-     say is where the field starts. Both seed; `default-value` is the one a reset
-     returns to, which is the honest word for an opening value. */
-  const [query, setQuery] = useState(initialQuery)
+  const [{ kind, q: query, sort, topic }, choose] = useAddressChoices({
+    kind: ALL,
+    q: '',
+    sort: 'newest',
+    topic: ALL,
+  })
   /* A ref so the `/` shortcut can reach the field. */
   const searchField = useRef<HelixInput>(null)
   const focusSearch = useSearchKey(searchField)
 
   /* No focus on arrival, as on the component gallery: the owner's call of
      December 13, 2026. */
-  const [topic, setTopic] = useState(initialTopic || ALL)
-  const [kind, setKind] = useState(initialKind || ALL)
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
-
-  /**
-   * Mirrors a filter into the URL without a navigation.
-   */
-  const mirror = (key: string, value: string): void => {
-    const next = new URLSearchParams(params)
-    if (value && value !== ALL) {
-      next.set(key, value)
-    } else {
-      next.delete(key)
-    }
-    const search = next.toString()
-    window.history.replaceState(null, '', search ? `${pathname}?${search}` : pathname)
-  }
-
   /* Read off the posts, not declared beside them. A closed list would go stale
      against the registry the first time a post takes a topic nothing else has,
      and the select would offer a filter that matches nothing. */
@@ -107,14 +74,13 @@ export function InsightBrowser({
     [index],
   )
 
-  /* A navigation rather than state, because the server owns the order. `scroll:
-     false` so choosing a sort does not throw the reader back to the top of a
-     page they were already reading down. */
-  const sortBy = (value: string) => {
-    const next = new URLSearchParams(params)
-    next.set('sort', value)
-    router.push(`${pathname}?${next}`, { scroll: false })
-  }
+  /* **Sorted in the document and not with `order`**, which moves only the paint:
+     focus and the reading order would keep walking the old one. The cards are
+     keyed, so React moves the elements it has. */
+  const ordered = useMemo(
+    () => [...index].sort(SORTS[Object.hasOwn(SORTS, sort) ? sort : 'newest']),
+    [index, sort],
+  )
 
   const { hidden, shown } = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -142,6 +108,7 @@ export function InsightBrowser({
 
   return (
     <>
+      <ArrivingFilter />
       <PageHero
         backdrop={
           <>
@@ -175,15 +142,14 @@ export function InsightBrowser({
         <helix-input
           className={pageHero.heroSearch}
           data-chrome-control
-          default-value={initialQuery}
           label="Search insights"
           onInput={(event) => {
-            setQuery(event.currentTarget.value)
-            mirror('q', event.currentTarget.value)
+            choose('q', event.currentTarget.value)
           }}
           placeholder={`Search ${index.length} posts…`}
           ref={searchField}
           type="search"
+          value={query}
         >
           <span className={pageHero.keysOnly} slot="end">
             <helix-kbd keys="/" onhelix-shortcut={focusSearch} within="document"></helix-kbd>
@@ -197,12 +163,11 @@ export function InsightBrowser({
           <helix-select
             className={filterBar.filterControl}
             data-chrome-control
-            default-value={topic}
             label="Topic"
             onChange={(event) => {
-              setTopic(event.currentTarget.value)
-              mirror('topic', event.currentTarget.value)
+              choose('topic', event.currentTarget.value)
             }}
+            value={topic}
           >
             <helix-icon name="funnel-simple" slot="start"></helix-icon>
             <helix-icon name="caret-down" slot="indicator"></helix-icon>
@@ -217,12 +182,11 @@ export function InsightBrowser({
             <helix-select
               className={filterBar.filterControl}
               data-chrome-control
-              default-value={kind}
               label="Kind"
               onChange={(event) => {
-                setKind(event.currentTarget.value)
-                mirror('kind', event.currentTarget.value)
+                choose('kind', event.currentTarget.value)
               }}
+              value={kind}
             >
               <helix-icon name="funnel-simple" slot="start"></helix-icon>
               <helix-icon name="caret-down" slot="indicator"></helix-icon>
@@ -245,16 +209,16 @@ export function InsightBrowser({
           <helix-select
             className={filterBar.filterControl}
             data-chrome-control
-            default-value={order}
             label="Sort"
-            onChange={(event) => sortBy(event.currentTarget.value)}
+            onChange={(event) => choose('sort', event.currentTarget.value)}
+            value={sort}
           >
             {/* A different mark from the filters', because it does a different
                   thing: a funnel takes rows away, and this only changes the
                   order they are in. */}
             <helix-icon name="arrows-out-line-vertical" slot="start"></helix-icon>
             <helix-icon name="caret-down" slot="indicator"></helix-icon>
-            {sorts.map((name) => (
+            {Object.keys(SORTS).map((name) => (
               <helix-option key={name} value={name}>
                 {titleCase(name)}
               </helix-option>
@@ -281,7 +245,11 @@ export function InsightBrowser({
             Try a shorter word, or clear the topic filter.
           </helix-empty>
         ) : null}
-        {children}
+        <helix-grid className={page.insightGrid} columns={4} gap="xl">
+          {ordered.map((insight) => (
+            <Fragment key={insight.slug}>{cards[insight.slug]}</Fragment>
+          ))}
+        </helix-grid>
       </GridBand>
     </>
   )
