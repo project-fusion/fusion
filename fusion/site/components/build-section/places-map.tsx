@@ -9,6 +9,7 @@ import { PLACES } from '@/content/maps/hero'
 import { MAP_FAILED } from '@/content/maps/maps'
 import { WALK } from '@/content/maps/routes'
 import { WALK_VIEWS, type WalkLayout, walkLayoutFor } from '@/content/maps/walk'
+import { savesData } from '@/utils/save-data/save-data'
 import styles from './build-section.module.css'
 
 /** How far along the route the live position stands, from 0 to 1. */
@@ -34,10 +35,6 @@ const pictureOf = async (layout: WalkLayout): Promise<Picture | undefined> => {
     return undefined
   }
 }
-
-/** Whether the reader has asked their browser to use less data. Only Chromium says. */
-const savesData = (): boolean =>
-  (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
 
 /**
  * Runs `task` once the page has loaded and has been painted, and answers with
