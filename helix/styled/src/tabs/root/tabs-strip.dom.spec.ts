@@ -103,6 +103,23 @@ describe('a strip of tabs', () => {
       expect(mark(other as HTMLElement).getBoundingClientRect().width).toBeGreaterThan(0)
     })
   }
+
+  if (hasLayout()) {
+    for (const names of [['l'], ['One', 'l']]) {
+      test(`a last tab of ${names.length}, narrower than its press target, makes the strip neither scroll nor fade`, async () => {
+        const host = (await mount(`
+          <helix-tabs label="Shells" style="--tabs-tab-padding-inline: 0px; inline-size: max-content">
+            ${names.map((name) => `<helix-tab value="${name}">${name}</helix-tab>`).join('')}
+          </helix-tabs>`)) as Updatable
+        await host.updateComplete
+        const row = part(host, 'tabs') as HTMLElement
+        const last = host.querySelector('helix-tab:last-of-type') as HTMLElement
+        expect(last.getBoundingClientRect().width).toBeLessThan(24)
+        expect(row.scrollWidth).toBe(row.clientWidth)
+        expect(getComputedStyle(row).getPropertyValue('--_tabs-fade-end').trim()).toMatch(/^(0|$)/)
+      })
+    }
+  }
 })
 
 /* A page's title can run long, and a tab with one pushed the strip's plus out
