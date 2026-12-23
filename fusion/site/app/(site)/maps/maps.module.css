@@ -128,7 +128,7 @@
 
 /* The credit on the page's own ground under the map's faded foot, rather
    than a dark strip across it: still there, as the tile license asks, and
-   read as a line of the page, at the page's own gutter and one line tall, so
+   read as a line of the page, under the words' own edge and one line tall, so
    the bar can stand a known height above it. No hairline, which the frame
    draws to part a credit from tiles of any color: here the map has already
    faded into the page it sits on. */
@@ -141,7 +141,7 @@
   border-block-start-color: transparent;
   line-height: var(--_maps-credit);
   padding-block: 0;
-  padding-inline: var(--site-inset);
+  padding-inline: calc(var(--_maps-words-start) + var(--site-inset)) var(--site-inset);
 }
 
 /* **The pitch, set on the map**: the site's hero type, the height of the map
@@ -276,8 +276,10 @@ h1.mapsTitle {
    where the map is quietest, and at the start under the words it follows. */
 .mapsTry {
   inset-block-end: calc(var(--_maps-credit) + var(--helix-space-lg));
-  inset-inline-start: var(--site-inset);
-  max-inline-size: calc(100% - var(--site-inset) * 2);
+  /* On the words' edge at every width, which past the bands' measure is in
+     from the page's gutter. */
+  inset-inline-start: calc(var(--_maps-words-start) + var(--site-inset));
+  max-inline-size: calc(100% - var(--_maps-words-start) - var(--site-inset) * 2);
   position: absolute;
   z-index: calc(var(--helix-layer-raised) + 1);
 }
