@@ -151,8 +151,10 @@ printf '%s\n' "$report" >> "$GITHUB_STEP_SUMMARY"
 marker='<!-- release-intent -->'
 # **`--paginate` with `--jq` and never `--slurp`**, which `gh` rejects together:
 # the filter runs per page and the ids concatenate, so `head -1` is the first.
+# **Only the bot's own comment**: anyone can open a comment with the marker, and
+# a report written into someone else's is theirs to edit afterward.
 existing=$(gh api "repos/$REPO/issues/$NUMBER/comments" --paginate \
-  --jq "[.[] | select(.body | startswith(\"$marker\")) | .id] | first // empty" | head -1)
+  --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id] | first // empty" | head -1)
 body=$(printf '%s\n\n%s\n' "$marker" "$report")
 
 if [ -n "$existing" ]; then

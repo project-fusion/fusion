@@ -28,6 +28,9 @@ query=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --jq) query=$2; shift ;;
+    */issues/comments/*) answer=$COMMENT ;;
+    */issues/*/comments*) answer=$COMMENTS ;;
+    */actions/artifacts*) answer=$ARTIFACTS ;;
     */permission) answer=$PERMISSION ;;
     */pulls/*) answer=$PULL ;;
     */actions/runs/*) answer=$RUN_SAYS ;;
@@ -271,5 +274,86 @@ describe('a run whose jobs were run again', () => {
     expect(asked).toContain('-X DELETE repos/owner/repo/git/refs/heads/visual-preview/5')
     expect(said).toContain('::warning::')
     rmSync(at, { force: true, recursive: true })
+  })
+})
+
+describe('the comment a report is written into', () => {
+  const said = (id, login, marker) => ({ body: `${marker}\nWords`, id, user: { login } })
+  const { jobs } = Bun.YAML.parse(read('.github/workflows/verify.yml'))
+  const summary = Object.values(jobs)
+    .flatMap((job) => job.steps ?? [])
+    .find((one) => one.name === 'Say it on the pull request').run
+  const intent = read('.github/scripts/report-intent.sh')
+
+  test.each([
+    [
+      'the visual summary',
+      '<!-- helix-visual -->',
+      `echo Words > "$RUNNER_TEMP/summary.md"\n${summary}`,
+    ],
+    [
+      'the link to the pictures',
+      '<!-- helix-visual -->',
+      '.github/scripts/visual-preview.sh remove',
+    ],
+    ['what merging releases', '<!-- release-intent -->', intent.slice(intent.indexOf('marker='))],
+  ])('is the one the bot wrote, for %s', (_, marker, script) => {
+    const at = mkdtempSync(join(tmpdir(), 'helix-visual-comment-'))
+    const asked = (comments) =>
+      run(script, {
+        COMMENT: JSON.stringify({ body: `${marker}\nWords` }),
+        COMMENTS: JSON.stringify(comments),
+        GH_REPO: 'owner/repo',
+        NUMBER: '5',
+        REPO: 'owner/repo',
+        RUNNER_TEMP: at,
+        report: 'Words',
+        resolved: '[]',
+      }).asked
+    const stranger = said(1, 'someone', marker)
+    const both = asked([stranger, said(2, 'github-actions[bot]', marker)])
+    expect(both).toContain('-X PATCH repos/owner/repo/issues/comments/2')
+    expect(both).not.toContain('issues/comments/1')
+    expect(asked([stranger])).not.toContain('issues/comments/1')
+    rmSync(at, { force: true, recursive: true })
+  })
+})
+
+describe('the run that proves a tree', () => {
+  const proven = (says) => {
+    const at = mkdtempSync(join(tmpdir(), 'helix-visual-proven-'))
+    const output = join(at, 'output')
+    writeFileSync(output, '')
+    run('.github/scripts/proven.sh', {
+      ARTIFACTS: JSON.stringify({ artifacts: [{ workflow_run: { id: 12 } }] }),
+      GITHUB_OUTPUT: output,
+      GITHUB_STEP_SUMMARY: join(at, 'summary'),
+      REPOSITORY: 'owner/repo',
+      RUN_SAYS: JSON.stringify({
+        conclusion: 'success',
+        event: 'pull_request',
+        head_repository: { full_name: 'owner/repo' },
+        path: '.github/workflows/verify.yml',
+        ...says,
+      }),
+      TREE: 'abc',
+    })
+    const wrote = readFileSync(output, 'utf8')
+    rmSync(at, { force: true, recursive: true })
+    return wrote
+  }
+
+  test('is a pull request of this repository that passed', () => {
+    expect(proven({})).toBe('proven=true\nrun=12\n')
+  })
+
+  test.each([
+    ['a fork', { head_repository: { full_name: 'fork/repo' } }],
+    ['a deleted fork', { head_repository: null }],
+    ['a push', { event: 'push' }],
+    ['a run that failed', { conclusion: 'failure' }],
+    ['another workflow', { path: '.github/workflows/other.yml' }],
+  ])('is not one of %s', (_, says) => {
+    expect(proven(says)).toBe('proven=false\n')
   })
 })

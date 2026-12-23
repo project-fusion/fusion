@@ -35,13 +35,16 @@ fi
 
 for run in $runs; do
   # The workflow is named by its file rather than by `name`, which is text a
-  # pull request can set to anything; the file is the one that ran.
-  if ! said=$(gh api "repos/$REPOSITORY/actions/runs/$run" --jq '[.event, .conclusion, .path] | @tsv'); then
+  # pull request can set to anything; the file is the one that ran. **And the
+  # run is of a branch of this repository**, because a fork's pull request runs
+  # the fork's own copy of that file, which can name any tree and pass.
+  if ! said=$(gh api "repos/$REPOSITORY/actions/runs/$run" --jq '[.event, .conclusion, .path, .head_repository.full_name] | @tsv'); then
     continue
   fi
-  IFS=$'\t' read -r event conclusion path <<< "$said"
+  IFS=$'\t' read -r event conclusion path from <<< "$said"
   if [ "$event" = pull_request ] && [ "$conclusion" = success ] \
-    && [ "${path%%@*}" = .github/workflows/verify.yml ]; then
+    && [ "${path%%@*}" = .github/workflows/verify.yml ] \
+    && [ "$from" = "$REPOSITORY" ]; then
     echo 'proven=true' >> "$GITHUB_OUTPUT"
     echo "run=$run" >> "$GITHUB_OUTPUT"
     echo "Run $run verified tree $TREE on a pull request, so this push runs nothing again." \
