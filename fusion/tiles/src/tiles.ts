@@ -56,7 +56,20 @@ export interface TilesConfig {
   versions: readonly string[]
 }
 
-/** Reads a planet PMTiles from an S3 store, one signed range at a time. */
+/** How long one read from storage may take, its body included, in milliseconds. */
+const READ_TIMEOUT = 5000
+
+/** How many times a read is tried, and the wait before each try after the first. */
+const READ_WAITS = [0, 100, 400]
+
+/**
+ * Reads a planet PMTiles from an S3 store, one signed range at a time.
+ *
+ * **It takes exactly the bytes it asked for and nothing else.** A store that
+ * ignores `Range` answers 200 with the whole planet, 88 GB, so any status but
+ * 206 is refused before its body is read. A read that fails or stalls is tried
+ * again; one the store refuses, such as a wrong key, is not.
+ */
 export class S3Source implements Source {
   constructor(
     private readonly client: AwsClient,
@@ -68,17 +81,41 @@ export class S3Source implements Source {
   }
 
   async getBytes(offset: number, length: number, signal?: AbortSignal): Promise<RangeResponse> {
-    const response = await this.client.fetch(this.url, {
-      headers: { range: `bytes=${offset}-${offset + length - 1}` },
-      ...(signal ? { signal } : {}),
-    })
-    if (response.status !== 206 && response.status !== 200) {
-      throw new Error(`Storage answered ${response.status} for ${offset}+${length}`)
+    let failure: unknown
+    for (const pause of READ_WAITS) {
+      if (pause > 0) {
+        await new Promise((done) => setTimeout(done, pause))
+      }
+      signal?.throwIfAborted()
+      try {
+        const timeout = AbortSignal.timeout(READ_TIMEOUT)
+        const response = await this.client.fetch(this.url, {
+          headers: { range: `bytes=${offset}-${offset + length - 1}` },
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        })
+        const said = Number(response.headers.get('content-length') ?? length)
+        if (response.status !== 206 || said !== length) {
+          await response.body?.cancel()
+          failure = new Error(
+            `Storage answered ${response.status} with ${said} bytes for ${offset}+${length}`,
+          )
+          if (response.status < 500 && response.status !== 429 && response.status !== 408) {
+            break
+          }
+          continue
+        }
+        const data = await response.arrayBuffer()
+        if (data.byteLength !== length) {
+          failure = new Error(`Storage sent ${data.byteLength} bytes for ${offset}+${length}`)
+          continue
+        }
+        const etag = response.headers.get('etag')
+        return etag ? { data, etag } : { data }
+      } catch (error) {
+        failure = error
+      }
     }
-    const etag = response.headers.get('etag')
-    return etag
-      ? { data: await response.arrayBuffer(), etag }
-      : { data: await response.arrayBuffer() }
+    throw failure
   }
 }
 
@@ -97,6 +134,8 @@ export function configFromEnv(env: Record<string, string | undefined> = processE
   const client = new AwsClient({
     accessKeyId: need('TILES_S3_ACCESS_KEY_ID'),
     region: env.TILES_S3_REGION ?? 'us-west-2',
+    /* `S3Source` tries again itself, within its own time. */
+    retries: 0,
     secretAccessKey: need('TILES_S3_SECRET_ACCESS_KEY'),
     service: 's3',
   })

@@ -13,7 +13,8 @@
 //
 // **It never overwrites.** Where the planet is already there it only checks it.
 // Interrupted, run it again with the same arguments and it carries on from the
-// parts the store holds.
+// parts the store holds. **It exits 3 where running it again cannot help**, such
+// as a key the store refuses, and 1 where it can.
 //
 // **Every byte is proved before the planet appears.** The store checks each
 // part against its MD5, and the parts are cut as OpenFreeMap's own upload was,
@@ -40,6 +41,12 @@ const field = (xml, name) => {
   const found = new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)
   return found ? unescaped(found[1]) : undefined
 }
+
+/** An error that trying again cannot mend. */
+const final = (message) => Object.assign(new Error(message), { final: true })
+
+/** Whether an answer is a refusal the same request would meet again. A 400 can be a slow part, so it is not one. */
+const refused = (status) => [401, 403, 405, 412, 416].includes(status)
 
 /**
  * The part size a file was uploaded with, read from its size and its ETag,
@@ -73,8 +80,10 @@ async function retry(what, log, pause, attempt) {
     try {
       return await attempt()
     } catch (error) {
-      if (tries >= 8) {
-        throw new Error(`${what} failed: ${error.message}`, { cause: error })
+      if (error.final || tries >= 8) {
+        throw Object.assign(new Error(`${what} failed: ${error.message}`, { cause: error }), {
+          final: error.final,
+        })
       }
       log(`${what} failed (${error.message}), retry ${tries}`)
       await wait(pause * tries)
@@ -87,7 +96,8 @@ async function range(get, url, start, end, headers = {}) {
   const response = await get(url, { headers: { ...headers, range: `bytes=${start}-${end}` } })
   if (response.status !== 206) {
     await response.body?.cancel()
-    throw new Error(`status ${response.status}`)
+    const message = `status ${response.status}`
+    throw refused(response.status) ? final(message) : new Error(message)
   }
   const data = new Uint8Array(await response.arrayBuffer())
   if (data.length !== end - start + 1) {
@@ -96,8 +106,10 @@ async function range(get, url, start, end, headers = {}) {
   return data
 }
 
-async function said(response) {
-  return `${response.status} ${(await response.text()).slice(0, 300)}`
+/** What the store said no with, as an error. */
+async function refusal(what, response) {
+  const message = `${what}${response.status} ${(await response.text()).slice(0, 300)}`
+  return refused(response.status) ? final(message) : new Error(message)
 }
 
 /** Runs `work` over `items`, `lanes` at a time, and stops them all at the first failure. */
@@ -122,8 +134,8 @@ async function inLanes(items, lanes, work) {
 }
 
 /**
- * Compares the copy with its source: the size, the ETag where both have the
- * multipart form, and `samples` ranges spread from the first byte to the last,
+ * Compares the copy with its source: the size, the ETag where the source's is
+ * a multipart one the copy was cut to match, and `samples` ranges spread from the first byte to the last,
  * read back through the same signed requests the tile server makes.
  */
 export async function checkPlanet({
@@ -139,14 +151,18 @@ export async function checkPlanet({
     client.fetch(target, { method: 'HEAD' }),
   ])
   if (!from.ok || !to.ok) {
-    throw new Error(`Cannot compare: the source answered ${from.status}, the copy ${to.status}`)
+    const message = `Cannot compare: the source answered ${from.status}, the copy ${to.status}`
+    throw refused(from.status) || refused(to.status) ? final(message) : new Error(message)
   }
   const size = Number(from.headers.get('content-length'))
   const copied = Number(to.headers.get('content-length'))
   if (!size || size !== copied) {
-    throw new Error(`The copy is ${copied} bytes and the source ${size}`)
+    throw final(`The copy is ${copied} bytes and the source ${size}`)
   }
   const tags = [from, to].map((one) => bare(one.headers.get('etag')))
+  if (partSizeOf(size, tags[0]) && tags[0] !== tags[1]) {
+    throw final(`The copy's ETag is ${tags[1]} and the source's ${tags[0]}`)
+  }
   log(
     `Size: ${size} bytes, the same. ETag: ${tags[0] === tags[1] ? 'the same' : tags.join(' and ')}.`,
   )
@@ -167,7 +183,7 @@ export async function checkPlanet({
       }),
     ])
     if (!Buffer.from(one).equals(Buffer.from(two))) {
-      throw new Error(`The copy differs from the source at byte ${start}`)
+      throw final(`The copy differs from the source at byte ${start}`)
     }
   })
   times.sort((a, b) => a - b)
@@ -186,7 +202,7 @@ async function openUpload(client, target, log) {
     `${origin}/${bucket}?uploads=&prefix=${encodeURIComponent(key)}`,
   )
   if (!listed.ok) {
-    throw new Error(`Cannot list uploads: ${await said(listed)}`)
+    throw await refusal('Cannot list uploads: ', listed)
   }
   const open = [...(await listed.text()).matchAll(/<Upload>([\s\S]*?)<\/Upload>/g)]
     .map(([, xml]) => ({ id: field(xml, 'UploadId'), key: field(xml, 'Key') }))
@@ -199,7 +215,7 @@ async function openUpload(client, target, log) {
         `${target}?uploadId=${encodeURIComponent(open.id)}&part-number-marker=${marker}`,
       )
       if (!page.ok) {
-        throw new Error(`Cannot list parts: ${await said(page)}`)
+        throw await refusal('Cannot list parts: ', page)
       }
       const xml = await page.text()
       for (const [, part] of xml.matchAll(/<Part>([\s\S]*?)<\/Part>/g)) {
@@ -225,7 +241,7 @@ async function openUpload(client, target, log) {
     method: 'POST',
   })
   if (!created.ok) {
-    throw new Error(`Upload refused: ${await said(created)}`)
+    throw await refusal('Upload refused: ', created)
   }
   const id = field(await created.text(), 'UploadId')
   if (!id) {
@@ -250,7 +266,8 @@ export async function copyPlanet({
     return checkPlanet({ client, log, pause, samples, source, target })
   }
   if (there.status !== 404) {
-    throw new Error(`The store answered ${there.status} for the planet's address`)
+    const message = `The store answered ${there.status} for the planet's address`
+    throw refused(there.status) ? final(message) : new Error(message)
   }
   const head = await fetch(source, { method: 'HEAD' })
   const size = Number(head.headers.get('content-length'))
@@ -271,14 +288,16 @@ export async function copyPlanet({
   const upload = await openUpload(client, target, log)
   const tags = new Array(count)
   const left = []
+  const held = []
   let done = 0
   for (let index = 0; index < count; index++) {
     const start = index * part
     const end = Math.min(start + part, size) - 1
-    const held = upload.parts.get(index + 1)
-    if (held?.size === end - start + 1) {
-      tags[index] = held.tag
-      done += held.size
+    const kept = upload.parts.get(index + 1)
+    if (kept?.size === end - start + 1) {
+      tags[index] = kept.tag
+      held.push({ end, index, start })
+      done += kept.size
     } else {
       left.push({ end, index, start })
     }
@@ -286,29 +305,37 @@ export async function copyPlanet({
   const before = done
   const started = Date.now()
   let told = 0
-  await inLanes(left, lanes, async ({ end, index, start }) => {
+  /** Reads one part from the source and writes it, unless the store holds those very bytes. */
+  const send = async ({ end, index, start }) => {
     const data = await retry(`read ${index + 1}`, log, pause, () =>
       /* The source must stay the file it was when the copy began. */
       range(fetch, source, start, end, etag ? { 'if-match': etag } : {}),
     )
     const digest = md5(data)
     const tag = digest.toString('hex')
+    if (tags[index] === tag) {
+      return 0
+    }
     await retry(`write ${index + 1}`, log, pause, async () => {
       const response = await client.fetch(
         `${target}?partNumber=${index + 1}&uploadId=${encodeURIComponent(upload.id)}`,
         { body: data, headers: { 'content-md5': digest.toString('base64') }, method: 'PUT' },
       )
       if (!response.ok) {
-        throw new Error(await said(response))
+        throw await refusal('', response)
       }
       await response.body?.cancel()
       const kept = bare(response.headers.get('etag'))
       if (kept !== tag) {
-        throw new Error(`the store kept ${kept} of ${tag}`)
+        /* It checked the MD5 it was sent, so its ETags are something else. */
+        throw final(`the store's ETag is ${kept} and the part's MD5 ${tag}`)
       }
     })
     tags[index] = tag
-    done += data.length
+    return data.length
+  }
+  await inLanes(left, lanes, async (one) => {
+    done += await send(one)
     if (Date.now() - told > 15_000 || done === size) {
       told = Date.now()
       const rate = (done - before) / Math.max(told - started, 1) / 1000
@@ -319,11 +346,20 @@ export async function copyPlanet({
     }
   })
 
-  const whole = etagOf(tags)
+  let whole = etagOf(tags)
+  if (cut && whole !== bare(etag) && held.length > 0) {
+    /* A part an earlier run left can have the right size and other bytes, so
+       each is read from the source again and written again where it differs. */
+    log(`The parts hash to ${whole}. Reading the ${held.length} held from before again.`)
+    let mended = 0
+    await inLanes(held, lanes, async (one) => {
+      mended += (await send(one)) > 0 ? 1 : 0
+    })
+    log(`${mended} of them were not the source's, and are now.`)
+    whole = etagOf(tags)
+  }
   if (cut && whole !== bare(etag)) {
-    throw new Error(
-      `Not completed: the parts hash to ${whole} and OpenFreeMap publishes ${bare(etag)}`,
-    )
+    throw final(`Not completed: the parts hash to ${whole} and OpenFreeMap publishes ${bare(etag)}`)
   }
   const list = tags.map(
     (tag, index) =>
@@ -337,7 +373,8 @@ export async function copyPlanet({
   /* S3 can answer 200 and put the failure in the body. */
   const answer = await completed.text()
   if (!completed.ok || answer.includes('<Error>')) {
-    throw new Error(`Not completed: ${completed.status} ${answer.slice(0, 300)}`)
+    const message = `Not completed: ${completed.status} ${answer.slice(0, 300)}`
+    throw refused(completed.status) ? final(message) : new Error(message)
   }
   log(cut ? `Every byte is OpenFreeMap's: ${whole}.` : 'Completed.')
   return checkPlanet({ client, log, pause, samples, source, target })
@@ -376,6 +413,6 @@ if (import.meta.main) {
     console.log(`Done: basemap/planet-${version}.pmtiles, ${size} bytes.`)
   } catch (error) {
     console.error(`Stopped: ${error.message}`)
-    process.exit(1)
+    process.exit(error.final ? 3 : 1)
   }
 }

@@ -80,7 +80,7 @@ function origin(data: Uint8Array, part: number, tag?: string) {
 }
 
 /** An S3 store with one bucket, that turns away any request it cannot verify. */
-function store(over: { damage?: boolean; page?: number } = {}) {
+function store(over: { damage?: boolean; page?: number; tags?: string } = {}) {
   const files = new Map<string, { data: Uint8Array; etag: string }>()
   const parts = new Map<number, Uint8Array>()
   const state = { completed: 0, failWrites: 0, open: false, refused: 0, writes: 0 }
@@ -123,7 +123,7 @@ function store(over: { damage?: boolean; page?: number } = {}) {
         }
         state.writes++
         parts.set(Number(query.get('partNumber')), data)
-        return new Response(null, { headers: { etag: `"${md5(data)}"` } })
+        return new Response(null, { headers: { etag: `"${over.tags ?? md5(data)}"` } })
       }
       const held = [...parts].sort(([a], [b]) => a - b)
       if (request.method === 'POST') {
@@ -222,6 +222,39 @@ describe('the copy', () => {
     )
   })
 
+  test('writes a held part again where its size is right and its bytes are not', async () => {
+    const from = origin(planet, 5 * MIB)
+    const to = store()
+    to.state.open = true
+    for (const number of [1, 2, 3]) {
+      to.parts.set(number, planet.slice((number - 1) * 5 * MIB, number * 5 * MIB))
+    }
+    const wrong = planet.slice(0, 5 * MIB)
+    wrong[77] = (wrong[77] ?? 0) ^ 1
+    to.parts.set(1, wrong)
+    await copyPlanet({ ...quiet, client: client(), source: from.url, target: to.target })
+    /* The missing fourth, and the first. */
+    expect(to.state).toMatchObject({ completed: 1, writes: 2 })
+    expect(md5(to.files.get('basemap/planet-v.pmtiles')?.data ?? new Uint8Array())).toBe(
+      md5(planet),
+    )
+  })
+
+  test('stops at once where the ETags of the store are not MD5s, and says trying again is no use', async () => {
+    const from = origin(planet, 5 * MIB)
+    const to = store({ tags: 'other' })
+    const failed = await copyPlanet({
+      ...quiet,
+      client: client(),
+      lanes: 1,
+      source: from.url,
+      target: to.target,
+    }).catch((error) => error)
+    expect(failed.message).toContain("the part's MD5")
+    expect(failed.final).toBe(true)
+    expect(to.state.writes).toBe(1)
+  })
+
   test('tries a part again when the store turns it away', async () => {
     const from = origin(planet, 5 * MIB)
     const to = store()
@@ -253,7 +286,7 @@ describe('the copy', () => {
     const to = store()
     await expect(
       copyPlanet({ ...quiet, client: client('us-west-2'), source: from.url, target: to.target }),
-    ).rejects.toThrow('403')
+    ).rejects.toMatchObject({ final: true, message: expect.stringContaining('403') })
     expect(from.state.reads).toBe(0)
   })
 })
@@ -265,6 +298,15 @@ describe('the check', () => {
     await expect(
       copyPlanet({ ...quiet, client: client(), source: from.url, target: to.target }),
     ).rejects.toThrow('differs from the source at byte 0')
+  })
+
+  test("finds a copy whose ETag is not the source's", async () => {
+    const from = origin(planet, 5 * MIB)
+    const to = store()
+    to.files.set('basemap/planet-v.pmtiles', { data: planet, etag: 'x' })
+    await expect(
+      checkPlanet({ ...quiet, client: client(), source: from.url, target: to.target }),
+    ).rejects.toThrow("The copy's ETag is x")
   })
 
   test('finds a copy of another size', async () => {
@@ -294,5 +336,46 @@ describe('the tile server', () => {
     const read = await source('v').getBytes(1_000_000, 512)
     expect(new Uint8Array(read.data)).toEqual(planet.slice(1_000_000, 1_000_512))
     expect(to.state.refused).toBe(0)
+  })
+  /** The reader over a store that answers each read with the next of `answers`. */
+  function reader(...answers: (() => Response)[]) {
+    const state = { reads: 0 }
+    const server = Bun.serve({
+      fetch: () => (answers[state.reads++] ?? answers.at(-1) ?? Response.error)(),
+      port: 0,
+    })
+    servers.push(server)
+    const { source } = configFromEnv({
+      TILES_BASE_URL: 'https://tiles.test',
+      TILES_S3_ACCESS_KEY_ID: ID,
+      TILES_S3_ENDPOINT: server.url.origin,
+      TILES_S3_SECRET_ACCESS_KEY: SECRET,
+      TILES_VERSIONS: 'v',
+    })
+    return { read: () => source('v').getBytes(0, 4), state }
+  }
+  const good = () => new Response('abcd', { status: 206 })
+
+  test('refuses a whole file sent in place of a range, and does not ask again', async () => {
+    const { read, state } = reader(() => new Response('the whole planet'))
+    await expect(read()).rejects.toThrow('Storage answered 200')
+    expect(state.reads).toBe(1)
+  })
+
+  test('refuses more or fewer bytes than it asked for', async () => {
+    const { read } = reader(() => new Response('abc', { status: 206 }))
+    await expect(read()).rejects.toThrow('with 3 bytes')
+  })
+
+  test('tries twice more where storage fails, and not where it refuses', async () => {
+    const down = () => new Response(null, { status: 503 })
+    const mended = reader(down, down, good)
+    expect((await mended.read()).data.byteLength).toBe(4)
+    const failing = reader(down)
+    await expect(failing.read()).rejects.toThrow('503')
+    expect(failing.state.reads).toBe(3)
+    const refusing = reader(() => new Response(null, { status: 403 }))
+    await expect(refusing.read()).rejects.toThrow('403')
+    expect(refusing.state.reads).toBe(1)
   })
 })
