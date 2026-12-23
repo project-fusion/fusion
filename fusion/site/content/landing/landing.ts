@@ -1,5 +1,6 @@
 import type { PageCopy } from '@/content/copy/copy'
 import { AGENT_EXCHANGE, AGENT_SURFACES } from '@/content/landing/agents'
+import { BUILD, EXAMPLES } from '@/content/landing/build-examples'
 import { CHECKS_INTENT, GENERATOR_CHECKS } from '@/content/landing/checks'
 import { DELIVERY, ENGAGEMENT, HERO, MECHANISMS, PROBLEM } from '@/content/landing/helix-landing'
 
@@ -38,6 +39,14 @@ export const LANDING: PageCopy = {
       ],
       from: 'products',
       title: 'What Goes Into Fusion and What Comes Out',
+    },
+    {
+      body: [BUILD.lede],
+      items: EXAMPLES.map((one) => ({
+        body: `${one.body} ${one.link}: ${one.href}`,
+        name: one.title,
+      })),
+      title: BUILD.title,
     },
     {
       body: [PROBLEM.lede],
