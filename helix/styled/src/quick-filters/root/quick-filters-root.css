@@ -69,6 +69,11 @@
   }
 }
 
+/* `display` above outranks the browser's own rule for `hidden`. */
+[part="list"][hidden] {
+  display: none;
+}
+
 [part~="preset"],
 [part="save"],
 [part="remove"] {

@@ -112,7 +112,7 @@ const CHOSEN =
  *
  * @slot - The panel's contents, such as your own lists of links and their headings.
  * @slot indicator - A mark for the open trigger, shown while the panel is open, such as a bar or an arrow pointing at the panel.
- * @slot trigger - The control that opens the panel. When it is empty, a button named by `label` is shown.
+ * @slot trigger - The control that opens the panel. When it is empty, a button named by `label` is shown, and none without a `label`.
  *
  * @event {HelixBeforeCloseEvent} helix-before-close - The panel is about to close. Cancelable.
  * @event {HelixBeforeOpenEvent} helix-before-open - The panel is about to open. Cancelable.
@@ -952,8 +952,14 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
    * has one reaches this without reimplementing the panel below it.
    */
   protected renderTrigger(): TemplateResult {
-    return html`<slot name="trigger" @click=${this.handleTriggerClick}>
-      <button
+    return html`<slot name="trigger" @click=${this.handleTriggerClick}>${
+      this.label ? this.renderNamedTrigger() : nothing
+    }</slot>`
+  }
+
+  /** The default trigger, which is named by `label` and is a caret and no name without one. */
+  private renderNamedTrigger(): TemplateResult {
+    return html`<button
         part="trigger"
         type="button"
         aria-controls="panel"
@@ -961,8 +967,7 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
       >
         ${this.label}
         <svg part="trigger-indicator" fill="currentColor" width="1em" height="1em" viewBox=${caretDown.viewBox} aria-hidden="true">${unsafeSVG(caretDown.content)}</svg>
-      </button>
-    </slot>`
+      </button>`
   }
 
   /**

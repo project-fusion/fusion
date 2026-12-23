@@ -1125,7 +1125,10 @@ export class HelixHeadlessCodeBlock extends HelixElement {
   }
 
   private renderCopy(value?: string, name?: string): TemplateResult | typeof nothing {
-    return this.noCopy ? nothing : this.renderCopyButton(value, name)
+    /* **No code, nothing to copy.** A server does not know the code, and a
+       page still parsing may not have written it yet, so both draw the button. */
+    const bare = this.childrenKnown && value === undefined && this.text.trim() === ''
+    return this.noCopy || bare ? nothing : this.renderCopyButton(value, name)
   }
 
   /**

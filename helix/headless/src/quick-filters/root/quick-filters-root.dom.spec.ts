@@ -163,3 +163,32 @@ describe('quick filters', () => {
     expect(localStorage.getItem('helix-views:keys')).toBe('[]')
   })
 })
+
+/* A lone Save view with no table to save from (round 17). */
+describe('a row with nothing in it', () => {
+  const list = (row: Row) => row.shadowRoot?.querySelector<HTMLElement>('[part="list"]')
+
+  test('with no preset and no table is not drawn', async () => {
+    const row = (await mountMarkup(
+      '<helix-headless-quick-filters></helix-headless-quick-filters>',
+    )) as Row
+    await row.updateComplete
+    expect(list(row)?.hidden).toBe(true)
+  })
+
+  test('is drawn for its first preset, and for a table whose first view is not saved yet', async () => {
+    const row = (await mountMarkup(
+      '<helix-headless-quick-filters><helix-headless-quick-filter>All</helix-headless-quick-filter></helix-headless-quick-filters>',
+    )) as Row
+    await row.updateComplete
+    expect(list(row)?.hidden).toBe(false)
+
+    const bound = await page()
+    for (const preset of bound.row.querySelectorAll('helix-headless-quick-filter')) {
+      preset.remove()
+    }
+    await settle(bound.row, bound.table)
+    expect(presets(bound.row)).toHaveLength(0)
+    expect(list(bound.row)?.hidden).toBe(false)
+  })
+})
