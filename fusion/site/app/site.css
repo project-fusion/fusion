@@ -905,6 +905,30 @@ main helix-outline:not(:defined) > a {
   padding-inline: var(--helix-space-sm);
 }
 
+/* **Tags and code at their own size**, so the line they stand in does not change
+   height, and a paragraph with a path in it does not take one more line. */
+:where(main helix-tag:not(:defined)) {
+  block-size: var(--helix-size-tag);
+  border: var(--helix-border-thin) solid transparent;
+  box-sizing: border-box;
+  display: inline-flex;
+  font-size: var(--helix-text-xs);
+  font-weight: var(--helix-weight-medium);
+  line-height: var(--helix-leading-tight);
+  padding-inline: var(--helix-space-xs);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+:where(main helix-code:not(:defined)) {
+  display: inline-block;
+  font-family: var(--code-font-family, var(--helix-font-mono));
+  font-size: var(--code-size, calc(var(--helix-text-sm) / var(--helix-text-md) * 1em));
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  padding-inline: var(--code-padding, calc(var(--helix-space-2xs) * 0.5));
+}
+
 /* ============================================================ motion ===== */
 
 /* Cross-route transitions. */

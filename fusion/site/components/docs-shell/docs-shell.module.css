@@ -51,6 +51,9 @@
   margin-block-end: calc(var(--helix-space-lg) - var(--helix-space-2xl));
   margin-inline: auto;
   max-inline-size: 80ch;
+  /* The control's height before its script arrives, so the page under it holds
+     still when it does. */
+  min-block-size: var(--helix-size-control);
   min-inline-size: 0;
 }
 

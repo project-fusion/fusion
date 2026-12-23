@@ -10,6 +10,13 @@
   overflow: hidden;
 }
 
+/* The sandbox is inline until its script arrives, and an inline box ignores the
+   height the page gives it: the guidelines under it dropped 150 pixels. */
+.docsPreview:not(:defined) {
+  box-sizing: border-box;
+  display: block;
+}
+
 .docsPreviewSource {
   block-size: 100%;
   display: grid;
