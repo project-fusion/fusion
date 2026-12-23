@@ -8,6 +8,7 @@ import {
   internalsOf,
   MixinDismissible,
   slottedWords,
+  WordsDirectionController,
   words,
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
@@ -75,6 +76,9 @@ import { property } from 'lit/decorators.js'
  */
 @customElement('helix-headless-tag')
 export class HelixHeadlessTag extends MixinDismissible(HelixElement) {
+  /** Keeps `dir="auto"` off a slot another slot is passed into, which crashes Chrome 160. */
+  protected readonly wordsDirection = new WordsDirectionController(this)
+
   /**
    * The key this family's words are registered under, its styled tag:
    * `registerWords('de', { 'helix-tag': { dismissLabel: '{label} entfernen' } })`.
