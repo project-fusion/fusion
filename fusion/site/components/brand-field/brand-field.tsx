@@ -9,8 +9,12 @@ import { brandFrom } from './brand-from'
 /** Brands to start from, far apart on the wheel. */
 const PRESETS = '#3b82f6, #0b6e4f, #c2410c, #7c3aed, #be123c, #0f766e'
 
-/** Where the square opens with no brand: Fusion's blue. The page does not take it. */
-const START = '#3b82f6'
+/**
+ * Where the square opens with no brand: a blue near Fusion's. The page does not
+ * take it. Not one of the presets, since a press on the color the picker
+ * already holds is no change and would pick nothing.
+ */
+const START = '#2563eb'
 
 /** A hex still being typed that already reads as a shorter one, as `#3b8` does on the way to `#3b82f6`. */
 const isPartial = (value: string): boolean => /^#?[\da-f]{3,4}$/i.test(value.trim())
