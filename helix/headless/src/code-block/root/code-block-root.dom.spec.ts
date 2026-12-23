@@ -39,6 +39,22 @@ describe('code block', () => {
     }
     expect(copy.value).toBe('bun add @fusion.dev/helix')
   })
+
+  test('offers no copy of no code, and offers one once there is some', async () => {
+    const el = (await mount(
+      '<helix-headless-code-block label="main.ts">\n</helix-headless-code-block>',
+    )) as Updatable
+    await el.updateComplete
+    const copy = () => el.shadowRoot?.querySelector('helix-headless-copy-button')
+    expect(copy()).toBeNull()
+    /* The name says which file is empty, so its header stays. */
+    expect(el.shadowRoot?.querySelector('[part="label"]')?.textContent).toBe('main.ts')
+
+    ;(el.firstChild as Text).data = 'export {}'
+    await new Promise((done) => setTimeout(done, 0))
+    await el.updateComplete
+    expect(copy()).not.toBeNull()
+  })
 })
 
 /* In the header it stands over nothing; beside the code it stands over the

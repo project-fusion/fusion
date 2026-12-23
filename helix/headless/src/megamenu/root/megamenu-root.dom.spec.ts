@@ -802,3 +802,13 @@ describe('a panel of Megamenu Items', () => {
     expect(host.open).toBe(false)
   })
 })
+
+describe('a megamenu with no name', () => {
+  test('draws no trigger of its own, and draws one once it is named', async () => {
+    const host = await section('')
+    expect(part(host, 'trigger')).toBeNull()
+    host.setAttribute('label', 'Products')
+    await host.updateComplete
+    expect(trigger(host).textContent?.trim()).toBe('Products')
+  })
+})

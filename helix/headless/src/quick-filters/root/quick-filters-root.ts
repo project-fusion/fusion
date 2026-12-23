@@ -310,7 +310,11 @@ export class HelixHeadlessQuickFilters extends HelixElement {
     const table = this.table
     const presets = this.presets
     const written = presets.filter((preset) => !preset.saved).length
-    return html`<div part="list" role="toolbar" aria-label=${this.label || this.fallbackLabel}>
+    /* **No row with no preset and no table.** Save view stood alone in it and
+       saved nothing (round 17). With a table it stays, since the first view is
+       saved from it. A server knows neither, and draws the row. */
+    const empty = this.childrenKnown && !table && presets.length === 0
+    return html`<div part="list" role="toolbar" ?hidden=${empty} aria-label=${this.label || this.fallbackLabel}>
         ${repeat(
           presets,
           (preset) => preset.key,
