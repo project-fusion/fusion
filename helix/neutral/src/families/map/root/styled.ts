@@ -487,13 +487,18 @@ export default styles(
         ],
       ),
       /* **Material is the controls' ground on a phone**, as the web hands it
-         to each Icon Button: glass and frosted let the map through, and
-         transparent has no ground. The compass's bare arrows keep theirs. */
+         to each Icon Button: glass and frosted let the map through, clear
+         lets the most through under a white glyph, and transparent has no
+         ground. The compass's bare arrows keep theirs. */
       on(
         ['layers-toggle', 'tilt', 'zoom-in', 'zoom-out', 'face-north'],
         [
           native([
             rule({ material: 'glass' }, { backgroundColor: token('material-panel') }),
+            rule(
+              { material: 'clear' },
+              { backgroundColor: token('material-clear'), color: '#ffffff' },
+            ),
             rule(
               { material: 'frosted' },
               { backgroundColor: token('material-translucent-strong') },

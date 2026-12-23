@@ -93,6 +93,28 @@ describe('the entries', () => {
   })
 })
 
+describe('the groups', () => {
+  test('an entry for each value of the group-by column, once, in the order of the rows', async () => {
+    publishChartSource('stores', {
+      caption: 'Stores',
+      rows: [
+        ['Austin', 'South', 4],
+        ['Boston', 'East', 7],
+        ['Dallas', 'South', 2],
+      ].map(([label, region, sales]) => ({
+        cells: [
+          { name: 'Region', text: String(region) },
+          { name: 'Sales', text: String(sales), value: Number(sales) },
+        ],
+        label: String(label),
+      })),
+    })
+    await render(<Legend entries="groups" for="stores" groupBy="Region" />)
+    expect(screen.getAllByText(/South|East/).map((one) => one.props.children)).toHaveLength(2)
+    expect(screen.queryByText('Sales')).toBeNull()
+  })
+})
+
 describe('the toggles', () => {
   test('a press hides its series on the table, and a second shows it again', async () => {
     const heard: string[] = []

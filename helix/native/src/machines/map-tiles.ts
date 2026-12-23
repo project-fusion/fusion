@@ -9,6 +9,10 @@
  * **Each tile is drawn as it arrives**, as MapLibre draws one, and kept
  * for the moves after it. A tile that does not answer in time, or bytes
  * that are not a tile, leave that stretch the land's color.
+ *
+ * **A server that turns the default tiles away is left for the fallback the
+ * style names**, as the MapLibre drivers leave it: one that gives no answer,
+ * refuses, or fails. The move holds for every map until the app starts again.
  */
 import {
   cssColor,
@@ -33,7 +37,7 @@ import {
   type VectorTileLayers,
   vectorTile,
 } from '@fusion.dev/helix-core/map'
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { mapTileFetch } from '../capabilities/map-tiles'
 
 /** How long a TileJSON or a tile may take, in milliseconds, before it is given up. */
@@ -74,6 +78,16 @@ const asked = async (url: string): Promise<Response | undefined> => {
   }
 }
 
+/** A status that sends the default tiles to their fallback: a refusal, or a server error. */
+const turnedAway = (response: Response | undefined): boolean =>
+  response === undefined ||
+  response.status === 403 ||
+  response.status === 429 ||
+  response.status >= 500
+
+/** Each TileJSON whose server turned a map away. */
+const MOVED = new Set<string>()
+
 const SOURCES = new Map<string, Promise<Source | undefined>>()
 
 /** A TileJSON, asked once for every map that names it. */
@@ -108,13 +122,16 @@ const ASKING = new Set<string>()
 /** Each still picture drawn, told when a tile arrives, whichever view asked for it. */
 const WAITING = new Set<() => void>()
 
-/** A tile, read once; a 404 is a tile with nothing in it, as the sea is. */
-const tileOf = async (url: string): Promise<void> => {
+/** A tile, read once; a 404 is a tile with nothing in it, as the sea is. Tells `away` where its server turned it away. */
+const tileOf = async (url: string, away: () => void): Promise<void> => {
   if (TILES.has(url) || ASKING.has(url)) {
     return
   }
   ASKING.add(url)
   const response = await asked(url)
+  if (turnedAway(response)) {
+    away()
+  }
   const bytes = response?.ok
     ? await response.arrayBuffer().catch(() => undefined)
     : response?.status === 404
@@ -214,23 +231,43 @@ const baseOf = (
   })
 }
 
-/** The TileJSON a style's tiles come from, asked once it is known. */
-const useSource = (url: string | undefined): Source | undefined => {
+/**
+ * The TileJSON a style's tiles come from, asked once it is known, or the
+ * fallback's where the first gives none, and `move`, which goes to the
+ * fallback once a tile is turned away.
+ */
+const useSource = (
+  url: string | undefined,
+  fallback: string | undefined,
+): { readonly move: () => void; readonly source: Source | undefined } => {
   const [source, setSource] = useState<Source | undefined>(undefined)
+  const [moves, count] = useReducer((now: number) => now + 1, 0)
+  const from = url !== undefined && fallback !== undefined && MOVED.has(url) ? fallback : url
+  const move = useCallback(() => {
+    if (url !== undefined && fallback !== undefined && !MOVED.has(url)) {
+      MOVED.add(url)
+      count()
+    }
+  }, [fallback, url])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a move is read from `MOVED`, which `moves` says changed
   useEffect(() => {
     let live = true
-    if (url !== undefined && mapTileFetch() !== undefined) {
-      void sourceOf(url).then((found) => {
-        if (live) {
-          setSource(found)
+    if (from !== undefined && mapTileFetch() !== undefined) {
+      void sourceOf(from).then((found) => {
+        if (!live) {
+          return
         }
+        if (found === undefined) {
+          move()
+        }
+        setSource(found)
       })
     }
     return () => {
       live = false
     }
-  }, [url])
-  return source
+  }, [from, move, moves])
+  return { move, source }
 }
 
 /** The token each layer of the tiles moves the land toward. */
@@ -271,7 +308,7 @@ const NO_NAMES = { namesOf: (): readonly PlaceName[] => [], texts: [] }
  */
 export const useStillGround = (
   asked: MapView | undefined,
-  style: { readonly sources: Readonly<Record<string, unknown>> },
+  style: { readonly metadata?: unknown; readonly sources: Readonly<Record<string, unknown>> },
   mapType: string,
   ink: (token: string) => string,
   drawn: boolean,
@@ -282,7 +319,8 @@ export const useStillGround = (
     view === undefined
       ? undefined
       : (style.sources.openmaptiles as { url?: string } | undefined)?.url
-  const source = useSource(url)
+  const named = style.metadata as { 'helix:fallbacks'?: Record<string, string> } | undefined
+  const { move, source } = useSource(url, named?.['helix:fallbacks']?.openmaptiles)
   const [tiles, arrive] = useReducer(
     (): Read => new Map(TILES),
     TILES,
@@ -304,10 +342,10 @@ export const useStillGround = (
   useEffect(() => {
     if (covered !== undefined && source !== undefined) {
       for (const at of covered.wanted) {
-        void tileOf(tileAddress(source.template, covered.depth, at))
+        void tileOf(tileAddress(source.template, covered.depth, at), move)
       }
     }
-  }, [covered, source])
+  }, [covered, move, source])
   const roads = mapType !== 'satellite'
   const base = useMemo(
     () =>

@@ -4,8 +4,9 @@
  * the series in every chart reading the same table.
  *
  * **The entries are the table's series**, as the web's legend reads them:
- * each column of numbers under `series`, each row under `categories`, and
- * each column but the first under `measures`.
+ * each column of numbers under `series`, each row under `categories`, each
+ * column but the first under `measures`, and each value of the `group-by`
+ * column under `groups`, in the order its first row comes.
  *
  * **The hidden series are the table's**, held by its id where the web holds
  * them on the table, so every chart reading it draws without them. This
@@ -42,7 +43,16 @@ import { boundTo, given, tell } from './props'
 type Read = (name: string) => unknown
 
 /** The names the legend keys, in the order the chart draws them. */
-const namesOf = (rows: readonly Row[], caption: string, entries: string): readonly string[] => {
+const namesOf = (
+  rows: readonly Row[],
+  caption: string,
+  entries: string,
+  groupBy: string,
+): readonly string[] => {
+  if (entries === 'groups') {
+    const cells = rows.map((row) => row.cells.find((cell) => cell.name === groupBy)?.text ?? '')
+    return groupBy === '' ? [] : [...new Set(cells)]
+  }
   const series = seriesOfRows(rows, caption)
   if (entries === 'categories') {
     return series[0]?.points.map((point) => point.label) ?? []
@@ -89,7 +99,12 @@ export const useLegend = (family: Family, props: Props, use: MachineUse): Behavi
   const flag = (name: string): string => boundTo(use, name, 'state') ?? kebab(name)
   const id = wordsIn(read('for'))
   const source = useChartSource(id)
-  const names = namesOf(source?.rows ?? [], source?.caption ?? '', wordsIn(read('entries')))
+  const names = namesOf(
+    source?.rows ?? [],
+    source?.caption ?? '',
+    wordsIn(read('entries')),
+    wordsIn(read('group-by')),
+  )
   const table = useHiddenSeries(id)
   /* What the table hides among this legend's entries is this legend's list. */
   const hidden = names.filter((name) => table.has(seriesKey(name))).join(', ')

@@ -235,6 +235,25 @@ describe("the still picture's streets, water and land", () => {
     expect(water()[0]?.props.d).toMatch(/z.*z$/)
   })
 
+  test("goes to the style's fallback once the default server refuses a tile", async () => {
+    const asked: string[] = []
+    const refused = { ...answerOf({}), ok: false, status: 403 } as Response
+    setMapTileFetch(async (url) => {
+      asked.push(url)
+      if (url.startsWith('https://tiles.openfreemap.org/')) {
+        return answerOf({ maxzoom: 14, tiles: ['https://second.test/{z}/{x}/{y}.pbf'] })
+      }
+      return url.startsWith('https://second.test/') ? answerOf(WATER_TILE) : refused
+    })
+    await render(<Frame view="48.857,2.352,12" />)
+    await layOut()
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 40))
+    })
+    expect(asked).toContain('https://tiles.openfreemap.org/backup_planet')
+    expect(water()).toHaveLength(1)
+  })
+
   test('draws the land alone where the tiles do not answer', async () => {
     setMapTileFetch(async () => {
       throw new Error('offline')
