@@ -641,8 +641,7 @@
       "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
-      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
-      "+ :host { --_field-gap }: var(--helix-space-2xs)"
+      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "Main repeats the state for the hovered or focused field to outrank its own hover rule. In the table every rule weighs the same and the later one wins, so the state is written once, last.": [
       "- :host(:focus-within) :hover[part=\"field\"] { border-color }: var(--helix-color-focus-ring)",
@@ -654,6 +653,9 @@
       "- :host(:focus-within:state(invalid)) [part=\"field\"] { outline-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The same dashed edge: the table writes the empty swatch once, after the `trigger=\"swatch\"` rule, where main writes it for each.": [
       "- :host([trigger=\"swatch\"]) [data-empty][part=\"preview\"] { border-color }: var(--helix-color-foreground-subtle)",
@@ -730,6 +732,9 @@
     "The family has no text control, so main's rule from the shared field sheet matches nothing here.": [
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(loading)) [part=\"indicator\"] { --_combobox-ring }: round(calc(var(--helix-size-icon-tight)* .75),2px)",
@@ -877,8 +882,7 @@
       "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
-      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
-      "+ :host { --_field-gap }: var(--helix-space-2xs)"
+      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "Main repeats the state for the hovered or focused field to outrank its own hover rule. In the table every rule weighs the same and the later one wins, so the state is written once, last.": [
       "- :host(:focus-within) :hover[part=\"field\"] { border-color }: var(--helix-color-focus-ring)",
@@ -890,6 +894,9 @@
       "- :host(:focus-within:state(invalid)) [part=\"field\"] { outline-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The icon in the trigger takes its size from its own `block-size` and `inline-size`, which the table writes on its part.": [
       "- [part=\"trigger\"] svg { --icon-size }: var(--helix-size-icon-tight)"
@@ -1256,8 +1263,7 @@
       "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
-      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
-      "+ :host { --_field-gap }: var(--helix-space-2xs)"
+      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "Main repeats the state for the hovered or focused field to outrank its own hover rule. In the table every rule weighs the same and the later one wins, so the state is written once, last.": [
       "- :host(:focus-within) :hover[part=\"field\"] { border-color }: var(--helix-color-focus-ring)",
@@ -1269,6 +1275,9 @@
       "- :host(:focus-within:state(invalid)) [part=\"field\"] { outline-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(dropping)) [part=\"field\"] { background-color }: var(--file-input-drop-background-color,var(--helix-color-primary-subtle))",
@@ -1308,8 +1317,7 @@
       "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
-      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
-      "+ :host { --_field-gap }: var(--helix-space-2xs)"
+      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "Main repeats the state for the hovered or focused field to outrank its own hover rule. In the table every rule weighs the same and the later one wins, so the state is written once, last.": [
       "- :host(:focus-within) :hover[part=\"field\"] { border-color }: var(--helix-color-focus-ring)",
@@ -1321,6 +1329,9 @@
       "- :host(:focus-within:state(invalid)) [part=\"field\"] { outline-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
@@ -1554,8 +1565,7 @@
       "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
-      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
-      "+ :host { --_field-gap }: var(--helix-space-2xs)"
+      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "Main repeats the state for the hovered or focused field to outrank its own hover rule. In the table every rule weighs the same and the later one wins, so the state is written once, last.": [
       "- :host(:focus-within) :hover[part=\"field\"] { border-color }: var(--helix-color-focus-ring)",
@@ -1567,6 +1577,9 @@
       "- :host(:focus-within:state(invalid)) [part=\"field\"] { outline-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part=\"control\"]::placeholder { color }: var(--helix-color-foreground-muted)",
@@ -2266,6 +2279,9 @@
       "+ :host(:not(:disabled)) [aria-disabled=\"true\"][part=\"decrement\"] { opacity }: var(--helix-opacity-disabled)",
       "+ :host(:not(:disabled)) [aria-disabled=\"true\"][part=\"increment\"] { cursor }: default",
       "+ :host(:not(:disabled)) [aria-disabled=\"true\"][part=\"increment\"] { opacity }: var(--helix-opacity-disabled)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host { --_field-gap }: 0px",
@@ -3286,8 +3302,7 @@
       "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
-      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
-      "+ :host { --_field-gap }: var(--helix-space-2xs)"
+      "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "Main repeats the state for the hovered or focused field to outrank its own hover rule. In the table every rule weighs the same and the later one wins, so the state is written once, last.": [
       "- :host(:focus-within) :hover[part=\"field\"] { border-color }: var(--helix-color-focus-ring)",
@@ -3299,6 +3314,9 @@
       "- :host(:focus-within:state(invalid)) [part=\"field\"] { outline-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part=\"control\"]::placeholder { color }: var(--helix-color-foreground-muted)",
@@ -3317,7 +3335,6 @@
     ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
-      "+ :host { --_field-gap }: var(--helix-space-2xs)",
       "+ :host { --_field-ghost-align }: start",
       "+ :host { --_field-ghost-dots }: transparent"
     ],
@@ -3331,6 +3348,9 @@
       "- :host(:focus-within:state(invalid)) [part=\"field\"] { outline-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
+    ],
+    "The gap inside the frame is a private value the field frame sets for every family that takes it in, at no more than an element's weight, so a family with another gap says it on the host.": [
+      "+ :host(*) { --_field-gap }: var(--helix-space-2xs)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",

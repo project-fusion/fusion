@@ -169,7 +169,6 @@ export default styles(
             ),
           },
         ),
-        rule({ formDisabled: true }, { cursor: web('not-allowed') }),
       ]),
       on({ part: 'field', selector: ':host(:where([readonly])) [part="field"]' }, [
         web([rule({ backgroundColor: 'transparent' })]),

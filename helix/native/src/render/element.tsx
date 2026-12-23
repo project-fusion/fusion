@@ -71,6 +71,9 @@ const customOf = (set: Readonly<Record<string, Resolution>>): Record<string, num
   for (const [name, said] of Object.entries(set)) {
     if (typeof said === 'string' || typeof said === 'number') {
       custom[name] = said
+    } else if (Array.isArray(said) && said.every((one) => /^(number|string)$/.test(typeof one))) {
+      /* Several words, as a shadow is, are one written value, as on the web. */
+      custom[name] = said.join(' ')
     }
   }
   return custom

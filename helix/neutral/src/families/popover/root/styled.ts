@@ -1,3 +1,4 @@
+import glassPress from '../../../fragments/glass-press.js'
 import { oneOf } from '../../../render.js'
 import {
   difference,
@@ -59,7 +60,7 @@ export default styles(
     props: { material: oneOf(['clear', 'frosted', 'glass']), separation: oneOf(['plain']) },
     stylesheet: 'popover/root/popover-root.generated.css',
   },
-  ({ hook, on, own, rule, variants }) => {
+  ({ hook, include, on, own, rule, variants }) => {
     const fast = token('duration-fast')
     const width = hook.borderWidth
     const ink = hook.borderColor
@@ -68,6 +69,7 @@ export default styles(
     const fill = own.popoverGround
     const fade = token('duration-fade')
     return [
+      include(glassPress),
       /* No box of its own: the trigger is passed in and the panel is in the top
          layer. The page's own rungs, read here for the panel to restate. */
       on('host', [

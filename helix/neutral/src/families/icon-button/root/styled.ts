@@ -89,7 +89,7 @@ export default styles(
     const tone = own.iconButtonTone
     const subtleDark = own.iconButtonSubtleDark('14%')
     /* The press, 16% in light and 20% in dark, and `subtle`'s, 30% and the
-       dark step 16 past its rest. On the web each keeps
+       dark step 16 past its rest. Each keeps
        `material-inner-press-ink` of itself: all of it, and none on glass or
        clear, where the glass press below takes its place. */
     const press = scheme(mix(tone, 16, 'transparent'), mix(tone, 20, 'transparent'))
@@ -284,18 +284,16 @@ export default styles(
           },
         ),
         /* In dark a status tone washes `subtleDark`, 22%, and 8 more under the
-         pointer, as Button's does. A phone keeps one strength in both modes. */
+         pointer, as Button's does. */
         rule(
           { emphasis: 'subtle' },
           {
-            backgroundColor: web(
-              first(
-                own.iconButtonPressedFill,
-                hook.backgroundColor,
-                scheme(
-                  mix(tone, 14, 'transparent'),
-                  fn('color-mix', ['in', 'oklab'], [tone, subtleDark], 'transparent'),
-                ),
+            backgroundColor: first(
+              own.iconButtonPressedFill,
+              hook.backgroundColor,
+              scheme(
+                mix(tone, 14, 'transparent'),
+                fn('color-mix', ['in', 'oklab'], [tone, subtleDark], 'transparent'),
               ),
             ),
             borderColor: hook.borderColor('transparent'),
@@ -305,43 +303,18 @@ export default styles(
         rule(
           { formDisabled: false, emphasis: 'subtle', hover: true },
           {
-            backgroundColor: web(
-              first(
-                own.iconButtonPressedFill,
-                hook.backgroundColorHover,
-                hook.backgroundColor,
-                scheme(
-                  mix(tone, 22, 'transparent'),
-                  fn('color-mix', ['in', 'oklab'], [tone, sum(subtleDark, '8%')], 'transparent'),
-                ),
+            backgroundColor: first(
+              own.iconButtonPressedFill,
+              hook.backgroundColorHover,
+              hook.backgroundColor,
+              scheme(
+                mix(tone, 22, 'transparent'),
+                fn('color-mix', ['in', 'oklab'], [tone, sum(subtleDark, '8%')], 'transparent'),
               ),
             ),
             color: first(own.iconButtonPressedInk, hook.foregroundColor, own.iconButtonTone),
           },
         ),
-        native([
-          rule(
-            { emphasis: 'subtle' },
-            {
-              backgroundColor: first(
-                own.iconButtonPressedFill,
-                hook.backgroundColor,
-                mix(tone, 14, 'transparent'),
-              ),
-            },
-          ),
-          rule(
-            { formDisabled: false, emphasis: 'subtle', hover: true },
-            {
-              backgroundColor: first(
-                own.iconButtonPressedFill,
-                hook.backgroundColorHover,
-                hook.backgroundColor,
-                mix(tone, 22, 'transparent'),
-              ),
-            },
-          ),
-        ]),
         /* `:disabled` on the host, which a form's disabled fieldset sets too.
 
          **Drawn by its color rather than faded whole.** A glyph is a mark, held to
@@ -396,16 +369,15 @@ export default styles(
       on('spinner', [
         rule({
           animation: ['helix-icon-button-turn', hook.spinnerDuration, 'linear', 'infinite'],
-          blockSize: hook.spinnerSize,
           border: [token('border-thick'), 'solid', mix(hook.spinnerColor, 30, 'transparent')],
           borderBlockStartColor: hook.spinnerColor,
           borderRadius: token('radii-full'),
           boxSizing: 'border-box',
-          inlineSize: hook.spinnerSize,
           inset: 0,
           margin: 'auto',
           position: 'absolute',
         }),
+        native([rule({ blockSize: hook.spinnerSize, inlineSize: hook.spinnerSize })]),
         /* Whole pixels, so the ring turns on its own center and does not wobble. */
         web([
           rule({
@@ -424,15 +396,9 @@ export default styles(
         rule(
           { active: true, formDisabled: false },
           {
-            backgroundColor: web(first(own.iconButtonPressedFill, hook.backgroundColor, pressInk)),
+            backgroundColor: first(own.iconButtonPressedFill, hook.backgroundColor, pressInk),
           },
         ),
-        native([
-          rule(
-            { active: true, formDisabled: false },
-            { backgroundColor: first(own.iconButtonPressedFill, hook.backgroundColor, press) },
-          ),
-        ]),
         /* The tone's press token, a step past its hover fill. */
         rule(
           { active: true, emphasis: 'solid', formDisabled: false },
@@ -447,33 +413,15 @@ export default styles(
         rule(
           { active: true, emphasis: 'outlined', formDisabled: false },
           {
-            backgroundColor: web(first(own.iconButtonPressedFill, hook.backgroundColor, pressInk)),
+            backgroundColor: first(own.iconButtonPressedFill, hook.backgroundColor, pressInk),
           },
         ),
         rule(
           { active: true, emphasis: 'subtle', formDisabled: false },
           {
-            backgroundColor: web(
-              first(own.iconButtonPressedFill, hook.backgroundColor, subtlePressInk),
-            ),
+            backgroundColor: first(own.iconButtonPressedFill, hook.backgroundColor, subtlePressInk),
           },
         ),
-        native([
-          rule(
-            { active: true, emphasis: 'outlined', formDisabled: false },
-            { backgroundColor: first(own.iconButtonPressedFill, hook.backgroundColor, press) },
-          ),
-          rule(
-            { active: true, emphasis: 'subtle', formDisabled: false },
-            {
-              backgroundColor: first(
-                own.iconButtonPressedFill,
-                hook.backgroundColor,
-                mix(tone, 30, 'transparent'),
-              ),
-            },
-          ),
-        ]),
         /* **On glass or clear, the press of glass**, for one that sits there
          without carrying the material: a white wash over its ground and a
          swell, carried by `material-inner-press-*`, which are nothing

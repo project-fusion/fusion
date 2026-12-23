@@ -335,7 +335,6 @@ export default styles(
     on({ region: 'panel-footer', slotted: '*' }, [
       rule({ display: web('block'), marginBlockStart: token('space-sm') }),
     ]),
-    on('field', [rule({ formDisabled: true }, { cursor: web('not-allowed') })]),
     on(['control', 'trigger'], [rule({ formDisabled: true }, { cursor: web('not-allowed') })]),
     on(['clear', 'field', 'trigger'], [rule({ reducedMotion: true }, { transition: 'none' })]),
     /* The held dates, and the text keeps somewhere to type beside them. */

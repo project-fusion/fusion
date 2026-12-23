@@ -90,7 +90,6 @@ export default styles(
         { invalid: true },
         { borderColor: token('color-danger'), outlineColor: token('color-danger') },
       ),
-      rule({ formDisabled: true }, { web: { cursor: 'not-allowed' } }),
       rule({ readonly: true }, { backgroundColor: 'transparent' }),
       rule({ forcedColors: true, invalid: true }, { borderWidth: token('border-thick') }),
     ]),

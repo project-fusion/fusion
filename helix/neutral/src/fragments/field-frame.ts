@@ -38,9 +38,10 @@ export default fragment(
   'field-frame',
   { own: { fieldGap: null }, parts: ['field', 'control'] },
   ({ on, own, rule }) => [
-    on('host', [
-      rule({ display: 'flex', flexDirection: 'column', gap: token('space-2xs') }),
-      /* The gap inside the frame, which a family with another says after this. */
+    on('host', [rule({ display: 'flex', flexDirection: 'column', gap: token('space-2xs') })]),
+    /* The gap inside the frame. Written out at no more than an element's
+       weight, so a family with another gap says it on the host. */
+    on({ part: 'host', selector: ':host(:where(*))' }, [
       web([rule({ own: { fieldGap: token('space-2xs') } })]),
     ]),
     /* **The text cursor across the whole frame, not only over the words** (the

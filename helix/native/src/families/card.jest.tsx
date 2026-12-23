@@ -10,7 +10,7 @@ import { fakeFocus } from '@fusion.dev/helix-core/capabilities/focus/fake'
 import { setKeys } from '@fusion.dev/helix-core/capabilities/keys'
 import { fakeKeys } from '@fusion.dev/helix-core/capabilities/keys/fake'
 import { beforeEach, describe, expect, test } from '@jest/globals'
-import { render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
 import { Dimensions, StyleSheet, Text } from 'react-native'
 import { useInheritedText } from '../render/around'
@@ -26,6 +26,9 @@ beforeEach(() => {
   setFocus(fakeFocus<unknown>())
   setKeys(fakeKeys<unknown>())
 })
+
+/** A finger's press, as React Native reports one. */
+const TOUCH = { nativeEvent: { pageX: 10, pageY: 10 } }
 
 /** The theme's tokens, handed out of the tree. */
 let tokens: Readonly<Record<string, number | string>> = {}
@@ -87,6 +90,25 @@ describe('the generated Card', () => {
     expect(at('Media')).toBeLessThan(at('Header'))
     expect(at('Header')).toBeLessThan(at('Body'))
     expect(at('Body')).toBeLessThan(at('Footer'))
+  })
+
+  test('hands the press of glass to what a glass one holds, and none to what a solid one holds', async () => {
+    const pressed = async (material?: 'glass') => {
+      const view = await render(
+        themed(
+          <HelixCard {...(material === undefined ? {} : { material })}>
+            <HelixButton emphasis="ghost">Edit</HelixButton>
+          </HelixCard>,
+        ),
+      )
+      await fireEvent(screen.getByRole('button', { name: 'Edit' }), 'pressIn', TOUCH)
+      const drawn = JSON.stringify(view.toJSON())
+      await fireEvent(screen.getByRole('button', { name: 'Edit' }), 'pressOut', TOUCH)
+      await view.unmount()
+      return drawn
+    }
+    expect(await pressed('glass')).toContain('rgba(255, 255, 255, 0.4)')
+    expect(await pressed()).not.toContain('rgba(255, 255, 255, 0.4)')
   })
 
   test('draws its body muted and its header in the foreground', async () => {

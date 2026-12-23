@@ -103,7 +103,6 @@ export default styles(
       ),
       /* A danger edge is painted the system color, so a wrong field thickens its edge. */
       rule({ forcedColors: true, invalid: true }, { borderWidth: token('border-thick') }),
-      rule({ formDisabled: true }, { web: { cursor: 'not-allowed' } }),
       /* Read-only is flush with its ground: no recess, the ground showing through. */
       rule({ readonly: true }, { backgroundColor: 'transparent' }),
     ]),

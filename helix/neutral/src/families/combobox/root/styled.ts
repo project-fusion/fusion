@@ -207,7 +207,6 @@ export default styles(
          as the field frame draws every control's. */
       on('control', [native([rule({ minInlineSize: token('size-control') })])]),
       on('field', [
-        rule({ formDisabled: true }, { cursor: web('not-allowed') }),
         /* A list that could not load says so while the panel is shut, with
            the danger edge, after the frame's hover and ring. */
         rule(

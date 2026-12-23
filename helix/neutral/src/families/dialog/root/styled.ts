@@ -1,4 +1,5 @@
 import dialogDismiss from '../../../fragments/dialog-dismiss.js'
+import glassPress from '../../../fragments/glass-press.js'
 import { oneOf } from '../../../render.js'
 import {
   difference,
@@ -134,8 +135,7 @@ export default styles(
       ['display', slow, 'allow-discrete'],
       ['overlay', slow, 'allow-discrete'],
     )
-    /* Under reduced motion the panel and the scrim fade over `duration-fade`, and
-       nothing rises. */
+    /* Under reduced motion the panel and the scrim fade, and nothing rises. */
     const fade = token('duration-fade')
     const fading = list(
       ['opacity', fade, token('easing-standard')],
@@ -143,6 +143,7 @@ export default styles(
       ['overlay', fade, 'allow-discrete'],
     )
     return [
+      include(glassPress),
       /* The host draws nothing, and holds the scrim's tint for the backdrop to read. */
       on('host', [
         rule({
@@ -321,8 +322,7 @@ export default styles(
         /* Where `overlay` cannot be transitioned, as in WebKit, a closing
            panel leaves the top layer at once while `display` holds it for the
            fade, and a fixed panel out of the top layer is placed against the
-           nearest ancestor with a filter or a transform. There it closes at
-           once. */
+           nearest ancestor with a filter or a transform, so it closes at once. */
         web([
           rule({ supports: 'not (overlay: auto)' }, { transitionBehavior: 'normal' }),
           rule({ open: true, supports: 'not (overlay: auto)' }, { transitionBehavior: 'normal' }),

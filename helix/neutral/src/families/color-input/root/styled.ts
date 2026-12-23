@@ -85,7 +85,6 @@ export default styles(
         /* Forced colors paint a danger edge the system color, so it thickens as well. */
         rule({ forcedColors: true, invalid: true }, { borderWidth: token('border-thick') }),
         rule({ readonly: true }, { backgroundColor: 'transparent' }),
-        rule({ formDisabled: true }, { web: { cursor: 'not-allowed' } }),
         rule({ reducedMotion: true }, { transition: 'none' }),
         /* The swatch shape: the block of color is the whole control. */
         rule(

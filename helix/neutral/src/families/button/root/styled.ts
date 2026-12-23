@@ -83,8 +83,8 @@ export default styles(
     stylesheet: 'button/root/button-root.generated.css',
   },
   ({ hook, keyframes, on, own, rule, variants }) => {
-    /* The ink press, 16% in light and 20% in dark, and on the web that wash
-       at `material-inner-press-ink` of itself. */
+    /* The ink press, 16% in light and 20% in dark, at
+       `material-inner-press-ink` of itself. */
     const press = scheme(
       mix(own.buttonTone, 16, 'transparent'),
       mix(own.buttonTone, 20, 'transparent'),
@@ -374,16 +374,14 @@ export default styles(
         rule(
           { emphasis: 'subtle' },
           {
-            backgroundColor: web(
-              hook.backgroundColor(
-                scheme(
-                  mix(own.buttonTone, 14, 'transparent'),
-                  fn(
-                    'color-mix',
-                    ['in', 'oklab'],
-                    [own.buttonTone, own.buttonSubtleDark('14%')],
-                    'transparent',
-                  ),
+            backgroundColor: hook.backgroundColor(
+              scheme(
+                mix(own.buttonTone, 14, 'transparent'),
+                fn(
+                  'color-mix',
+                  ['in', 'oklab'],
+                  [own.buttonTone, own.buttonSubtleDark('14%')],
+                  'transparent',
                 ),
               ),
             ),
@@ -394,12 +392,6 @@ export default styles(
             color: hook.foregroundColor(own.buttonInk),
           },
         ),
-        native([
-          rule(
-            { emphasis: 'subtle' },
-            { backgroundColor: hook.backgroundColor(mix(own.buttonTone, 14, 'transparent')) },
-          ),
-        ]),
         rule(
           {
             formDisabled: false,
@@ -407,40 +399,22 @@ export default styles(
             interaction: ['hover', 'active'],
           },
           {
-            backgroundColor: web(
-              first(
-                hook.backgroundColorHover,
-                hook.backgroundColor,
-                scheme(
-                  mix(own.buttonTone, 22, 'transparent'),
-                  fn(
-                    'color-mix',
-                    ['in', 'oklab'],
-                    [own.buttonTone, sum(own.buttonSubtleDark('14%'), '8%')],
-                    'transparent',
-                  ),
+            backgroundColor: first(
+              hook.backgroundColorHover,
+              hook.backgroundColor,
+              scheme(
+                mix(own.buttonTone, 22, 'transparent'),
+                fn(
+                  'color-mix',
+                  ['in', 'oklab'],
+                  [own.buttonTone, sum(own.buttonSubtleDark('14%'), '8%')],
+                  'transparent',
                 ),
               ),
             ),
             borderColor: 'transparent',
           },
         ),
-        native([
-          rule(
-            {
-              formDisabled: false,
-              emphasis: 'subtle',
-              interaction: ['hover', 'active'],
-            },
-            {
-              backgroundColor: first(
-                hook.backgroundColorHover,
-                hook.backgroundColor,
-                mix(own.buttonTone, 22, 'transparent'),
-              ),
-            },
-          ),
-        ]),
         rule(
           { emphasis: 'ghost' },
           {
@@ -476,14 +450,8 @@ export default styles(
          none there, where the glass press below takes its place. */
         rule(
           { active: true, formDisabled: false },
-          { backgroundColor: web(hook.backgroundColor(inkPress)) },
+          { backgroundColor: hook.backgroundColor(inkPress) },
         ),
-        native([
-          rule(
-            { active: true, formDisabled: false },
-            { backgroundColor: hook.backgroundColor(press) },
-          ),
-        ]),
         rule(
           { active: true, emphasis: 'solid', formDisabled: false },
           { backgroundColor: hook.backgroundColor(own.buttonFillPress) },
@@ -491,45 +459,31 @@ export default styles(
         rule(
           { active: true, emphasis: 'subtle', formDisabled: false },
           {
-            backgroundColor: web(
-              hook.backgroundColor(
-                fn(
-                  'color-mix',
-                  ['in', 'oklab'],
-                  [
-                    scheme(
-                      mix(own.buttonTone, 30, 'transparent'),
-                      fn(
-                        'color-mix',
-                        ['in', 'oklab'],
-                        [own.buttonTone, sum(own.buttonSubtleDark('14%'), '16%')],
-                        'transparent',
-                      ),
+            backgroundColor: hook.backgroundColor(
+              fn(
+                'color-mix',
+                ['in', 'oklab'],
+                [
+                  scheme(
+                    mix(own.buttonTone, 30, 'transparent'),
+                    fn(
+                      'color-mix',
+                      ['in', 'oklab'],
+                      [own.buttonTone, sum(own.buttonSubtleDark('14%'), '16%')],
+                      'transparent',
                     ),
-                    token('material-inner-press-ink'),
-                  ],
-                  'transparent',
-                ),
+                  ),
+                  token('material-inner-press-ink'),
+                ],
+                'transparent',
               ),
             ),
           },
         ),
-        native([
-          rule(
-            { active: true, emphasis: 'subtle', formDisabled: false },
-            { backgroundColor: hook.backgroundColor(mix(own.buttonTone, 30, 'transparent')) },
-          ),
-        ]),
         rule(
           { active: true, emphasis: 'ghost', formDisabled: false },
-          { backgroundColor: web(hook.backgroundColor(inkPress)) },
+          { backgroundColor: hook.backgroundColor(inkPress) },
         ),
-        native([
-          rule(
-            { active: true, emphasis: 'ghost', formDisabled: false },
-            { backgroundColor: hook.backgroundColor(press) },
-          ),
-        ]),
         /* **On glass or clear, the press of glass**: a white wash over the
          ground and a swell, where its own ink wash would darken a control on
          a surface that brightens. `material-inner-press-*` carry them there and
@@ -608,16 +562,15 @@ export default styles(
       on('spinner', [
         rule({
           animation: ['helix-button-turn', hook.spinnerDuration, 'linear', 'infinite'],
-          blockSize: hook.spinnerSize,
           border: [token('border-thick'), 'solid', mix(hook.spinnerColor, 30, 'transparent')],
           borderBlockStartColor: hook.spinnerColor,
           borderRadius: token('radii-full'),
           boxSizing: 'border-box',
-          inlineSize: hook.spinnerSize,
           inset: 0,
           margin: 'auto',
           position: 'absolute',
         }),
+        native([rule({ blockSize: hook.spinnerSize, inlineSize: hook.spinnerSize })]),
         /* Whole pixels, so the ring turns on its own center and does not wobble. */
         web([
           rule({

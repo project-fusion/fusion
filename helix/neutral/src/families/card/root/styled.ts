@@ -1,3 +1,4 @@
+import glassPress from '../../../fragments/glass-press.js'
 import { oneOf } from '../../../render.js'
 import {
   first,
@@ -84,7 +85,8 @@ export default styles(
     },
     stylesheet: 'card/root/card-root.generated.css',
   },
-  ({ hook, on, own, rule, variants }) => [
+  ({ hook, include, on, own, rule, variants }) => [
+    include(glassPress),
     on('host', [
       rule({
         backgroundColor: hook.backgroundColor(token('color-surface')),

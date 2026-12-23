@@ -14,9 +14,9 @@ import { COMPARED, ROUNDED } from './compared.js'
 import type { Context } from './context.js'
 import type { Family, Rule, Value } from './form.js'
 import { measuredCalc } from './grid/form.js'
+import { WORKED } from './mixed-share.js'
 import { fromOklch } from './oklch.js'
 import { numeral } from './reads.js'
-import { relativeLightness } from './relative-lightness.js'
 import type { Resolution } from './resolved.js'
 import { derive, quotationMark } from './values.js'
 import { withVariables } from './variables.js'
@@ -338,11 +338,9 @@ export const resolverFor = ({
             : context.viewport?.insets?.[edge as 'bottom' | 'left' | 'right' | 'top']
         return at ?? (fallback === undefined ? undefined : resolve(fallback))
       }
-      if (value.function.name === 'oklch') {
-        const moved = relativeLightness(value.function.arguments, resolve)
-        if (moved !== undefined) {
-          return moved
-        }
+      const worked = WORKED[value.function.name]?.(value.function.arguments, resolve)
+      if (worked !== undefined) {
+        return worked
       }
       /* **`min()` and `max()` of lengths are the least or the most of them**,
          in points, as a segment keeps three pixels unless it draws less. */

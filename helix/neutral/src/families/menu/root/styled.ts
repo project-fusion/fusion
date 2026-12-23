@@ -1,6 +1,7 @@
 import collectionLoading from '../../../fragments/collection-loading.js'
 import floatingEntrance from '../../../fragments/floating-entrance.js'
 import floatingPanel from '../../../fragments/floating-panel.js'
+import glassPress from '../../../fragments/glass-press.js'
 import { oneOf } from '../../../render.js'
 import {
   difference,
@@ -88,6 +89,7 @@ export default styles(
       backdropFilter: own.menuMaterialBackdrop,
     }
     return [
+      include(glassPress),
       /* No box of its own: the trigger is passed in and the panel is in the top layer. */
       on('host', [
         rule({ display: 'contents' }),
@@ -164,8 +166,7 @@ export default styles(
           maxBlockSize: hook.maxBlockSize(measured('floating-available-block-size', 'none')),
           overflowY: 'auto',
           minInlineSize: hook.minInlineSize('12rem'),
-          /* Its own stack, so the web's highlight sits behind the rows and still
-             above the fill. */
+          /* Its own stack: the web's highlight is behind the rows, above the fill. */
           isolation: web('isolate'),
           paddingBlock: token('space-xs'),
           paddingInline: token('space-none'),
@@ -208,8 +209,7 @@ export default styles(
             ...material,
           },
         }),
-        /* A row on the page has a mark before its label, so every row on it
-           keeps the column. */
+        /* A row with a mark before its label makes every row keep the column. */
         rule({ platform: 'web', start: true }, { '--menu-item-start': column }),
         rule({ platform: 'native', started: true }, { '--menu-item-start': column }),
         /* A row on the page can be ticked or opens a page. */

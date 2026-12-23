@@ -1,5 +1,6 @@
 import drawerDismiss from '../../../fragments/drawer-dismiss.js'
 import drawerPlacement from '../../../fragments/drawer-placement.js'
+import glassPress from '../../../fragments/glass-press.js'
 import { oneOf } from '../../../render.js'
 import {
   difference,
@@ -111,6 +112,7 @@ export default styles(
       ['overlay', fade, 'allow-discrete'],
     )
     return [
+      include(glassPress),
       /* The host draws nothing, and holds the panel's size and the scrim's tint. */
       on('host', [
         rule({ own: { drawerSize: hook.size }, display: 'contents' }),

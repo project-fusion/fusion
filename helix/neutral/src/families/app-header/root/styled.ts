@@ -1,4 +1,5 @@
 import densitySm from '../../../fragments/density-sm.js'
+import glassPress from '../../../fragments/glass-press.js'
 import { boolean, oneOf } from '../../../render.js'
 import {
   difference,
@@ -76,6 +77,7 @@ export default styles(
     }
     const blurred = hook.backdrop(token('material-backdrop'))
     return [
+      include(glassPress),
       include(densitySm),
       /* The tight glyph never under the small icon step, as in a Toolbar,
          so the bar's Icon Buttons, a search field's glyph and a caret are
@@ -220,8 +222,7 @@ export default styles(
         }),
         /* Beside the brand, with the slack after it. */
         rule({ contentAlign: 'start' }, { gridTemplateColumns: 'auto 1fr auto' }),
-        /* A phone-sized bar spends less on its insets, so two destinations
-           fit a 360 point phone. */
+        /* Narrower insets, so two destinations fit a 360 point phone. */
         rule(
           { inlineSize: { below: '24rem' } },
           { gap: token('space-md'), paddingInline: hook.padding(token('space-md')) },
@@ -237,8 +238,7 @@ export default styles(
             rowGap: token('space-none'),
           },
         ),
-        /* A phone lays the row out along a line, so the folded region wraps
-           onto a line of its own. */
+        /* A phone's row is one line, so the folded region wraps to its own. */
         native([rule({ folded: true }, { flexWrap: 'wrap' })]),
       ]),
       on('start', [rule({ alignItems: 'center', display: 'flex', minInlineSize: 0 })]),
