@@ -234,6 +234,9 @@ describe('a run whose jobs were run again', () => {
       'visual-diffs-visual-11-of-14-attempt-1',
       'visual-diffs-visual-2-of-14-attempt-9',
       'visual-diffs-visual-2-of-14-attempt-10',
+      /* The second attempt died before it wrote its record. */
+      'visual-diffs-visual-3-of-14-attempt-1',
+      'visual-diffs-visual-3-of-14-attempt-2',
       'visual-run-visual-1-of-14-attempt-1',
       'visual-run-visual-1-of-14-attempt-2',
       'visual-run-visual-11-of-14-attempt-1',
@@ -247,7 +250,11 @@ describe('a run whose jobs were run again', () => {
       readdirSync(at)
         .filter((name) => name.startsWith('visual-diffs-'))
         .sort(),
-    ).toEqual(['visual-diffs-visual-11-of-14-attempt-1', 'visual-diffs-visual-2-of-14-attempt-10'])
+    ).toEqual([
+      'visual-diffs-visual-11-of-14-attempt-1',
+      'visual-diffs-visual-2-of-14-attempt-10',
+      'visual-diffs-visual-3-of-14-attempt-2',
+    ])
     rmSync(at, { force: true, recursive: true })
   })
 

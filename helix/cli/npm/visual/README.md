@@ -58,9 +58,12 @@ helix visual compare a.png b.png     compare two PNG files, with no browser
   run by its ID or the address of its page, downloads its
   `visual-*` artifacts with the [GitHub CLI](https://cli.github.com), and accepts
   every report in them. A report is left out once a later attempt of the run has
-  checked the same shard. End the name of an artifact you upload yourself in
-  `-attempt-${{ github.run_attempt }}`, so two attempts never share one. Use it when your machine cannot take baselines, such as a
-  Mac when the baselines are taken on Linux: push, let CI fail, and accept the
+  checked the same shard, and you are told when the run is still being run
+  again. If you upload the artifacts yourself, name each shard's `run.json`
+  `visual-run-<shard>-attempt-${{ github.run_attempt }}` and its report directory
+  `visual-report-<shard>-attempt-${{ github.run_attempt }}`. The shard in both
+  names is what tells which report a later attempt replaced. Use it when your
+  machine cannot take baselines, such as a Mac when the baselines are taken on Linux: push, let CI fail, and accept the
   run. It refuses a run of a commit other than the one checked out, because
   those captures show other code, unless you pass `--any-commit`. A shot that
   could not be taken has no capture, and is named. Review the files it writes
