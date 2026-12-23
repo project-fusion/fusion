@@ -897,6 +897,7 @@ main :is(helix-text, helix-flex):not(:defined, :not(:defined, helix-flex, helix-
 }
 
 main helix-outline:not(:defined) > a {
+  align-content: center;
   font-size: var(--helix-text-xs);
   font-weight: var(--helix-weight-medium);
   line-height: var(--helix-leading-normal);
