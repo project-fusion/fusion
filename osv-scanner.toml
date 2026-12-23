@@ -4,8 +4,7 @@
 # **An entry is for a finding that does not reach what we publish, or that has
 # no fixed version we can take.** Its reason says what uses the package and what
 # is exposed. **Each entry ends on its `ignoreUntil`**: the scan fails on the
-# finding again from that day, so someone looks again. A finding with a fix to
-# take has a near date.
+# finding again from that day, so someone looks again.
 
 [[IgnoredVulns]]
 id = "GHSA-2xp8-p559-r942"
@@ -61,23 +60,3 @@ reason = "parse5 7.3.0, through Lit's server renderer, a development dependency 
 id = "RUSTSEC-2026-0543"
 ignoreUntil = 2027-03-22
 reason = "chrono is unmaintained, with no flaw known and no newer version to take. sqlx and our own crates use it. Exposed: a flaw found later would not be fixed upstream."
-
-[[IgnoredVulns]]
-id = "GHSA-hrxw-jjj6-2g2j"
-ignoreUntil = 2027-01-18
-reason = "dompurify 3.4.18, through cosmos.gl, which draws the graph. The flaw needs SAFE_FOR_TEMPLATES, which cosmos.gl does not turn on. Exposed: nothing. Fixed in 3.5.0, to take with the January updates."
-
-[[IgnoredVulns]]
-id = "GHSA-68fv-2mgg-jv7q"
-ignoreUntil = 2027-01-18
-reason = "source-map-js 1.2.1, through PostCSS and SVGO, which read our own files while building. Exposed: a source map made to harm could stall a build. Fixed in 1.2.2, to take with the January updates."
-
-[[IgnoredVulns]]
-id = "GHSA-37g9-w4hg-h9qr"
-ignoreUntil = 2027-01-18
-reason = "ws 8.21.3, through happy-dom, which only the tests use. Exposed: nothing we publish. Fixed in 8.23.0, to take with the January updates."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0486"
-ignoreUntil = 2027-01-18
-reason = "rustix 1.1.4, through wasmtime and the terminal crates. The flaw is in its extended attribute functions, which neither they nor our crates call. Exposed: nothing. Fixed in 1.1.6, to take with the January updates."
