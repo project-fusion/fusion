@@ -20,10 +20,11 @@ branch="visual-preview/$NUMBER"
 marker='<!-- helix-visual -->'
 section='<!-- helix-visual-preview -->'
 
-# The pull request's visual comment, by its marker, or nothing.
+# The pull request's visual comment, by its marker, or nothing. Only the bot's
+# own: anyone can open a comment with the marker, and could edit it afterward.
 comment_id() {
   gh api "repos/$GH_REPO/issues/$NUMBER/comments?per_page=100" \
-    --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty"
+    --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty"
 }
 
 # Writes the preview section into the visual comment, in place of the one

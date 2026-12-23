@@ -1422,8 +1422,10 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/summary.md"
 
       # One comment a pull request, found by its marker and rewritten, so a
-      # pull request that fails ten times carries one summary and not ten. A
-      # fork's token cannot write, which leaves the summary page as the answer.
+      # pull request that fails ten times carries one summary and not ten. Only
+      # the bot's own: anyone can open a comment with the marker, and could edit
+      # it afterward. A fork's token cannot write, which leaves the summary page
+      # as the answer.
       - name: Say it on the pull request
         if: github.event_name == 'pull_request'
         env:
@@ -1437,7 +1439,7 @@ jobs:
             echo
             echo 'Look at each picture first. When every change was meant, comment `/accept` to commit the captures of this run onto the branch as the baselines. To take entries again, comment `/retake` and their names, such as `/retake styled/badge site/home`.'
           } > "$RUNNER_TEMP/comment.md"
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- helix-visual -->"))][0].id // empty')
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- helix-visual -->")))][0].id // empty')
           if [ -n "$existing" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
           else
