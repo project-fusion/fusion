@@ -54,6 +54,22 @@ describe('a row of steps', () => {
   }
 })
 
+/* In a row at 260 each of three steps has 76 pixels, and 24 of padding cut
+   "Payment" to "Payme" with an ellipsis. */
+describe('a name in a narrow row', () => {
+  if (hasLayout()) {
+    test('is drawn whole where its step has room for it', async () => {
+      const host = await steps('style="inline-size: 260px"')
+      for (const step of host.querySelectorAll('helix-step')) {
+        const button = step.shadowRoot?.querySelector('[part="label"]')
+        const name = button?.shadowRoot?.querySelector('[part="text"]') as HTMLElement
+        expect(name.clientWidth).toBeGreaterThan(0)
+        expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth)
+      }
+    })
+  }
+})
+
 describe('the rule between the marks', () => {
   if (hasLayout()) {
     test('both halves draw, so the line reads as continuous across the gap', async () => {
