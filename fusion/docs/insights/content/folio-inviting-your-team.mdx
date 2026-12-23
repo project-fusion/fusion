@@ -18,9 +18,12 @@ Owners and admins invite people.
    you pick another.
 5. Choose **Send the Invitation**.
 
-We email the invitation. The person joins when they sign in with the email
-you invited. Under each invitation that is still open, **Resend** emails it again, and
-the button with a trash icon, **Revoke**, cancels it.
+We email the invitation. To join, the person signs in with the email you
+invited, then chooses the button with your workspace's name under **Join Your
+Team**.
+
+Under each invitation that is still open, **Resend** emails it again, and the
+button with a trash icon, **Revoke**, cancels it.
 
 ## Workspace Roles
 
