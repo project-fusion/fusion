@@ -267,13 +267,15 @@ impl Answers {
             .retain(|(kept, _), _| *kept != organization);
     }
 
-    /// How many answers are kept for `organization`, fresh or not.
+    /// How many answers are kept for `organization` that no change has ended.
     pub(crate) fn count(&self, organization: Uuid) -> usize {
         self.held
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .keys()
-            .filter(|(kept, _)| *kept == organization)
+            .iter()
+            .filter(|((kept, _), answer)| {
+                *kept == organization && *answer.wake.borrow() == answer.seen
+            })
             .count()
     }
 
@@ -549,6 +551,51 @@ mod tests {
             0,
         );
         assert!(answers.get(organization, "facts", true).is_none());
+    }
+
+    #[test]
+    fn a_read_kept_as_a_write_ends_what_is_kept_is_gone_after_it() {
+        // Each round, a read begun before a write is kept on one thread
+        // while the write ends what is kept on another: whichever comes
+        // first, nothing from before the write is left.
+        let answers = Answers::default();
+        let (wake, _) = watch::channel(0_u64);
+        let start = std::sync::Barrier::new(2);
+        let rounds: Vec<Uuid> = (0..20_000).map(|_| Uuid::now_v7()).collect();
+        std::thread::scope(|threads| {
+            threads.spawn(|| {
+                for organization in &rounds {
+                    start.wait();
+                    answers.forget(*organization);
+                    start.wait();
+                }
+            });
+            let mut stale = 0;
+            for organization in &rounds {
+                let under = Under {
+                    wake: wake.subscribe(),
+                    seen: 0,
+                    generation: answers.generation(*organization),
+                    unsure: 0,
+                    listening: true,
+                };
+                start.wait();
+                answers.keep(
+                    *organization,
+                    "facts",
+                    under,
+                    Kept {
+                        status: StatusCode::OK,
+                        headers: HeaderMap::new(),
+                        body: Bytes::from_static(b"{}"),
+                    },
+                    0,
+                );
+                start.wait();
+                stale += answers.count(*organization);
+            }
+            assert_eq!(stale, 0, "answers from before a write, kept after it");
+        });
     }
 
     #[test]

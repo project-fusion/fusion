@@ -269,8 +269,8 @@ impl Server {
         let _ = self.me.set(Arc::downgrade(self));
     }
 
-    /// How many answers are kept for `organization` now: none where the
-    /// service keeps none.
+    /// How many answers are kept for `organization` now that no change has
+    /// ended: none where the service keeps none.
     #[must_use]
     pub fn kept_now(&self, organization: Uuid) -> usize {
         self.kept
