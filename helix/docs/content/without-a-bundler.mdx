@@ -75,8 +75,9 @@ then changes only when you change the version.
 - **A bundler loads faster.** This page makes about 57 requests on a first visit,
   because [jsDelivr](https://www.jsdelivr.com) serves each part of Helix as its
   own file. For an app, follow [Installation](./installation).
-- **Import components one by one.** The address of the whole library,
-  `helix@0.316.2/+esm`, does not run from jsDelivr.
+- **Import components one by one.** The whole library in one import makes about
+  240 requests and logs a warning for more than 50 elements. Up to version 0.316.2, it
+  does not run from jsDelivr.
 - **Some components log a warning.** With Table or Select, the console says that
   an element is already registered by a different class. Both drew in our check,
   and Select set its value in a form.
