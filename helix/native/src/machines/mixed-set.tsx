@@ -13,7 +13,7 @@ import {
 import type { MachineUse } from '../ir.generated'
 import type { Family } from '../style/form'
 import type { Binder } from './binder'
-import { collection, type Member, type Offer, useMembers } from './collection'
+import { collection, type Member, type Offer, type Turned, useMembers } from './collection'
 import { boundTo, given, type Sender, senderOf, tell } from './props'
 import { type Rove, useRovingFocus } from './roving-focus'
 import { useTypeahead } from './typeahead'
@@ -126,6 +126,7 @@ export const mixingSet = (family: Family, uses: readonly MachineUse[], use: Mach
        event has gone out, as the web's menu sends `change` while its row's
        `select` is on its way: after the set hears it where it stands. */
     const pending = useRef(false)
+    const remembered = useRef(new Map<string, Turned>()).current
     const flush = useCallback(() => {
       if (!pending.current) {
         return
@@ -185,10 +186,11 @@ export const mixingSet = (family: Family, uses: readonly MachineUse[], use: Mach
         leave,
         mixes: true,
         ownKeys: true,
+        remembered,
         runOf,
         ...(after === undefined || after.length === 0 ? {} : { sent, turned }),
       }),
-      [chose, hear, join, key, leave, off, runOf, sent, turned],
+      [chose, hear, join, key, leave, off, remembered, runOf, sent, turned],
     )
     return {
       marks: [],

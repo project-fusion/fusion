@@ -40,6 +40,34 @@ const tick = (
 }
 
 /**
+ * Whether an item is checked, and what turns it: seeded by its set's memory
+ * of the item with its value, or by the prop as written, and set again each
+ * time the prop is written to something else.
+ */
+const useChoice = (
+  written: unknown,
+  joined: Joined | undefined,
+): readonly [boolean, (checked: boolean) => void] => {
+  const value = joined?.value ?? ''
+  const remembered = value === '' ? undefined : joined?.offer?.remembered
+  const [checked, setChecked] = useState(() => {
+    const before = remembered?.get(value)
+    return before !== undefined && before.written === written ? before.checked : written === true
+  })
+  const drawnWith = useRef(written)
+  useLayoutEffect(() => {
+    if (drawnWith.current !== written && typeof written === 'boolean') {
+      setChecked(written)
+    }
+    drawnWith.current = written
+  }, [written])
+  useLayoutEffect(() => {
+    remembered?.set(value, { checked, written })
+  }, [checked, remembered, value, written])
+  return [checked, setChecked]
+}
+
+/**
  * Hosts an item of a set that mixes commands and choices, as a menu's row,
  * bound as the expansion binds `mixed-item`: the props that make it a
  * choice, one of a run, and checked, and the event it asks before a press
@@ -48,7 +76,9 @@ const tick = (
  *
  * **Its checked prop seeds it**, and a press then turns it, as the web's
  * `checked` attribute is the state a row starts in. Writing the prop again
- * sets it.
+ * sets it. **An item with a value takes up the choice it held** when its set
+ * draws it again, as a menu does each time it opens, unless its prop was
+ * written to something else in between.
  *
  * **A press turns it before the press's event is sent**, after its
  * `before` event stands, as the web's Menu Item ticks a row and then sends
@@ -67,12 +97,8 @@ export const mixedItem = (family: Family, use: MachineUse): Binder => {
   const before = boundTo(use, 'before', 'event')
   return (props, around) => {
     const written = checkedProp === undefined ? undefined : props[camel(checkedProp)]
-    const [checked, setChecked] = useState(written === true)
-    useLayoutEffect(() => {
-      if (typeof written === 'boolean') {
-        setChecked(written)
-      }
-    }, [written])
+    const { joined } = around
+    const [checked, setChecked] = useChoice(written, joined)
     const flags: MixedItem = {
       checkable: given(family, props, checkable) === true,
       checked,
@@ -80,7 +106,6 @@ export const mixedItem = (family: Family, use: MachineUse): Binder => {
     }
     const latest = useRef({ flags, props })
     latest.current = { flags, props }
-    const { joined } = around
     if (joined !== undefined) {
       joined.turned.current = checked
       joined.request.current = setChecked

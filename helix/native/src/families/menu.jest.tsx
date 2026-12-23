@@ -239,6 +239,35 @@ describe('the generated Menu', () => {
     expect(panel()).toBeDefined()
   })
 
+  test('a choice keeps its check once the menu has closed and gone, and opens again', async () => {
+    await draw(menu())
+    await press(trigger())
+    await press(row('Show hidden files'))
+    await act(() => new Promise<void>((done) => setTimeout(done, 400)))
+    expect(panel()).toBeUndefined()
+    await press(trigger())
+    expect(row('Show hidden files')?.props.accessibilityState?.checked).toBe(true)
+  })
+
+  test('a choice its page writes while the menu is closed opens as the page wrote it', async () => {
+    const choices = (checked: boolean) => (
+      <HelixMenu label="View options" trigger={button}>
+        <HelixMenuItem checkable checked={checked} value="hidden">
+          Show hidden files
+        </HelixMenuItem>
+      </HelixMenu>
+    )
+    await draw(choices(true))
+    await press(trigger())
+    await press(row('Show hidden files'))
+    await press(trigger())
+    await press(row('Show hidden files'))
+    expect(panel()).toBeUndefined()
+    await act(async () => drawn?.rerender(app(choices(false))))
+    await press(trigger())
+    expect(row('Show hidden files')?.props.accessibilityState?.checked).toBe(false)
+  })
+
   test('Space on a choice turns it and keeps the menu open, and Enter or Space on a command closes it', async () => {
     const key = async (pressed: string) => {
       await act(() => {

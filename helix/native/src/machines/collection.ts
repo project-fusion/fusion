@@ -53,6 +53,12 @@ export interface Member {
   readonly words: string
 }
 
+/** What a set remembers of an item that turns: whether it was checked, and the prop it was drawn with. */
+export interface Turned {
+  readonly checked: boolean
+  readonly written: unknown
+}
+
 /** What a set offers the items that join it. */
 export interface Offer {
   /** Asks the set to choose the item with this value, as a press on it does. */
@@ -171,6 +177,12 @@ export interface Offer {
    * whole set that would result, and tells the change where it stands.
    */
   readonly turn?: (key: object, checked: boolean) => boolean
+  /**
+   * What each item of a set that mixes was last checked as, by its value,
+   * which outlives the item: a menu takes its rows down once it has closed,
+   * and a row drawn again takes up the choice it held.
+   */
+  readonly remembered?: Map<string, Turned>
   /**
    * Tells the set the item it knows by `key` has turned to `checked`, once
    * its own events are sent, as an opened accordion section then closes its
