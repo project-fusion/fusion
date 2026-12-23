@@ -66,7 +66,6 @@ export function OutageForm() {
           confirm. The link works for 3 days. An address gets at most one link a day.
         </p>
         <button
-          className={styles.again}
           data-button="outlined"
           onClick={() => {
             setAsked('')

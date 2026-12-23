@@ -41,3 +41,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.form a:not([data-button]) {
+  color: inherit;
+}
