@@ -433,3 +433,48 @@
 :host(:not([marker])[separation="plain"]) [part="track"] {
   border-color: transparent;
 }
+
+/* **Every item as wide as the widest**, under `layout="even"`. Equal `1fr`
+   columns take the widest item's width where the track is as wide as its
+   content, which a flex row cannot say, and share the row where the group is
+   stretched. An item's minimum is zero, so the columns stay equal in a box too
+   narrow for them, and the group never holds its parent open. The element
+   marks the track `data-uneven` there, and the row goes back to the wrapping
+   one above. */
+:host([layout="even"]:not([orientation="vertical"])) [part="track"]:not([data-uneven]) {
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+/* A label on the track's line, and the rule after it, keep their own widths in
+   two columns ahead of the items. **An empty box holds those two**, so a page
+   that hides the label on a phone leaves them empty, at no width, and the
+   items still start in the third. */
+:host([layout="even"][label-placement="start"]:not([orientation="vertical"]))
+  [part="track"]:not([data-uneven]) {
+  grid-template-columns: auto auto;
+}
+
+:host([layout="even"][label-placement="start"]:not([orientation="vertical"]))
+  [part="track"]:not([data-uneven])::after {
+  content: "";
+  grid-area: 1 / 1 / 2 / 3;
+}
+
+:host([layout="even"][label-placement="start"]:not([orientation="vertical"])) [part="label"] {
+  grid-area: 1 / 1;
+}
+
+:host([layout="even"][label-placement="start"]:not([orientation="vertical"]))
+  [part="track"]::before {
+  grid-area: 1 / 2;
+}
+
+/* The width the even row asks for, which the element reads and takes away
+   before anything is painted. */
+[part="track"][data-measuring] {
+  flex: none;
+  inline-size: max-content;
+  max-inline-size: none;
+}

@@ -1,6 +1,6 @@
 import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessToggleGroup } from '@fusion.dev/helix-headless/toggle'
-import type { CSSResultGroup } from 'lit'
+import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
 import { styles as fieldStyles } from '../../shared/field/field.css.js'
 import { styles as fieldStackedStyles } from '../../shared/field/field-stacked.css.js'
@@ -15,6 +15,9 @@ import { styles } from './toggle-group.css.js'
  * ink underline, moves between them, so a change of selection is one moving
  * object the eye can follow. `marker="segmented"` draws a groove with a
  * raised thumb instead.
+ *
+ * Each item is as wide as its own words. `layout="even"` makes them all as
+ * wide as the widest.
  *
  * It animates `translate` and `inline-size`. Animating width is an exception to
  * the transform and opacity rule, and it is safe because the indicator is out
@@ -65,6 +68,22 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
   bleed = false
 
   /**
+   * How the items share the row. Unset, each is as wide as its own words.
+   * `even` gives every item the width of the widest one, with its words
+   * centered.
+   *
+   * Use `even` for two to four short words of different lengths, where uneven
+   * items read as uneven weight. The group is then as wide as its items need,
+   * and a group you stretch shares the row equally. Where the row is too
+   * narrow for every item at that width, the items take their own widths
+   * and wrap, as they do with no `layout`.
+   *
+   * It applies to a row. A column of items is one width whatever `layout` says.
+   */
+  @property({ reflect: true })
+  layout?: 'even'
+
+  /**
    * How the chosen item is marked: unset, joined segments with a quiet fill
    * and an ink underline along the chosen one's foot; `segmented`, a groove with a
    * raised thumb that slides to it.
@@ -99,6 +118,100 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
   @property({ reflect: true })
   separation?: 'plain'
 
+  /** Watches what the room for an even row depends on, while `layout` asks for one. */
+  private room: ResizeObserver | undefined
+
+  /** The frame the row is measured again in. */
+  private measuring = 0
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    /* A group moved to a new parent has a new one to watch. */
+    if (this.hasUpdated) {
+      this.requestUpdate()
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.unwatch()
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed)
+    if (this.layout !== 'even' || this.orientation === 'vertical') {
+      this.unwatch()
+      this.track?.removeAttribute('data-uneven')
+      return
+    }
+    this.watch()
+    this.fitRow()
+  }
+
+  private get track(): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>('[part="track"]') ?? null
+  }
+
+  /**
+   * Observes the group, its items, its parent, and the page.
+   *
+   * **The group alone is not enough.** One that fell back is as wide as its
+   * words, so it keeps its width while the room around it grows, and it would
+   * never be even again. The page is for a parent that is itself as wide as
+   * what it holds. Read again on every update, as items come and go;
+   * observing an element twice does nothing.
+   */
+  private watch(): void {
+    if (typeof ResizeObserver === 'undefined') {
+      return
+    }
+    /* In a frame of its own: falling back changes the group's height, and a
+       size changed inside the callback that reported it raises the browser's
+       resize loop error on the page. */
+    this.room ??= new ResizeObserver(() => {
+      cancelAnimationFrame(this.measuring)
+      this.measuring = requestAnimationFrame(() => this.fitRow())
+    })
+    for (const one of [this, this.parentElement, document.documentElement, ...this.children]) {
+      if (one) {
+        this.room.observe(one)
+      }
+    }
+  }
+
+  private unwatch(): void {
+    cancelAnimationFrame(this.measuring)
+    this.room?.disconnect()
+    this.room = undefined
+  }
+
+  /**
+   * Keeps the row even where every item fits at the widest one's width, and
+   * marks the track `data-uneven` where one does not.
+   *
+   * **The sheet draws the even row without this**, so a server's first paint
+   * has it. What a sheet cannot do is wrap one: a grid keeps its
+   * columns in one row, and a flex row wraps and is as wide as its words. Always
+   * measured from the even row, whichever is shown, so the answer never
+   * depends on the last one.
+   */
+  private fitRow(): void {
+    const track = this.track
+    if (!track) {
+      return
+    }
+    track.removeAttribute('data-uneven')
+    const given = widthOf(track)
+    /* Nothing is laid out, as in a closed dialog. Its opening reports a size. */
+    if (given === 0) {
+      return
+    }
+    track.setAttribute('data-measuring', '')
+    const needed = widthOf(track)
+    track.removeAttribute('data-measuring')
+    track.toggleAttribute('data-uneven', given < needed - 0.5)
+  }
+
   static override styles: CSSResultGroup = [
     fieldStyles,
     fieldStackedStyles,
@@ -106,6 +219,9 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
     styles,
   ]
 }
+
+/** How wide a box is laid out, which a group drawn turned or scaled keeps. */
+const widthOf = (box: Element): number => Number.parseFloat(getComputedStyle(box).inlineSize) || 0
 
 declare global {
   interface HTMLElementTagNameMap {
