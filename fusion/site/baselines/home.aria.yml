@@ -1,3 +1,5 @@
+- link "Skip to Content":
+  - /url: "#main"
 - link "Fusion":
   - /url: /
 - navigation "Sections":
@@ -25,7 +27,23 @@
   - button "Copy the install command"
   - paragraph: Works in React, Angular, Vue, Svelte, or no framework.
   - figure:
-    - img "What goes into Fusion and what comes out Your brand, your code and your decisions flow into Fusion. Out of it come Helix, which checks every screen, and Cortex, which keeps every decision with its reason.": What you bring your brand your code your decisions What comes out Helix every screen, checked Cortex every decision kept with its reason
+    - img "What goes into Fusion and what comes out Your code and your decisions go into Fusion. Helix checks every screen, and Cortex keeps every decision with its reason.": What you bring your brand your code your decisions What comes out Helix every screen, checked Cortex every decision kept with its reason
+  - heading "Build Your Product on Helix and Cortex" [level=2]
+  - paragraph: Helix draws the interface. Cortex keeps what your AI systems know and where they learned it.
+  - list:
+    - listitem:
+      - button "A Map of Your Places" [pressed]: A Map of Your Places Put your locations, routes, and live positions on a map in your product.
+      - link "Explore Maps":
+        - /url: /maps
+    - listitem:
+      - button "A Leadership Chart": A Leadership Chart Show who leads each team in a radial chart. Press a person to see what they are responsible for.
+      - link "Explore Graph":
+        - /url: /design/graph
+    - listitem:
+      - button "A Memory and Security Chart": A Memory and Security Chart Show what your AI systems remember, where each fact came from, and who can read it.
+      - link "Explore Cortex":
+        - /url: /cortex
+  - group "A Map of Your Places"
   - heading "Every Agent Writes a Different Screen" [level=2]
   - paragraph: Helix gives every agent the same components and checks what each one writes.
   - paragraph: Theming

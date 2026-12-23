@@ -1,3 +1,5 @@
+- link "Skip to Content":
+  - /url: "#main"
 - link "Fusion":
   - /url: /
 - navigation "Sections":
@@ -16,7 +18,7 @@
   - /url: https://app.fusion.dev
 - main:
   - paragraph: Maps Beta
-  - heading "Interactive maps in your brand’s colors." [level=1]
+  - heading "Interactive maps for your own product." [level=1]
   - paragraph: Add places, routes, and live positions to a map drawn by MapLibre or Leaflet, styled with your theme.
   - link "Get Started":
     - /url: "#get-started"
