@@ -1,11 +1,5 @@
 {
   "helix/styled/src/accordion/item/accordion-item.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ :hover[part=\"trigger\"] ::slotted([slot=\"chevron\"]) { color }: var(--accordion-item-chevron-hover-color,var(--helix-color-foreground))",
-      "- :disabled[part=\"trigger\"] { cursor }: not-allowed",
-      "- :disabled[part=\"trigger\"] { opacity }: var(--accordion-item-disabled-opacity,var(--helix-opacity-disabled))",
-      "- :hover:not(:disabled)[part=\"trigger\"] ::slotted([slot=\"chevron\"]) { color }: var(--accordion-item-chevron-hover-color,var(--helix-color-foreground))"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:not([disabled])) :active[part=\"trigger\"] { background-color }: var(--helix-color-press)",
       "+ :host(:not([disabled])) :hover[part=\"trigger\"] { background-color }: var(--accordion-item-hover-background-color,var(--helix-color-hover))",
@@ -15,6 +9,12 @@
       "- :active:not(:disabled)[part=\"trigger\"] { background-color }: var(--helix-color-press)",
       "- :hover:not(:disabled)[part=\"trigger\"] [part=\"chevron\"] { color }: var(--accordion-item-chevron-hover-color,var(--helix-color-foreground))",
       "- :hover:not(:disabled)[part=\"trigger\"] { background-color }: var(--accordion-item-hover-background-color,var(--helix-color-hover))"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :hover[part=\"trigger\"] ::slotted([slot=\"chevron\"]) { color }: var(--accordion-item-chevron-hover-color,var(--helix-color-foreground))",
+      "- :disabled[part=\"trigger\"] { cursor }: not-allowed",
+      "- :disabled[part=\"trigger\"] { opacity }: var(--accordion-item-disabled-opacity,var(--helix-opacity-disabled))",
+      "- :hover:not(:disabled)[part=\"trigger\"] ::slotted([slot=\"chevron\"]) { color }: var(--accordion-item-chevron-hover-color,var(--helix-color-foreground))"
     ],
     "The same padding: its first value is a private value on the trigger, `--_accordion-pad`, which other rules of the table read too.": [
       "+ :host { --_accordion-pad }: round(down,min(var(--helix-space-control)* .5,(var(--helix-size-control)- 1lh)/ 2),1px)",
@@ -38,16 +38,6 @@
     ]
   },
   "helix/styled/src/announcement/root/announcement-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ :host([separation=\"outlined\"][tone=\"accent\"]) { background-image }: none",
-      "+ :host([separation=\"outlined\"][tone=\"accent\"]) { border-block-end-color }: color-mix(in oklab,var(--_announcement-tint)40%,var(--_announcement-ground))",
-      "+ :host([separation=\"outlined\"][tone=\"danger\"]) { background-image }: none",
-      "+ :host([separation=\"outlined\"][tone=\"danger\"]) { border-block-end-color }: color-mix(in oklab,var(--_announcement-tint)40%,var(--_announcement-ground))",
-      "+ :host([separation=\"outlined\"][tone=\"primary\"]) { background-image }: none",
-      "+ :host([separation=\"outlined\"][tone=\"primary\"]) { border-block-end-color }: color-mix(in oklab,var(--_announcement-tint)40%,var(--_announcement-ground))",
-      "+ :host([separation=\"outlined\"][tone=\"success\"]) { background-image }: none",
-      "+ :host([separation=\"outlined\"][tone=\"success\"]) { border-block-end-color }: color-mix(in oklab,var(--_announcement-tint)40%,var(--_announcement-ground))"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ ::slotted([slot=\"actions\"]) { margin-inline-start }: var(--helix-space-md)",
       "+ :host([separation=\"outlined\"][tone=\"info\"]) { background-image }: none",
@@ -68,6 +58,16 @@
       "- [part=\"actions\"] slot::slotted(*) { margin-inline-start }: var(--helix-space-md)",
       "- [part=\"dismiss\"] svg { block-size }: var(--helix-size-icon)",
       "- [part=\"dismiss\"] svg { inline-size }: var(--helix-size-icon)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :host([separation=\"outlined\"][tone=\"accent\"]) { background-image }: none",
+      "+ :host([separation=\"outlined\"][tone=\"accent\"]) { border-block-end-color }: color-mix(in oklab,var(--_announcement-tint)40%,var(--_announcement-ground))",
+      "+ :host([separation=\"outlined\"][tone=\"danger\"]) { background-image }: none",
+      "+ :host([separation=\"outlined\"][tone=\"danger\"]) { border-block-end-color }: color-mix(in oklab,var(--_announcement-tint)40%,var(--_announcement-ground))",
+      "+ :host([separation=\"outlined\"][tone=\"primary\"]) { background-image }: none",
+      "+ :host([separation=\"outlined\"][tone=\"primary\"]) { border-block-end-color }: color-mix(in oklab,var(--_announcement-tint)40%,var(--_announcement-ground))",
+      "+ :host([separation=\"outlined\"][tone=\"success\"]) { background-image }: none",
+      "+ :host([separation=\"outlined\"][tone=\"success\"]) { border-block-end-color }: color-mix(in oklab,var(--_announcement-tint)40%,var(--_announcement-ground))"
     ]
   },
   "helix/styled/src/app-header/root/app-header-root.css": {
@@ -242,6 +242,15 @@
     ]
   },
   "helix/styled/src/canvas/node/canvas-node.css": {
+    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
+      "+ :host([tone=\"accent\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
+      "+ :host([tone=\"danger\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
+      "+ :host([tone=\"info\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
+      "+ :host([tone=\"primary\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
+      "+ :host([tone=\"success\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
+      "+ :host([tone=\"warning\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
+      "- :host(:not([tone=\"neutral\"])[tone]) { --_canvas-card-edge }: var(--_canvas-card-color)"
+    ],
     "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
       "+ :host(:focus-within) [part=\"move\"] { opacity }: 1",
       "+ :host(:hover) [part=\"move\"] { opacity }: 1",
@@ -297,15 +306,6 @@
       "- [part~=\"move\"]::after { content }: \"\"",
       "- [part~=\"move\"]::after { inset }: calc((1.5rem - 100%)/-2)",
       "- [part~=\"move\"]::after { position }: absolute"
-    ],
-    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
-      "+ :host([tone=\"accent\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
-      "+ :host([tone=\"danger\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
-      "+ :host([tone=\"info\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
-      "+ :host([tone=\"primary\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
-      "+ :host([tone=\"success\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
-      "+ :host([tone=\"warning\"]) { --_canvas-card-edge }: var(--_canvas-card-color)",
-      "- :host(:not([tone=\"neutral\"])[tone]) { --_canvas-card-edge }: var(--_canvas-card-color)"
     ]
   },
   "helix/styled/src/canvas/root/canvas-root.css": {
@@ -395,14 +395,6 @@
       "- :host(:state(invalid)) :focus-within[part=\"composer\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :focus-within[part=\"composer\"] { outline-color }: var(--helix-color-danger)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- :disabled[part=\"send\"] { cursor }: not-allowed",
-      "- :disabled[part=\"send\"] { opacity }: var(--helix-opacity-disabled)",
-      "- :disabled[part~=\"voice\"] { cursor }: not-allowed",
-      "- :disabled[part~=\"voice\"] { opacity }: var(--helix-opacity-disabled)",
-      "- [aria-disabled=\"true\"][part=\"send\"] { cursor }: not-allowed",
-      "- [aria-disabled=\"true\"][part=\"send\"] { opacity }: var(--helix-opacity-disabled)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:not([disabled])) :hover[part=\"send\"] { background-color }: var(--helix-color-hover)",
       "+ :host(:not([disabled])) :hover[part=\"send\"] { color }: var(--helix-color-foreground)",
@@ -416,6 +408,14 @@
       "- :hover:not(:disabled):not([aria-disabled=\"true\"])[part=\"send\"] { color }: var(--helix-color-foreground)",
       "- :hover:not(:disabled)[part~=\"voice\"] { background-color }: var(--helix-color-hover)",
       "- :hover:not(:disabled)[part~=\"voice\"] { color }: var(--helix-color-foreground)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- :disabled[part=\"send\"] { cursor }: not-allowed",
+      "- :disabled[part=\"send\"] { opacity }: var(--helix-opacity-disabled)",
+      "- :disabled[part~=\"voice\"] { cursor }: not-allowed",
+      "- :disabled[part~=\"voice\"] { opacity }: var(--helix-opacity-disabled)",
+      "- [aria-disabled=\"true\"][part=\"send\"] { cursor }: not-allowed",
+      "- [aria-disabled=\"true\"][part=\"send\"] { opacity }: var(--helix-opacity-disabled)"
     ],
     "The same keyframes: main writes them inside its `@supports`, and the compiler writes keyframes at the top of the sheet. Only the rule inside the `@supports` names them.": [
       "+ @keyframes helix-composer-example-in from { opacity }: 0",
@@ -458,15 +458,15 @@
       "+ @keyframes helix-chat-typing-dot 20% { translate }: 0-0.25em",
       "+ @keyframes helix-chat-typing-dot 60% { translate }: 0 0"
     ],
+    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
+      "+ slot[name=\"indicator\"] { display }: none",
+      "- [part=\"content\"] slot[name=\"indicator\"] { display }: none"
+    ],
     "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
       "+ ::slotted([slot=\"avatar\"]) { margin-inline-end }: var(--helix-space-sm)",
       "+ @media print slot[name=\"indicator\"] { display }: none",
       "- @media print [part=\"content\"] slot[name=\"indicator\"] { display }: none",
       "- [part=\"avatar\"] > slot::slotted(*) { margin-inline-end }: var(--helix-space-sm)"
-    ],
-    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
-      "+ slot[name=\"indicator\"] { display }: none",
-      "- [part=\"content\"] slot[name=\"indicator\"] { display }: none"
     ],
     "The same length: `calc()` with its terms in another order, a subtraction written as adding the negative, or a token of zero in place of `0`.": [
       "~ [part=\"actions\"] { --helix-size-control }: calc(var(--helix-size-control-sm)- var(--helix-space-2xs)) → calc(var(--helix-size-control-sm)+var(--helix-space-2xs)* -1)",
@@ -484,10 +484,6 @@
       "+ @keyframes helix-chat-typing-dot 100% { translate }: 0 0",
       "+ @keyframes helix-chat-typing-dot 20% { translate }: 0-0.25em",
       "+ @keyframes helix-chat-typing-dot 60% { translate }: 0 0"
-    ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ ::slotted([slot=\"resume\"]) { border }: var(--chat-resume-border-width,var(--helix-border-floating))solid var(--chat-resume-border-color,var(--helix-color-border))",
-      "+ ::slotted([slot=\"resume\"]) { box-shadow }: var(--chat-resume-shadow,var(--helix-shadow-floating))"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [hidden][part=\"actions\"] { display }: none",
@@ -536,21 +532,28 @@
       "- [part=\"header\"] > [part=\"actions\"] { gap }: var(--helix-space-2xs)",
       "- [part=\"resume\"] slot::slotted(*) { border }: var(--chat-resume-border-width,var(--helix-border-floating))solid var(--chat-resume-border-color,var(--helix-color-border))",
       "- [part=\"resume\"] slot::slotted(*) { box-shadow }: var(--chat-resume-shadow,var(--helix-shadow-floating))"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ ::slotted([slot=\"resume\"]) { border }: var(--chat-resume-border-width,var(--helix-border-floating))solid var(--chat-resume-border-color,var(--helix-color-border))",
+      "+ ::slotted([slot=\"resume\"]) { box-shadow }: var(--chat-resume-shadow,var(--helix-shadow-floating))"
     ]
   },
   "helix/styled/src/checkbox-group/root/checkbox-group-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/checkbox/root/checkbox-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -574,33 +577,9 @@
       "- :host(:state(has-dash)) [part~=\"mark-dash\"] { mask-image }: none",
       "- :host(:state(has-dash)) [part~=\"mark-dash\"] { place-items }: center",
       "- [part~=\"mark-dash\"] { mask-image }: url(data:image/svg+xml,%3Csvg\\ xmlns=\\\"http://www.w3.org/2000/svg\\\"\\ viewBox=\\\"0\\ 0\\ 24\\ 24\\\"\\ fill=\\\"none\\\"\\ stroke=\\\"%23000\\\"\\ stroke-width=\\\"2.5\\\"\\ stroke-linecap=\\\"round\\\"%3E%3Cpath\\ d=\\\"M7\\ 12h10\\\"/%3E%3C/svg%3E)"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/code-block/root/code-block-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ ::slotted([slot=\"expand-icon\"][slot=\"expand-icon\"]) { margin-inline-end }: var(--helix-space-xs)",
-      "+ ::slotted([slot=\"expand-icon\"][slot=\"expand-icon\"]) { vertical-align }: middle",
-      "+ [part~=\"mark\"][part~=\"mark-added\"] { background-color }: color-mix(in oklab,var(--code-block-added-color,var(--helix-color-success))14%,transparent)",
-      "+ [part~=\"mark\"][part~=\"mark-added\"] { border-inline-start-color }: var(--code-block-added-color,var(--helix-color-success))",
-      "+ [part~=\"mark\"][part~=\"mark-removed\"] { background-color }: color-mix(in oklab,var(--code-block-removed-color,var(--helix-color-danger))14%,transparent)",
-      "+ [part~=\"mark\"][part~=\"mark-removed\"] { border-inline-start-color }: var(--code-block-removed-color,var(--helix-color-danger))",
-      "+ button[part=\"fold\"] { all }: unset",
-      "+ button[part=\"wrap-toggle\"] { all }: unset",
-      "+ button[part=\"wrap-toggle\"] { box-sizing }: border-box",
-      "+ span[part=\"fold\"] { all }: unset",
-      "- ::slotted([slot=\"expand-icon\"]) { margin-inline-end }: var(--helix-space-xs)",
-      "- ::slotted([slot=\"expand-icon\"]) { vertical-align }: middle",
-      "- [part=\"fold\"] { all }: unset",
-      "- [part=\"wrap-toggle\"] { all }: unset",
-      "- [part=\"wrap-toggle\"] { box-sizing }: border-box",
-      "- [part~=\"mark-added\"] { background-color }: color-mix(in oklab,var(--code-block-added-color,var(--helix-color-success))14%,transparent)",
-      "- [part~=\"mark-added\"] { border-inline-start-color }: var(--code-block-added-color,var(--helix-color-success))",
-      "- [part~=\"mark-removed\"] { background-color }: color-mix(in oklab,var(--code-block-removed-color,var(--helix-color-danger))14%,transparent)",
-      "- [part~=\"mark-removed\"] { border-inline-start-color }: var(--code-block-removed-color,var(--helix-color-danger))"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part~=\"added\"] [part=\"changed\"] { background-color }: color-mix(in srgb,var(--code-block-added-color,var(--helix-color-success))21%,transparent)",
       "+ [part~=\"added\"] [part=\"changed\"] { border-radius }: var(--helix-radii-sm)",
@@ -625,6 +604,27 @@
       "- [part=\"removed\"] [part=\"changed\"] { border-radius }: var(--helix-radii-sm)",
       "- [part=\"removed\"] [part=\"marker\"] { color }: color-mix(in oklab,var(--code-block-removed-color,var(--helix-color-danger))55%,var(--helix-color-foreground))"
     ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ ::slotted([slot=\"expand-icon\"][slot=\"expand-icon\"]) { margin-inline-end }: var(--helix-space-xs)",
+      "+ ::slotted([slot=\"expand-icon\"][slot=\"expand-icon\"]) { vertical-align }: middle",
+      "+ [part~=\"mark\"][part~=\"mark-added\"] { background-color }: color-mix(in oklab,var(--code-block-added-color,var(--helix-color-success))14%,transparent)",
+      "+ [part~=\"mark\"][part~=\"mark-added\"] { border-inline-start-color }: var(--code-block-added-color,var(--helix-color-success))",
+      "+ [part~=\"mark\"][part~=\"mark-removed\"] { background-color }: color-mix(in oklab,var(--code-block-removed-color,var(--helix-color-danger))14%,transparent)",
+      "+ [part~=\"mark\"][part~=\"mark-removed\"] { border-inline-start-color }: var(--code-block-removed-color,var(--helix-color-danger))",
+      "+ button[part=\"fold\"] { all }: unset",
+      "+ button[part=\"wrap-toggle\"] { all }: unset",
+      "+ button[part=\"wrap-toggle\"] { box-sizing }: border-box",
+      "+ span[part=\"fold\"] { all }: unset",
+      "- ::slotted([slot=\"expand-icon\"]) { margin-inline-end }: var(--helix-space-xs)",
+      "- ::slotted([slot=\"expand-icon\"]) { vertical-align }: middle",
+      "- [part=\"fold\"] { all }: unset",
+      "- [part=\"wrap-toggle\"] { all }: unset",
+      "- [part=\"wrap-toggle\"] { box-sizing }: border-box",
+      "- [part~=\"mark-added\"] { background-color }: color-mix(in oklab,var(--code-block-added-color,var(--helix-color-success))14%,transparent)",
+      "- [part~=\"mark-added\"] { border-inline-start-color }: var(--code-block-added-color,var(--helix-color-success))",
+      "- [part~=\"mark-removed\"] { background-color }: color-mix(in oklab,var(--code-block-removed-color,var(--helix-color-danger))14%,transparent)",
+      "- [part~=\"mark-removed\"] { border-inline-start-color }: var(--code-block-removed-color,var(--helix-color-danger))"
+    ],
     "The same nothing: `none`, `transparent`, and a zero width all paint no ground or edge.": [
       "+ button[part=\"file-tab\"] { border-block-start }: none",
       "+ button[part=\"file-tab\"] { border-inline }: none",
@@ -637,6 +637,9 @@
     ]
   },
   "helix/styled/src/color-input/root/color-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host { --_field-gap }: var(--helix-space-2xs)"
@@ -656,9 +659,6 @@
       "- :host([trigger=\"swatch\"]) [data-empty][part=\"preview\"] { border-color }: var(--helix-color-foreground-subtle)",
       "- :host([trigger=\"swatch\"]) [data-empty][part=\"preview\"] { border-style }: dashed"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "+ :host(:state(placed-top)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
@@ -667,6 +667,9 @@
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)",
       "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
     ],
     "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)",
@@ -679,9 +682,6 @@
       "- [data-placement^=\"top\"][part=\"surface\"] { --_travel }: var(--helix-space-2xs)",
       "- [part=\"surface\"] { --_travel }: calc(var(--helix-space-2xs)* -1)",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/color-picker/root/color-picker-root.css": {
@@ -704,6 +704,9 @@
     ]
   },
   "helix/styled/src/combobox/root/combobox-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -727,11 +730,6 @@
     "The family has no text control, so main's rule from the shared field sheet matches nothing here.": [
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)"
-    ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ [part~=\"create\"][part~=\"create-active\"] { background-color }: var(--helix-color-hover)",
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
-      "- [part~=\"create-active\"] { background-color }: var(--helix-color-hover)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(loading)) [part=\"indicator\"] { --_combobox-ring }: round(calc(var(--helix-size-icon-tight)* .75),2px)",
@@ -760,6 +758,11 @@
       "- @media (prefers-reduced-motion:reduce) :host([loading]) [part=\"indicator\"] { animation-duration }: var(--helix-duration-crawl)",
       "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0"
     ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ [part~=\"create\"][part~=\"create-active\"] { background-color }: var(--helix-color-hover)",
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
+      "- [part~=\"create-active\"] { background-color }: var(--helix-color-hover)"
+    ],
     "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)",
       "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
@@ -776,9 +779,6 @@
       "- [data-placement^=\"top\"][part=\"surface\"] { --_travel }: var(--helix-space-2xs)",
       "- [part=\"surface\"] { --_travel }: calc(var(--helix-space-2xs)* -1)",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/command/root/command-root.css": {
@@ -873,6 +873,9 @@
     ]
   },
   "helix/styled/src/date-input/root/date-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host { --_field-gap }: var(--helix-space-2xs)"
@@ -891,9 +894,6 @@
     "The icon in the trigger takes its size from its own `block-size` and `inline-size`, which the table writes on its part.": [
       "- [part=\"trigger\"] svg { --icon-size }: var(--helix-size-icon-tight)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "+ :host(:state(placed-top)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
@@ -902,6 +902,9 @@
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)",
       "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
     ],
     "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)",
@@ -914,28 +917,9 @@
       "- [data-placement^=\"top\"][part=\"surface\"] { --_travel }: var(--helix-space-2xs)",
       "- [part=\"surface\"] { --_travel }: calc(var(--helix-space-2xs)* -1)",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/date-picker/root/date-picker-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ :host(:not(:disabled)) [part~=\"period\"][part~=\"period-disabled\"] { color }: var(--helix-color-foreground-subtle)",
-      "+ :host(:not(:disabled)) [part~=\"period\"][part~=\"period-disabled\"] { cursor }: default",
-      "+ :host(:not(:disabled)) [part~=\"period\"][part~=\"period-disabled\"] { opacity }: var(--helix-opacity-disabled)",
-      "+ :hover:not(:disabled):not([aria-disabled=\"true\"])[part=\"heading-button\"] { background-color }: var(--helix-color-surface-sunken)",
-      "+ [part~=\"period\"][part~=\"period-current\"] { box-shadow }: inset 0 0 0 var(--helix-border-thin)var(--helix-color-border)",
-      "+ [part~=\"period\"][part~=\"period-selected\"] { background-color }: var(--date-picker-selected-background-color,var(--helix-color-primary-surface))",
-      "+ [part~=\"period\"][part~=\"period-selected\"] { color }: var(--helix-color-foreground-on-primary)",
-      "- :host(:not(:disabled)) [part~=\"period-disabled\"] { color }: var(--helix-color-foreground-subtle)",
-      "- :host(:not(:disabled)) [part~=\"period-disabled\"] { cursor }: default",
-      "- :host(:not(:disabled)) [part~=\"period-disabled\"] { opacity }: var(--helix-opacity-disabled)",
-      "- :hover:not(:disabled)[part=\"heading-button\"] { background-color }: var(--helix-color-surface-sunken)",
-      "- [part~=\"period-current\"] { box-shadow }: inset 0 0 0 var(--helix-border-thin)var(--helix-color-border)",
-      "- [part~=\"period-selected\"] { background-color }: var(--date-picker-selected-background-color,var(--helix-color-primary-surface))",
-      "- [part~=\"period-selected\"] { color }: var(--helix-color-foreground-on-primary)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:not(:disabled)) :not([part~=\"day-outside\"])[part~=\"day\"][part~=\"day-disabled\"] { color }: var(--helix-color-foreground-subtle)",
       "+ :host(:not(:disabled)) :not([part~=\"day-outside\"])[part~=\"day\"][part~=\"day-disabled\"] { opacity }: var(--helix-opacity-disabled)",
@@ -985,6 +969,22 @@
       "- [part=\"previous\"] svg { --icon-size }: var(--helix-size-icon-tight)",
       "- [part=\"previous\"] svg { block-size }: var(--helix-size-icon-tight)",
       "- [part=\"previous\"] svg { inline-size }: var(--helix-size-icon-tight)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :host(:not(:disabled)) [part~=\"period\"][part~=\"period-disabled\"] { color }: var(--helix-color-foreground-subtle)",
+      "+ :host(:not(:disabled)) [part~=\"period\"][part~=\"period-disabled\"] { cursor }: default",
+      "+ :host(:not(:disabled)) [part~=\"period\"][part~=\"period-disabled\"] { opacity }: var(--helix-opacity-disabled)",
+      "+ :hover:not(:disabled):not([aria-disabled=\"true\"])[part=\"heading-button\"] { background-color }: var(--helix-color-surface-sunken)",
+      "+ [part~=\"period\"][part~=\"period-current\"] { box-shadow }: inset 0 0 0 var(--helix-border-thin)var(--helix-color-border)",
+      "+ [part~=\"period\"][part~=\"period-selected\"] { background-color }: var(--date-picker-selected-background-color,var(--helix-color-primary-surface))",
+      "+ [part~=\"period\"][part~=\"period-selected\"] { color }: var(--helix-color-foreground-on-primary)",
+      "- :host(:not(:disabled)) [part~=\"period-disabled\"] { color }: var(--helix-color-foreground-subtle)",
+      "- :host(:not(:disabled)) [part~=\"period-disabled\"] { cursor }: default",
+      "- :host(:not(:disabled)) [part~=\"period-disabled\"] { opacity }: var(--helix-opacity-disabled)",
+      "- :hover:not(:disabled)[part=\"heading-button\"] { background-color }: var(--helix-color-surface-sunken)",
+      "- [part~=\"period-current\"] { box-shadow }: inset 0 0 0 var(--helix-border-thin)var(--helix-color-border)",
+      "- [part~=\"period-selected\"] { background-color }: var(--date-picker-selected-background-color,var(--helix-color-primary-surface))",
+      "- [part~=\"period-selected\"] { color }: var(--helix-color-foreground-on-primary)"
     ]
   },
   "helix/styled/src/description-list/root/description-list-root.css": {
@@ -1062,10 +1062,6 @@
       "~ [part=\"surface\"] { --helix-color-surface-overlay }: light-dark(var(--_dialog-ground),color-mix(in oklab,var(--helix-color-foreground)var(--_panel-step-overlay),var(--_dialog-ground))) → light-dark(var(--_dialog-ground),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_dialog-ground)))",
       "~ [part=\"surface\"] { --helix-color-surface-raised }: light-dark(var(--_dialog-raised),color-mix(in oklab,var(--helix-color-foreground)var(--_panel-step-raised),var(--_dialog-ground))) → light-dark(var(--_dialog-raised),color-mix(in oklab,var(--helix-color-foreground)9%,var(--_dialog-ground)))"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ @media (width<30rem) :host(:state(open)) [part=\"surface\"] { transition }: opacity var(--helix-duration-normal)var(--helix-easing-standard),translate var(--helix-duration-slow)var(--helix-easing-decelerate),display var(--helix-duration-slow)allow-discrete,overlay var(--helix-duration-slow)allow-discrete",
-      "- @media (width<30rem) [open][part=\"surface\"] { transition }: opacity var(--helix-duration-normal)var(--helix-easing-standard),translate var(--helix-duration-slow)var(--helix-easing-decelerate),display var(--helix-duration-slow)allow-discrete,overlay var(--helix-duration-slow)allow-discrete"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(open)) [part=\"surface\"] { opacity }: 1",
       "+ :host(:state(open)) [part=\"surface\"] { transition }: opacity var(--helix-duration-normal)var(--helix-easing-standard),translate var(--helix-duration-normal)var(--helix-easing-decelerate),display var(--helix-duration-normal)allow-discrete,overlay var(--helix-duration-normal)allow-discrete",
@@ -1102,6 +1098,10 @@
       "- [open][part=\"surface\"]::backdrop { transition }: opacity var(--helix-duration-normal)var(--helix-easing-standard),display var(--helix-duration-normal)allow-discrete,overlay var(--helix-duration-normal)allow-discrete",
       "- [part=\"dismiss\"] svg { block-size }: var(--_dialog-dismiss-glyph)",
       "- [part=\"dismiss\"] svg { inline-size }: var(--_dialog-dismiss-glyph)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ @media (width<30rem) :host(:state(open)) [part=\"surface\"] { transition }: opacity var(--helix-duration-normal)var(--helix-easing-standard),translate var(--helix-duration-slow)var(--helix-easing-decelerate),display var(--helix-duration-slow)allow-discrete,overlay var(--helix-duration-slow)allow-discrete",
+      "- @media (width<30rem) [open][part=\"surface\"] { transition }: opacity var(--helix-duration-normal)var(--helix-easing-standard),translate var(--helix-duration-slow)var(--helix-easing-decelerate),display var(--helix-duration-slow)allow-discrete,overlay var(--helix-duration-slow)allow-discrete"
     ],
     "The same flex, written as one property on one side and as its parts on the other.": [
       "+ ::slotted([slot=\"footer\"]) { flex-shrink }: 0",
@@ -1222,12 +1222,6 @@
       "~ [part=\"loading\"] { padding-block }: var(--_collection-inset-block,var(--helix-space-md)) → var(--helix-space-md)",
       "~ [part=\"loading\"] { padding-inline }: var(--_collection-inset-inline,var(--helix-space-sm)) → var(--helix-space-sm)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ [part=\"back-mark\"] { block-size }: var(--helix-size-icon-tight)",
-      "+ [part=\"back-mark\"] { inline-size }: var(--helix-size-icon-tight)",
-      "- [part=\"back\"] svg { block-size }: var(--helix-size-icon-tight)",
-      "- [part=\"back\"] svg { inline-size }: var(--helix-size-icon-tight)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(back)) [part=\"leaving\"] { animation }: drilldown-leave-back var(--drilldown-duration,var(--helix-duration-normal))var(--helix-easing-decelerate)both",
       "+ :host(:state(back)) [part=\"page\"] { animation }: drilldown-back var(--drilldown-duration,var(--helix-duration-normal))var(--helix-easing-decelerate)",
@@ -1249,9 +1243,18 @@
       "- @media (prefers-reduced-motion:reduce) :host([data-direction=\"forward\"]) [part=\"leaving\"] { animation }: none",
       "- @media (prefers-reduced-motion:reduce) :host([data-direction=\"forward\"]) [part=\"leaving\"] { display }: none",
       "- @media (prefers-reduced-motion:reduce) :host([data-direction=\"forward\"]) [part=\"page\"] { animation }: none"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ [part=\"back-mark\"] { block-size }: var(--helix-size-icon-tight)",
+      "+ [part=\"back-mark\"] { inline-size }: var(--helix-size-icon-tight)",
+      "- [part=\"back\"] svg { block-size }: var(--helix-size-icon-tight)",
+      "- [part=\"back\"] svg { inline-size }: var(--helix-size-icon-tight)"
     ]
   },
   "helix/styled/src/file-input/root/file-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host { --_field-gap }: var(--helix-space-2xs)"
@@ -1267,13 +1270,6 @@
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ ::slotted([slot=\"trigger\"]helix-icon) { --icon-size }: var(--helix-size-icon-loose)",
-      "+ ::slotted([slot=\"trigger\"]helix-icon) { color }: var(--helix-color-foreground-muted)",
-      "- [data-dropping][part=\"field\"] { background-color }: var(--file-input-drop-background-color,var(--helix-color-primary-subtle))",
-      "- [data-dropping][part=\"field\"] { border-color }: var(--file-input-drop-border-color,var(--helix-color-primary))",
-      "- [data-dropping][part=\"field\"] { border-style }: solid"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(dropping)) [part=\"field\"] { background-color }: var(--file-input-drop-background-color,var(--helix-color-primary-subtle))",
       "+ :host(:state(dropping)) [part=\"field\"] { border-color }: var(--file-input-drop-border-color,var(--helix-color-primary))",
@@ -1285,8 +1281,12 @@
       "- ::slotted(helix-icon[slot=\"trigger\"]) { --icon-size }: var(--helix-size-icon-loose)",
       "- ::slotted(helix-icon[slot=\"trigger\"]) { color }: var(--helix-color-foreground-muted)"
     ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ ::slotted([slot=\"trigger\"]helix-icon) { --icon-size }: var(--helix-size-icon-loose)",
+      "+ ::slotted([slot=\"trigger\"]helix-icon) { color }: var(--helix-color-foreground-muted)",
+      "- [data-dropping][part=\"field\"] { background-color }: var(--file-input-drop-background-color,var(--helix-color-primary-subtle))",
+      "- [data-dropping][part=\"field\"] { border-color }: var(--file-input-drop-border-color,var(--helix-color-primary))",
+      "- [data-dropping][part=\"field\"] { border-style }: solid"
     ]
   },
   "helix/styled/src/filter-input/chip/filter-chip.css": {
@@ -1304,6 +1304,9 @@
     ]
   },
   "helix/styled/src/filter-input/root/filter-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host { --_field-gap }: var(--helix-space-2xs)"
@@ -1319,10 +1322,6 @@
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "+ :host(:state(placed-top)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
@@ -1330,6 +1329,10 @@
       "+ [part=\"control\"]::placeholder { font-weight }: var(--helix-weight-regular)",
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
     ],
     "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)",
@@ -1345,9 +1348,6 @@
       "- [data-placement^=\"top\"][part=\"surface\"] { --_travel }: var(--helix-space-2xs)",
       "- [part=\"surface\"] { --_travel }: calc(var(--helix-space-2xs)* -1)",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/flex/root/flex-root.css": {
@@ -1375,9 +1375,7 @@
     ]
   },
   "helix/styled/src/format-date/root/format-date-root.css": {
-    "The initial value.": [
-      "+ :host { display }: inline"
-    ]
+    "The initial value.": ["+ :host { display }: inline"]
   },
   "helix/styled/src/graph/root/graph-root.css": {
     "Graph's `@property --_legend-fade`: the table has no form for `@property`, and a shadow root ignores the registration, as main's Scroll Area sheet notes, so the fade works unregistered, as Navigation's does.": [
@@ -1468,10 +1466,6 @@
       "+ [data-tone=\"success\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-success,var(--helix-color-success))",
       "+ [data-tone=\"warning\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-warning,var(--helix-color-warning-mark))"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ [part~=\"tooltip-cell\"][part~=\"tooltip-cell-current\"] { font-weight }: var(--helix-weight-medium)",
-      "- [part~=\"tooltip-cell-current\"] { font-weight }: var(--helix-weight-medium)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-active\"] { outline }: var(--helix-border-thick)solid Highlight",
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-active\"] { outline-offset }: var(--helix-border-thin)",
@@ -1485,6 +1479,10 @@
       "- [part~=\"cell-active\"] { outline }: var(--helix-border-thin)solid var(--helix-color-foreground)",
       "- [part~=\"cell-active\"] { outline-offset }: var(--helix-border-thin)",
       "- [part~=\"cell-selected\"] { box-shadow }: inset 0 0 0 var(--heatmap-selected-width,var(--helix-border-thick))var(--heatmap-selected-color,var(--helix-color-primary))"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ [part~=\"tooltip-cell\"][part~=\"tooltip-cell-current\"] { font-weight }: var(--helix-weight-medium)",
+      "- [part~=\"tooltip-cell-current\"] { font-weight }: var(--helix-weight-medium)"
     ],
     "The same ink: main's sheet says muted, and the shared status sheet after it says danger, which is what the web paints on both.": [
       "~ [part=\"error\"] { color }: var(--helix-color-foreground-muted) → var(--helix-color-danger)"
@@ -1552,6 +1550,9 @@
     ]
   },
   "helix/styled/src/input/root/input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host { --_field-gap }: var(--helix-space-2xs)"
@@ -1567,11 +1568,6 @@
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ [part=\"clear\"][part~=\"reveal-pressed\"] { color }: var(--helix-color-foreground)",
-      "+ [part~=\"reveal-pressed\"][part~=\"voice\"] { color }: var(--helix-color-foreground)",
-      "- [aria-pressed=\"true\"][part~=\"reveal\"] { color }: var(--helix-color-foreground)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part=\"control\"]::placeholder { color }: var(--helix-color-foreground-muted)",
       "+ [part=\"control\"]::placeholder { font-weight }: var(--helix-weight-regular)",
@@ -1579,8 +1575,10 @@
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)"
     ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ [part=\"clear\"][part~=\"reveal-pressed\"] { color }: var(--helix-color-foreground)",
+      "+ [part~=\"reveal-pressed\"][part~=\"voice\"] { color }: var(--helix-color-foreground)",
+      "- [aria-pressed=\"true\"][part~=\"reveal\"] { color }: var(--helix-color-foreground)"
     ]
   },
   "helix/styled/src/kbd/root/kbd-root.css": {
@@ -1734,16 +1732,6 @@
       "- slot:not([name]) { grid-row }: 1",
       "- slot[name=\"description\"] { grid-row }: 2"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ [part=\"end\"]::slotted(*) { grid-column }: 4",
-      "+ [part=\"end\"]::slotted(*) { grid-row }: 1/span 2",
-      "+ [part=\"end\"]::slotted(*) { position }: relative",
-      "+ [part=\"label\"]::slotted(*) { margin }: var(--helix-space-none)",
-      "- ::slotted([slot=\"end\"]) { grid-column }: 4",
-      "- ::slotted([slot=\"end\"]) { grid-row }: 1/span 2",
-      "- ::slotted([slot=\"end\"]) { position }: relative",
-      "- slot:not([name])::slotted(*) { margin }: var(--helix-space-none)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part=\"body\"] { grid-column }: 3",
       "+ [part=\"body\"] { grid-row }: 1/span 2",
@@ -1787,6 +1775,16 @@
       "- slot[name=\"description\"] { grid-column }: 3",
       "- slot[name=\"description\"] { min-inline-size }: 0",
       "- slot[name=\"start\"] { color }: var(--helix-color-foreground-muted)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ [part=\"end\"]::slotted(*) { grid-column }: 4",
+      "+ [part=\"end\"]::slotted(*) { grid-row }: 1/span 2",
+      "+ [part=\"end\"]::slotted(*) { position }: relative",
+      "+ [part=\"label\"]::slotted(*) { margin }: var(--helix-space-none)",
+      "- ::slotted([slot=\"end\"]) { grid-column }: 4",
+      "- ::slotted([slot=\"end\"]) { grid-row }: 1/span 2",
+      "- ::slotted([slot=\"end\"]) { position }: relative",
+      "- slot:not([name])::slotted(*) { margin }: var(--helix-space-none)"
     ]
   },
   "helix/styled/src/list/root/list-root.css": {
@@ -1805,6 +1803,9 @@
     ]
   },
   "helix/styled/src/listbox/root/listbox-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -1830,9 +1831,6 @@
       "- [part=\"filter-icon\"] svg { --icon-size }: var(--helix-size-icon-tight)",
       "- [part=\"filter-icon\"] svg { block-size }: var(--helix-size-icon-tight)",
       "- [part=\"filter-icon\"] svg { inline-size }: var(--helix-size-icon-tight)"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/loader/root/loader-root.css": {
@@ -1860,10 +1858,6 @@
     ]
   },
   "helix/styled/src/log/line/log-line.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ [part~=\"run\"][part~=\"run-strike\"][part~=\"run-underline\"] { text-decoration-line }: underline line-through",
-      "- [part~=\"run-strike\"][part~=\"run-underline\"] { text-decoration-line }: underline line-through"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part~=\"line\"][part~=\"line-debug\"] { color }: var(--helix-color-foreground-muted)",
       "+ [part~=\"line\"][part~=\"line-error\"] { background-color }: color-mix(in oklab,var(--log-error-color,var(--helix-color-danger))10%,transparent)",
@@ -1891,13 +1885,13 @@
       "- [part~=\"run-italic\"] { font-style }: italic",
       "- [part~=\"run-strike\"] { text-decoration-line }: line-through",
       "- [part~=\"run-underline\"] { text-decoration-line }: underline"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ [part~=\"run\"][part~=\"run-strike\"][part~=\"run-underline\"] { text-decoration-line }: underline line-through",
+      "- [part~=\"run-strike\"][part~=\"run-underline\"] { text-decoration-line }: underline line-through"
     ]
   },
   "helix/styled/src/log/root/log-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ ::slotted([slot=\"resume\"]) { border }: var(--helix-border-floating)solid var(--log-border-color,var(--helix-color-border-floating))",
-      "+ ::slotted([slot=\"resume\"]) { box-shadow }: var(--helix-shadow-floating)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part=\"toolbar\"]::slotted(*) { --helix-size-checkbox }: var(--helix-size-checkbox-sm)",
       "+ [part=\"toolbar\"]::slotted(*) { --helix-size-checkbox-loose }: round(calc(var(--helix-size-checkbox)* 1.2),1px)",
@@ -1946,6 +1940,10 @@
       "- [part=\"resume\"] slot::slotted(*) { border }: var(--helix-border-floating)solid var(--log-border-color,var(--helix-color-border-floating))",
       "- [part=\"resume\"] slot::slotted(*) { box-shadow }: var(--helix-shadow-floating)"
     ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ ::slotted([slot=\"resume\"]) { border }: var(--helix-border-floating)solid var(--log-border-color,var(--helix-color-border-floating))",
+      "+ ::slotted([slot=\"resume\"]) { box-shadow }: var(--helix-shadow-floating)"
+    ],
     "The same length: `calc()` with its terms in another order, a subtraction written as adding the negative, or a token of zero in place of `0`.": [
       "~ :host { --log-ansi-cyan }: color-mix(in oklab,var(--helix-color-info),var(--helix-color-success)) → color-mix(in oklab,var(--helix-color-info)50%,var(--helix-color-success))",
       "~ :host([separation=\"plain\"]) { --_log-nest-indent }: calc(var(--helix-size-icon-sm)/ 2+var(--helix-space-xs)) → calc(var(--helix-size-icon-sm)* .5+var(--helix-space-xs))",
@@ -1988,12 +1986,6 @@
     ]
   },
   "helix/styled/src/megamenu/root/megamenu-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ @media (prefers-reduced-motion:no-preference) :host(:state(from-end)[layout=\"band\"]) [part=\"surface\"] { transition }: opacity var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-standard),transform var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete",
-      "+ @media (prefers-reduced-motion:no-preference) :host(:state(from-start)[layout=\"band\"]) [part=\"surface\"] { transition }: opacity var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-standard),transform var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete",
-      "+ @media (prefers-reduced-motion:no-preference) :host(:state(to-end)[layout=\"band\"]) [part=\"surface\"] { transition }: opacity var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-standard),transform var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete",
-      "+ @media (prefers-reduced-motion:no-preference) :host(:state(to-start)[layout=\"band\"]) [part=\"surface\"] { transition }: opacity var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-standard),transform var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:not([layout=\"band\"]):state(open)) [part=\"surface\"] { clip-path }: inset(0 calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1)calc(var(--helix-space-xl)*-1))",
       "+ :host(:not([layout=\"band\"]):state(open)) [part=\"surface\"] { transition }: clip-path var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete",
@@ -2038,6 +2030,12 @@
       "- [aria-expanded=\"true\"][part=\"trigger\"] { background-color }: var(--megamenu-trigger-open-background-color,var(--helix-color-hover))",
       "- [aria-expanded=\"true\"][part=\"trigger\"] { color }: var(--megamenu-trigger-open-color,var(--helix-color-foreground))"
     ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ @media (prefers-reduced-motion:no-preference) :host(:state(from-end)[layout=\"band\"]) [part=\"surface\"] { transition }: opacity var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-standard),transform var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete",
+      "+ @media (prefers-reduced-motion:no-preference) :host(:state(from-start)[layout=\"band\"]) [part=\"surface\"] { transition }: opacity var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-standard),transform var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete",
+      "+ @media (prefers-reduced-motion:no-preference) :host(:state(to-end)[layout=\"band\"]) [part=\"surface\"] { transition }: opacity var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-standard),transform var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete",
+      "+ @media (prefers-reduced-motion:no-preference) :host(:state(to-start)[layout=\"band\"]) [part=\"surface\"] { transition }: opacity var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-standard),transform var(--megamenu-duration,var(--helix-duration-normal))var(--helix-easing-decelerate),display var(--megamenu-duration,var(--helix-duration-normal))allow-discrete,overlay var(--megamenu-duration,var(--helix-duration-normal))allow-discrete"
+    ],
     "The same paint: Menu's own material, which reads `--menu-background-color` and `--menu-backdrop` first, wins over the shared panel's on main as well.": [
       "+ @starting-style :host(:not([layout=\"band\"]):state(open)) [part=\"surface\"] { clip-path }: inset(0 calc(100% - var(--megamenu-origin,0px))100% var(--megamenu-origin,0px))",
       "- @starting-style :host(:not([layout=\"band\"])) :popover-open[part=\"surface\"] { clip-path }: inset(0 calc(100% - var(--megamenu-origin,0px))100% var(--megamenu-origin,0px))"
@@ -2054,17 +2052,6 @@
       "- :host([material=\"frosted\"]) [part=\"surface\"] { backdrop-filter }: blur(var(--helix-material-blur-lg))",
       "- :host([material=\"glass\"]) [part=\"surface\"] { --_floating-background-color }: var(--helix-material-panel)",
       "- :host([material=\"glass\"]) [part=\"surface\"] { backdrop-filter }: var(--helix-material-backdrop)"
-    ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- @media (forced-colors:active) [aria-disabled=\"true\"][part=\"item\"] [part] { color }: GrayText",
-      "- @media (forced-colors:active) [aria-disabled=\"true\"][part=\"item\"] { color }: GrayText",
-      "- @media (forced-colors:active) [aria-disabled=\"true\"][part=\"item\"] { opacity }: 1",
-      "- [aria-disabled=\"true\"][part=\"item\"] { cursor }: not-allowed",
-      "- [aria-disabled=\"true\"][part=\"item\"] { opacity }: var(--helix-opacity-disabled)",
-      "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
-      "- [data-placement^=\"left\"][part=\"surface\"] { transform-origin }: 100%0",
-      "- [data-placement^=\"right\"][part=\"surface\"] { transform-origin }: 0 0",
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :active[part=\"item\"] { background-color }: var(--_menu-item-glide-press,var(--_menu-item-press,var(--helix-color-press)))",
@@ -2105,6 +2092,17 @@
       "- [part~=\"item\"] { user-select }: none",
       "- svg[part=\"mark\"] { color }: var(--helix-color-foreground-subtle)"
     ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- @media (forced-colors:active) [aria-disabled=\"true\"][part=\"item\"] [part] { color }: GrayText",
+      "- @media (forced-colors:active) [aria-disabled=\"true\"][part=\"item\"] { color }: GrayText",
+      "- @media (forced-colors:active) [aria-disabled=\"true\"][part=\"item\"] { opacity }: 1",
+      "- [aria-disabled=\"true\"][part=\"item\"] { cursor }: not-allowed",
+      "- [aria-disabled=\"true\"][part=\"item\"] { opacity }: var(--helix-opacity-disabled)",
+      "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
+      "- [data-placement^=\"left\"][part=\"surface\"] { transform-origin }: 100%0",
+      "- [data-placement^=\"right\"][part=\"surface\"] { transform-origin }: 0 0",
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
+    ],
     "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)",
       "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
@@ -2137,15 +2135,6 @@
       "+ [part=\"surface\"]::backdrop { opacity }: 0",
       "+ [part=\"surface\"]::backdrop { transition }: opacity var(--helix-duration-fast)var(--helix-easing-standard),display var(--helix-duration-fast)allow-discrete,overlay var(--helix-duration-fast)allow-discrete"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ [part=\"back-mark\"] { block-size }: var(--helix-size-icon)",
-      "+ [part=\"back-mark\"] { inline-size }: var(--helix-size-icon)",
-      "- [data-placement^=\"left\"][part=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)",
-      "- [data-placement^=\"right\"][part=\"surface\"] { transform-origin }: 0 var(--floating-arrow-y,50%)",
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
-      "- [part=\"back\"] svg { block-size }: var(--helix-size-icon)",
-      "- [part=\"back\"] svg { inline-size }: var(--helix-size-icon)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "+ :host(:state(placed-left)) [part=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)",
@@ -2154,6 +2143,15 @@
       "+ slot:not([name])::slotted(helix-divider) { margin-block }: var(--helix-space-2xs)",
       "- ::slotted(helix-divider) { margin-block }: var(--helix-space-2xs)",
       "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ [part=\"back-mark\"] { block-size }: var(--helix-size-icon)",
+      "+ [part=\"back-mark\"] { inline-size }: var(--helix-size-icon)",
+      "- [data-placement^=\"left\"][part=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)",
+      "- [data-placement^=\"right\"][part=\"surface\"] { transform-origin }: 0 var(--floating-arrow-y,50%)",
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
+      "- [part=\"back\"] svg { block-size }: var(--helix-size-icon)",
+      "- [part=\"back\"] svg { inline-size }: var(--helix-size-icon)"
     ],
     "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)",
@@ -2195,11 +2193,11 @@
       "+ [part=\"fill\"] { flex-shrink }: 0",
       "- [part=\"fill\"] { flex }: 0 0 calc(var(--meter-segment-value,0)/var(--meter-span,1)*100%)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- :host(:not(:first-of-type)) [part=\"fill\"] { box-shadow }: inset var(--helix-border-thin)0 0 var(--meter-segment-gap-color,var(--helix-color-background))"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part=\"fill\"] { box-shadow }: inset var(--helix-border-thin)0 0 var(--meter-segment-gap-color,var(--helix-color-background))"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- :host(:not(:first-of-type)) [part=\"fill\"] { box-shadow }: inset var(--helix-border-thin)0 0 var(--meter-segment-gap-color,var(--helix-color-background))"
     ]
   },
   "helix/styled/src/navigation/root/navigation-root.css": {
@@ -2208,13 +2206,13 @@
     ]
   },
   "helix/styled/src/notifications/notification/notification.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ ::slotted([slot=\"dismiss\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"dismiss\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "- [part=\"dismiss\"] ::slotted(*) { block-size }: var(--icon-size,var(--helix-size-icon))",
       "- [part=\"dismiss\"] ::slotted(*) { inline-size }: var(--icon-size,var(--helix-size-icon))"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ ::slotted([slot=\"dismiss\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"dismiss\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))"
     ],
     "The same nothing: `none`, `transparent`, and a zero width all paint no ground or edge.": [
       "+ [part=\"dismiss\"] { background-color }: transparent",
@@ -2246,6 +2244,9 @@
     ]
   },
   "helix/styled/src/number-input/root/number-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -2289,9 +2290,6 @@
       "- [part=\"field\"] { --_field-gap }: 0px",
       "- [part=\"increment\"] svg { block-size }: var(--number-input-stepper-icon-size,var(--helix-size-icon-tight))",
       "- [part=\"increment\"] svg { inline-size }: var(--number-input-stepper-icon-size,var(--helix-size-icon-tight))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/object-inspector/root/object-inspector-root.css": {
@@ -2366,6 +2364,9 @@
     ]
   },
   "helix/styled/src/pin-input/root/pin-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -2385,9 +2386,6 @@
       "- [part~=\"cell\"] { --_pin-input-cell-size }: var(--pin-input-cell-size,max(var(--helix-size-control),var(--helix-size-target)))",
       "~ [part~=\"cell\"] { block-size }: var(--_pin-input-cell-size) → var(--pin-input-cell-size,max(var(--helix-size-control),var(--helix-size-target)))",
       "~ [part~=\"cell\"] { inline-size }: var(--_pin-input-cell-size) → var(--pin-input-cell-size,max(var(--helix-size-control),var(--helix-size-target)))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/popover/root/popover-root.css": {
@@ -2404,11 +2402,6 @@
       "~ [part=\"surface\"] { --helix-color-surface-overlay }: light-dark(var(--_popover-ground),color-mix(in oklab,var(--helix-color-foreground)var(--_panel-step-overlay),var(--_popover-ground))) → light-dark(var(--_popover-ground),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_popover-ground)))",
       "~ [part=\"surface\"] { --helix-color-surface-raised }: light-dark(var(--_popover-raised),color-mix(in oklab,var(--helix-color-foreground)var(--_panel-step-raised),var(--_popover-ground))) → light-dark(var(--_popover-raised),color-mix(in oklab,var(--helix-color-foreground)9%,var(--_popover-ground)))"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- [data-placement^=\"left\"][part=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)",
-      "- [data-placement^=\"right\"][part=\"surface\"] { transform-origin }: 0 var(--floating-arrow-y,50%)",
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "+ :host(:state(placed-left)) [part=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)",
@@ -2418,6 +2411,11 @@
       "- :focus-visible[part=\"surface\"] { outline }: none",
       "- :focus[part=\"surface\"] { outline }: none",
       "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- [data-placement^=\"left\"][part=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)",
+      "- [data-placement^=\"right\"][part=\"surface\"] { transform-origin }: 0 var(--floating-arrow-y,50%)",
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
     ],
     "The same travel under another private name: the table reads the side from the `placed-top` state, which the headless tier sets in the same step as `data-placement`.": [
       "+ :host(:state(placed-top)) [part=\"surface\"] { --_popover-travel }: var(--helix-space-2xs)",
@@ -2467,15 +2465,15 @@
     ]
   },
   "helix/styled/src/radio/group/radio-group.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/radio/root/radio-root.css": {
@@ -2490,15 +2488,15 @@
     ]
   },
   "helix/styled/src/rating/root/rating-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/sandbox/console/sandbox-console.css": {
@@ -2578,6 +2576,9 @@
     ]
   },
   "helix/styled/src/select/root/select-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -2588,13 +2589,13 @@
     "The initial value on the web, stated because a phone's is `column`.": [
       "+ [part=\"trigger\"] { flex-direction }: row"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "+ :host(:state(placed-top)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
       "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
     ],
     "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)",
@@ -2607,29 +2608,29 @@
       "- [data-placement^=\"top\"][part=\"surface\"] { --_travel }: var(--helix-space-2xs)",
       "- [part=\"surface\"] { --_travel }: calc(var(--helix-space-2xs)* -1)",
       "~ [part=\"surface\"] { transform }: translateY(var(--_travel)) → translateY(var(--_floating-travel))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/skeleton/root/skeleton-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ [data-line][part~=\"piece\"][part~=\"skeleton\"] { border-radius }: var(--helix-radii-full)",
-      "+ [part~=\"piece\"][part~=\"skeleton\"] { position }: absolute",
-      "- [data-line][part~=\"piece\"] { border-radius }: var(--helix-radii-full)",
-      "- [part~=\"piece\"] { position }: absolute"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :last-child:not(:first-child)[part~=\"line\"][part~=\"skeleton\"] { inline-size }: var(--skeleton-last-line-size,60%)",
       "+ [part~=\"line\"][part~=\"skeleton\"] { block-size }: 1em",
       "- :last-child:not(:first-child)[part~=\"line\"] { inline-size }: var(--skeleton-last-line-size,60%)",
       "- [part~=\"line\"] { block-size }: 1em"
     ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ [data-line][part~=\"piece\"][part~=\"skeleton\"] { border-radius }: var(--helix-radii-full)",
+      "+ [part~=\"piece\"][part~=\"skeleton\"] { position }: absolute",
+      "- [data-line][part~=\"piece\"] { border-radius }: var(--helix-radii-full)",
+      "- [part~=\"piece\"] { position }: absolute"
+    ],
     "The same value: the hook is declared on the host, so the fallback the table writes beside it is never read.": [
       "+ [part~=\"piece\"][part~=\"skeleton\"] { --_skeleton-corner }: var(--helix-radii-sm)"
     ]
   },
   "helix/styled/src/slider/root/slider-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -2643,30 +2644,21 @@
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- [data-range][part=\"field\"] [part=\"markers\"] { mask-composite }: add,intersect",
-      "- [data-range][part=\"field\"] [part=\"markers\"] { mask-image }: var(--_slider-under),radial-gradient(circle at var(--_slider-hole-from)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole)),radial-gradient(circle at var(--_slider-hole-to)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole))"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host([range]) [part=\"markers\"] { mask-composite }: add,intersect",
       "+ :host([range]) [part=\"markers\"] { mask-image }: var(--_slider-under),radial-gradient(circle at var(--_slider-hole-from)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole)),radial-gradient(circle at var(--_slider-hole-to)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole))"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- [data-range][part=\"field\"] [part=\"markers\"] { mask-composite }: add,intersect",
+      "- [data-range][part=\"field\"] [part=\"markers\"] { mask-image }: var(--_slider-under),radial-gradient(circle at var(--_slider-hole-from)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole)),radial-gradient(circle at var(--_slider-hole-to)calc(var(--_slider-track)/2),transparent var(--_slider-hole),currentColor var(--_slider-hole))"
     ],
     "The same value: one side names it once in a private value and reads that, and the other writes the hook with its default where it is read.": [
       "- :host([readonly]) { --_slider-read-only-edge }: var(--helix-color-border-readonly)",
       "~ :host([readonly]) [part=\"control\"]::-moz-range-thumb { box-shadow }: inset 0 0 0 var(--helix-border-thick)var(--_slider-read-only-edge),0 0 0 var(--helix-border-thick)var(--slider-thumb-ring-color,var(--helix-color-background)) → inset 0 0 0 var(--helix-border-thick)var(--helix-color-border-readonly),0 0 0 var(--helix-border-thick)var(--slider-thumb-ring-color,var(--helix-color-background))",
       "~ :host([readonly]) [part=\"control\"]::-webkit-slider-thumb { box-shadow }: inset 0 0 0 var(--helix-border-thick)var(--_slider-read-only-edge),0 0 0 var(--helix-border-thick)var(--slider-thumb-ring-color,var(--helix-color-background)) → inset 0 0 0 var(--helix-border-thick)var(--helix-color-border-readonly),0 0 0 var(--helix-border-thick)var(--slider-thumb-ring-color,var(--helix-color-background))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/sparkline/root/sparkline-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ :host(:dir(rtl)) [part=\"terminus\"] { translate }: 50% -50%",
-      "+ :host(:dir(rtl)[terminus=\"triangle\"]) [part=\"terminus\"] { clip-path }: polygon(100% 0%,0% 50%,100% 100%)",
-      "- :host(:dir(rtl)) [part~=\"terminus\"] { translate }: 50% -50%",
-      "- :host(:dir(rtl)[terminus=\"triangle\"]) [part~=\"terminus\"] { clip-path }: polygon(100% 0%,0% 50%,100% 100%)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host([terminus=\"none\"]) [part=\"terminus\"] { display }: none",
       "+ :host([terminus=\"ring\"]) [part=\"terminus\"] { background-color }: var(--chart-terminus-hole,transparent)",
@@ -2708,6 +2700,12 @@
       "- [part~=\"terminus\"] { position }: absolute",
       "- [part~=\"terminus\"] { transition }: opacity var(--_chart-move-duration,var(--helix-duration-normal))var(--_chart-move-easing,var(--helix-easing-decelerate))",
       "- [part~=\"terminus\"] { translate }: -50% -50%"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :host(:dir(rtl)) [part=\"terminus\"] { translate }: 50% -50%",
+      "+ :host(:dir(rtl)[terminus=\"triangle\"]) [part=\"terminus\"] { clip-path }: polygon(100% 0%,0% 50%,100% 100%)",
+      "- :host(:dir(rtl)) [part~=\"terminus\"] { translate }: 50% -50%",
+      "- :host(:dir(rtl)[terminus=\"triangle\"]) [part~=\"terminus\"] { clip-path }: polygon(100% 0%,0% 50%,100% 100%)"
     ]
   },
   "helix/styled/src/spatial-bar-chart/root/spatial-bar-chart-root.css": {
@@ -2731,12 +2729,6 @@
       "+ [data-tone=\"primary\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-primary,var(--helix-color-primary))",
       "+ [data-tone=\"success\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-success,var(--helix-color-success))",
       "+ [data-tone=\"warning\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-warning,var(--helix-color-warning-mark))"
-    ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ @media print [part=\"base\"] > * { stroke }: var(--helix-color-border)",
-      "+ @media print [part=\"base\"] > * { stroke-width }: var(--helix-border-thin)",
-      "- @media print [part~=\"base\"] > * { stroke }: var(--helix-color-border)",
-      "- @media print [part~=\"base\"] > * { stroke-width }: var(--helix-border-thin)"
     ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ @media (forced-colors:active) [part=\"base\"] > * { fill }: Canvas",
@@ -2793,6 +2785,12 @@
       "- [part~=\"left-face\"] { --_spatial-heatmap-face }: var(--_spatial-heatmap-left)",
       "- [part~=\"right-face\"] { --_spatial-heatmap-face }: var(--_spatial-heatmap-right)",
       "- [part~=\"top-face\"] { --_spatial-heatmap-face }: var(--_spatial-heatmap-top)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ @media print [part=\"base\"] > * { stroke }: var(--helix-color-border)",
+      "+ @media print [part=\"base\"] > * { stroke-width }: var(--helix-border-thin)",
+      "- @media print [part~=\"base\"] > * { stroke }: var(--helix-color-border)",
+      "- @media print [part~=\"base\"] > * { stroke-width }: var(--helix-border-thin)"
     ],
     "The same ink: main's sheet says muted, and the shared status sheet after it says danger, which is what the web paints on both.": [
       "~ [part=\"error\"] { color }: var(--helix-color-foreground-muted) → var(--helix-color-danger)"
@@ -2855,20 +2853,6 @@
     ]
   },
   "helix/styled/src/speed-dial/root/speed-dial-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ :host(:state(placed-bottom)) [data-placed][part=\"actions\"] ::slotted(:nth-child(2)) { transition-delay }: var(--_speed-dial-stagger)",
-      "+ :host(:state(placed-bottom)) [data-placed][part=\"actions\"] ::slotted(:nth-child(3)) { transition-delay }: calc(var(--_speed-dial-stagger)*2)",
-      "+ :host(:state(placed-bottom)) [data-placed][part=\"actions\"] ::slotted(:nth-child(4)) { transition-delay }: calc(var(--_speed-dial-stagger)*3)",
-      "+ :host(:state(placed-bottom)) [data-placed][part=\"actions\"] ::slotted(:nth-child(n + 5)) { transition-delay }: calc(var(--_speed-dial-stagger)*4)",
-      "- [data-placed][data-placement^=\"bottom\"][part=\"actions\"] ::slotted(:nth-child(2)) { transition-delay }: var(--_speed-dial-stagger)",
-      "- [data-placed][data-placement^=\"bottom\"][part=\"actions\"] ::slotted(:nth-child(3)) { transition-delay }: calc(var(--_speed-dial-stagger)*2)",
-      "- [data-placed][data-placement^=\"bottom\"][part=\"actions\"] ::slotted(:nth-child(4)) { transition-delay }: calc(var(--_speed-dial-stagger)*3)",
-      "- [data-placed][data-placement^=\"bottom\"][part=\"actions\"] ::slotted(:nth-child(n + 5)) { transition-delay }: calc(var(--_speed-dial-stagger)*4)",
-      "- [data-placement$=\"-start\"][part=\"actions\"] { --_speed-dial-align }: flex-start",
-      "- [data-placement$=\"-start\"][part=\"actions\"] { --_speed-dial-row }: row",
-      "- [data-placement$=\"-start\"][part=\"actions\"] { align-items }: flex-start",
-      "- [data-placement^=\"bottom\"][part=\"actions\"] { --_dial-from }: calc(var(--speed-dial-travel,var(--helix-space-md))* -1)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host { --_speed-dial-stagger }: var(--speed-dial-stagger,calc(var(--helix-duration-fast)/ 3))",
       "+ :host(:state(aligned-start)) [part=\"actions\"] { --_speed-dial-align }: flex-start",
@@ -2896,9 +2880,60 @@
       "- [part=\"actions\"] ::slotted(*) { transition }: opacity var(--helix-duration-fast)var(--helix-easing-standard),scale var(--helix-duration-fast)var(--helix-easing-emphasized),translate var(--helix-duration-fast)var(--helix-easing-emphasized)",
       "- [part=\"actions\"] ::slotted(*) { translate }: 0 var(--_dial-from)",
       "- [part=\"actions\"] { --_speed-dial-stagger }: var(--speed-dial-stagger,calc(var(--helix-duration-fast)/ 3))"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :host(:state(placed-bottom)) [data-placed][part=\"actions\"] ::slotted(:nth-child(2)) { transition-delay }: var(--_speed-dial-stagger)",
+      "+ :host(:state(placed-bottom)) [data-placed][part=\"actions\"] ::slotted(:nth-child(3)) { transition-delay }: calc(var(--_speed-dial-stagger)*2)",
+      "+ :host(:state(placed-bottom)) [data-placed][part=\"actions\"] ::slotted(:nth-child(4)) { transition-delay }: calc(var(--_speed-dial-stagger)*3)",
+      "+ :host(:state(placed-bottom)) [data-placed][part=\"actions\"] ::slotted(:nth-child(n + 5)) { transition-delay }: calc(var(--_speed-dial-stagger)*4)",
+      "- [data-placed][data-placement^=\"bottom\"][part=\"actions\"] ::slotted(:nth-child(2)) { transition-delay }: var(--_speed-dial-stagger)",
+      "- [data-placed][data-placement^=\"bottom\"][part=\"actions\"] ::slotted(:nth-child(3)) { transition-delay }: calc(var(--_speed-dial-stagger)*2)",
+      "- [data-placed][data-placement^=\"bottom\"][part=\"actions\"] ::slotted(:nth-child(4)) { transition-delay }: calc(var(--_speed-dial-stagger)*3)",
+      "- [data-placed][data-placement^=\"bottom\"][part=\"actions\"] ::slotted(:nth-child(n + 5)) { transition-delay }: calc(var(--_speed-dial-stagger)*4)",
+      "- [data-placement$=\"-start\"][part=\"actions\"] { --_speed-dial-align }: flex-start",
+      "- [data-placement$=\"-start\"][part=\"actions\"] { --_speed-dial-row }: row",
+      "- [data-placement$=\"-start\"][part=\"actions\"] { align-items }: flex-start",
+      "- [data-placement^=\"bottom\"][part=\"actions\"] { --_dial-from }: calc(var(--speed-dial-travel,var(--helix-space-md))* -1)"
     ]
   },
   "helix/styled/src/splitter/root/splitter-root.css": {
+    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
+      "+ :host(:not(:state(vertical)):not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { block-size }: var(--splitter-grip-length,2rem)",
+      "+ :host(:not(:state(vertical)):not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inline-size }: var(--splitter-grip-thickness,var(--helix-border-thick))",
+      "+ :host(:not(:state(vertical)):not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-block-start }: calc(50% - var(--splitter-grip-length,2rem)/2)",
+      "+ :host(:not(:state(vertical)):not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-inline-start }: calc(50% - var(--splitter-grip-thickness,var(--helix-border-thick))- var(--helix-space-2xs))",
+      "+ :host(:not([handle=\"grip\"]):state(dragging)) [part=\"separator\"]::before { background-color }: var(--splitter-drag-color,var(--helix-color-primary))",
+      "+ :host(:not([handle=\"grip\"]):state(dragging)) [part=\"separator\"]::before { inline-size }: var(--splitter-hover-thickness,var(--helix-border-thick))",
+      "+ :host(:state(dragging)) [part=\"end\"] { pointer-events }: none",
+      "+ :host(:state(dragging)) [part=\"separator\"] { z-index }: calc(var(--helix-layer-raised)+1)",
+      "+ :host(:state(dragging)) [part=\"start\"] { pointer-events }: none",
+      "- :host(:not([data-axis=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { block-size }: var(--splitter-grip-length,2rem)",
+      "- :host(:not([data-axis=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inline-size }: var(--splitter-grip-thickness,var(--helix-border-thick))",
+      "- :host(:not([data-axis=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-block-start }: calc(50% - var(--splitter-grip-length,2rem)/2)",
+      "- :host(:not([data-axis=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-inline-start }: calc(50% - var(--splitter-grip-thickness,var(--helix-border-thick))- var(--helix-space-2xs))",
+      "- :host(:not([handle=\"grip\"])[data-axis=\"vertical\"]) :focus-visible[part=\"separator\"]::before { block-size }: var(--splitter-hover-thickness,var(--helix-border-thick))",
+      "- :host(:not([handle=\"grip\"])[data-axis=\"vertical\"]) :focus-visible[part=\"separator\"]::before { inline-size }: auto",
+      "- :host(:not([handle=\"grip\"])[data-axis=\"vertical\"]) :hover[part=\"separator\"]::before { block-size }: var(--splitter-hover-thickness,var(--helix-border-thick))",
+      "- :host(:not([handle=\"grip\"])[data-axis=\"vertical\"]) :hover[part=\"separator\"]::before { inline-size }: auto",
+      "- :host(:not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { block-size }: var(--splitter-grip-length,2rem)",
+      "- :host(:not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inline-size }: var(--splitter-grip-thickness,var(--helix-border-thick))",
+      "- :host(:not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-block-start }: calc(50% - var(--splitter-grip-length,2rem)/2)",
+      "- :host(:not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-inline-start }: calc(50% - var(--splitter-grip-thickness,var(--helix-border-thick))- var(--helix-space-2xs))",
+      "- :host([data-axis=\"vertical\"]) [part=\"corner\"] { inset-block-start }: var(--splitter-position)",
+      "- :host([data-axis=\"vertical\"]) [part=\"corner\"] { inset-inline-start }: var(--splitter-corner-at)",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { block-size }: var(--_splitter-reach)",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { cursor }: row-resize",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { inline-size }: auto",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { margin-block }: calc(var(--_splitter-reach)/-2)",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { margin-inline }: 0",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { block-size }: var(--splitter-thickness,var(--helix-border-thin))",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { inline-size }: auto",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { inset-block-start }: 50%",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { inset-inline }: 0",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { margin-block-start }: calc(var(--splitter-thickness,var(--helix-border-thin))/-2)",
+      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { transition }: background-color var(--helix-duration-feedback)var(--helix-easing-feedback),block-size var(--helix-duration-fast)var(--helix-easing-standard)",
+      "- :host([data-axis=\"vertical\"]) { flex-direction }: column"
+    ],
     "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
       "+ :host(:not([handle=\"grip\"]):state(dragging):state(vertical)[orientation=\"auto\"]) [part=\"separator\"]::before { block-size }: var(--splitter-hover-thickness,var(--helix-border-thick))",
       "+ :host(:not([handle=\"grip\"]):state(dragging):state(vertical)[orientation=\"auto\"]) [part=\"separator\"]::before { inline-size }: auto",
@@ -2942,43 +2977,6 @@
       "- [data-dragging][part=\"separator\"] { z-index }: calc(var(--helix-layer-raised)+1)",
       "- [data-dragging][part=\"start\"] { pointer-events }: none"
     ],
-    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
-      "+ :host(:not(:state(vertical)):not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { block-size }: var(--splitter-grip-length,2rem)",
-      "+ :host(:not(:state(vertical)):not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inline-size }: var(--splitter-grip-thickness,var(--helix-border-thick))",
-      "+ :host(:not(:state(vertical)):not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-block-start }: calc(50% - var(--splitter-grip-length,2rem)/2)",
-      "+ :host(:not(:state(vertical)):not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-inline-start }: calc(50% - var(--splitter-grip-thickness,var(--helix-border-thick))- var(--helix-space-2xs))",
-      "+ :host(:not([handle=\"grip\"]):state(dragging)) [part=\"separator\"]::before { background-color }: var(--splitter-drag-color,var(--helix-color-primary))",
-      "+ :host(:not([handle=\"grip\"]):state(dragging)) [part=\"separator\"]::before { inline-size }: var(--splitter-hover-thickness,var(--helix-border-thick))",
-      "+ :host(:state(dragging)) [part=\"end\"] { pointer-events }: none",
-      "+ :host(:state(dragging)) [part=\"separator\"] { z-index }: calc(var(--helix-layer-raised)+1)",
-      "+ :host(:state(dragging)) [part=\"start\"] { pointer-events }: none",
-      "- :host(:not([data-axis=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { block-size }: var(--splitter-grip-length,2rem)",
-      "- :host(:not([data-axis=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inline-size }: var(--splitter-grip-thickness,var(--helix-border-thick))",
-      "- :host(:not([data-axis=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-block-start }: calc(50% - var(--splitter-grip-length,2rem)/2)",
-      "- :host(:not([data-axis=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-inline-start }: calc(50% - var(--splitter-grip-thickness,var(--helix-border-thick))- var(--helix-space-2xs))",
-      "- :host(:not([handle=\"grip\"])[data-axis=\"vertical\"]) :focus-visible[part=\"separator\"]::before { block-size }: var(--splitter-hover-thickness,var(--helix-border-thick))",
-      "- :host(:not([handle=\"grip\"])[data-axis=\"vertical\"]) :focus-visible[part=\"separator\"]::before { inline-size }: auto",
-      "- :host(:not([handle=\"grip\"])[data-axis=\"vertical\"]) :hover[part=\"separator\"]::before { block-size }: var(--splitter-hover-thickness,var(--helix-border-thick))",
-      "- :host(:not([handle=\"grip\"])[data-axis=\"vertical\"]) :hover[part=\"separator\"]::before { inline-size }: auto",
-      "- :host(:not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { block-size }: var(--splitter-grip-length,2rem)",
-      "- :host(:not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inline-size }: var(--splitter-grip-thickness,var(--helix-border-thick))",
-      "- :host(:not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-block-start }: calc(50% - var(--splitter-grip-length,2rem)/2)",
-      "- :host(:not([orientation=\"vertical\"])[handle=\"grip\"]) [part=\"separator\"]::after { inset-inline-start }: calc(50% - var(--splitter-grip-thickness,var(--helix-border-thick))- var(--helix-space-2xs))",
-      "- :host([data-axis=\"vertical\"]) [part=\"corner\"] { inset-block-start }: var(--splitter-position)",
-      "- :host([data-axis=\"vertical\"]) [part=\"corner\"] { inset-inline-start }: var(--splitter-corner-at)",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { block-size }: var(--_splitter-reach)",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { cursor }: row-resize",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { inline-size }: auto",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { margin-block }: calc(var(--_splitter-reach)/-2)",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"] { margin-inline }: 0",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { block-size }: var(--splitter-thickness,var(--helix-border-thin))",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { inline-size }: auto",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { inset-block-start }: 50%",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { inset-inline }: 0",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { margin-block-start }: calc(var(--splitter-thickness,var(--helix-border-thin))/-2)",
-      "- :host([data-axis=\"vertical\"]) [part=\"separator\"]::before { transition }: background-color var(--helix-duration-feedback)var(--helix-easing-feedback),block-size var(--helix-duration-fast)var(--helix-easing-standard)",
-      "- :host([data-axis=\"vertical\"]) { flex-direction }: column"
-    ],
     "The same value: one side names it once in a private value and reads that, and the other writes the hook with its default where it is read.": [
       "- :host(:not([data-axis=\"vertical\"]):not([orientation=\"vertical\"])[data-collapsed=\"end\"]) [part=\"end\"] { --_splitter-fade }: min(var(--helix-space-lg),50%)",
       "- :host(:not([data-axis=\"vertical\"]):not([orientation=\"vertical\"])[data-collapsed=\"start\"]) [part=\"start\"] { --_splitter-fade }: min(var(--helix-space-lg),50%)",
@@ -2989,10 +2987,6 @@
     ]
   },
   "helix/styled/src/stat/group/stat-group.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ :host(:dir(rtl)[divided]) slot::slotted(*) { border-image }: linear-gradient(var(--helix-color-border),var(--helix-color-border))1/var(--helix-border-thin)var(--helix-border-thin)0 0/0 0 0 100vw",
-      "- :host(:dir(rtl)[divided]) ::slotted(*) { border-image }: linear-gradient(var(--helix-color-border),var(--helix-color-border))1/var(--helix-border-thin)var(--helix-border-thin)0 0/0 0 0 100vw"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host([columns][divided]) slot::slotted(*) { margin-inline-start }: calc(var(--_stat-group-gap)*-0.5 - var(--helix-border-thin))",
       "+ :host([columns][divided]) slot::slotted(*) { padding-inline-start }: calc(var(--_stat-group-gap)*.5)",
@@ -3014,6 +3008,10 @@
       "- :host([divided]) ::slotted(*) { padding-block-start }: calc(var(--_stat-group-gap)*.5)",
       "- :host([divided]) ::slotted(*) { padding-inline-start }: var(--_stat-group-gap)",
       "- @media (forced-colors:active) :host([divided]) ::slotted(*) { border-image }: none"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :host(:dir(rtl)[divided]) slot::slotted(*) { border-image }: linear-gradient(var(--helix-color-border),var(--helix-color-border))1/var(--helix-border-thin)var(--helix-border-thin)0 0/0 0 0 100vw",
+      "- :host(:dir(rtl)[divided]) ::slotted(*) { border-image }: linear-gradient(var(--helix-color-border),var(--helix-color-border))1/var(--helix-border-thin)var(--helix-border-thin)0 0/0 0 0 100vw"
     ]
   },
   "helix/styled/src/strands/root/strands-root.css": {
@@ -3033,11 +3031,12 @@
     ]
   },
   "helix/styled/src/strands/stop/strands-stop.css": {
-    "The element draws nothing in any medium already.": [
-      "- @media print :host { display }: none"
-    ]
+    "The element draws nothing in any medium already.": ["- @media print :host { display }: none"]
   },
   "helix/styled/src/switch/root/switch-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -3051,12 +3050,15 @@
       "+ ::slotted([slot=\"off\"]) { --icon-size }: calc((var(--_switch-height)- var(--_switch-inset)* 2)* .7)",
       "+ ::slotted([slot=\"on\"]) { --icon-size }: calc((var(--_switch-height)- var(--_switch-inset)* 2)* .7)",
       "- [part=\"thumb\"] ::slotted(*) { --icon-size }: calc((var(--_switch-height)- var(--_switch-inset)* 2)* .7)"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/table/cell/table-cell.css": {
+    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
+      "+ :host(:state(text)) slot:not([name]) { display }: block",
+      "+ :host(:state(text)) slot:not([name]) { min-inline-size }: 0",
+      "- :host(:state(text)) slot { display }: block",
+      "- :host(:state(text)) slot { min-inline-size }: 0"
+    ],
     "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
       "+ :host(:not(:state(text))) slot:not([name])::slotted(a) { margin-block }: var(--table-padding-block,calc(var(--helix-space-control)* .5))",
       "+ :host(:not(:state(text))) slot:not([name])::slotted(abbr) { margin-block }: var(--table-padding-block,calc(var(--helix-space-control)* .5))",
@@ -3094,12 +3096,6 @@
       "- :host(:not(:state(text))) ::slotted(span) { margin-block }: var(--table-padding-block,calc(var(--helix-space-control)* .5))",
       "- :host(:not(:state(text))) ::slotted(strong) { margin-block }: var(--table-padding-block,calc(var(--helix-space-control)* .5))",
       "- :host(:not(:state(text))) ::slotted(time) { margin-block }: var(--table-padding-block,calc(var(--helix-space-control)* .5))"
-    ],
-    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
-      "+ :host(:state(text)) slot:not([name]) { display }: block",
-      "+ :host(:state(text)) slot:not([name]) { min-inline-size }: 0",
-      "- :host(:state(text)) slot { display }: block",
-      "- :host(:state(text)) slot { min-inline-size }: 0"
     ]
   },
   "helix/styled/src/table/root/table-root.css": {
@@ -3124,36 +3120,6 @@
     ]
   },
   "helix/styled/src/table/row/table-row.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ :focus-visible[part=\"expand\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
-      "+ :focus-visible[part=\"expand\"] { outline-offset }: calc(var(--helix-size-focus-offset)*-1)",
-      "+ :host(:state(dragging)) [part=\"expand\"] { opacity }: var(--table-dragging-opacity,.5)",
-      "+ :host(:state(drop-after)) [part=\"expand\"] { box-shadow }: inset 0 calc(var(--table-drop-indicator-size,var(--helix-border-thick))*-1)0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
-      "+ :host(:state(drop-before)) [part=\"expand\"] { box-shadow }: inset 0 var(--table-drop-indicator-size,var(--helix-border-thick))0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
-      "+ :host(:state(selected)) [part=\"expand\"] { background-color }: var(--helix-color-primary-subtle)",
-      "+ :host([disabled]) [part=\"expand\"] { opacity }: var(--table-row-disabled-opacity,var(--helix-opacity-disabled))",
-      "+ [part=\"expand\"] { align-items }: center",
-      "+ [part=\"expand\"] { border-block-end }: var(--helix-border-thin)solid var(--table-rule-color,var(--helix-color-border))",
-      "+ [part=\"expand\"] { box-sizing }: border-box",
-      "+ [part=\"expand\"] { display }: flex",
-      "+ [part=\"expand\"] { min-block-size }: var(--helix-size-control)",
-      "+ [part=\"expand\"] { opacity }: var(--_table-busy-opacity,1)",
-      "+ [part=\"expand\"] { padding-inline }: calc((var(--table-row-level,1)- 1)*var(--table-indent,var(--helix-space-lg)))var(--helix-space-xs)",
-      "- :focus-visible[part~=\"expand\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
-      "- :focus-visible[part~=\"expand\"] { outline-offset }: calc(var(--helix-size-focus-offset)*-1)",
-      "- :host(:state(dragging)) [part~=\"expand\"] { opacity }: var(--table-dragging-opacity,.5)",
-      "- :host(:state(drop-after)) [part~=\"expand\"] { box-shadow }: inset 0 calc(var(--table-drop-indicator-size,var(--helix-border-thick))*-1)0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
-      "- :host(:state(drop-before)) [part~=\"expand\"] { box-shadow }: inset 0 var(--table-drop-indicator-size,var(--helix-border-thick))0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
-      "- :host(:state(selected)) [part~=\"expand\"] { background-color }: var(--helix-color-primary-subtle)",
-      "- :host([disabled]) [part~=\"expand\"] { opacity }: var(--table-row-disabled-opacity,var(--helix-opacity-disabled))",
-      "- [part~=\"expand\"] { align-items }: center",
-      "- [part~=\"expand\"] { border-block-end }: var(--helix-border-thin)solid var(--table-rule-color,var(--helix-color-border))",
-      "- [part~=\"expand\"] { box-sizing }: border-box",
-      "- [part~=\"expand\"] { display }: flex",
-      "- [part~=\"expand\"] { min-block-size }: var(--helix-size-control)",
-      "- [part~=\"expand\"] { opacity }: var(--_table-busy-opacity,1)",
-      "- [part~=\"expand\"] { padding-inline }: calc((var(--table-row-level,1)- 1)*var(--table-indent,var(--helix-space-lg)))var(--helix-space-xs)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :focus-visible[part=\"grip\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
       "+ :focus-visible[part=\"grip\"] { outline-offset }: calc(var(--helix-size-focus-offset)*-1)",
@@ -3197,6 +3163,36 @@
       "- [part~=\"grip\"] { box-sizing }: border-box",
       "- [part~=\"grip\"] { display }: flex",
       "- [part~=\"grip\"] { min-block-size }: var(--helix-size-control)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :focus-visible[part=\"expand\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
+      "+ :focus-visible[part=\"expand\"] { outline-offset }: calc(var(--helix-size-focus-offset)*-1)",
+      "+ :host(:state(dragging)) [part=\"expand\"] { opacity }: var(--table-dragging-opacity,.5)",
+      "+ :host(:state(drop-after)) [part=\"expand\"] { box-shadow }: inset 0 calc(var(--table-drop-indicator-size,var(--helix-border-thick))*-1)0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
+      "+ :host(:state(drop-before)) [part=\"expand\"] { box-shadow }: inset 0 var(--table-drop-indicator-size,var(--helix-border-thick))0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
+      "+ :host(:state(selected)) [part=\"expand\"] { background-color }: var(--helix-color-primary-subtle)",
+      "+ :host([disabled]) [part=\"expand\"] { opacity }: var(--table-row-disabled-opacity,var(--helix-opacity-disabled))",
+      "+ [part=\"expand\"] { align-items }: center",
+      "+ [part=\"expand\"] { border-block-end }: var(--helix-border-thin)solid var(--table-rule-color,var(--helix-color-border))",
+      "+ [part=\"expand\"] { box-sizing }: border-box",
+      "+ [part=\"expand\"] { display }: flex",
+      "+ [part=\"expand\"] { min-block-size }: var(--helix-size-control)",
+      "+ [part=\"expand\"] { opacity }: var(--_table-busy-opacity,1)",
+      "+ [part=\"expand\"] { padding-inline }: calc((var(--table-row-level,1)- 1)*var(--table-indent,var(--helix-space-lg)))var(--helix-space-xs)",
+      "- :focus-visible[part~=\"expand\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
+      "- :focus-visible[part~=\"expand\"] { outline-offset }: calc(var(--helix-size-focus-offset)*-1)",
+      "- :host(:state(dragging)) [part~=\"expand\"] { opacity }: var(--table-dragging-opacity,.5)",
+      "- :host(:state(drop-after)) [part~=\"expand\"] { box-shadow }: inset 0 calc(var(--table-drop-indicator-size,var(--helix-border-thick))*-1)0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
+      "- :host(:state(drop-before)) [part~=\"expand\"] { box-shadow }: inset 0 var(--table-drop-indicator-size,var(--helix-border-thick))0 0 var(--table-drop-indicator-color,var(--helix-color-primary))",
+      "- :host(:state(selected)) [part~=\"expand\"] { background-color }: var(--helix-color-primary-subtle)",
+      "- :host([disabled]) [part~=\"expand\"] { opacity }: var(--table-row-disabled-opacity,var(--helix-opacity-disabled))",
+      "- [part~=\"expand\"] { align-items }: center",
+      "- [part~=\"expand\"] { border-block-end }: var(--helix-border-thin)solid var(--table-rule-color,var(--helix-color-border))",
+      "- [part~=\"expand\"] { box-sizing }: border-box",
+      "- [part~=\"expand\"] { display }: flex",
+      "- [part~=\"expand\"] { min-block-size }: var(--helix-size-control)",
+      "- [part~=\"expand\"] { opacity }: var(--_table-busy-opacity,1)",
+      "- [part~=\"expand\"] { padding-inline }: calc((var(--table-row-level,1)- 1)*var(--table-indent,var(--helix-space-lg)))var(--helix-space-xs)"
     ],
     "The same element and value: each part has one name here, which the compiler matches whole, and `calc()` inside `max()` changes nothing.": [
       "+ :host(:state(selected)) [part=\"grip\"] { background-color }: var(--helix-color-primary-subtle)",
@@ -3248,10 +3244,6 @@
     ]
   },
   "helix/styled/src/terminal/root/terminal-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ @media print [part~=\"find\"] { display }: none",
-      "- @media print [part=\"find\"] { display }: none"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ [part~=\"find\"] { grid-row }: find",
       "+ slot:not([name])::slotted(*) { block-size }: 100%",
@@ -3259,6 +3251,10 @@
       "- [part=\"find\"] { grid-row }: find",
       "- [part=\"viewport\"] ::slotted(*) { block-size }: 100%",
       "- [part=\"viewport\"] ::slotted(*) { inline-size }: 100%"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ @media print [part~=\"find\"] { display }: none",
+      "- @media print [part=\"find\"] { display }: none"
     ],
     "The same value: the hook is declared on the host, so the fallback the table writes beside it is never read.": [
       "- [part=\"find\"] { --find-field-background-color }: var(--terminal-background-color)",
@@ -3286,6 +3282,9 @@
     ]
   },
   "helix/styled/src/textarea/root/textarea-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host { --_field-gap }: var(--helix-space-2xs)"
@@ -3310,12 +3309,12 @@
     "The same value: one side names it once in a private value and reads that, and the other writes the hook with its default where it is read.": [
       "- [part=\"field\"] { --_textarea-line }: calc(max(var(--helix-text-field-min),var(--helix-text-field))* var(--helix-leading-normal))",
       "~ [part=\"field\"] { padding }: var(--textarea-padding,min(var(--helix-space-field),(var(--helix-size-control)- var(--_textarea-line))/ 2 - var(--helix-border-thin))var(--helix-space-field)) → var(--textarea-padding,min(var(--helix-space-field),(var(--helix-size-control)- max(var(--helix-text-field-min),var(--helix-text-field))* var(--helix-leading-normal))/ 2 - var(--helix-border-thin))var(--helix-space-field))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/time-input/root/time-input-root.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)",
       "+ :host { --_field-gap }: var(--helix-space-2xs)",
@@ -3333,9 +3332,6 @@
       "- :host(:state(invalid)) :hover[part=\"field\"] { border-color }: var(--helix-color-danger)",
       "- :host(:state(invalid)) :hover[part=\"field\"] { outline-color }: var(--helix-color-danger)"
     ],
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "+ :host(:state(placed-top)) [part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%",
@@ -3344,6 +3340,9 @@
       "- ::placeholder { color }: var(--helix-color-foreground-muted)",
       "- ::placeholder { font-weight }: var(--helix-weight-regular)",
       "- [data-placement^=\"bottom\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "- [data-placement^=\"top\"][part=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
     ],
     "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
       "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)",
@@ -3360,9 +3359,6 @@
     "The same value: the hook is declared on the host, so the fallback the table writes beside it is never read.": [
       "~ [part=\"trigger-icon\"] { block-size }: var(--icon-size) → var(--helix-size-icon-tight)",
       "~ [part=\"trigger-icon\"] { inline-size }: var(--icon-size) → var(--helix-size-icon-tight)"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/time-picker/root/time-picker-root.css": {
@@ -3403,13 +3399,6 @@
     ]
   },
   "helix/styled/src/toast/item/toast-item.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ ::slotted(:not([tone])[slot=\"actions\"]helix-button) { --button-border-color }: light-dark(var(--helix-color-border),color-mix(in oklab,var(--helix-color-border)95%,var(--helix-color-foreground)))",
-      "+ :host(:dir(rtl)) [part=\"timer\"] { transform-origin }: 100% 50%",
-      "+ :host(:state(closed):state(dragging)) { translate }: none",
-      "- :dir(rtl)[part=\"timer\"] { transform-origin }: 100% 50%",
-      "- :host(:state(dragging)[data-closed]) { translate }: none"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ ::slotted([slot=\"actions\"]) { margin-block-start }: var(--helix-space-xs)",
       "+ :host(:state(closed)) [part=\"item\"] { padding-block }: 0",
@@ -3440,6 +3429,13 @@
       "- [part=\"dismiss\"] svg { inline-size }: var(--helix-size-icon)",
       "- [part=\"icon\"] svg { block-size }: var(--helix-size-icon)",
       "- [part=\"icon\"] svg { inline-size }: var(--helix-size-icon)"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ ::slotted(:not([tone])[slot=\"actions\"]helix-button) { --button-border-color }: light-dark(var(--helix-color-border),color-mix(in oklab,var(--helix-color-border)95%,var(--helix-color-foreground)))",
+      "+ :host(:dir(rtl)) [part=\"timer\"] { transform-origin }: 100% 50%",
+      "+ :host(:state(closed):state(dragging)) { translate }: none",
+      "- :dir(rtl)[part=\"timer\"] { transform-origin }: 100% 50%",
+      "- :host(:state(dragging)[data-closed]) { translate }: none"
     ],
     "The same moment: the headless tier sets `data-closed` and the `closed` state in one step.": [
       "+ :host(:state(closed)) [part=\"item\"] { transition }: padding-block-start var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast),padding-block-end var(--helix-duration-normal)var(--helix-easing-standard)var(--helix-duration-fast)",
@@ -3496,6 +3492,9 @@
     ]
   },
   "helix/styled/src/toggle/group/toggle-group.css": {
+    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
+      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
+    ],
     "A private value the table declares on the host at the default main writes as a fallback. The computed value is the same.": [
       "+ :host { --_field-disabled-opacity }: var(--helix-opacity-disabled)"
     ],
@@ -3510,9 +3509,6 @@
     "The same paint: with no material set, the tokens are not declared, and each property falls to the value main writes as the fallback.": [
       "~ [part=\"indicator\"] { backdrop-filter }: var(--helix-material-thumb-backdrop,none) → var(--helix-material-thumb-backdrop)",
       "~ [part=\"indicator\"] { background-color }: var(--toggle-group-indicator-color,color-mix(in oklab,var(--_indicator-surface)calc(100% - var(--helix-material-thumb-through,0%)),transparent)) → var(--toggle-group-indicator-color,color-mix(in oklab,var(--_indicator-surface)calc(100% - var(--helix-material-thumb-through)),transparent))"
-    ],
-    "`--_field-hint-color` is declared on the host at the value main's hint falls back to, since the compiler refuses a private value no rule of the family declares. A field that fades its whole host sets it over this, as main's does.": [
-      "+ :host { --_field-hint-color }: var(--helix-color-foreground-muted)"
     ]
   },
   "helix/styled/src/toolbar/root/toolbar-root.css": {
@@ -3521,13 +3517,6 @@
     ]
   },
   "helix/styled/src/tooltip/root/tooltip-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ :host([material=\"clear\"]) [part~=\"arrow\"][part~=\"arrow-left\"] { clip-path }: polygon(0 0,100%0,100% 100%)",
-      "+ :host([material=\"frosted\"]) [part~=\"arrow\"][part~=\"arrow-left\"] { clip-path }: polygon(0 0,100%0,100% 100%)",
-      "- :host([material=\"clear\"]) [part~=\"arrow-left\"] { clip-path }: polygon(0 0,100%0,100% 100%)",
-      "- :host([material=\"frosted\"]) [part~=\"arrow-left\"] { clip-path }: polygon(0 0,100%0,100% 100%)",
-      "- [data-placement^=\"left\"][part~=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ :host(:state(placed-bottom)) [part~=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "+ :host(:state(placed-left)) [part~=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)",
@@ -3556,6 +3545,13 @@
       "- [data-placement^=\"bottom\"][part~=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)0",
       "- [data-placement^=\"right\"][part~=\"surface\"] { transform-origin }: 0 var(--floating-arrow-y,50%)",
       "- [data-placement^=\"top\"][part~=\"surface\"] { transform-origin }: var(--floating-arrow-x,50%)100%"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ :host([material=\"clear\"]) [part~=\"arrow\"][part~=\"arrow-left\"] { clip-path }: polygon(0 0,100%0,100% 100%)",
+      "+ :host([material=\"frosted\"]) [part~=\"arrow\"][part~=\"arrow-left\"] { clip-path }: polygon(0 0,100%0,100% 100%)",
+      "- :host([material=\"clear\"]) [part~=\"arrow-left\"] { clip-path }: polygon(0 0,100%0,100% 100%)",
+      "- :host([material=\"frosted\"]) [part~=\"arrow-left\"] { clip-path }: polygon(0 0,100%0,100% 100%)",
+      "- [data-placement^=\"left\"][part~=\"surface\"] { transform-origin }: 100% var(--floating-arrow-y,50%)"
     ]
   },
   "helix/styled/src/tour/stop/tour-stop.css": {
@@ -3592,6 +3588,11 @@
     ]
   },
   "helix/styled/src/tree/item/tree-item.css": {
+    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
+      "+ [part=\"row\"] { font-weight }: var(--helix-weight-medium)",
+      "- :has([part=\"toggle\"])[part=\"row\"] { font-weight }: var(--helix-weight-medium)",
+      "- :not(:has([part=\"toggle\"]))[part=\"row\"] { font-weight }: var(--helix-weight-medium)"
+    ],
     "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
       "+ slot:not([name])::slotted(a) { display }: block",
       "+ slot:not([name])::slotted(a) { overflow }: hidden",
@@ -3600,16 +3601,16 @@
       "- [part=\"label\"] slot::slotted(a) { overflow }: hidden",
       "- [part=\"label\"] slot::slotted(a) { text-overflow }: ellipsis"
     ],
-    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
-      "+ [part=\"row\"] { font-weight }: var(--helix-weight-medium)",
-      "- :has([part=\"toggle\"])[part=\"row\"] { font-weight }: var(--helix-weight-medium)",
-      "- :not(:has([part=\"toggle\"]))[part=\"row\"] { font-weight }: var(--helix-weight-medium)"
-    ],
     "The same length: `calc()` with its terms in another order, a subtraction written as adding the negative, or a token of zero in place of `0`.": [
       "~ :host { --_tree-pad }: max(0px,round(down,((var(--_tree-row)- 1lh)/ 2),1px)) → max(var(--helix-space-none),round(down,((var(--_tree-row)- 1lh)/ 2),1px))"
     ]
   },
   "helix/styled/src/trend/root/trend-root.css": {
+    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
+      "- slot[name$=\"icon\"]::slotted(*) { --icon-size }: var(--trend-icon-size,round(1em,2px))",
+      "- slot[name$=\"icon\"]::slotted(*) { block-size }: var(--trend-icon-size,round(1em,2px))",
+      "- slot[name$=\"icon\"]::slotted(*) { inline-size }: var(--trend-icon-size,round(1em,2px))"
+    ],
     "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
       "+ ::slotted([slot=\"down-icon\"]) { --icon-size }: var(--trend-icon-size,round(1em,2px))",
       "+ ::slotted([slot=\"down-icon\"]) { block-size }: var(--trend-icon-size,round(1em,2px))",
@@ -3623,22 +3624,9 @@
       "+ ::slotted([slot=\"up-icon\"]) { --icon-size }: var(--trend-icon-size,round(1em,2px))",
       "+ ::slotted([slot=\"up-icon\"]) { block-size }: var(--trend-icon-size,round(1em,2px))",
       "+ ::slotted([slot=\"up-icon\"]) { inline-size }: var(--trend-icon-size,round(1em,2px))"
-    ],
-    "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
-      "- slot[name$=\"icon\"]::slotted(*) { --icon-size }: var(--trend-icon-size,round(1em,2px))",
-      "- slot[name$=\"icon\"]::slotted(*) { block-size }: var(--trend-icon-size,round(1em,2px))",
-      "- slot[name$=\"icon\"]::slotted(*) { inline-size }: var(--trend-icon-size,round(1em,2px))"
     ]
   },
   "helix/styled/src/video-playlist/item/video-playlist-item.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ ::slotted([slot=\"media\"]) { block-size }: 100%",
-      "+ ::slotted([slot=\"media\"]) { display }: block",
-      "+ ::slotted([slot=\"media\"]) { inline-size }: 100%",
-      "+ ::slotted([slot=\"media\"]) { object-fit }: cover",
-      "+ [aria-disabled=\"true\"][part~=\"item\"] { cursor }: not-allowed",
-      "+ [aria-disabled=\"true\"][part~=\"item\"] { opacity }: var(--helix-opacity-disabled)"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ ::slotted([slot=\"meta\"]) { color }: var(--video-playlist-item-meta-color,var(--helix-color-foreground-muted))",
       "+ ::slotted([slot=\"meta\"]) { font-size }: var(--helix-text-xs)",
@@ -3674,88 +3662,17 @@
       "- [part=\"media\"] ::slotted(*) { display }: block",
       "- [part=\"media\"] ::slotted(*) { inline-size }: 100%",
       "- [part=\"media\"] ::slotted(*) { object-fit }: cover"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ ::slotted([slot=\"media\"]) { block-size }: 100%",
+      "+ ::slotted([slot=\"media\"]) { display }: block",
+      "+ ::slotted([slot=\"media\"]) { inline-size }: 100%",
+      "+ ::slotted([slot=\"media\"]) { object-fit }: cover",
+      "+ [aria-disabled=\"true\"][part~=\"item\"] { cursor }: not-allowed",
+      "+ [aria-disabled=\"true\"][part~=\"item\"] { opacity }: var(--helix-opacity-disabled)"
     ]
   },
   "helix/styled/src/video/root/video-root.css": {
-    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
-      "+ ::slotted([slot=\"captions-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"captions-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"captions-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"download-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"download-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"download-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"exit-fullscreen-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"exit-fullscreen-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"exit-fullscreen-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"forward-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"forward-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"forward-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"more-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"more-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"more-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"mute-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"mute-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"mute-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"next-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"next-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"next-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"pause-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"pause-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"pause-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"pip-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"pip-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"pip-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"poster\"]) { block-size }: 100%",
-      "+ ::slotted([slot=\"poster\"]) { display }: block",
-      "+ ::slotted([slot=\"poster\"]) { inline-size }: 100%",
-      "+ ::slotted([slot=\"poster\"]) { object-fit }: contain",
-      "+ ::slotted([slot=\"poster\"]) { pointer-events }: auto",
-      "+ ::slotted([slot=\"previous-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"previous-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"previous-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"remote-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"remote-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"remote-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"rewind-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"rewind-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"rewind-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"speed-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"speed-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"speed-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"start-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"start-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"start-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"volume-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ ::slotted([slot=\"volume-icon\"]) { flex }: 0 0 auto",
-      "+ ::slotted([slot=\"volume-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
-      "+ :focus-visible[part~=\"remote\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
-      "+ :focus-visible[part~=\"remote\"] { outline-offset }: var(--helix-size-focus-offset)",
-      "+ :host(:not(:focus-within):state(idle)) [part=\"cue\"] { inset-block-end }: var(--helix-space-lg)",
-      "+ :host(:not(:focus-within):state(idle)[separation=\"filled\"]) [part=\"controls\"] { opacity }: 1",
-      "+ :hover[part~=\"remote\"] { background-color }: var(--helix-color-hover)",
-      "+ [part~=\"remote\"] { --icon-size }: var(--helix-size-icon-tight)",
-      "+ [part~=\"remote\"] { align-items }: center",
-      "+ [part~=\"remote\"] { all }: unset",
-      "+ [part~=\"remote\"] { border-radius }: var(--helix-radii-sm)",
-      "+ [part~=\"remote\"] { box-sizing }: border-box",
-      "+ [part~=\"remote\"] { color }: inherit",
-      "+ [part~=\"remote\"] { cursor }: pointer",
-      "+ [part~=\"remote\"] { display }: flex",
-      "+ [part~=\"remote\"] { flex }: 0 0 auto",
-      "+ [part~=\"remote\"] { justify-content }: center",
-      "+ [part~=\"remote\"] { min-block-size }: var(--helix-size-icon-loose)",
-      "+ [part~=\"remote\"] { min-inline-size }: var(--helix-size-icon-loose)",
-      "+ [part~=\"remote\"] { position }: relative",
-      "+ [part~=\"remote\"]::after { content }: \"\"",
-      "+ [part~=\"remote\"]::after { position }: absolute",
-      "- :host(:not(:focus-within)[data-idle]) [part=\"cue\"] { inset-block-end }: var(--helix-space-lg)",
-      "- :host(:not(:focus-within)[data-idle][separation=\"filled\"]) [part=\"controls\"] { opacity }: 1",
-      "- [part=\"poster\"]::slotted(*) { block-size }: 100%",
-      "- [part=\"poster\"]::slotted(*) { display }: block",
-      "- [part=\"poster\"]::slotted(*) { inline-size }: 100%",
-      "- [part=\"poster\"]::slotted(*) { object-fit }: contain",
-      "- [part=\"poster\"]::slotted(*) { pointer-events }: auto"
-    ],
     "The same declaration on the same elements, with the selector written another way: the compiler starts each rule at the host, puts states in `:where()`, and names a part where main names an element or a slot. Both sheets were run over the family's examples in a browser, with motion reduced, with forced colors, and with a coarse pointer, and compute the same style (December 23, 2026).": [
       "+ ::slotted([slot=\"fullscreen-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
       "+ ::slotted([slot=\"fullscreen-icon\"]) { flex }: 0 0 auto",
@@ -4031,6 +3948,85 @@
       "- slot[name$=\"-icon\"]::slotted(*) { block-size }: var(--icon-size,var(--helix-size-icon))",
       "- slot[name$=\"-icon\"]::slotted(*) { flex }: 0 0 auto",
       "- slot[name$=\"-icon\"]::slotted(*) { inline-size }: var(--icon-size,var(--helix-size-icon))"
+    ],
+    "The same declaration on the same elements, with the selector written another way. No example reaches this state in a browser comparison, so it was read by hand (December 23, 2026).": [
+      "+ ::slotted([slot=\"captions-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"captions-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"captions-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"download-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"download-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"download-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"exit-fullscreen-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"exit-fullscreen-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"exit-fullscreen-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"forward-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"forward-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"forward-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"more-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"more-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"more-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"mute-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"mute-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"mute-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"next-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"next-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"next-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"pause-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"pause-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"pause-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"pip-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"pip-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"pip-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"poster\"]) { block-size }: 100%",
+      "+ ::slotted([slot=\"poster\"]) { display }: block",
+      "+ ::slotted([slot=\"poster\"]) { inline-size }: 100%",
+      "+ ::slotted([slot=\"poster\"]) { object-fit }: contain",
+      "+ ::slotted([slot=\"poster\"]) { pointer-events }: auto",
+      "+ ::slotted([slot=\"previous-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"previous-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"previous-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"remote-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"remote-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"remote-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"rewind-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"rewind-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"rewind-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"speed-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"speed-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"speed-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"start-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"start-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"start-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"volume-icon\"]) { block-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ ::slotted([slot=\"volume-icon\"]) { flex }: 0 0 auto",
+      "+ ::slotted([slot=\"volume-icon\"]) { inline-size }: var(--icon-size,var(--helix-size-icon))",
+      "+ :focus-visible[part~=\"remote\"] { outline }: var(--helix-size-focus-ring)solid var(--helix-color-focus-ring)",
+      "+ :focus-visible[part~=\"remote\"] { outline-offset }: var(--helix-size-focus-offset)",
+      "+ :host(:not(:focus-within):state(idle)) [part=\"cue\"] { inset-block-end }: var(--helix-space-lg)",
+      "+ :host(:not(:focus-within):state(idle)[separation=\"filled\"]) [part=\"controls\"] { opacity }: 1",
+      "+ :hover[part~=\"remote\"] { background-color }: var(--helix-color-hover)",
+      "+ [part~=\"remote\"] { --icon-size }: var(--helix-size-icon-tight)",
+      "+ [part~=\"remote\"] { align-items }: center",
+      "+ [part~=\"remote\"] { all }: unset",
+      "+ [part~=\"remote\"] { border-radius }: var(--helix-radii-sm)",
+      "+ [part~=\"remote\"] { box-sizing }: border-box",
+      "+ [part~=\"remote\"] { color }: inherit",
+      "+ [part~=\"remote\"] { cursor }: pointer",
+      "+ [part~=\"remote\"] { display }: flex",
+      "+ [part~=\"remote\"] { flex }: 0 0 auto",
+      "+ [part~=\"remote\"] { justify-content }: center",
+      "+ [part~=\"remote\"] { min-block-size }: var(--helix-size-icon-loose)",
+      "+ [part~=\"remote\"] { min-inline-size }: var(--helix-size-icon-loose)",
+      "+ [part~=\"remote\"] { position }: relative",
+      "+ [part~=\"remote\"]::after { content }: \"\"",
+      "+ [part~=\"remote\"]::after { position }: absolute",
+      "- :host(:not(:focus-within)[data-idle]) [part=\"cue\"] { inset-block-end }: var(--helix-space-lg)",
+      "- :host(:not(:focus-within)[data-idle][separation=\"filled\"]) [part=\"controls\"] { opacity }: 1",
+      "- [part=\"poster\"]::slotted(*) { block-size }: 100%",
+      "- [part=\"poster\"]::slotted(*) { display }: block",
+      "- [part=\"poster\"]::slotted(*) { inline-size }: 100%",
+      "- [part=\"poster\"]::slotted(*) { object-fit }: contain",
+      "- [part=\"poster\"]::slotted(*) { pointer-events }: auto"
     ],
     "The same distance: main carries the gap in a private value, and the table writes it for each `separation`.": [
       "+ :host([separation=\"filled\"]) :focus-within[part=\"sound\"]::after { block-size }: calc(var(--helix-space-xs)*2)",
