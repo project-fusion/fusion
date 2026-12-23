@@ -241,12 +241,13 @@ impl<'a> Artifact<'a> {
     }
 
     /// Whether this was uploaded by a later attempt than `other` was. Without
-    /// both attempts it is told by the time: a job uploads its record before
-    /// its report, so a record made after a report is a later attempt's.
+    /// both attempts it is told by the time, and by a record alone: a job
+    /// uploads its record before its report, so a record made after a report is
+    /// a later attempt's.
     fn follows(&self, other: &Self) -> bool {
         match (self.attempt, other.attempt) {
             (Some(mine), Some(theirs)) => mine > theirs,
-            _ => self.made > other.made,
+            _ => self.record && self.made > other.made,
         }
     }
 }
@@ -264,14 +265,22 @@ fn is_time(time: &str) -> bool {
         })
 }
 
+/// Whether a run is being run again: a shard that is still running has not left
+/// its new record, so its earlier report reads as the one that stands.
+fn again(attempt: &str, status: &str) -> bool {
+    attempt.parse::<u32>().is_ok_and(|number| number > 1) && status != "completed"
+}
+
 /// The artifacts of a run to download, and those a later attempt replaced.
 /// `listing` is a line for each, its creation time, a tab, and its name.
 ///
 /// **By shard, because an attempt runs only some jobs again.** A job that was
 /// not run again keeps its result, and its captures are still what the check
 /// failed on. Every check leaves a record, passing or not, so a shard's report
-/// stands until a later record of that shard. One with no record to tell by
-/// has to be of the latest attempt, which began at `started`.
+/// stands until a later record of that shard, or until anything numbered as a
+/// later attempt's: an attempt that dies before its record can still leave a
+/// report. One with no record to tell by has to be of the latest attempt, which
+/// began at `started`.
 fn standing<'a>(started: &str, listing: &'a str) -> Result<(Vec<&'a str>, Vec<&'a str>), String> {
     if !is_time(started) {
         return Err(format!("GitHub gave `{started}` as when it started"));
@@ -288,15 +297,12 @@ fn standing<'a>(started: &str, listing: &'a str) -> Result<(Vec<&'a str>, Vec<&'
     }
     let (mut kept, mut replaced) = (Vec::new(), Vec::new());
     for one in &all {
-        let mut records = all
-            .iter()
-            .filter(|other| other.record && one.shard.is_some() && other.shard == one.shard)
-            .peekable();
-        let stands = if records.peek().is_some() {
-            !records.any(|record| record.follows(one))
-        } else {
-            one.made >= started
+        let of_shard = || {
+            all.iter()
+                .filter(|other| one.shard.is_some() && other.shard == one.shard)
         };
+        let stands = !of_shard().any(|other| other.follows(one))
+            && (of_shard().any(|other| other.record) || one.made >= started);
         if stands {
             kept.push(one);
         } else {
@@ -341,14 +347,25 @@ fn download(given: &str, into: &Path) -> Outcome<()> {
         gh(&args, &refused)
     };
     let run = format!("repos/{place}/actions/runs/{id}");
-    let started = api(&run, ".run_started_at")?;
+    let about = api(
+        &run,
+        "\"\\(.run_started_at)\\t\\(.run_attempt)\\t\\(.status)\"",
+    )?;
+    let mut about = about.split('\t');
+    let mut next = || about.next().unwrap_or_default();
+    let (started, attempt, status) = (next(), next(), next());
+    if again(attempt, status) {
+        say!(
+            "helix: run {id} is being run again, so a shard that has not finished gives its earlier captures. Accept it again when the run has finished."
+        );
+    }
     let listing = api(
         &format!("{run}/artifacts?per_page=100"),
         ".artifacts[] | select(.expired | not) | \"\\(.created_at)\\t\\(.name)\"",
     )?;
-    let (kept, replaced) = standing(&started, &listing).map_err(|why| {
+    let (kept, replaced) = standing(started, &listing).map_err(|why| {
         Failure::input(format!("cannot tell the attempts of run {id} apart"), why).hint(
-            "end the artifact's name in `-attempt-${{ github.run_attempt }}`, and run the check again",
+            "name each shard's artifacts `visual-run-<shard>-attempt-${{ github.run_attempt }}` and `visual-report-<shard>-attempt-${{ github.run_attempt }}`, and run the check again",
         )
     })?;
     if !replaced.is_empty() {
@@ -741,6 +758,27 @@ mod tests {
         let (kept, _) = standing(STARTED, &failed).expect("told apart");
         assert!(kept.contains(&"visual-report-a-0-attempt-2"));
         assert!(!kept.contains(&"visual-report-a-0-attempt-1"));
+    }
+
+    #[test]
+    fn an_attempt_that_left_no_record_still_replaces_the_one_before() {
+        let listing = "2026-12-22T20:50:00Z\tvisual-run-a-0-attempt-1\n2026-12-22T20:50:01Z\tvisual-report-a-0-attempt-1\n2026-12-22T21:05:00Z\tvisual-report-a-0-attempt-2\n";
+        assert_eq!(
+            standing(STARTED, listing).expect("told apart"),
+            (
+                vec!["visual-report-a-0-attempt-2"],
+                vec!["visual-run-a-0-attempt-1", "visual-report-a-0-attempt-1"]
+            )
+        );
+    }
+
+    #[test]
+    fn a_run_is_being_run_again_until_its_later_attempt_finishes() {
+        assert!(again("2", "in_progress"));
+        assert!(again("3", "queued"));
+        assert!(!again("2", "completed"));
+        assert!(!again("1", "in_progress"));
+        assert!(!again("", ""));
     }
 
     #[test]
