@@ -1418,6 +1418,85 @@ describe('mapLibreDriver', () => {
       expect(order().indexOf('helix-raster-p-0')).toBe(order().indexOf('building') + 1)
     })
 
+    test('the page’s fill stays its own after the move where MapLibre builds the style from scratch', () => {
+      const { addUnder, fire, map, order } = styled()
+      const current = map.getStyle
+      map.getStyle = () => ({
+        ...current(),
+        metadata: { 'helix:fallbacks': { openmaptiles: 'https://tiles.openfreemap.org/planet' } },
+        sources: { openmaptiles: { url: 'https://tiles.fusion.dev/basemap/2026-11-22.json' } },
+      })
+      let built = (): void => {}
+      map.setStyle = (next) => {
+        map.style = {}
+        built = () => {
+          map.style = { stylesheet: { ...(next as { layers: Layer[] }) } }
+        }
+      }
+      const driver = maplibre.mapLibreDriver(map)
+      driver.failed?.(() => {})
+      addUnder({ id: 'county', type: 'fill' })
+      fire('error', { error: { status: 503 }, sourceId: 'openmaptiles' })
+      built()
+      driver.layers?.(() => [IMAGERY])
+      expect(order().indexOf('helix-raster-p-0')).toBe(order().indexOf('building') + 1)
+    })
+
+    /* A page may start from a style with nothing in it, or a background, and
+       add its whole map with `addLayer`. */
+    for (const [name, sheet] of [
+      ['nothing', []],
+      ['a background alone', LAND.slice(0, 1)],
+    ] as const) {
+      test(`a style of ${name}: the map the page built on it is the base map`, () => {
+        const { asked, map, order } = styled()
+        map.style = { stylesheet: { layers: [...sheet] } }
+        const driver = maplibre.mapLibreDriver(map)
+        driver.layers?.(() => [
+          IMAGERY,
+          layer('terrain', { src: DEM }),
+          layer('contours', { src: DEM }),
+        ])
+        expect(order().filter((id) => !/^helix-(area|route)/.test(id))).toEqual([
+          'land',
+          'landcover',
+          'building',
+          'helix-raster-p-0',
+          'helix-terrain-x',
+          'helix-contours-x',
+          'helix-contours-x-label',
+          'road',
+          'label-city',
+        ])
+        map.getLayoutProperty = () => 'visible'
+        map.setLayoutProperty = (id, _name, value) => {
+          asked.push(`${id} ${value}`)
+        }
+        asked.length = 0
+        driver.labels?.(false)
+        expect(asked).toEqual(['road none', 'label-city none'])
+      })
+    }
+
+    test('two land covers keep the frame’s order under the water, whichever was turned on first', () => {
+      const [first, second] = [layer('landcover', { id: 'a' }), layer('landcover', { id: 'b' })]
+      for (const pressed of [first, second]) {
+        const { map, order, styleLayers } = styled()
+        styleLayers.splice(2, 0, { id: 'water', 'source-layer': 'water', type: 'fill' } as never)
+        let on = [pressed]
+        const drawn = maplibre.mapLibreDriver(map).layers?.(() => on)
+        on = [first, second]
+        drawn?.update()
+        expect(order().slice(0, 5)).toEqual([
+          'land',
+          'landcover',
+          'helix-landcover-a',
+          'helix-landcover-b',
+          'water',
+        ])
+      }
+    })
+
     test('the Satellite map type hides the style’s roads and names, and leaves the page’s lines and names as they are', () => {
       const { addUnder, asked, map } = styled()
       addUnder({ id: 'track', type: 'line' })
@@ -1488,7 +1567,7 @@ describe('mapLibreDriver', () => {
       )
     })
 
-    test('a picture of a map type is drawn of the style alone, its imagery over the land', async () => {
+    const pictured = async (sheet?: Layer[]) => {
       const drawn: { layers: Layer[]; sources: Record<string, unknown> }[] = []
       class Picture {
         constructor(options?: { style: (typeof drawn)[number] }) {
@@ -1509,6 +1588,9 @@ describe('mapLibreDriver', () => {
         remove(): void {}
       }
       const { addUnder, map: plain } = styled()
+      if (sheet) {
+        plain.style = { stylesheet: { layers: sheet } }
+      }
       addUnder({ id: 'track', type: 'line' })
       addUnder({ id: 'county', source: 'counties', type: 'fill' } as Layer)
       const map = Object.assign(new Picture() as unknown as MapLibreMap, plain, {
@@ -1523,6 +1605,24 @@ describe('mapLibreDriver', () => {
         imagery: { src: 'https://tiles.test/photo/{z}/{y}/{x}.jpg' },
         types: ['standard', 'satellite'],
       } as never)
+      return drawn
+    }
+
+    test('a picture of a map type drawn on an empty style has the map the page built', async () => {
+      const [standard] = await pictured([])
+      expect(standard?.layers.map((one) => one.id)).toEqual([
+        'land',
+        'landcover',
+        'building',
+        'road',
+        'label-city',
+        'track',
+        'county',
+      ])
+    })
+
+    test('a picture of a map type is drawn of the style alone, its imagery over the land', async () => {
+      const drawn = await pictured()
       expect(drawn.map(({ layers }) => layers.map((one) => one.id))).toEqual([
         ['land', 'landcover', 'building', 'road', 'label-city'],
         ['land', 'landcover', 'building', 'helix-picture-imagery', 'road', 'label-city'],

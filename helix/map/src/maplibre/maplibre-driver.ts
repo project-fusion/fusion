@@ -514,7 +514,9 @@ export interface MapLibreMap {
    * MapLibre's own style object. Its `stylesheet` is the style as it was last
    * set, without the layers added to the map since.
    */
-  style?: { stylesheet?: { layers?: { id: string }[] | undefined } | null | undefined } | undefined
+  style?:
+    | { stylesheet?: { layers?: { id: string; type?: string }[] | undefined } | null | undefined }
+    | undefined
   /** Which way the view is turned, in degrees clockwise from north. */
   getBearing(): number
   /** The stretch of the world in view, which a contours layer traces the tiles of. */
@@ -646,18 +648,27 @@ const bared = new WeakMap<MapLibreMap, boolean>()
 const isLabel = (layer: { id: string; type: string }): boolean =>
   !layer.id.startsWith('helix-') && (layer.type === 'line' || layer.type === 'symbol')
 
-/** The base style's layers, for a style that was set with a page's layers already in it. */
+/**
+ * The base style's layers, for a style that was set with a page's layers
+ * already in it, by that style's own list of layers. MapLibre keeps the list
+ * it is given where it builds the style from scratch, and copies it where it
+ * diffs.
+ */
 const carriedBase = new WeakMap<object, ReadonlySet<string>>()
 
 /**
  * The ids of the layers the map's style came with, without those a page or
- * this driver added to the map since. `undefined` where the map does not say.
+ * this driver added to the map since. `undefined` where the map does not say,
+ * and where its style came with nothing but a background: a page that builds
+ * its map with `addLayer` has its land, roads, and names there, and none of
+ * them can be told from what it adds over them.
  */
 const baseLayers = (map: MapLibreMap): ReadonlySet<string> | undefined => {
-  const sheet = map.style?.stylesheet
-  return sheet?.layers
-    ? (carriedBase.get(sheet) ?? new Set(sheet.layers.map((layer) => layer.id)))
-    : undefined
+  const layers = map.style?.stylesheet?.layers
+  if (!layers?.some((layer) => layer.type !== 'background' && !layer.id.startsWith('helix-'))) {
+    return undefined
+  }
+  return carriedBase.get(layers) ?? new Set(layers.map((layer) => layer.id))
 }
 
 /* Each line and label shown or hidden, where it is not already, since a
@@ -913,10 +924,12 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
         /* The style is set as it stands, a page's added layers in it, so which
            of them were the base style's is kept from before. */
         const base = baseLayers(map)
-        map.setStyle(keptMoved(map, style) as never, { diff: true })
-        const sheet = map.style?.stylesheet
-        if (base && sheet) {
-          carriedBase.set(sheet, base)
+        const next = keptMoved(map, style) as typeof style
+        map.setStyle(next as never, { diff: true })
+        for (const layers of base ? [next.layers, map.style?.stylesheet?.layers] : []) {
+          if (base && layers) {
+            carriedBase.set(layers, base)
+          }
         }
         return
       }
@@ -1317,7 +1330,9 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
        **Only the base style's own fills are its land.** A page adds layers to
        the map as well, and a fill of its own over the roads put imagery on
        top of the roads, the names, and the page's other layers. Whatever a
-       page adds over the land stays over the imagery. */
+       page adds over the land stays over the imagery, except a custom layer,
+       which `getStyle()` leaves out: one placed between the land and the
+       roads is drawn under the imagery. */
     const underRoads = (): string | undefined => {
       const base = baseLayers(map)
       const layers = (map.getStyle()?.layers ?? []).filter(
@@ -1424,6 +1439,12 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
           const own = style.findIndex((layer) => layer['source-layer'] === 'landcover')
           const source = style[own]?.source
           const water = style.findIndex((layer) => layer['source-layer'] === 'water')
+          /* Two of them keep the frame's order too, whichever was turned on first. */
+          const next = specs
+            .slice(specs.indexOf(spec) + 1)
+            .filter((one) => one.kind === 'landcover')
+            .map((one) => landcoverLayer(one.id))
+            .find((id) => map.getLayer(id))
           const land = parseColor(spec.color)
           if (!source || !land) {
             continue
@@ -1447,7 +1468,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
                   'source-layer': 'landcover',
                   type: 'fill',
                 } as never,
-                water >= 0 ? style[water]?.id : under(spec, specs),
+                next ?? (water >= 0 ? style[water]?.id : under(spec, specs)),
               )
             } catch {
               continue
