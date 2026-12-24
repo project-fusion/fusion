@@ -29,7 +29,6 @@ import '../../tooltip/index.js'
  * @anatomy grid
  * @anatomy face
  * @anatomy tick
- * @practice Put the measures read across, in depth, and as the height in the first three numeric columns, in that order. - The chart takes them by their place in the table.
  * @documentation https://fusion.dev/design/components/spatial-surface-chart
  *
  * @cssproperty --spatial-surface-chart-block-size - How tall the plot is. By default, as tall as it is wide and 26em at most.

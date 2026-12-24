@@ -130,7 +130,6 @@ const TURNS: Record<string, { across: number; up: number }> = {
  * @anatomy grid
  * @anatomy face
  * @anatomy tick
- * @practice Put the measures read across, in depth, and as the height in the first three numeric columns, in that order. - The chart takes them by their place in the table.
  * @documentation https://fusion.dev/design/components/spatial-surface-chart
  *
  * @slot - The renderer's box, which the 3D drawing is made in.
