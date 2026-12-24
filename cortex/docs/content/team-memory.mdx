@@ -1,6 +1,6 @@
 ---
 title: Sharing Memory with Your Team
-description: Sign in to your organization's team memory, share a note, approve it, recall facts from the terminal, and give your agent the same memory over MCP.
+description: Sign in to Cortex for Teams, share a note, approve it, recall facts from the terminal, and give your agent the same memory over MCP.
 ---
 
 # Sharing Memory with Your Team
@@ -8,9 +8,15 @@ description: Sign in to your organization's team memory, share a note, approve i
 Cortex for Teams holds the facts your organization shares, each with the note it
 came from. Fusion hosts it, in beta, by invitation, for company workspaces.
 
+**Your company's workspace needs an invitation from Fusion.** An owner or admin
+of an invited workspace adds Cortex for Teams in the workspace's settings, and
+every member can then use it. To join, ask an owner or admin to add you to the
+workspace. Your own notes need no invitation and no account: [the
+quickstart](/cortex/docs/quickstart) covers them.
+
 By default, your personal memory stays on your machine, and the service receives
-none of it unless you or your agent asks to share it. A question to team memory
-goes to the service, which does not keep it.
+none of it unless you or your agent asks to share it. A question to Cortex for
+Teams goes to the service, which does not keep it.
 
 If you choose a hosted model, Cortex sends that model the notes, facts, and
 questions it reads. With `ask --shared`, the model that answers also gets your
@@ -43,9 +49,9 @@ npm install --global @fusion.dev/cortex-cli@latest
 cortex login
 ```
 
-The sign-in is kept in a file only you can read. Once Fusion turns on team
-memory for your company's workspace, an owner or admin adds it in the workspace's
-settings. Every member can then use it.
+The sign-in is kept in a file only you can read. If `cortex login` says that your
+account belongs to no organization with Cortex for Teams, either your workspace
+does not have it or you are not yet a member of the one that does.
 
 ## Share a Note
 
@@ -54,12 +60,14 @@ cortex share "Deploys are on Fridays."
 ```
 
 `share` prints the address of an approval page. **Nothing you or your agent asks
-to share joins team memory until you approve it there.** The page shows the exact
+to share joins Cortex for Teams until you approve it there.** The page shows the exact
 text that is stored.
 
 `share` sends the text to the service, which keeps it with your request. Owners
 and admins can read a request that waits. It expires after 24 hours if you do not
-approve it, and is deleted within a day after that.
+approve it, and is deleted within a day after that. If your workspace removes
+Cortex for Teams while a request waits, its text is deleted with that memory, 30 days
+later.
 
 To share a file you did not write, such as meeting notes, use `ingest`:
 
@@ -75,6 +83,10 @@ takes a request back. Add `--scope project:checkout` to share with one project.
 Without it, a note is for the whole organization.
 
 ## After You Approve
+
+A fact is ready once the service has read your text. Give it a minute, then
+recall it. Until then, `cortex recall` does not find it, or lists it as
+`unchecked`.
 
 The service sends the text, with the workspace's current facts, to Anthropic's
 Claude, which draws new facts from it. Every member of the workspace can read
@@ -119,7 +131,9 @@ without its text:
 
 `--quarantine` leaves out `unverified` facts too.
 
-To answer a question with your own facts and your team's together, use `ask`:
+`recall` reads your organization's facts only. To ask your own notes, use
+`cortex ask`. To answer from your own facts and your team's together, add
+`--shared`:
 
 ```bash
 cortex ask --shared "When do we deploy?"
@@ -128,9 +142,9 @@ cortex ask --shared "When do we deploy?"
 The question goes to the service, which finds the facts and does not keep the
 question. The model you chose writes the answer.
 
-## Give Your Agent Team Memory
+## Give Your Agent the Same Facts
 
-`cortex mcp` serves team memory to an agent over the
+`cortex mcp` serves Cortex for Teams to an agent over the
 [Model Context Protocol](https://modelcontextprotocol.io). It uses your sign-in,
 so run `cortex login` first.
 
@@ -155,7 +169,7 @@ The agent gets four tools:
 - **`cortex_recall`** finds facts for a question.
 - **`cortex_why`** shows what a fact rests on.
 - **`cortex_remember`** asks to add a note.
-- **`cortex_sources`** lists what writes into team memory.
+- **`cortex_sources`** lists what writes into Cortex for Teams.
 
 **An agent cannot approve or confirm anything.** A note from `cortex_remember`
 waits for your approval on its page, and its facts are then held until a person
@@ -170,8 +184,8 @@ cortex logout
 ```
 
 `logout` forgets the sign-in and deletes the copies of team facts that
-`ask --shared` kept in your traces on this machine. Team memory itself does not
-change.
+`ask --shared` kept in your traces on this machine. What Cortex for Teams
+holds does not change.
 
 `logout` also asks the platform to end the session. A platform that does not let
 an app do that is made to stop renewing the sign-in, which takes about 10 seconds.

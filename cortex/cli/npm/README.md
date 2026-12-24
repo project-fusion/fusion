@@ -39,16 +39,20 @@ cortex why
 | `graph` | Prints the facts, the notes they rest on, and the links between them |
 | `defense` | Runs the memory defense test set, 336 attacks and 80 true facts, and prints how many placed poison unlabeled or held a true fact back |
 
-## Team Memory
+## Cortex for Teams
+
+Cortex for Teams holds the facts your organization shares. Fusion hosts it, in
+beta, by invitation, for company workspaces. These verbs need a workspace that
+has it. Your own memory needs no invitation and no account.
 
 | Verb | What it does |
 |---|---|
-| `login` | Signs in to your organization's team memory, with nothing to configure |
+| `login` | Signs in, with nothing to configure |
 | `share` | Asks to share a note, which you approve in your browser |
 | `requests`, `withdraw` | Lists what waits for your approval, and takes a request back |
 | `recall` | Finds the team facts nearest a question |
-| `mcp` | Serves team memory to an agent, such as Claude Code or Cursor |
-| `sources` | Asks to let a source, such as a repository, write into team memory |
+| `mcp` | Serves your organization's facts to an agent, such as Claude Code or Cursor |
+| `sources` | Asks to let a source, such as a repository, write into it |
 | `logout` | Signs out, and deletes the copies of team facts on your machine |
 
 **Update `cortex` before you sign in.** This version comes back from the browser

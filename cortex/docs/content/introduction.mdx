@@ -16,6 +16,25 @@ It adds two things to a model call:
 - **Provenance** that traces every output to its inputs, so you can answer "why
   did it say that?" for any answer. Every other part of Cortex is built on it.
 
+## Start Here
+
+```bash
+npm install --global @fusion.dev/cortex-cli
+```
+
+[The quickstart](/cortex/docs/quickstart) goes from the install to an answer you
+can trace to your own notes, on your machine and with no API key. [The cortex
+command](/cortex/docs/command) covers every setting.
+
+The pages about the primitives, and some of the guides, are for Rust programs
+that use Cortex as a library. Its crates are not on crates.io yet, so name the
+repository in your `Cargo.toml`:
+
+```toml
+[dependencies]
+fusion-cortex-core = { git = "https://github.com/project-fusion/fusion.git" }
+```
+
 ## Why Local-First
 
 If a system that remembers you stores that memory on someone else's server, you
@@ -24,8 +43,8 @@ still depend on that server.
 Cortex keeps its data in SQLite on your machine by default. Trace and Engram
 each have a SQLite store and a Postgres store behind one trait, and [Choosing
 Storage](/cortex/docs/storage) shows how to pick one by its connection string.
-Team memory, which you share with your organization, is a hosted service you
-sign in to. The `Provider` trait has an `is_local` flag, so a product can tell
+[Cortex for Teams](/cortex/docs/team-memory) holds what you share with your
+organization. Fusion hosts it, in beta, by invitation. The `Provider` trait has an `is_local` flag, so a product can tell
 you whether your data left the device:
 
 [//]: # (rust:fusion-cortex-core::provider::MockProvider)

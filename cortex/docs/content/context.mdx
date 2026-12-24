@@ -148,11 +148,11 @@ question when it says `question 23`, `questions 5 and 23`, or `Q23`. A row of
 another queue, such as `console 12` or `console#12`, is not row 12. Fenced code
 is skipped.
 
-## Team Memory
+## Facts From Cortex for Teams
 
-Where your config names your organization's shared memory and you are signed
-in, an item's context ends with the facts of team memory nearest its title,
-as `cortex recall` prints them. Ask team memory anything with:
+Where you are signed in to [Cortex for Teams](/cortex/docs/team-memory), an
+item's context ends with your organization's facts nearest its title, as
+`cortex recall` prints them. To find facts for a question of your own:
 
 ```bash
 cortex recall why did builds cost so much in November
@@ -167,8 +167,8 @@ cortex recall why did builds cost so much in November
   `unverified`, and `--quarantine` leaves it out.
 - **No model answers.** The service ranks by meaning where your organization
   pinned an embedding model, and by the words a fact shares with the question
-  where it pinned none or the model does not answer. Where no fact shares a word, recall says team memory
-  does not know.
+  where it pinned none or the model does not answer. Where no fact shares a
+  word, recall says that Cortex for Teams holds none.
 - **Every recall is logged** by the service, with who asked and which facts it
   returned. The question is not kept.
 - **A fact prints with no image and no link of its own.** An image becomes its
@@ -176,13 +176,13 @@ cortex recall why did builds cost so much in November
   "(a link)". What a fact rests on is printed inside its untrusted block, and
   a link there is a plain `https` address or none.
 
-Where team memory cannot be read, as with no sign-in, the context says so
-under Not Read and prints the rest. `--no-team` leaves team memory out, so the
-item's title goes to no service.
+Where Cortex for Teams cannot be read, as with no sign-in, the context says so
+under Not Read and prints the rest. `--no-team` leaves it out, so the item's
+title goes to no service.
 
-### Measuring Team Memory
+### Measuring Cortex for Teams
 
-`cortex measure` reads team memory as `cortex recall` does, writes nothing to
+`cortex measure` reads Cortex for Teams as `cortex recall` does, writes nothing to
 it, and reports each rate with its 95 percent bounds.
 
 ```bash
@@ -214,8 +214,8 @@ cortex measure replay --set items.json --runs 3
 ## Scopes
 
 `cortex context` shows Hartley's items and your decisions only from the scopes
-`--read` names. For an item you name, team memory also gives your organization's
-facts, unless you pass `--no-team`:
+`--read` names. For an item you name, Cortex for Teams also gives your
+organization's facts, unless you pass `--no-team`:
 
 - A Hartley item in the `personal` scope reads as `personal`.
 - A Hartley item in the `project` scope reads as `project:<repository>`,

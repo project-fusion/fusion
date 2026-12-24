@@ -28,7 +28,7 @@ Packages are flat inside this folder, one directory each, the same arrangement
 | `extract` | none | typed extraction |
 | `provider` | none | the model clients, one per API |
 | `recall` | none | context assembly |
-| `server` | none | hosted team memory: an HTTP service over shared Postgres stores |
+| `server` | none | the HTTP service behind Cortex for Teams, over shared Postgres stores |
 | `trace` | none | provenance capture |
 
 `cli` and `docs` publish today, and the release stamps their numbers into the

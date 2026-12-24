@@ -17,8 +17,8 @@ npm install --global @fusion.dev/cortex-cli
 
 npm installs the binary for your machine: macOS and Linux on Arm and x86-64,
 and Windows on x86-64. `cortex` keeps its memory in `cortex.db`, in a `cortex`
-folder of your data directory, such as `~/Library/Application Support` on macOS
-or `~/.local/share` on Linux.
+folder of your data directory: `~/Library/Application Support` on macOS,
+`~/.local/share` on Linux, or `%APPDATA%` on Windows.
 
 ## Install the Models
 
@@ -30,11 +30,13 @@ ollama pull qwen3:4b
 ollama pull nomic-embed-text
 ```
 
-`qwen3:4b` reads your notes for facts and answers questions. `nomic-embed-text`
-embeds each fact, so a question finds a fact that says the same thing in other
-words.
+`qwen3:4b` is a download of about 2.5 GB. It reads your notes for facts and
+answers questions. `nomic-embed-text` embeds each fact, so a question finds a
+fact that says the same thing in other words.
 
 ## Write Three Notes
+
+On macOS or Linux:
 
 ```bash
 mkdir notes
@@ -49,6 +51,23 @@ EOF
 cat > notes/wednesday.md <<'EOF'
 The plumber moved the visit to Friday at 14:00.
 EOF
+```
+
+In PowerShell on Windows:
+
+```powershell
+mkdir notes
+@'
+The plumber comes on Thursday at 9:00 to fix the kitchen sink.
+
+The spare key is under the blue flower pot by the back door.
+'@ | Set-Content notes/monday.md
+@'
+The basil on the windowsill needs water every two days.
+'@ | Set-Content notes/tuesday.md
+@'
+The plumber moved the visit to Friday at 14:00.
+'@ | Set-Content notes/wednesday.md
 ```
 
 ## Record the Notes and Distill Them into Facts
