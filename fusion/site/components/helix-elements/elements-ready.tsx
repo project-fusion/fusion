@@ -1,8 +1,8 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { type ReactNode, use, useState } from 'react'
-import { wholeLibrary } from './loading'
+import { type ReactNode, use } from 'react'
+import { BEGAN, wholeLibrary } from './loading'
 
 /**
  * Holds a move to another page until every Helix element is defined.
@@ -14,12 +14,13 @@ import { wholeLibrary } from './loading'
  * library starts loading when they reach for the link, and a reader who has it
  * already waits for nothing.
  *
- * The page a visit begins on never waits: the server drew it.
+ * The page a visit begins on never waits: the server drew it. It is kept for
+ * the whole visit and not by this component, which is mounted anew on a move
+ * between a tool and a page of the site.
  */
 export function ElementsReady({ children }: { children: ReactNode }) {
   const pathname = usePathname()
-  const [first] = useState(pathname)
-  if (pathname !== first) {
+  if (BEGAN !== undefined && pathname !== BEGAN) {
     use(wholeLibrary())
   }
   return children

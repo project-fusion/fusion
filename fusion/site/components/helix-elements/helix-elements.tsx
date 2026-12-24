@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { savesData } from '@/utils/save-data/save-data'
 import { loadFamilies, loadUndefined, wholeLibrary } from './loading'
+import { whenPreviewsDrawn } from './previews-drawn'
 import { whenIdle } from './when-idle'
 
 /*
@@ -89,8 +90,12 @@ const pathAhead = (event: Event): string | undefined => {
  * With data saving on, only that starts it. `ElementsReady` holds the move
  * until it is in, so every element of the next page is defined as it is drawn.
  *
- * `whole` loads it at once: the sandbox and the theme builder draw any family
- * a reader picks.
+ * **A page with previews waits for them all first**: the sandbox, the theme
+ * builder, and each component's page. A preview draws in a frame that loads a
+ * Helix of its own, so the rest would share the line with what the reader is
+ * waiting for. On a phone at 1.6 Mbit/s and a quarter of the CPU, measured on
+ * December 23, 2026, the theme builder drew its preview at 17.0 seconds with
+ * the rest loading beside it, and at 14.1 with the library in before it.
  *
  * **The effect buys load order, not hydration safety.** The definitions leave
  * the critical path and arrive after the page does, measured at 169ms against a
@@ -98,7 +103,7 @@ const pathAhead = (event: Event): string | undefined => {
  * `@fusion.dev/helix-styles/helix.css` covers, hiding `:not(:defined)` by visibility
  * so the page does not reflow when the definitions land.
  */
-export function HelixElements({ whole = false }: { whole?: boolean }): null {
+export function HelixElements(): null {
   const [, setRegistered] = useState(false)
 
   useEffect(() => {
@@ -117,7 +122,7 @@ export function HelixElements({ whole = false }: { whole?: boolean }): null {
        name. Left to the library, the bar showed about 200ms with the mark and
        no name, 66 wide where the lockup is 99, and the sections stood 122
        pixels left of center until the name arrived and moved them. */
-    const elements = Promise.all([loadFamilies(BAR), whole ? wholeLibrary() : loadUndefined()])
+    const elements = Promise.all([loadFamilies(BAR), loadUndefined()])
     /* **A mark on the document once the elements are in and drawn**, for an
        entrance that has to wait for them. The first frame after the
        definitions styles and lays out every element that just upgraded: 200ms
@@ -143,11 +148,6 @@ export function HelixElements({ whole = false }: { whole?: boolean }): null {
         setRegistered(true)
       }
     })
-    if (whole) {
-      return () => {
-        live = false
-      }
-    }
     /* Tags that appear after this. One look a frame, however many arrive. A
        look already due is left to come: on a page that changes in every frame,
        putting it off again would mean that it never came. */
@@ -159,10 +159,13 @@ export function HelixElements({ whole = false }: { whole?: boolean }): null {
       })
     })
     watch.observe(document.body, { childList: true, subtree: true })
+    let stopLooking: (() => void) | undefined
     let callOff: (() => void) | undefined
     void elements.then(() => {
       if (live && !savesData()) {
-        callOff = whenIdle(() => void wholeLibrary())
+        stopLooking = whenPreviewsDrawn(() => {
+          callOff = whenIdle(() => void wholeLibrary())
+        })
       }
     })
     const reach = (event: Event) => {
@@ -176,6 +179,7 @@ export function HelixElements({ whole = false }: { whole?: boolean }): null {
     }
     return () => {
       live = false
+      stopLooking?.()
       callOff?.()
       cancelAnimationFrame(look)
       watch.disconnect()
@@ -183,7 +187,7 @@ export function HelixElements({ whole = false }: { whole?: boolean }): null {
         document.removeEventListener(name, reach)
       }
     }
-  }, [whole])
+  }, [])
 
   return null
 }

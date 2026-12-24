@@ -1,5 +1,11 @@
 import { FAMILIES, familyOf } from './families'
 
+/**
+ * The page a visit began on, which the server drew. Read as this module loads,
+ * and every page loads it. None on the server.
+ */
+export const BEGAN = typeof window === 'undefined' ? undefined : window.location.pathname
+
 /** The whole library, once it has been asked for. */
 let library: Promise<void> | undefined
 
