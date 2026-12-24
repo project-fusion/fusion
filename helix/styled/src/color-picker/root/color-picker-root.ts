@@ -44,6 +44,8 @@ import { styles } from './color-picker-root.css.js'
  * @anatomy sample
  * @anatomy channels
  * @anatomy value
+ * @practice {channel-fields} Set `channel-fields` for a reader who has the numbers from a brand guide. - They type each number in place of dragging to it.
+ * @practice Set `alpha` only where you store opacity. - Every value the picker writes then carries it, a solid color's as well.
  * @documentation https://fusion.dev/design/components/color-picker
  *
  * @cssproperty --color-picker-feedback-color - The color of the message under the picker, while `feedback` is set.
