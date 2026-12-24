@@ -491,9 +491,14 @@ path[part~="bar"],
 
 /* Centered on the level it names rather than hanging below it: a number whose
    top edge is on the line reads as belonging to the band under it, which is off
-   by one gridline for the whole column. */
+   by one gridline for the whole column.
+
+   A number stays on one line, as it does on Line, Area, and Scatter Chart. The
+   last one starts at the far edge, where no width is left, and a Card's
+   `overflow-wrap: anywhere` stacked "20,000" there one character to a line. */
 [part~="tick"] {
   position: absolute;
+  white-space: nowrap;
 }
 
 :host(:not([orientation="horizontal"])) [part~="tick"] {

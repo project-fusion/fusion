@@ -332,5 +332,21 @@ if (hasLayout()) {
         expect(round.split(/\s+/).every((radius) => Number.parseFloat(radius) === 0)).toBe(true)
       }
     })
+
+    /* A Card breaks its words anywhere, and the property inherits. */
+    test('a number on the axis stays on one line where the page breaks words anywhere', async () => {
+      const host = await chart(
+        REVENUE.replace('"200"', '"20000"'),
+        'for="revenue" orientation="horizontal" style="overflow-wrap: anywhere; inline-size: 320px"',
+      )
+      const ticks = [...(host.shadowRoot?.querySelectorAll('[part~="tick"]') ?? [])]
+      expect(ticks.at(-1)?.textContent?.trim()).toBe('30,000')
+      const lines = ticks.map((tick) => {
+        const range = document.createRange()
+        range.selectNodeContents(tick)
+        return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size
+      })
+      expect(new Set(lines)).toEqual(new Set([1]))
+    })
   })
 }
