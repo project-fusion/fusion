@@ -60,6 +60,13 @@ export default function Page() {
             <Link data-button="outlined" data-density="lg" href="/folio/help">
               Folio Help
             </Link>
+            <a
+              data-button="outlined"
+              data-density="lg"
+              href="https://github.com/project-fusion/fusion/discussions"
+            >
+              GitHub Discussions
+            </a>
           </helix-flex>
         </helix-flex>
       </section>
