@@ -44,6 +44,8 @@ import { styles } from './date-input-root.css.js'
  * @anatomy trigger
  * @anatomy hint?
  * @anatomy surface
+ * @practice {range} Set `months="2"` with `mode="range"`. - A start in one month and an end in the next are then on show together.
+ * @practice Set `autocomplete="bday"` for a birthday. - Autofill is off until you ask for it.
  * @documentation https://fusion.dev/design/components/date-input
  *
  * @cssproperty --date-input-background-color - The fill behind the field.
