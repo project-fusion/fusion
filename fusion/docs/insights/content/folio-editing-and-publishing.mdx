@@ -11,8 +11,8 @@ Open a page, or anything else under **Content** in Folio's sidebar, and
 change it. Folio saves each edit to your draft as you type. Your site does
 not change until you publish.
 
-On a page, choose **Add a Section**, then choose a block. Drag a block to move
-it.
+On a page, choose **Add a Section**, then choose a block. To move a block, open
+its menu, and choose **Move Up** or **Move Down**.
 
 ## See Your Changes
 
