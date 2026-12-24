@@ -74,7 +74,7 @@ change before they are final.
 
 | What | How long |
 |---|---|
-| Your account | Until you delete it in Account Settings, or ask us to |
+| Your account | Until you delete it in the app, under Settings, Your Account, or ask us to |
 | A workspace and its content | Until it is deleted, then 30 days, so that its owners can take a copy, then deleted |
 | A Site that is removed | Its owners are emailed an archive of its content and media. Its data is deleted 30 days later |
 | A workspace's history of changes | For the life of the workspace |
