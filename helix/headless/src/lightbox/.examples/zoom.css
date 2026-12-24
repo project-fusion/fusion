@@ -90,6 +90,8 @@ helix-headless-lightbox [slot="header"] {
   justify-content: flex-end;
 }
 
+/* The lightbox counts the zoom and the drag and writes them down. The
+   transform is what moves the picture. All three are unset at its own size. */
 helix-headless-lightbox-item::part(item) {
   align-items: center;
   block-size: 100%;
@@ -99,6 +101,8 @@ helix-headless-lightbox-item::part(item) {
   inline-size: 100%;
   justify-content: center;
   min-block-size: 0;
+  transform: translate(var(--lightbox-pan-x, 0), var(--lightbox-pan-y, 0))
+    scale(var(--lightbox-zoom, 1));
 }
 
 helix-headless-lightbox-item img {
@@ -110,13 +114,6 @@ helix-headless-lightbox-item img {
 
 helix-headless-lightbox::part(dialog):focus-visible {
   outline: none;
-}
-
-/* The lightbox counts the zoom and the drag and writes them down. This is
-   what moves the picture. All three are unset at its own size. */
-helix-headless-lightbox-item::part(item) {
-  transform: translate(var(--lightbox-pan-x, 0), var(--lightbox-pan-y, 0))
-    scale(var(--lightbox-zoom, 1));
 }
 
 helix-headless-lightbox:state(zoomable)::part(viewport) {
