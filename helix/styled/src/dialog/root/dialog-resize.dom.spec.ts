@@ -62,4 +62,23 @@ describe('an open dialog whose content grows', () => {
     expect(surface.getBoundingClientRect().height).toBeCloseTo(before + 50, 0)
     expect(errors).toEqual([])
   })
+
+  run('goes on to a height that changes again while it moves', async () => {
+    globalThis.addEventListener('error', hear)
+    document.body.innerHTML =
+      '<helix-dialog label="Order" open><div style="block-size: 60px"></div></helix-dialog>'
+    const host = document.querySelector('helix-dialog') as Updatable
+    await host.updateComplete
+    const surface = part(host, 'surface') as HTMLElement
+    const held = host.firstElementChild as HTMLElement
+    await pause(REST)
+    const before = surface.getBoundingClientRect().height
+
+    held.style.blockSize = '160px'
+    await pause(80)
+    held.style.blockSize = '300px'
+    await pause(REST * 2)
+    expect(surface.getBoundingClientRect().height).toBeCloseTo(before + 240, 0)
+    expect(errors).toEqual([])
+  })
 })
