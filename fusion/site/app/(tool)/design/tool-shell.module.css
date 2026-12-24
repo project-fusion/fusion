@@ -39,6 +39,43 @@
   display: block;
 }
 
+/* **An editor opened before its code has loaded says so.** The editor is a
+   script of its own, and on a slow phone it comes about 2 seconds after the
+   controls (measured December 23, 2026). Until then its pane was empty. The
+   words are the pane's own, since `helix.css` hides the element, and they are
+   held back past the loads that need no word, as the site's own mark is. */
+.sandboxShell :global(helix-sandbox-editor:not(:defined)) {
+  block-size: 100%;
+  display: grid;
+  min-block-size: 6rem;
+  place-content: center;
+}
+
+.sandboxShell :global(helix-sandbox-editor:not(:defined))::before {
+  animation: editorLoading var(--helix-duration-normal) var(--helix-easing-decelerate)
+    calc(var(--helix-duration-slow) * 2) both;
+  color: var(--helix-color-foreground-muted);
+  content: "Loading";
+  font-size: var(--helix-text-sm);
+  visibility: visible;
+}
+
+@keyframes editorLoading {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sandboxShell :global(helix-sandbox-editor:not(:defined))::before {
+    animation-duration: var(--helix-duration-instant);
+  }
+}
+
 .workbenchHeader {
   --app-header-padding: var(--helix-space-md);
   --app-header-max-inline-size: none;
