@@ -67,7 +67,7 @@ const exports = (table: ToolTable | null): table is ExportTable =>
  * @anatomy values
  * @anatomy format
  * @anatomy actions
- * @practice Put Table Export in a Popover or a Dialog opened by an Export button. - The panel is the content, and it draws no trigger of its own.
+ * @practice {in-a-popover} Put Table Export in a Popover or a Dialog opened by an Export button. - The panel is the content, and it draws no trigger of its own.
  * @documentation https://fusion.dev/design/components/table-export
  *
  * @csspart actions - The row that holds Copy and Export.
