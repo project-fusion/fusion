@@ -87,6 +87,8 @@ import { paneBarArt } from './art/pane-bar'
 import { patternArt } from './art/pattern'
 import { pinInputArt } from './art/pin-input'
 import { popoverArt } from './art/popover'
+import { priceArt } from './art/price'
+import { productCardArt } from './art/product-card'
 import { progressArt } from './art/progress'
 import { qrCodeArt } from './art/qr-code'
 import { quickFiltersArt } from './art/quick-filters'
@@ -280,6 +282,8 @@ const art: Record<string, ReactNode> = {
   pattern: patternArt,
   'pin-input': pinInputArt,
   popover: popoverArt,
+  price: priceArt,
+  'product-card': productCardArt,
   progress: progressArt,
   'qr-code': qrCodeArt,
   'quick-filters': quickFiltersArt,

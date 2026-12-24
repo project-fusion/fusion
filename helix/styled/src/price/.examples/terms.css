@@ -1,0 +1,5 @@
+.terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--helix-space-xl);
+}
