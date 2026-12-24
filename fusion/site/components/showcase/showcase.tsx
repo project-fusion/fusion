@@ -392,15 +392,15 @@ export function Showcase(): React.ReactElement {
           </helix-card>
 
           <helix-card class="showcaseCard" data-card-edge separation="outlined">
-            <helix-timeline label="Release history">
+            <helix-timeline label="Recent activity">
               <helix-timeline-item datetime="2026-08-21T09:12" tone="success">
                 <helix-icon name="check" slot="marker"></helix-icon>
                 <span slot="time">09:12</span>
-                <helix-text scale="body-strong">Contrast pass</helix-text>
+                <helix-text scale="body-strong">Order shipped</helix-text>
               </helix-timeline-item>
               <helix-timeline-item datetime="2026-08-21T08:40">
                 <span slot="time">08:40</span>
-                <helix-text scale="body-strong">Tokens regenerated</helix-text>
+                <helix-text scale="body-strong">Shelves restocked</helix-text>
               </helix-timeline-item>
             </helix-timeline>
           </helix-card>
