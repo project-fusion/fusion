@@ -103,7 +103,17 @@ helix-headless-slider::part(control)::-moz-range-thumb {
   inline-size: 1.25rem;
 }
 
+/* The ring is on the thumb, since both inputs are as wide as the track. */
 helix-headless-slider::part(control):focus-visible {
+  outline: none;
+}
+
+helix-headless-slider::part(control):focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--_gray-mark);
+  outline-offset: 2px;
+}
+
+helix-headless-slider::part(control):focus-visible::-moz-range-thumb {
   outline: 2px solid var(--_gray-mark);
   outline-offset: 2px;
 }
