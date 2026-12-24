@@ -16,11 +16,14 @@ use crate::{store::Store, Fact};
 /// another model or of another length.
 #[must_use]
 pub fn needs(fact: &Fact, embedder: &dyn Embedder) -> bool {
+    lacks(fact, embedder.model(), embedder.dimensions())
+}
+
+/// Whether `fact` has no embedding from `model` of `dimensions` values.
+pub(crate) fn lacks(fact: &Fact, model: &str, dimensions: Option<usize>) -> bool {
     fact.embedding.as_ref().is_none_or(|embedding| {
-        embedding.model != embedder.model()
-            || embedder
-                .dimensions()
-                .is_some_and(|dimensions| embedding.values.len() != dimensions)
+        embedding.model != model
+            || dimensions.is_some_and(|dimensions| embedding.values.len() != dimensions)
     })
 }
 
@@ -69,13 +72,9 @@ pub async fn backfill_at_most(
     batch: usize,
     most: usize,
 ) -> Result<Vec<Id>> {
-    let pending: Vec<Fact> = store
-        .current_facts()
-        .await?
-        .into_iter()
-        .filter(|fact| needs(fact, embedder))
-        .take(most)
-        .collect();
+    let pending = store
+        .unembedded(embedder.model(), embedder.dimensions(), most)
+        .await?;
     let mut done = Vec::new();
     for chunk in pending.chunks(batch.max(1)) {
         let texts: Vec<&str> = chunk.iter().map(|fact| fact.content.as_str()).collect();

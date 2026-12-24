@@ -2469,10 +2469,17 @@ impl Store for Postgres {
                 fact_columns!(),
                 " FROM facts
                  WHERE superseded_by IS NULL AND embedding_model = $1 AND cardinality(embedding) = $2
+                   AND EXISTS (
+                       SELECT 1 FROM unnest($3::text[], $4::text[]) AS readable (kind, name)
+                       WHERE readable.kind = facts.scope
+                         AND readable.name IS NOT DISTINCT FROM facts.scope_name
+                   )
                  ORDER BY seq"
             ))
             .bind(&query.model)
             .bind(i32::try_from(query.values.len()).map_err(storage_error)?)
+            .bind(scopes.iter().map(Scope::kind).collect::<Vec<_>>())
+            .bind(scopes.iter().map(Scope::name).collect::<Vec<_>>())
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
@@ -2640,6 +2647,38 @@ impl Store for Postgres {
             " FROM facts WHERE superseded_by IS NULL ORDER BY confidence DESC, seq"
         ))
         .await
+    }
+
+    /// Oldest first, so a worker that asks for a few at a time after a change
+    /// of model reaches them all.
+    async fn unembedded(
+        &self,
+        model: &str,
+        dimensions: Option<usize>,
+        most: usize,
+    ) -> Result<Vec<Fact>> {
+        let mut transaction = self.database.snapshot().await?;
+        let rows = self
+            .database
+            .query(sqlx::AssertSqlSafe(concat!(
+                "SELECT ",
+                fact_columns!(),
+                " FROM facts
+                 WHERE superseded_by IS NULL
+                   AND (embedding IS NULL
+                        OR embedding_model IS DISTINCT FROM $1
+                        OR ($2::bigint IS NOT NULL AND array_length(embedding, 1) <> $2))
+                 ORDER BY seq LIMIT $3"
+            )))
+            .bind(model)
+            .bind(dimensions.and_then(|length| i64::try_from(length).ok()))
+            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let facts = self.read(&mut transaction, rows).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(facts)
     }
 
     /// Reads what each fact says, and then only the chosen ones whole.
@@ -5163,45 +5202,6 @@ impl Postgres {
             }
         }
         Ok((facts, owners))
-    }
-
-    /// At most `most` current facts that `model` has not embedded at
-    /// `dimensions` values: those with no vector, one from another model, or
-    /// one of another length. A worker re-embeds them a step at a time after
-    /// a change of model, oldest first. A superseded fact keeps what it has,
-    /// since nothing recalls it.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Storage`] where the read fails.
-    pub async fn unembedded(
-        &self,
-        model: &str,
-        dimensions: Option<usize>,
-        most: usize,
-    ) -> Result<Vec<Fact>> {
-        let mut transaction = self.database.snapshot().await?;
-        let rows = self
-            .database
-            .query(sqlx::AssertSqlSafe(concat!(
-                "SELECT ",
-                fact_columns!(),
-                " FROM facts
-                 WHERE superseded_by IS NULL
-                   AND (embedding IS NULL
-                        OR embedding_model IS DISTINCT FROM $1
-                        OR ($2::bigint IS NOT NULL AND array_length(embedding, 1) <> $2))
-                 ORDER BY seq LIMIT $3"
-            )))
-            .bind(model)
-            .bind(dimensions.and_then(|length| i64::try_from(length).ok()))
-            .bind(i64::try_from(most).unwrap_or(i64::MAX))
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let facts = self.read(&mut transaction, rows).await?;
-        transaction.commit().await.map_err(storage_error)?;
-        Ok(facts)
     }
 
     /// Which of `facts` this store still holds, current or superseded: a

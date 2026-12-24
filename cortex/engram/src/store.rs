@@ -115,6 +115,26 @@ pub trait Store: Send + Sync {
     /// and [`Error::Storage`] if the backend fails.
     async fn set_embedding(&self, fact: Id, embedding: &Embedding) -> Result<bool>;
 
+    /// At most `most` current facts that `model` has not embedded at
+    /// `dimensions` values: those with no vector, one from another model, or
+    /// one of another length. A superseded fact is not among them, since
+    /// nothing recalls it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the backend fails.
+    async fn unembedded(
+        &self,
+        model: &str,
+        dimensions: Option<usize>,
+        most: usize,
+    ) -> Result<Vec<Fact>> {
+        let mut facts = self.current_facts().await?;
+        facts.retain(|fact| crate::embed::lacks(fact, model, dimensions));
+        facts.truncate(most);
+        Ok(facts)
+    }
+
     /// The current facts in `scopes` nearest `query`, most similar first and
     /// at most `most`, each with its cosine similarity, as
     /// [`Memory::nearest`] ranks them. Only a fact embedded by the query's
@@ -2127,8 +2147,22 @@ pub(crate) mod conformance {
         fact.embedding = Some(Embedding::new("retired/1", vec![1.0, 0.0]));
         store.assert_fact(&fact, None).await.unwrap();
         let fresh = embedded("Dana owns the release notes").await;
+        let (id, length, every) = (fact.id, Some(fresh.values.len()), usize::MAX);
+        let lacking = |model: &'static str, dimensions, most| async move {
+            let facts = store.unembedded(model, dimensions, most).await.unwrap();
+            facts.iter().any(|one| one.id == id)
+        };
 
+        assert!(
+            lacking("scripted/1", length, every).await,
+            "another model's"
+        );
+        assert!(lacking("retired/1", Some(3), every).await, "another length");
+        assert!(!lacking("retired/1", Some(2), every).await);
+        assert!(!lacking("retired/1", None, every).await);
+        assert!(!lacking("scripted/1", length, 0).await);
         assert!(store.set_embedding(fact.id, &fresh).await.unwrap());
+        assert!(!lacking("scripted/1", length, every).await);
         assert!(!store.set_embedding(Id::new(), &fresh).await.unwrap());
 
         assert_eq!(

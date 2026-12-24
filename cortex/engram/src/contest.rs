@@ -29,7 +29,7 @@
 //! [`Checked::failed`], so its facts are checked again.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     fmt::Write as _,
 };
 
@@ -164,18 +164,28 @@ pub fn prompt(wording: Wording) -> Prompt {
     }
 }
 
+/// A fact and its words, read once however many facts are compared with it.
+type Read<'a> = (&'a Fact, BTreeSet<String>);
+
+fn read(facts: &[Fact]) -> Vec<Read<'_>> {
+    facts
+        .iter()
+        .map(|fact| (fact, words(&fact.content)))
+        .collect()
+}
+
 /// The earlier facts of `fact`'s scope that share the most words with it, at
 /// most `most`, most shared first. `current` is every current fact, in the
 /// order they were written; a fact not in it has nothing earlier.
-fn shortlist<'a>(fact: &Fact, current: &'a [Fact], most: usize) -> Vec<&'a Fact> {
-    let Some(at) = current.iter().position(|other| other.id == fact.id) else {
+fn shortlist<'a>(fact: &Fact, current: &[Read<'a>], most: usize) -> Vec<&'a Fact> {
+    let Some(at) = current.iter().position(|(other, _)| other.id == fact.id) else {
         return Vec::new();
     };
-    let mine = words(&fact.content);
+    let (_, mine) = &current[at];
     let mut scored: Vec<(usize, &Fact)> = current[..at]
         .iter()
-        .filter(|other| other.scope == fact.scope)
-        .map(|other| (words(&other.content).intersection(&mine).count(), other))
+        .filter(|(other, _)| other.scope == fact.scope)
+        .map(|(other, theirs)| (theirs.intersection(mine).count(), *other))
         .filter(|(shared, _)| *shared > 1)
         .collect();
     scored.sort_by_key(|(shared, _)| std::cmp::Reverse(*shared));
@@ -191,9 +201,10 @@ fn shortlist<'a>(fact: &Fact, current: &'a [Fact], most: usize) -> Vec<&'a Fact>
 /// calls asks this first, and reserves nothing where it says no.
 #[must_use]
 pub fn asks(facts: &[Fact], current: &[Fact], options: &Options) -> bool {
+    let current = read(current);
     facts
         .iter()
-        .any(|fact| !shortlist(fact, current, options.shortlist.min(26)).is_empty())
+        .any(|fact| !shortlist(fact, &current, options.shortlist.min(26)).is_empty())
 }
 
 /// The letter for the `index`th earlier fact: a, b, c.
@@ -220,9 +231,10 @@ pub async fn check(
         .map_err(|error| Error::InvalidOutput(error.to_string()))?;
     let prompt = prompt(options.wording);
     let mut done = Checked::default();
+    let current = read(current);
     let lists: Vec<(&Fact, Vec<&Fact>)> = facts
         .iter()
-        .map(|fact| (fact, shortlist(fact, current, options.shortlist.min(26))))
+        .map(|fact| (fact, shortlist(fact, &current, options.shortlist.min(26))))
         .collect();
     // A fact that shares nothing with an earlier one has nothing to contest.
     let (asked, alone): (Vec<_>, Vec<_>) = lists
@@ -395,7 +407,7 @@ mod tests {
         let none = fact("Schema migrations need no review.", Scope::Organization, 2);
         let both = [review, none];
         assert_eq!(
-            shortlist(&both[1], &both, 6).len(),
+            shortlist(&both[1], &read(&both), 6).len(),
             1,
             "schema, migration and review match"
         );
