@@ -111,7 +111,7 @@ pub struct Recalled {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Recall {
     /// `meaning` where the organization pinned an embedding model, and
-    /// `words` where it pinned none.
+    /// `words` where it pinned none or the model did not answer.
     pub ranking: String,
     pub facts: Vec<Recalled>,
 }

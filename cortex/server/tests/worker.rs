@@ -371,6 +371,33 @@ async fn a_pass_consolidates_one_persons_episodes_and_the_facts_are_theirs() {
     .await;
 }
 
+/// The scripted embedder has no vector for the question, as a model that is
+/// away has none, and the fact holds one of its words.
+#[tokio::test]
+async fn a_question_the_embedding_model_does_not_answer_is_ranked_by_words() {
+    let models = scripts(&[FRIDAYS]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        world.share("alice", "Friday is release day.").await;
+        let worker = world.worker(models, Arc::new(Unmetered));
+        worker.pass(world.organization).await.unwrap();
+        for (question, ranking) in [
+            ("when do we ship?", "meaning"),
+            ("Which day are deploys?", "words"),
+        ] {
+            let ask = json!({ "question": question });
+            let (status, near) = world.call(Kind::Member, "carol", "nearest", ask).await;
+            assert_eq!(status, StatusCode::OK, "{near}");
+            assert_eq!(near["ranking"], ranking, "{question}");
+            assert_eq!(
+                near["facts"][0]["fact"]["content"],
+                "Deploys are on Fridays."
+            );
+        }
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_pass_waits_without_a_model_a_balance_or_room_in_the_hour() {
     let models = scripts(&[]);

@@ -2537,6 +2537,8 @@ impl Server {
     /// model, and by words where it pinned none**, as `ranking` says: the
     /// facts that hold the question's words, through the word index, scored
     /// by Recall's [`Stemmed`], so the read stays flat as memory grows.
+    /// It also ranks by words where the embedding model does not answer: a
+    /// model that is away is no reason to answer nothing.
     ///
     /// **Each fact carries its `status`**: `contested`, with the facts on the
     /// other side of its open contests in `contests`; `unchecked`, where the
@@ -2583,21 +2585,12 @@ impl Server {
             .organization(on.caller.organization)
             .await?;
         let embedder = self.models().and_then(|models| models.embedder(&settings));
-        let (found, ranking) = match embedder {
-            Some(embedder) => {
-                let query = embedder
-                    .embed_one(&asked.question, fusion_cortex_core::embed::Purpose::Query)
-                    .await
-                    .map_err(|error| match error {
-                        // The host that pays for the call refused it: the
-                        // workspace's balance, not the model.
-                        fusion_cortex_core::Error::Exhausted(_) => Refusal::new(
-                            402,
-                            "out_of_ai",
-                            "The organization's AI usage cannot cover this question now.",
-                        ),
-                        _ => Refusal::unavailable("The embedding model did not answer."),
-                    })?;
+        let query = match embedder {
+            Some(embedder) => embedded(embedder.as_ref(), &asked.question).await?,
+            None => None,
+        };
+        let (found, ranking) = match query {
+            Some(query) => {
                 let found = on
                     .store
                     .nearest(&query, &scopes, most)
@@ -2704,6 +2697,36 @@ fn citable(url: &str) -> Option<String> {
 
 /// The most words of a question a recall by words looks for.
 const WORDS: usize = 32;
+
+/// `question`'s vector, or `None` where the embedding model does not answer,
+/// for the caller to rank by words.
+async fn embedded(
+    embedder: &dyn fusion_cortex_core::embed::Embedder,
+    question: &str,
+) -> Result<Option<fusion_cortex_core::embed::Embedding>, Refusal> {
+    match embedder
+        .embed_one(question, fusion_cortex_core::embed::Purpose::Query)
+        .await
+    {
+        Ok(query) => Ok(Some(query)),
+        // The host that pays for the call refused it: the workspace's
+        // balance, not the model.
+        Err(Error::Exhausted(_)) => Err(Refusal::new(
+            402,
+            "out_of_ai",
+            "The organization's AI usage cannot cover this question now.",
+        )),
+        // The error may quote the question, so the log carries its kind
+        // alone: a refused key must not pass for a short outage.
+        Err(error) => {
+            crate::logged::line(&format!(
+                "the embedding model did not answer a question, so it was ranked by words: {}",
+                crate::logged::kind(&error)
+            ));
+            Ok(None)
+        }
+    }
+}
 
 /// The current facts in `scopes` whose words best meet `question`'s, at
 /// most `most`, each with its [`Stemmed`] score: the harmonic mean of the

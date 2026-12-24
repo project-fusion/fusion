@@ -58,6 +58,23 @@ pub(crate) fn line(what: &str) {
     }
 }
 
+/// What kind of failure a model call's `error` is, with the status where
+/// there is one, for a line that must hold none of the error's own words: a
+/// provider can quote what it was sent.
+pub(crate) fn kind(error: &Error) -> String {
+    match error {
+        Error::Status { status, .. } => format!("status {status}"),
+        Error::Interrupted(error) => format!("cut off, {}", kind(error)),
+        Error::Transport(_) => "transport".to_owned(),
+        Error::Provider(_) => "provider".to_owned(),
+        Error::InvalidOutput(_) => "invalid output".to_owned(),
+        Error::Exhausted(_) => "not covered".to_owned(),
+        Error::Storage(_) | Error::NotFound(_) | Error::Busy(_) | Error::Conflict(_) => {
+            "storage".to_owned()
+        }
+    }
+}
+
 /// A database's or a store's `error` as an answer: `message`, a sentence
 /// that names no table, once the error itself is on the log. An organization
 /// never provisioned is not found, and one whose memory is busy is worth
@@ -196,6 +213,21 @@ fn plain(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_model_calls_kind_names_the_status_and_none_of_its_words() {
+        let refused = Error::Status {
+            message: "no key for \"Deploys are on Fridays.\"".to_owned(),
+            retry_after: None,
+            status: 401,
+        };
+        assert_eq!(kind(&refused), "status 401");
+        assert_eq!(kind(&Error::Transport("Fridays".to_owned())), "transport");
+        assert_eq!(
+            kind(&Error::Interrupted(Box::new(refused))),
+            "cut off, status 401"
+        );
+    }
 
     #[test]
     fn a_line_names_what_the_database_refused_and_quotes_nothing_of_anyones() {

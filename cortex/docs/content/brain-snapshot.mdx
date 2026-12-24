@@ -278,9 +278,9 @@ an `http` or `https` address.
   needs no route of its own.
 - **A question goes to `POST nearest`.** Where the organization pinned an
   embedding model, the service embeds the question and ranks by meaning;
-  where it pinned none, it ranks the current facts that share the question's
-  words with Recall's word scorer, at most 32 words and the newest 1,000 facts
-  that hold one. `ranking` says which. Each fact carries `status`: `current`,
+  where it pinned none, or the model does not answer, it ranks the current facts
+  that share the question's words with Recall's word scorer, at most 32 words and
+  the newest 1,000 facts that hold one. `ranking` says which. Each fact carries `status`: `current`,
   `contested` (with the facts in contest with it in `contests`), or
   `unchecked`, which no contest check has read yet. `cites` names the episodes it
   rests on, each with its source item's kind and a plain `https` link where
