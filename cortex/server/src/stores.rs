@@ -315,6 +315,24 @@ impl Stores {
             .map_err(|error| Error::Storage(error.to_string()))
     }
 
+    /// Deletes the requests in `organization` that nothing needs any more,
+    /// with any words they still hold, returning how many: what a worker's
+    /// pass does first. For a host that keeps an organization's memory for a
+    /// while after it leaves and runs no pass over it, so a request still
+    /// goes once it expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store cannot be opened or the write
+    /// fails.
+    pub async fn clear_requests(&self, organization: Uuid) -> Result<u64> {
+        // Opening the store makes the requests' table where it is missing.
+        self.store(organization).await?;
+        crate::requests::sweep(&self.held(organization)?, chrono::Utc::now())
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))
+    }
+
     /// Drops `organization`'s schema, with everything its store held, and
     /// its role. The schema is dropped as its role, which owns it, since the
     /// login holds no rights of its own there.

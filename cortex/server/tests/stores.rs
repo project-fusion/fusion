@@ -279,6 +279,36 @@ async fn requests_in(held: &Database) -> Vec<(String, String, serde_json::Value)
 }
 
 #[tokio::test]
+async fn an_expired_request_goes_with_no_pass_over_its_organization() {
+    let database = lazy();
+    if !superuser(&database).await {
+        return;
+    }
+    let stores = Stores::new(database);
+    let organization = Uuid::now_v7();
+    stores.provision(organization).await.unwrap();
+    assert_eq!(
+        stores.clear_requests(organization).await.unwrap(),
+        0,
+        "a store never opened has none"
+    );
+    let held = stores.held(organization).unwrap();
+    ask_as(&held, "account:alice", &["pending"]).await;
+    let mut transaction = held.begin().await.unwrap();
+    sqlx::query("UPDATE requests SET expires_at = now() - interval '1 minute'")
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    ask_as(&held, "account:bob", &["pending"]).await;
+    assert_eq!(stores.clear_requests(organization).await.unwrap(), 1);
+    let left = requests_in(&held).await;
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert_eq!(left[0].0, "account:bob", "one that still waits stays");
+    stores.remove(organization).await.unwrap();
+}
+
+#[tokio::test]
 async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
     let database = lazy();
     if !superuser(&database).await {
