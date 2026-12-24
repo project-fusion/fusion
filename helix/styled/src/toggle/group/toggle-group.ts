@@ -1,6 +1,6 @@
 import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessToggleGroup } from '@fusion.dev/helix-headless/toggle'
-import type { CSSResultGroup, PropertyValues } from 'lit'
+import { type CSSResultGroup, html, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { styles as fieldStyles } from '../../shared/field/field.css.js'
 import { styles as fieldStackedStyles } from '../../shared/field/field-stacked.css.js'
@@ -36,6 +36,7 @@ import { styles } from './toggle-group.css.js'
  * @slot label - The label, for content richer than the `label` text.
  * @slot start - Content before the track, on the same line, such as an icon or a caption.
  *
+ * @csspart frame - Holds the marker and the hover wash. On a touch screen, in a joined group on one row, it takes the rounded cut the track makes elsewhere, so an item's press can reach past the track. It has no box otherwise.
  * @csspart indicator - The moving marker behind the selected item.
  *
  * @cssproperty --toggle-group-background-color - Behind the items: the groove under `marker="segmented"`, and nothing by default.
@@ -118,7 +119,7 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
   @property({ reflect: true })
   separation?: 'plain'
 
-  /** Watches what the room for an even row depends on, while `layout` asks for one. */
+  /** Watches what decides how the row is laid out: the room for an even one, and whether a joined one wrapped. */
   private room: ResizeObserver | undefined
 
   /** The frame the row is measured again in. */
@@ -139,13 +140,53 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed)
-    if (this.layout !== 'even' || this.orientation === 'vertical') {
-      this.unwatch()
+    const row = this.orientation !== 'vertical'
+    const even = row && this.layout === 'even'
+    const joined = row && this.marker === undefined
+    if (!even) {
       this.track?.removeAttribute('data-uneven')
+    }
+    if (!joined) {
+      this.track?.removeAttribute('data-one-row')
+    }
+    if (!(even || joined)) {
+      this.unwatch()
       return
     }
-    this.watch()
-    this.fitRow()
+    this.watch(even)
+    this.readRow()
+  }
+
+  /** Reads the row as it is laid out now, and marks the track with what it found. */
+  private readRow(): void {
+    if (this.layout === 'even') {
+      this.fitRow()
+    }
+    if (this.marker === undefined) {
+      this.markOneRow()
+    }
+  }
+
+  /**
+   * Marks the track `data-one-row` while every item stands on one line.
+   *
+   * **On a touch screen an item's press then reaches above and below the
+   * group**, which the sheet reads this for. A sheet cannot tell a wrapped
+   * row, where the reach would take the press from the row beside it. An item
+   * in a wrapper of the page's own leaves the group unmarked, since the sheet
+   * cannot round the fill of an item it does not hold.
+   */
+  private markOneRow(): void {
+    const items = [...this.children].filter((one) => one.matches('helix-toggle')) as HTMLElement[]
+    const own = items.length > 0 && items.length === this.querySelectorAll('helix-toggle').length
+    this.track?.toggleAttribute(
+      'data-one-row',
+      own && items.every((one) => one.offsetTop === items[0]?.offsetTop),
+    )
+  }
+
+  protected override renderMarks(): TemplateResult {
+    return html`<div part="frame">${super.renderMarks()}</div>`
   }
 
   private get track(): HTMLElement | null {
@@ -153,7 +194,8 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
   }
 
   /**
-   * Observes the group, its items, its parent, and the page.
+   * Observes the group and its items, and for an even row its parent and the
+   * page.
    *
    * **The group alone is not enough.** One that fell back is as wide as its
    * words, so it keeps its width while the room around it grows, and it would
@@ -161,7 +203,7 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
    * what it holds. Read again on every update, as items come and go;
    * observing an element twice does nothing.
    */
-  private watch(): void {
+  private watch(even: boolean): void {
     if (typeof ResizeObserver === 'undefined') {
       return
     }
@@ -170,9 +212,10 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
        resize loop error on the page. */
     this.room ??= new ResizeObserver(() => {
       cancelAnimationFrame(this.measuring)
-      this.measuring = requestAnimationFrame(() => this.fitRow())
+      this.measuring = requestAnimationFrame(() => this.readRow())
     })
-    for (const one of [this, this.parentElement, document.documentElement, ...this.children]) {
+    const around = even ? [this.parentElement, document.documentElement] : []
+    for (const one of [this, ...around, ...this.children]) {
       if (one) {
         this.room.observe(one)
       }
