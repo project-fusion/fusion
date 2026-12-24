@@ -1,6 +1,13 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { at, mount, part, registerDom, type Updatable } from '@fusion.dev/helix-testing/dom'
+import {
+  at,
+  hasLayout,
+  mount,
+  part,
+  registerDom,
+  type Updatable,
+} from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
@@ -100,6 +107,26 @@ describe('breadcrumbs', () => {
   test('the current page reads as where you are, keyed on the attribute the base tier reflects', () => {
     expect(crumbRule(':host([current]) [part="link"]')).toContain(
       'color: var(--breadcrumbs-current-color, var(--helix-color-foreground))',
+    )
+  })
+
+  /* A page at the top of a site is a trail of one, which is no link. */
+  test('a trail of the current page alone starts on the edge, as a link does', async () => {
+    const host = await mount(`<helix-breadcrumbs aria-label="Breadcrumb">
+      <helix-breadcrumb current>Home</helix-breadcrumb>
+    </helix-breadcrumbs>`)
+    const only = host.querySelector('helix-breadcrumb') as HTMLElement
+    await (only as Updatable).updateComplete
+    if (hasLayout()) {
+      const link = getComputedStyle(part(only, 'link') as Element)
+      expect(Number.parseFloat(link.paddingInlineStart)).toBeGreaterThan(0)
+      expect(Number.parseFloat(link.marginInlineStart)).toBe(
+        -Number.parseFloat(link.paddingInlineStart),
+      )
+      return
+    }
+    expect(crumbRule(':host([current]:first-child) [part="link"]')).toContain(
+      'margin-inline-start: calc(var(--helix-space-xs) * -1)',
     )
   })
 
