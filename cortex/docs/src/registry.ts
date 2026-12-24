@@ -100,7 +100,7 @@ export const pages: DocPage[] = [
   },
   {
     description:
-      "Sign in to your organization's team memory, share a note, approve it, recall facts from the terminal, and give your agent the same memory over MCP.",
+      "Sign in to Cortex for Teams, share a note, approve it, recall facts from the terminal, and give your agent the same memory over MCP.",
     order: 5,
     section: 'Guides',
     slug: 'team-memory',
@@ -124,7 +124,7 @@ export const pages: DocPage[] = [
   },
   {
     description:
-      'The cortex.brain/1 document a team memory view reads: facts, their lineage, the change log, and what waits for a yes.',
+      'The cortex.brain/1 document a view of Cortex for Teams reads: facts, their lineage, the change log, and what waits for a yes.',
     order: 8,
     section: 'Guides',
     slug: 'brain-snapshot',

@@ -1,13 +1,13 @@
 ---
 title: The Brain Snapshot
-description: 'The cortex.brain/1 document a team memory view reads: facts, their lineage, the change log, and what waits for a yes.'
+description: 'The cortex.brain/1 document a view of Cortex for Teams reads: facts, their lineage, the change log, and what waits for a yes.'
 ---
 
 # The Brain Snapshot
 
-A view of an organization's team memory, such as a map of its facts, reads one
-JSON document: `cortex.brain/1`. The document is the first frame of that memory
-for one reader, plus enough of the change log to replay it. A server builds it
+A view of what an organization holds in Cortex for Teams, such as a map of its
+facts, reads one JSON document: `cortex.brain/1`. The document is the first frame
+of that memory for one reader, plus enough of the change log to replay it. A server builds it
 from the Cortex for Teams routes, under that reader's own token, so the
 document holds only what the reader may read and the browser never holds a
 token.
