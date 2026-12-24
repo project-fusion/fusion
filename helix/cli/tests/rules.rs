@@ -1239,7 +1239,11 @@ fn the_last_lines_name_every_failed_rule() {
     let tree = Tree::new("last-lines");
     tree.write(
         "helix.json",
-        r#"{ "tiers": ["packages/styled/src"], "layouts": ["centered"] }"#,
+        r#"{
+  "tiers": ["packages/styled/src"],
+  "layouts": ["centered"],
+  "layers": [{ "prefix": "helix-", "source": "packages/styled/src" }]
+}"#,
     );
     tree.write(
         "packages/styled/src/button/index.ts",
@@ -1998,7 +2002,10 @@ fn overruled() {
   "layers": [{ "prefix": "hx-", "source": "styled/src" }]
 }"#,
             ),
-            ("app/site.css", "hx-button {\n  color: red;\n}\n"),
+            (
+                "app/site.css",
+                "hx-button {\n  color: red;\n}\n\nhx-button::after {\n  padding: 0;\n}\n",
+            ),
             (
                 "styled/src/button/root/button-root.css",
                 ":host {\n  padding: 0;\n}\n",
