@@ -55,7 +55,10 @@ interface Relayed {
 }
 
 export function bootstrap(config: PreviewBootstrap): void {
-  const relayable = self.origin === 'null' && window.parent !== window
+  /* A parent that is opaque itself, as for a preview inside a preview, is not
+     the site and cannot answer, so it is never asked. */
+  const relayable =
+    self.origin === 'null' && window.parent !== window && location.ancestorOrigins?.[0] !== 'null'
   /* Where this document came from, which its own opaque origin does not say. */
   const site = new URL(location.href).origin
   const pending = new Map<
@@ -129,7 +132,8 @@ export function bootstrap(config: PreviewBootstrap): void {
    *
    * No path is one the page refuses, so it answers at once and fetches nothing.
    * A page that does not listen is then known in two seconds, where the wait
-   * for the script itself has to allow for a slow line.
+   * for the script itself has to allow for a slow line. **Silence is not kept**:
+   * a page can be busy for that long, so the next script asks again.
    */
   let listening: Promise<void> | undefined
   const answered = (): Promise<void> => {
@@ -138,6 +142,7 @@ export function bootstrap(config: PreviewBootstrap): void {
         if (error.message === 'The page did not send it') {
           resolve()
         } else {
+          listening = undefined
           reject(error)
         }
       })
@@ -145,13 +150,23 @@ export function bootstrap(config: PreviewBootstrap): void {
     return listening
   }
 
-  /** Loads a classic script, through the page or directly. */
+  /**
+   * Loads a classic script: through the page, directly where that fails, and
+   * through the page once more where that fails too. The last is for a page
+   * behind a login that was too busy to answer at first.
+   */
   const loadScript = (src: string): Promise<void> => {
     const relayed = (): Promise<void> =>
-      ask(src, 'text', config.scriptPatience).then(({ body }) => {
+      ask(src, 'text', config.scriptPatience).then(({ body, contentType }) => {
+        if (!/^(?:text|application)\/(?:x-)?javascript\s*(?:;|$)/.test(contentType)) {
+          throw new Error(`${src} is not a script`)
+        }
         const script = document.createElement('script')
         script.textContent = `${String(body)}\n//# sourceURL=${new URL(src, location.href).pathname}`
         document.head.append(script)
+        /* It has run, and the element would keep its text for as long as the
+           document lives. */
+        script.remove()
       })
     const directly = (): Promise<void> =>
       new Promise<void>((resolve, reject) => {
@@ -164,7 +179,7 @@ export function bootstrap(config: PreviewBootstrap): void {
         }
         document.head.append(script)
       })
-    return answered().then(relayed).catch(directly)
+    return answered().then(relayed).catch(directly).catch(relayed)
   }
 
   /**
