@@ -89,7 +89,7 @@
   - list:
     - listitem: Add markers, routes, areas, and live positions as elements inside the map.
     - listitem: Set their colors with the same tones as other Helix components.
-    - listitem: Add terrain, 3D buildings, satellite imagery, and weather radar the same way.
+    - listitem: Add satellite imagery and weather radar the same way. With MapLibre, add terrain and 3D buildings.
     - listitem: Change an attribute and the map updates.
   - paragraph: Your renderer
   - paragraph: Works with MapLibre or Leaflet.
