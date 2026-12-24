@@ -20,10 +20,6 @@ import { styles } from './description-list-root.css.js'
  * `stack="never"` to keep short pairs side by side at any width, such as a
  * label and a date in a narrow card.
  *
- * **For a summary, set `width="auto"` and `justify="between"`.** The list is as
- * wide as its widest pair, labels sit on the start edge, and values sit on the
- * end edge in tabular figures, as in a set of totals.
- *
  * **For a rule between pairs, set `divided`.** The rule sits in the middle of
  * the gap, so the pairs keep the same room on either side of it.
  *
@@ -37,6 +33,7 @@ import { styles } from './description-list-root.css.js'
  * @anatomy item
  * @anatomy label
  * @anatomy value
+ * @practice {totals} For a summary, set `width="auto"` and `justify="between"`. - The list is then as wide as its widest pair, with labels on the start edge and values on the end edge in tabular figures.
  * @documentation https://fusion.dev/design/components/description-list
  *
  * @cssproperty --description-list-column-gap - The space between the column of labels and the column of values, with `direction="row"`.
