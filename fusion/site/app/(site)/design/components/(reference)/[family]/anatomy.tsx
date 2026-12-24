@@ -72,6 +72,7 @@ function AnatomyFrame({ css, html, layout = 'centered', min = ANATOMY_MIN }: Pro
     <helix-sandbox-preview
       class={sheet.anatomyPreview}
       color-mode={scheme}
+      data-preview-box=""
       data-site-anatomy=""
       label="Anatomy preview"
       layout={layout}

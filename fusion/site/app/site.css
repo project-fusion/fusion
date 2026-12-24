@@ -1148,6 +1148,98 @@ helix-app-header {
   content: none;
 }
 
+/* **A preview that has not drawn yet**, on a component's page, in the theme
+   builder, and in the sandbox. Its frame is transparent until it draws, for
+   about 11 seconds on a slow phone, and the box was empty all that time.
+
+   The same fill and sweep as the box above, in one layer over the frame, so it
+   takes no room and nothing moves when the preview arrives. It is drawn here
+   and not by `helix-skeleton`, so it needs no script and is there before the
+   preview's own element is: a box that is not defined yet is hidden, and this
+   layer is shown in it.
+
+   **After a second**, so a fast line never sees it. On a component's page the
+   second is counted on the box, which stays as it is while the elements in it
+   arrive: counted on the layer, it began again then, and the layer blinked.
+   In the tools the layer counts it, since a preview there can load again.
+
+   It says nothing to a screen reader, which reads the frame by its name. */
+helix-sandbox-preview::after {
+  animation:
+    siteWaitShown var(--helix-duration-normal) 1s var(--helix-easing-standard) both,
+    siteSkeletonWords calc(var(--helix-duration-slow) * 4) ease-in-out infinite;
+  background-color: color-mix(in oklab, var(--helix-color-foreground) 8%, transparent);
+  background-image: linear-gradient(
+    90deg,
+    transparent 33.33%,
+    color-mix(in oklab, var(--helix-color-foreground) 8%, transparent) 50%,
+    transparent 66.67%
+  );
+  background-repeat: no-repeat;
+  background-size: 300% 100%;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+/* On its own, since a browser that does not know the state drops the rule. */
+helix-sandbox-preview:state(blank)::after {
+  content: "";
+}
+
+[data-preview-box] {
+  animation: siteWaitOver 1ms 1s both;
+}
+
+[data-preview-box]:is(helix-sandbox-preview)::after,
+[data-preview-box] helix-sandbox-preview::after {
+  animation: siteSkeletonWords calc(var(--helix-duration-slow) * 4) ease-in-out infinite;
+  opacity: var(--site-wait-over, 0);
+  transition: opacity var(--helix-duration-normal) var(--helix-easing-standard);
+  visibility: visible;
+}
+
+[data-preview-box]:is(helix-sandbox-preview):not(:defined)::after,
+[data-preview-box] helix-sandbox-preview:not(:defined)::after {
+  content: "";
+}
+
+/* A sandbox that is not defined yet has no pane for its preview, which fills
+   the whole of it until then. */
+[data-preview-box]:not(:defined) {
+  position: relative;
+}
+
+[data-preview-box] helix-sandbox-preview:not(:defined) {
+  display: block;
+  position: relative;
+}
+
+[data-preview-box]:not(:defined) helix-sandbox-preview:not(:defined) {
+  inset: 0;
+  position: absolute;
+}
+
+@keyframes siteWaitShown {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes siteWaitOver {
+  from {
+    --site-wait-over: 0;
+  }
+
+  to {
+    --site-wait-over: 1;
+  }
+}
+
 /* The generic fallback's pulse, which is the loader's only pattern and so the
    only thing there is to copy. */
 [data-pulse] {
@@ -1176,6 +1268,17 @@ helix-app-header {
   [data-skeleton="words"],
   [data-skeleton]::after,
   [data-pulse] {
+    animation: none;
+  }
+
+  /* It still waits its second, and then stands still. */
+  helix-sandbox-preview::after {
+    animation: siteWaitShown 0.01ms 1s both;
+    background-image: none;
+  }
+
+  [data-preview-box]:is(helix-sandbox-preview)::after,
+  [data-preview-box] helix-sandbox-preview::after {
     animation: none;
   }
 }
