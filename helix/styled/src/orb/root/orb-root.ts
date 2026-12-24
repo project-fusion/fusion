@@ -142,6 +142,8 @@ const GRAY: ColorBytesAlpha = [128, 128, 128, 1]
  * @instead loader - Work of unknown length with no agent behind it.
  * @instead shimmer-text - The step an agent is on, named in words.
  * @instead voice-level - The live level of a voice as you speak.
+ * @practice Set `announce` on an orb that is the only sign of progress on the page. - Without it, a screen reader does not hear that the work is done.
+ * @practice Set `label` to the tool being run or the file being read. - Unset, the name is the state's word alone, such as "Working".
  * @documentation https://fusion.dev/design/components/orb
  *
  * @slot - A shape of your own, drawn over the orb's box in place of the dots.
