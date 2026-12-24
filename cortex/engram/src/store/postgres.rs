@@ -3773,6 +3773,8 @@ impl Postgres {
     /// The write that supersedes the fact `$2` with `$1`, where no person
     /// settled it. It says so, since a server from before `settled` that ran
     /// on this store may have made the fact current again and left the mark.
+    /// Where that server also made the next replacement, the mark is wrong and
+    /// stays: the fact is not given back when its successor's trust falls.
     const fn replacement(&self) -> &'static str {
         if self.shared {
             "UPDATE facts SET superseded_by = $1, settled = false WHERE id = $2"
