@@ -1,0 +1,9 @@
+.swatch {
+  block-size: 1.5rem;
+  border-radius: 50%;
+  inline-size: 1.5rem;
+}
+
+helix-radio {
+  --radio-chip-size: 2rem;
+}
