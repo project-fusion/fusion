@@ -55,6 +55,10 @@ it, and pnpm does not.
 import '@fusion.dev/helix-styles/helix.css'
 ```
 
+Put it in the file your app starts from, above the import of your own
+stylesheet. In a new Vite project that file is `src/main.ts` or `src/main.tsx`,
+and in a new Next.js project it is `app/layout.tsx`.
+
 This one import loads four files in the order they must load:
 
 1. `primitives.css`
@@ -68,6 +72,20 @@ once, inside the package, so you do not have to.
 Only a bundler resolves a bare specifier like this one. If you serve CSS through a `<link>`,
 link `helix.css` by its path, as [Without a bundler](./without-a-bundler)
 shows.
+
+### Clear the Stylesheet Your Project Came With
+
+`npm create vite` and `create-next-app` each write a stylesheet for their own
+welcome page, and some of its rules replace Helix's. Delete those rules before
+you start:
+
+- **Vite, `src/style.css` or `src/index.css`.** `color-scheme` on `:root` stops
+  `data-color-mode` and `Theme Toggle` from changing the page's mode.
+  `text-align: center` on `#app` or `#root` centers the text inside every
+  component.
+- **Next.js, `app/globals.css`.** `color` and `background` on `body` follow the
+  operating system, so the page keeps its colors when `data-color-mode` changes.
+  `font-family` on `body` replaces the Helix font.
 
 ### Import the Files One at a Time
 
@@ -134,13 +152,20 @@ import '@fusion.dev/helix/button'
 import '@fusion.dev/helix/dialog'
 ```
 
-Each import has a side effect: it calls `customElements.define` for the
-elements of that family, and for the families they render. An element you write
-in your own markup needs its own import. For example, a data table's columns are
-`helix-table-column` elements, which `@fusion.dev/helix/table` registers. You can
-run an import more
-than once. A second `define` for the same tag throws an error and stops the rest
-of the module, so the helper behind the import checks the registry first.
+In Next.js, put these imports in one client component and render it in your
+layout, because a server component's imports do not reach the browser.
+[Using the elements](./using-the-elements#register-the-elements-in-one-client-component)
+has the component to copy.
+
+Each import has a side effect: it calls `customElements.define` for the elements
+of that family, and for the families they render. An element you write in your
+own markup needs its own import. For example, a data table's columns are
+`helix-table-column` elements, which `@fusion.dev/helix/table` registers, and a
+select's options are `helix-option` elements, which `@fusion.dev/helix/option`
+registers. Many examples in these docs show only the markup, so import the
+family of each tag you copy. You can run an import more than once. A second
+`define` for the same tag throws an error and stops the rest of the module, so
+the helper behind the import checks the registry first.
 
 The package has side effects by design, so a bundler keeps everything you
 import. `import '@fusion.dev/helix'` registers every element in the library,
