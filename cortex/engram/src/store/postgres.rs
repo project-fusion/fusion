@@ -1714,9 +1714,11 @@ impl Postgres {
     /// less trusted one, and marks the newer fact as contesting it, as
     /// [`crate::given_back`] reads them.
     ///
-    /// In shared mode a line behind a fact ends where the owner changes, so a
-    /// contest an owner or admin resolved stays resolved. Returns the facts
-    /// made current again, and the ones that contest them.
+    /// In shared mode a line behind a fact ends where a person settled a
+    /// contest, so what they decided stays decided. `settled` says so and the
+    /// owners alone cannot: once both accounts are deleted, both facts have
+    /// the one name [`crate::DELETED_ACCOUNT`]. Returns the facts made current
+    /// again, and the ones that contest them.
     async fn unsupersede(
         &self,
         connection: &mut PgConnection,
@@ -1739,7 +1741,7 @@ impl Postgres {
                  UNION
                  SELECT facts.id, facts.owner
                  FROM facts JOIN lineage ON facts.superseded_by = lineage.id
-                 WHERE facts.owner IS NOT DISTINCT FROM lineage.owner
+                 WHERE NOT facts.settled AND facts.owner IS NOT DISTINCT FROM lineage.owner
              )
              SELECT id, superseded_by, trust FROM facts
              WHERE id IN (SELECT id FROM lineage) ORDER BY seq"
@@ -1877,8 +1879,10 @@ fn links_from(rows: &[PgRow]) -> Result<HashMap<Id, Option<Id>>> {
 
 impl Postgres {
     /// Repoints every supersession link that leads to a fact in `doomed` past
-    /// it, as [`crate::past`] does. Returns the facts made current again, and
-    /// every fact moved.
+    /// it, as [`crate::past`] does. In shared mode a link that passes over one
+    /// a person settled is settled too, and a fact made current again has no
+    /// settled link. Returns the facts made current again, and every fact
+    /// moved.
     async fn repoint(
         &self,
         connection: &mut PgConnection,
@@ -1887,6 +1891,19 @@ impl Postgres {
         let (mut reinstated, mut moved) = (Vec::new(), Vec::new());
         let ids: Vec<uuid::Uuid> = doomed.keys().map(|id| id.0).collect();
         let links = self.links_of(&mut *connection, &ids, true).await?;
+        let settled: HashSet<uuid::Uuid> = if self.shared {
+            let known: Vec<uuid::Uuid> = links.keys().chain(doomed.keys()).map(|id| id.0).collect();
+            self.database
+                .scalar("SELECT id FROM facts WHERE settled AND id = ANY($1::uuid[])")
+                .bind(known)
+                .fetch_all(&mut *connection)
+                .await
+                .map_err(storage_error)?
+                .into_iter()
+                .collect()
+        } else {
+            HashSet::new()
+        };
         for (id, next) in &links {
             if doomed.contains_key(id) {
                 continue;
@@ -1904,6 +1921,21 @@ impl Postgres {
                     .execute(&mut *connection)
                     .await
                     .map_err(storage_error)?;
+                if self.shared {
+                    // Where the line has an end, it has no cycle to follow.
+                    let mut passed = std::iter::successors(Some(*id), |at| {
+                        let next = if at == id { *next } else { doomed[at] };
+                        next.filter(|next| doomed.contains_key(next))
+                    });
+                    let stays = after.is_some() && passed.any(|at| settled.contains(&at.0));
+                    self.database
+                        .query("UPDATE facts SET settled = $1 WHERE id = $2 AND settled <> $1")
+                        .bind(stays)
+                        .bind(id.0)
+                        .execute(&mut *connection)
+                        .await
+                        .map_err(storage_error)?;
+                }
             }
         }
         Ok((reinstated, moved))
@@ -2764,8 +2796,11 @@ impl Store for Postgres {
     }
 }
 
-/// What a store in shared mode adds to its schema: the change log, and the
-/// lease columns a consolidation worker claims episodes with. Made where
+/// What a store in shared mode adds to its schema: the change log, the lease
+/// columns a consolidation worker claims episodes with, each fact's owner, and
+/// `settled`, whether a person decided that the fact it is superseded by
+/// stands over it. Only a person's decision supersedes another owner's fact,
+/// so a store from before `settled` reads it from the owners. Made where
 /// missing when [`Postgres::shared`] opens the store, not as a migration step,
 /// so a store that is not shared never has them.
 const SHARED: &str = "
@@ -2788,6 +2823,10 @@ const SHARED: &str = "
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS claimed_until TIMESTAMPTZ;
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS reservation TEXT;
     ALTER TABLE facts ADD COLUMN IF NOT EXISTS owner TEXT;
+    ALTER TABLE facts ADD COLUMN IF NOT EXISTS settled BOOLEAN NOT NULL DEFAULT false;
+    UPDATE facts SET settled = true FROM facts AS newer
+        WHERE newer.id = facts.superseded_by AND NOT facts.settled
+            AND facts.owner IS DISTINCT FROM newer.owner;
     CREATE TABLE IF NOT EXISTS reservations (
         id TEXT PRIMARY KEY,
         worker TEXT NOT NULL,
@@ -2826,7 +2865,7 @@ pub enum Indexed {
 
 /// The version of what [`SHARED`] makes, as `cortex_migrations` records it:
 /// a schema marked with an older one is brought up to it when it opens.
-const SHARED_VERSION: i32 = 2;
+const SHARED_VERSION: i32 = 3;
 
 /// The name Cortex records a shared store under in `cortex_migrations`, the
 /// one mark of shared mode it trusts.
@@ -4926,7 +4965,7 @@ impl Postgres {
         if !rivals.is_empty() || !contested.is_empty() {
             self.database
                 .query(
-                    "UPDATE facts SET superseded_by = $1
+                    "UPDATE facts SET superseded_by = $1, settled = true
                      WHERE id = ANY($2::uuid[]) AND superseded_by IS NULL",
                 )
                 .bind(fact.0)
@@ -5270,7 +5309,7 @@ impl Postgres {
             return Ok(false);
         }
         self.database
-            .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
+            .query("UPDATE facts SET superseded_by = $1, settled = true WHERE id = $2")
             .bind(standing.0)
             .bind(other.0)
             .execute(&mut *transaction)
@@ -5951,6 +5990,163 @@ mod tests {
             let ended = store.fact(challenge.id).await.unwrap().unwrap();
             assert_eq!(ended.superseded_by, Some(correction.id));
             assert!(!store.resolve(correction.id, challenge.id).await.unwrap());
+        })
+        .await;
+    }
+
+    /// Asserts a fact of the project `web` by `author`, superseding `old`
+    /// where they may and contesting it where they may not. Returns the
+    /// episode it rests on, and the fact.
+    async fn states(store: &Postgres, author: &str, text: &str, old: Option<Id>) -> (Id, Id) {
+        let said = by(author, "web", text);
+        store.record(&said).await.unwrap();
+        let fact = Fact::new(text, vec![said.id], 0.8);
+        store.assert_fact(&fact, old).await.unwrap();
+        (said.id, fact.id)
+    }
+
+    /// The fact `id` is superseded by.
+    async fn replaced_by(store: &Postgres, id: Id) -> Option<Id> {
+        store.fact(id).await.unwrap().unwrap().superseded_by
+    }
+
+    #[tokio::test]
+    async fn a_contest_settled_between_two_people_stays_settled_once_both_accounts_are_deleted() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let (_, first) = states(&store, "alice", "deploys are on Fridays", None).await;
+            let (said, second) =
+                states(&store, "bob", "deploys are on Thursdays", Some(first)).await;
+            assert!(store.resolve(second, first).await.unwrap());
+
+            let (_, third) = states(&store, "alice", "the build is nightly", None).await;
+            let (heard, fourth) = states(&store, "bob", "the build is hourly", Some(third)).await;
+            store.confirm(fourth, "carol").await.unwrap();
+            assert_eq!(replaced_by(&store, third).await, Some(fourth));
+
+            // One person's own correction, which nobody decided.
+            let (_, before) = states(&store, "bob", "the review takes a day", None).await;
+            let (again, after) =
+                states(&store, "bob", "the review takes a week", Some(before)).await;
+            assert_eq!(replaced_by(&store, before).await, Some(after));
+
+            for account in ["alice", "bob"] {
+                store
+                    .relabel(account, crate::DELETED_ACCOUNT)
+                    .await
+                    .unwrap();
+            }
+            for episode in [said, heard, again] {
+                store.set_trust(episode, Trust::Untrusted).await.unwrap();
+            }
+            assert_eq!(
+                replaced_by(&store, first).await,
+                Some(second),
+                "a resolved contest stays resolved"
+            );
+            assert_eq!(store.fact(second).await.unwrap().unwrap().contests, None);
+            assert_eq!(
+                replaced_by(&store, before).await,
+                None,
+                "a deleted person's own earlier fact still comes back"
+            );
+            assert_eq!(
+                store.fact(after).await.unwrap().unwrap().contests,
+                Some(before)
+            );
+            // Carol's yes still vouches for the fourth, so its trust is taken
+            // too before its line is read again.
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE {}.facts SET trust = 'untrusted' WHERE id = $1",
+                organizations[0].schema
+            )))
+            .bind(fourth.0)
+            .execute(admin.pool())
+            .await
+            .unwrap();
+            let mut transaction = store.write().await.unwrap();
+            let (revived, _) = store
+                .unsupersede(&mut transaction, &[fourth.0])
+                .await
+                .unwrap();
+            transaction.commit().await.unwrap();
+            assert_eq!(revived, Vec::<uuid::Uuid>::new(), "nor is a confirmed one");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_settled_contest_passes_over_a_deleted_fact_and_ends_with_the_one_that_stood() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let (_, first) = states(&store, "alice", "deploys are on Fridays", None).await;
+            let (_, second) = states(&store, "alice", "deploys are on Mondays", Some(first)).await;
+            let (said, third) =
+                states(&store, "bob", "deploys are on Thursdays", Some(second)).await;
+            assert!(store.resolve(third, second).await.unwrap());
+            for account in ["alice", "bob"] {
+                store
+                    .relabel(account, crate::DELETED_ACCOUNT)
+                    .await
+                    .unwrap();
+            }
+
+            // The fact between goes, and the decision now holds the first.
+            assert!(store.delete_fact(second).await.unwrap());
+            assert_eq!(replaced_by(&store, first).await, Some(third));
+            store.set_trust(said, Trust::Untrusted).await.unwrap();
+            assert_eq!(replaced_by(&store, first).await, Some(third));
+
+            // The one that stood goes, and so does the decision.
+            assert!(store.delete_fact(third).await.unwrap());
+            assert_eq!(replaced_by(&store, first).await, None, "current again");
+            let settled: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT settled FROM {}.facts WHERE id = $1",
+                organizations[0].schema
+            )))
+            .bind(first.0)
+            .fetch_one(admin.pool())
+            .await
+            .unwrap();
+            assert!(!settled, "a later correction of it is nobody's decision");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_store_from_before_reads_what_was_settled_from_its_owners() {
+        with_organizations(1, |admin, organizations| async move {
+            let organization = &organizations[0];
+            let store = shared(&admin, organization).await;
+            let (_, first) = states(&store, "alice", "deploys are on Fridays", None).await;
+            let (said, second) =
+                states(&store, "bob", "deploys are on Thursdays", Some(first)).await;
+            assert!(store.resolve(second, first).await.unwrap());
+            let (_, before) = states(&store, "bob", "the review takes a day", None).await;
+            let (again, after) =
+                states(&store, "bob", "the review takes a week", Some(before)).await;
+            assert_eq!(replaced_by(&store, before).await, Some(after));
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "ALTER TABLE {0}.facts DROP COLUMN settled;
+                 UPDATE {0}.cortex_migrations SET version = 2 WHERE component = 'engram-shared';",
+                organization.schema
+            )))
+            .execute(admin.pool())
+            .await
+            .unwrap();
+
+            let store = shared(&admin, organization).await;
+            for account in ["alice", "bob"] {
+                store
+                    .relabel(account, crate::DELETED_ACCOUNT)
+                    .await
+                    .unwrap();
+            }
+            for episode in [said, again] {
+                store.set_trust(episode, Trust::Untrusted).await.unwrap();
+            }
+            assert_eq!(replaced_by(&store, first).await, Some(second));
+            assert_eq!(replaced_by(&store, before).await, None);
         })
         .await;
     }
