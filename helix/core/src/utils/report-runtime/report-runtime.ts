@@ -21,6 +21,8 @@ import { callListener } from '../call-listener/call-listener.js'
 
 /** What went wrong, stable across versions, so it can be counted. */
 export type RuntimeKind =
+  /** The page's body does not follow its color mode, so text on it cannot be read. Development builds only. */
+  | 'body-color-mode'
   /** A Blockquote's `cite` holds words, where it takes the source's URL. */
   | 'cite-not-url'
   /** A surface that holds text was given `material="clear"`, which is for controls, and draws glass. Development builds only. */

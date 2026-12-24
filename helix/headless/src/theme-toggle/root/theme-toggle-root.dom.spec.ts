@@ -161,3 +161,30 @@ if (
     })
   })
 }
+
+/* The colors are read off a canvas, which happy-dom does not have. */
+describe('a page whose body does not follow the mode', () => {
+  test.skipIf(!hasLayout())('is reported in the console after a press', async () => {
+    const lines: string[] = []
+    const { warn } = console
+    console.warn = (line: unknown) => lines.push(String(line))
+    const { body, documentElement } = document
+    documentElement.setAttribute('data-color-mode', 'light')
+    body.style.backgroundColor = '#fff'
+    body.style.setProperty('--helix-color-foreground', 'light-dark(#000, #fff)')
+    documentElement.style.colorScheme = 'light'
+    try {
+      const toggle = (await mount(
+        '<helix-headless-theme-toggle transition="none"></helix-headless-theme-toggle>',
+      )) as Toggle
+      await press(toggle, part(toggle, 'button') as HTMLButtonElement)
+      await settle()
+      await nextFrame()
+      expect(lines.join('\n')).toContain('The page is in dark mode and its body is not')
+    } finally {
+      console.warn = warn
+      body.removeAttribute('style')
+      documentElement.style.removeProperty('color-scheme')
+    }
+  })
+})

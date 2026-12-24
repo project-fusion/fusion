@@ -398,6 +398,7 @@ diagnostics counts it by kind and tag. None fails a CI job.
 
 | Kind | Means |
 | --- | --- |
+| `body-color-mode` | The page's color mode changed and its `body` kept a background that text cannot be read on. Development builds only (the `development` export condition) |
 | `cite-not-url` | A blockquote's `cite` holds words, where it takes the URL of the source |
 | `deprecated` | A deprecated property, attribute or slot was used; the message names what replaces it |
 | `duplicate-name` | Two navigation landmarks on the page share a name, so a screen reader lists them alike |
