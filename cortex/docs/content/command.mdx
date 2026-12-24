@@ -57,7 +57,8 @@ export CORTEX_SCRIPT=week.json CORTEX_STORE=/tmp/cortex-week.db
 ```
 
 The script knows the week's notes and its one question. Another note or
-question needs a model.
+question needs a model. These hold until you close the terminal, so open a new
+one to go back to your own memory.
 
 ### Record Each Day and Consolidate It
 
@@ -320,9 +321,10 @@ migration before it ships.
 day, asks the question, and runs `why`, `replay`, and `forget`. By default it
 runs on the `scripted` provider and embedder, which answer from
 `cortex/cli/demo/week.json`, so it needs no model and prints the same answers
-every time. It keeps its memory in a temporary folder. `cargo test -p
-fusion-cortex-cli` runs the same session on SQLite, and on Postgres where
-`CORTEX_POSTGRES_URL` names a database. Run it from the top of the repository:
+every time. It keeps its memory in a temporary folder, or in the store
+`CORTEX_STORE` names where you set it. `cargo test -p fusion-cortex-cli` runs
+the same session on SQLite, and on Postgres where `CORTEX_POSTGRES_URL` names a
+database. Run it from the top of the repository:
 
 ```bash
 cortex/cli/demo/session.sh
