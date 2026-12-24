@@ -241,11 +241,11 @@
 
 /* **Where the browser moves no path's shape, as in Safari, the scale takes
    its new levels at once**, with the bands it measures, as `LineChart`'s
-   does. The levels a new scale adds or drops still fade. */
+   does. What still fades is in
+   `shared/chart/rescale.css`. */
 @supports not (d: path("M0 0")) {
-  [part~="tick"],
-  [part~="gridline"] {
-    transition-property: opacity, visibility;
+  :host {
+    --_chart-scale-duration: 0s;
   }
 }
 
