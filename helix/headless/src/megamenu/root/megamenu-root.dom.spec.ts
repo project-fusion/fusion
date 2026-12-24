@@ -759,6 +759,37 @@ describe('the section you are in', () => {
     host.querySelector('a')?.setAttribute('aria-current', 'page')
     await new Promise((done) => setTimeout(done, 0))
     expect(hasState(host, 'current')).toBe(true)
+    host.querySelector('[aria-current]')?.remove()
+    await new Promise((done) => setTimeout(done, 0))
+    expect(hasState(host, 'current')).toBe(false)
+  })
+
+  /* A page of the section that its panel does not list. */
+  test('is current where the page says so, and its trigger says it to a screen reader', async () => {
+    const host = await section('Developers')
+    expect(hasState(host, 'current')).toBe(false)
+    expect(trigger(host).hasAttribute('aria-current')).toBe(false)
+    host.setAttribute('current', '')
+    await host.updateComplete
+    expect(hasState(host, 'current')).toBe(true)
+    expect(trigger(host).getAttribute('aria-current')).toBe('true')
+    host.setAttribute('current', 'page')
+    await host.updateComplete
+    expect(trigger(host).getAttribute('aria-current')).toBe('page')
+    host.setAttribute('current', 'false')
+    await host.updateComplete
+    expect(hasState(host, 'current')).toBe(false)
+    expect(trigger(host).hasAttribute('aria-current')).toBe(false)
+  })
+
+  test('stays current by a link in its panel once `current` is taken off', async () => {
+    const host = (await mount(
+      `<helix-headless-megamenu current label="Docs"><a href="/b" aria-current="page">B</a></helix-headless-megamenu>`,
+    )) as Section
+    await host.updateComplete
+    host.removeAttribute('current')
+    await host.updateComplete
+    expect(hasState(host, 'current')).toBe(true)
   })
 })
 

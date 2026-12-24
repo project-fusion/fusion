@@ -9,13 +9,9 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
+import { currentFromAttribute, type MegamenuItemCurrent } from '../current.js'
 
-/** The values `current` takes, which are `aria-current`'s. */
-export type MegamenuItemCurrent = 'date' | 'location' | 'page' | 'step' | 'time' | 'true'
-
-/** Reads `current` from its attribute: absent or `false` is not current, and a bare `current` is `true`. */
-const currentFromAttribute = (value: string | null): MegamenuItemCurrent | undefined =>
-  value === null || value === 'false' ? undefined : ((value || 'true') as MegamenuItemCurrent)
+export type { MegamenuItemCurrent } from '../current.js'
 
 /**
  * @summary One destination in a megamenu's panel, a link with a name, a line about it, and an icon.

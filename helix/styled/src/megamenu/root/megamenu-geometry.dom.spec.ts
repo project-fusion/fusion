@@ -545,6 +545,29 @@ if (hasLayout()) {
       expect(Math.abs(origin(panel) - middle(trigger))).toBeLessThanOrEqual(1)
     })
 
+    test("the section you are in takes a current link's ink, and keeps its width", async () => {
+      const nav = (await mount(`<helix-navigation label="Main">
+        <helix-navigation-item current="page" href="#a">Work</helix-navigation-item>
+        <helix-megamenu label="Work"><a href="#b">B</a></helix-megamenu>
+      </helix-navigation>`)) as HTMLElement
+      const host = nav.querySelector('helix-megamenu') as HTMLElement & {
+        updateComplete: Promise<unknown>
+      }
+      await settled(host)
+      const trigger = part(host, 'trigger') as HTMLElement
+      trigger.style.transition = 'none'
+      const link = part(
+        nav.querySelector('helix-navigation-item') as HTMLElement,
+        'link',
+      ) as HTMLElement
+      const width = trigger.getBoundingClientRect().width
+      expect(getComputedStyle(trigger).color).not.toBe(getComputedStyle(link).color)
+      host.setAttribute('current', '')
+      await settled(host)
+      expect(getComputedStyle(trigger).color).toBe(getComputedStyle(link).color)
+      expect(trigger.getBoundingClientRect().width).toBe(width)
+    })
+
     test('the host takes a box, so a nav can measure its marker against it', async () => {
       /* `Navigation` measures against every element assigned to its slot, and
          `display: contents` generates none: a section holding the current page

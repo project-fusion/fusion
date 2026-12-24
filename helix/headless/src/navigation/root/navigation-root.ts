@@ -71,9 +71,18 @@ const isBesideTip = (element: Element): boolean =>
 
 /**
  * What says a destination is current: a link's `aria-current`, or the
- * `current` of a Navigation Item, or of a Megamenu Item in a megamenu's panel.
+ * `current` of a Navigation Item, of a Megamenu, or of a Megamenu Item in its
+ * panel.
  */
-const MARKED = `[aria-current], :is(${ITEM}, helix-megamenu-item, helix-headless-megamenu-item)[current]`
+const MARKED = `[aria-current], :is(${ITEM}, helix-megamenu, helix-headless-megamenu, helix-megamenu-item, helix-headless-megamenu-item)[current]`
+
+/** Whether a change to a destination's contents added or removed something marked. */
+const movesMark = ({ addedNodes, removedNodes, type }: MutationRecord): boolean =>
+  type === 'attributes' ||
+  [...addedNodes, ...removedNodes].some(
+    (node) =>
+      node instanceof Element && (node.matches(MARKED) || node.querySelector(MARKED) !== null),
+  )
 
 /**
  * The value that says a destination is current, or `null` where nothing
@@ -688,15 +697,23 @@ export class HelixHeadlessNavigation extends HelixElement {
 
     // Client-side routing changes `aria-current` in place rather than
     // reloading, so nothing else would tell the marker to move. A current
-    // destination that moves into the menu changes what folds, too.
-    this.current = new MutationObserver(() => {
+    // destination that moves into the menu changes what folds, too. The marked
+    // element itself can come and go as well, as a panel's links do.
+    this.current = new MutationObserver((changes) => {
+      if (!changes.some(movesMark)) {
+        return
+      }
       this.indicator.place()
       this.fold.request()
       this.requestUpdate()
     })
     for (const item of this.items) {
       /* The subtree too, for the link inside a list item. */
-      this.current.observe(item, { attributeFilter: ['aria-current', 'current'], subtree: true })
+      this.current.observe(item, {
+        attributeFilter: ['aria-current', 'current'],
+        childList: true,
+        subtree: true,
+      })
     }
   }
 

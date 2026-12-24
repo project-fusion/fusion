@@ -19,6 +19,7 @@ import { caretDown } from '@fusion.dev/helix-icons'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
+import { currentFromAttribute, type MegamenuItemCurrent } from '../current.js'
 import { HandOver, type Motion } from '../hand-over.js'
 
 /** What says a destination in the panel is the page you are on: a link of yours, or a Megamenu Item. */
@@ -72,7 +73,10 @@ const CHOSEN =
  * While a link in the panel carries `aria-current="page"`, or a Megamenu Item
  * in it `current="page"`, the host has
  * `:state(current)`, so the trigger of the section holding the page you are
- * on can say so, as Radix's navigation menu marks its active link.
+ * on can say so, as Radix's navigation menu marks its active link. A page
+ * that belongs to the section and has no link in the panel is marked by
+ * `current` on the megamenu itself. A `Navigation` around it moves its marker
+ * to the megamenu for either.
  *
  * The panel's default slot is the `columns` part and draws no box, so a sheet
  * can give the columns one of their own. While a panel is open, an
@@ -132,7 +136,7 @@ const CHOSEN =
  * @cssproperty --megamenu-surface-inline-size - The panel's own width, written on the surface while it is open.
  * @cssproperty --megamenu-top - Where the panel starts, measured from the bar above it.
  *
- * @cssstate current - A link in the panel carries `aria-current="page"`, or an item in it `current="page"`, so the trigger can show the section you are in.
+ * @cssstate current - The page you are on is in this section: `current` is set, a link in the panel carries `aria-current="page"`, or an item in it `current="page"`. The trigger can show it.
  * @cssstate from-end - The panel opened in place of one earlier in the bar, so it can enter from the end side.
  * @cssstate from-start - The panel opened in place of one later in the bar, so it can enter from the start side.
  * @cssstate narrow - The page is narrower than `band-below`, so the panel is shown as a band whatever its layout.
@@ -208,6 +212,20 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
    */
   @property({ attribute: 'close-delay', converter: timeConverter('close-delay', 220) })
   closeDelay = 220
+
+  /**
+   * Marks the section you are in, for a page the panel has no link to.
+   *
+   * It takes a Navigation Item's values. A bare `current` is `true`, which
+   * says the page is somewhere in this section, and `false` is not current.
+   * It is `aria-current` on the default trigger. A trigger of your own carries
+   * its own. A link in the panel that is the page marks the section without
+   * this.
+   *
+   * Reflected, so a `Navigation` around the megamenu hears the page move it.
+   */
+  @property({ converter: { fromAttribute: currentFromAttribute }, reflect: true })
+  current?: MegamenuItemCurrent
 
   /**
    * The section's name, used for the default trigger and the panel.
@@ -430,12 +448,12 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
   /** Watches the panel's links for the one that is the page you are on. */
   private currentWatch: MutationObserver | undefined
 
-  /** Records whether a link in the panel is the page you are on. */
+  /** Records whether the page you are on is in this section, by `current` or by a link in the panel. */
   private markCurrent(): void {
-    const current = [...this.querySelectorAll(CURRENT)].some(
+    const linked = [...this.querySelectorAll(CURRENT)].some(
       (link) => !link.closest('[slot="trigger"]'),
     )
-    this.toggleState('current', current)
+    this.toggleState('current', this.current !== undefined || linked)
   }
 
   /** Shuts it and puts the reader back where they were. */
@@ -938,6 +956,9 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
        `aria-controls` is worse than none, an audit tool reporting it satisfied
        and a screen reader following it nowhere. */
     this.tellTrigger()
+    if (changed.has('current')) {
+      this.markCurrent()
+    }
     if (this.open) {
       this.band()
       this.measure()
@@ -963,6 +984,7 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
         part="trigger"
         type="button"
         aria-controls="panel"
+        aria-current=${this.current ?? nothing}
         aria-expanded=${this.open ? 'true' : 'false'}
       >
         ${this.label}

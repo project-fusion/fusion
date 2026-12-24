@@ -74,6 +74,50 @@ describe('the marker on a sidebar of sections', () => {
   })
 })
 
+describe('a megamenu among the destinations', () => {
+  const placed = (nav: HTMLElement): boolean =>
+    part(nav, 'indicator')?.hasAttribute('data-placed') ?? false
+  const settled = async (nav: HTMLElement): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve))
+    await (nav as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+  }
+
+  measured('takes the marker while it is `current`, with nothing marked in its panel', async () => {
+    const nav = (await mount(`<helix-headless-navigation label="Sections">
+      <a href="/design">Design</a>
+      <helix-headless-megamenu label="Products"><a href="/a">A</a></helix-headless-megamenu>
+    </helix-headless-navigation>`)) as HTMLElement
+    await settled(nav)
+    expect(placed(nav)).toBe(false)
+    const section = nav.querySelector('helix-headless-megamenu') as HTMLElement
+    section.setAttribute('current', '')
+    await settled(nav)
+    expect(placed(nav)).toBe(true)
+    section.removeAttribute('current')
+    await settled(nav)
+    expect(placed(nav)).toBe(false)
+  })
+
+  measured(
+    'gives the marker up when the marked link in its panel is removed, and takes it with one added',
+    async () => {
+      const nav = (await mount(`<helix-headless-navigation label="Sections">
+      <a href="/design">Design</a>
+      <helix-headless-megamenu label="Products"><a aria-current="page" href="/a">A</a></helix-headless-megamenu>
+    </helix-headless-navigation>`)) as HTMLElement
+      await settled(nav)
+      expect(placed(nav)).toBe(true)
+      const link = nav.querySelector('[aria-current]') as HTMLElement
+      link.remove()
+      await settled(nav)
+      expect(placed(nav)).toBe(false)
+      nav.querySelector('helix-headless-megamenu')?.append(link)
+      await settled(nav)
+      expect(placed(nav)).toBe(true)
+    },
+  )
+})
+
 describe('the arrow keys', () => {
   /* Radix's navigation menu: the arrows move along the bar's destinations, and
      a megamenu among them is reached at its trigger. */

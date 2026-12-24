@@ -48,6 +48,12 @@
   color: var(--megamenu-trigger-hover-color, var(--helix-color-foreground));
 }
 
+/* The section you are in, in the ink a current link beside it takes. The color
+   and not the weight, so the row keeps its widths as the page moves. */
+:host(:state(current)) [part="trigger"] {
+  color: var(--megamenu-trigger-current-color, var(--helix-color-foreground));
+}
+
 /* Inside the trigger, because the trigger fills a bar that scrolls: drawn
    outside, two pixels of ring were cut off at the top and the bottom by
    Navigation's `overflow-x`. */
