@@ -1,8 +1,8 @@
 /* **A value scale that changes moves to its new levels**, as the marks move to
    their new readings, over `--chart-move-duration` along
    `--chart-move-easing`: a series hidden from a legend, or new readings with
-   a new range. Shared by `BarChart`, `LineChart`, and `AreaChart`, whose
-   value axes and rules are drawn the same way.
+   a new range. Shared by `BarChart`, `LineChart`, `AreaChart`, and both axes
+   of `ScatterChart`, whose numbers and rules are drawn the same way.
 
    **A level the new scale keeps is the same element.** Its number and its
    rule travel from the old level to the new one, so the reader watches the
@@ -11,27 +11,62 @@
    `gridline-leaving`, moving with the others toward its place on the new
    scale, held inside the plot, while it fades out.
 
+   **The old numbers go before the new ones come.** Both travel or stand along
+   one line, so for the length of a move "10,000" was drawn through "4,000" and
+   the numbers dropped at one end piled onto the last. A leaving number fades in
+   the first quarter of the move, and a new one waits for half of it, by when
+   the numbers that stay are nearly in their places. A number's
+   `translate` moves too, since the last one across ends at its level where the
+   others are centered on theirs.
+
+   **Where the browser moves no path's shape, as in Safari, the scale of a
+   chart drawn as paths takes its new levels at once**, with the marks it
+   measures: the chart sets `--_chart-scale-duration` to nothing there. The
+   levels a new scale adds still fade in, and the rules it drops fade out. A
+   number it drops goes at once, since its new place may hold another.
+
    Reduced motion, through `motion.css`, puts every level in its new place at
    once. */
-[part~="tick"] {
+[part~="tick"],
+[part~="x-tick"],
+[part~="y-tick"] {
   transition:
-    inset-block-start var(--_chart-move-duration, var(--helix-duration-normal))
+    inset-block-start
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal)))
     var(--_chart-move-easing, var(--helix-easing-decelerate)),
-    inset-inline-start var(--_chart-move-duration, var(--helix-duration-normal))
+    inset-inline-start
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal)))
     var(--_chart-move-easing, var(--helix-easing-decelerate)),
-    opacity var(--_chart-move-duration, var(--helix-duration-normal))
-    var(--_chart-move-easing, var(--helix-easing-decelerate));
+    translate
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal)))
+    var(--_chart-move-easing, var(--helix-easing-decelerate)),
+    opacity calc(var(--_chart-move-duration, var(--helix-duration-normal)) * 0.5)
+    var(--_chart-move-easing, var(--helix-easing-decelerate))
+    calc(var(--_chart-move-duration, var(--helix-duration-normal)) * 0.5);
 }
 
 /* `hidden` on the headless tier, where nothing fades it, and drawn here while
    it fades. */
-[part~="tick-leaving"] {
+[part~="tick-leaving"],
+[part~="x-tick-leaving"],
+[part~="y-tick-leaving"] {
   display: block;
   opacity: 0;
+  transition-delay: 0s;
+  transition-duration:
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal))),
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal))),
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal))),
+    calc(
+      var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal))) *
+      0.25
+    );
 }
 
 @starting-style {
-  [part~="tick"] {
+  [part~="tick"],
+  [part~="x-tick"],
+  [part~="y-tick"] {
     opacity: 0;
   }
 }
@@ -41,7 +76,8 @@
    its fade has run. */
 [part~="gridline"] {
   transition:
-    translate var(--_chart-move-duration, var(--helix-duration-normal))
+    translate
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal)))
     var(--_chart-move-easing, var(--helix-easing-decelerate)),
     opacity var(--_chart-move-duration, var(--helix-duration-normal))
     var(--_chart-move-easing, var(--helix-easing-decelerate)),

@@ -110,9 +110,13 @@ describe('the moves a reader starts', () => {
         '[part~="line-hidden"], [part~="area-hidden"], [part~="marker-hidden"], [part~="marker-ring-hidden"]',
       ).join(''),
     ).toContain('opacity: 0')
-    expect(resting('[part~="tick-leaving"]').join('')).toContain('opacity: 0')
+    expect(
+      resting('[part~="tick-leaving"], [part~="x-tick-leaving"], [part~="y-tick-leaving"]').join(
+        '',
+      ),
+    ).toContain('opacity: 0')
     expect(resting('[part~="gridline"]').join('')).toContain(
-      'translate var(--_chart-move-duration, var(--helix-duration-normal)) var(--_chart-move-easing, var(--helix-easing-decelerate))',
+      'var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal))) var(--_chart-move-easing, var(--helix-easing-decelerate))',
     )
   })
 })
