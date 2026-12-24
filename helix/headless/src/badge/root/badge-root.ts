@@ -52,6 +52,7 @@ import { badgeBlank, badgeCapped, badgeText, badgeWords } from '../count.js'
  * @use A count on an icon, a tab, or a button, or a dot that marks something new.
  * @instead tag - A word that describes the content.
  * @instead stat - A number that is the content itself.
+ * @instead status - A dot and a word for the state of one thing.
  * @anatomy indicator
  * @practice {inline} Put the badge inside a control, with `placement="inline"`, to read its count in the control's name. - The button is then "Inbox 8 unread", and the badge keeps the name current with no label of yours to update.
  * @practice {dot} Set `label` on a dot, such as Unread messages. - A dot has no text, so a screen reader says nothing about it without one.

@@ -1,0 +1,162 @@
+:host {
+  /* A quiet gray that still holds 3:1, as Badge's neutral dot is. */
+  --_status-mark: var(--helix-color-foreground-subtle);
+  --_status-ink: var(--helix-color-foreground-muted);
+  --_status-size: var(--status-mark-size, var(--helix-space-xs));
+
+  /* On the first line's baseline, and that baseline is the host's, so a status
+     sits in a sentence as a word does. */
+  align-items: baseline;
+  color: var(--status-color);
+  display: inline-flex;
+  max-inline-size: 100%;
+}
+
+/* **The tones as text wears them**, which clear a dot's 3:1 with room, and
+   follow the material they stand on. */
+:host([tone="accent"]) {
+  --_status-ink: var(--helix-color-accent);
+  --_status-mark: var(--helix-color-accent);
+}
+
+:host([tone="danger"]) {
+  --_status-ink: var(--helix-color-danger);
+  --_status-mark: var(--helix-color-danger);
+}
+
+:host([tone="info"]) {
+  --_status-ink: var(--helix-color-info);
+  --_status-mark: var(--helix-color-info);
+}
+
+:host([tone="primary"]) {
+  --_status-ink: var(--helix-color-primary);
+  --_status-mark: var(--helix-color-primary);
+}
+
+:host([tone="success"]) {
+  --_status-ink: var(--helix-color-success);
+  --_status-mark: var(--helix-color-success);
+}
+
+/* The one tone whose text and mark differ: the text color reads brown as a dot
+   on a light page. */
+:host([tone="warning"]) {
+  --_status-ink: var(--helix-color-warning);
+  --_status-mark: var(--helix-color-warning-mark);
+}
+
+:host([ink="tone"]) {
+  color: var(--status-color, var(--_status-ink));
+}
+
+/* **One line tall, so the dot is centered on the first line** of a word that
+   wraps, at any text size. */
+[part="mark"] {
+  align-items: center;
+  block-size: 1lh;
+  color: var(--status-mark-color, var(--_status-mark));
+  display: inline-flex;
+  flex: none;
+  margin-inline-end: var(--status-gap, calc(var(--helix-space-2xs) * 1.5));
+  position: relative;
+}
+
+/* The line's own baseline. A dot has none, so without it the mark would stand
+   on the baseline and not beside the word. */
+[part="mark"]::before {
+  content: "\200b";
+}
+
+/* A dot with no word beside it, so nothing to keep apart from. */
+[part="mark"][role="img"] {
+  margin-inline-end: 0;
+}
+
+[part="dot"],
+[part="ring"] {
+  block-size: var(--_status-size);
+  border-radius: var(--helix-radii-full);
+  box-sizing: border-box;
+  inline-size: var(--_status-size);
+}
+
+[part="dot"] {
+  background-color: currentcolor;
+}
+
+/* Clear in the middle, so it sits on a card and a hovered row as it does on
+   the page. */
+:host([emphasis="outlined"]) [part="dot"] {
+  background-color: transparent;
+  border: var(--helix-border-thick) solid currentcolor;
+}
+
+slot[name="icon"]::slotted(*) {
+  --icon-size: var(--status-icon-size, 1em);
+
+  flex: none;
+}
+
+/* **Running: a ring leaves the dot and fades.** The dot stays as it is, since a
+   dot that fades is under 3:1 for part of every beat. Unseen at rest, so
+   without its movement there is no ring. */
+[part="ring"] {
+  animation: status-ring var(--status-running-duration, calc(var(--helix-duration-turn) * 2))
+    var(--helix-easing-decelerate) infinite;
+  border: var(--helix-border-thin) solid currentcolor;
+  inset-block-start: calc(50% - var(--_status-size) / 2);
+  inset-inline-start: calc(50% - var(--_status-size) / 2);
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+@keyframes status-ring {
+  from {
+    opacity: 0.6;
+    scale: 1;
+  }
+
+  to {
+    opacity: 0;
+    scale: 2.5;
+  }
+}
+
+/* The page's pause, which this sheet cannot see for itself. `none` and not a
+   held frame, which could leave the ring halfway out. */
+:host(:state(paused)) [part="ring"] {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [part="ring"] {
+    animation: none;
+  }
+}
+
+/* It may shrink, so a long word wraps inside a narrow row. */
+[part="label"] {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+/* A printer drops backgrounds, and the dot is one. */
+@media print {
+  [part="dot"] {
+    print-color-adjust: exact;
+  }
+}
+
+/* The tone is what the dot says, so it keeps its color, with a hairline in the
+   system's text color to bound it on any canvas. */
+@media (forced-colors: active) {
+  [part="mark"] {
+    forced-color-adjust: none;
+  }
+
+  [part="dot"] {
+    outline: var(--helix-border-thin) solid CanvasText;
+  }
+}
