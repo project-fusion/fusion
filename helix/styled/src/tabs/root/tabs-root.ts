@@ -1,6 +1,6 @@
-import { customElement } from '@fusion.dev/helix-core'
+import { customElement, isRtl } from '@fusion.dev/helix-core'
 import { HelixHeadlessTabs } from '@fusion.dev/helix-headless/tabs'
-import type { CSSResultGroup } from 'lit'
+import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
 import { styles as focusRingStyles } from '../../shared/focus-ring/focus-ring.css.js'
 import { styles } from './tabs-root.css.js'
@@ -132,6 +132,75 @@ export class HelixTabs extends HelixHeadlessTabs {
    */
   @property({ reflect: true })
   width?: 'auto' | 'full'
+
+  /** Hears the strip and its tabs change size, which changes the room after the last one. */
+  private rooms: ResizeObserver | undefined
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    if (this.hasUpdated) {
+      this.watchRoom()
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.rooms?.disconnect()
+    this.rooms = undefined
+  }
+
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed)
+    this.renderRoot.addEventListener('slotchange', this.watchRoom)
+    this.watchRoom()
+  }
+
+  /**
+   * Watches the strip and the tabs it holds now, and reads the room after the
+   * last one. Every tab, because a tab renamed before the last one moves it
+   * and changes neither its size nor the strip's.
+   */
+  private readonly watchRoom = (): void => {
+    const strip = this.partNamed('tabs')
+    if (!strip || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    this.rooms ??= new ResizeObserver(this.readRoom)
+    this.rooms.disconnect()
+    for (const one of [strip, ...this.querySelectorAll(':scope > helix-tab')]) {
+      this.rooms.observe(one)
+    }
+    this.readRoom()
+  }
+
+  /**
+   * Tells the last tab how far its press boxes may pass its end, which is to
+   * the end of the strip, so a strip whose tabs fit does not scroll. Only boxes
+   * that take a press change, so no size heard here does. A column has room of
+   * its own, which its style says.
+   */
+  private readonly readRoom = (): void => {
+    const strip = this.partNamed('tabs')
+    const last = this.querySelector(':scope > helix-tab:last-of-type')
+    if (!strip || !last) {
+      return
+    }
+    if (this.orientation === 'vertical') {
+      strip.style.removeProperty('--_tabs-last-room')
+      return
+    }
+    /* The boxes are as drawn and the strip's own sizes as laid out, which are two
+       units inside a scaled box, such as a zoomed preview. A strip that is not
+       drawn has no width, and counts as unscaled. */
+    const row = strip.getBoundingClientRect()
+    const tab = last.getBoundingClientRect()
+    const scale = row.width / strip.offsetWidth || 1
+    const start = row.left + strip.clientLeft * scale
+    const end = start + strip.clientWidth * scale
+    const room = (isRtl(this) ? tab.left - start : end - tab.right) / scale
+    /* The hundredth keeps a whole number whole after the division. */
+    strip.style.setProperty('--_tabs-last-room', `${Math.max(0, Math.floor(room + 0.01))}px`)
+  }
 }
 
 declare global {

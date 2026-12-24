@@ -186,15 +186,17 @@ slot[name="dismiss-icon"]::slotted(*) {
   position: absolute;
 }
 
-/* **The last tab's box ends with the tab, except on touch.** A strip as wide as
-   its tabs clips what passes its end, and the box still counted as more to
-   scroll: one tab narrower than the target, "zsh" at 19.8 pixels, scrolled by
-   two, and the strip faded the end of a name that fit. A strip with room to
-   spare clips nothing there, and a finger needs the whole target. */
-@media not (pointer: coarse) {
-  :host(:last-of-type) [part="tab"]::after {
-    inset-inline-end: max(0px, calc((var(--helix-size-target) - 100%) / -2));
-  }
+/* **The last tab's boxes end where the strip does**, its own here and its close
+   mark's below. A strip as wide as its tabs clips what passes its end, and
+   still counted it as more to scroll: "zsh" and "sh" scrolled by 4 pixels with
+   a mouse and 20 on touch, and the strip faded the end of a name that fit. The
+   set says how much room there is after the tab, and until it does the boxes
+   end with the tab. */
+:host(:last-of-type) [part="tab"]::after {
+  inset-inline-end: max(
+    calc(var(--_tabs-last-room, 0px) * -1),
+    calc((var(--helix-size-target) - 100%) / -2)
+  );
 }
 
 /* The clip that keeps a long label to one line took the box as well. */
@@ -231,6 +233,21 @@ slot[name="dismiss-icon"]::slotted(*) {
   inset-block: calc((var(--helix-size-target) - 100%) / -2);
   inset-inline-start: calc(var(--helix-space-2xs) * -1);
   position: absolute;
+}
+
+/* The same box, placed by its end: the end it has at its full width, or the
+   strip's where that comes first. The mark sits a tab's padding from the tab's
+   end, less the margin it takes back. */
+:host(:last-of-type) [part="dismiss"]::after {
+  inline-size: auto;
+  inset-inline-end: max(
+    100% +
+    var(--helix-space-2xs) -
+    max(100%, var(--helix-size-target)),
+    var(--helix-space-2xs) -
+    var(--tabs-tab-padding-inline, var(--helix-space-sm)) -
+    var(--_tabs-last-room, 0px)
+  );
 }
 
 /* **One marker under forced colors, the selected tab's.** The edge every tab

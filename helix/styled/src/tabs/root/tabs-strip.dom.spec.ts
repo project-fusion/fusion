@@ -25,6 +25,18 @@ const strip = `
     <helix-tab dismissible value="two">Two</helix-tab>
   </helix-tabs>`
 
+/** A strip as Hartley's Terminal draws it, for a press target of one size. */
+const tight = (target: string): string =>
+  `--helix-size-target: ${target}; --tabs-tab-padding-inline: var(--helix-space-xs)`
+
+/** How far the strip's end fades, as the browser resolves it. */
+const fade = (row: HTMLElement): string =>
+  getComputedStyle(row).getPropertyValue('--_tabs-fade-end').trim()
+
+/** Two frames, which a scroll timeline takes to answer a scroll. */
+const frames = (): Promise<unknown> =>
+  new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+
 /* Tabs inside a pane's header: a quiet mark, and close marks that wait to be
    wanted, which a browser's tabs have and Tabs drew neither of. */
 describe('a strip of tabs', () => {
@@ -119,6 +131,197 @@ describe('a strip of tabs', () => {
         expect(getComputedStyle(row).getPropertyValue('--_tabs-fade-end').trim()).toMatch(/^(0|$)/)
       })
     }
+
+    /* A press box is as wide as the target, which is 24px for a mouse and 44px
+       for a finger, and the close mark's starts at the mark. Both passed the
+       end of a strip as wide as its tabs. */
+    for (const target of ['24px', '44px']) {
+      for (const direction of ['ltr', 'rtl']) {
+        for (const marker of ['', 'marker="segmented"', 'marker="underlined"']) {
+          test(`tabs that fit neither scroll nor fade, for a ${target} target, ${direction} ${marker}`, async () => {
+            const region = await mount(`
+              <div data-density="sm" dir="${direction}" style="display: flex; gap: 1rem">
+                <helix-tabs label="One shell" ${marker} style="${tight(target)}">
+                  <helix-tab value="sh">sh</helix-tab>
+                </helix-tabs>
+                <helix-tabs label="Shells" ${marker} style="${tight(target)}">
+                  <helix-tab dismissible value="zsh">zsh</helix-tab>
+                  <helix-tab dismissible value="sh">sh</helix-tab>
+                </helix-tabs>
+              </div>`)
+            for (const host of region.querySelectorAll('helix-tabs')) {
+              await (host as Updatable).updateComplete
+              const row = part(host as HTMLElement, 'tabs') as HTMLElement
+              expect(row.scrollWidth).toBe(row.clientWidth)
+              expect(fade(row)).toMatch(/^(0|$)/)
+            }
+          })
+        }
+      }
+    }
+
+    test('a strip narrower than its tabs scrolls to the end of the last one, and fades there', async () => {
+      const host = (await mount(`
+        <helix-tabs label="Shells" style="${tight('44px')}; inline-size: 6rem">
+          ${['zsh', 'node', 'vim', 'sh'].map((name) => `<helix-tab dismissible value="${name}">${name}</helix-tab>`).join('')}
+        </helix-tabs>`)) as Updatable
+      await host.updateComplete
+      const row = part(host, 'tabs') as HTMLElement
+      const last = host.querySelector('helix-tab:last-of-type') as HTMLElement
+      const past = last.getBoundingClientRect().right - row.getBoundingClientRect().right
+      expect(past).toBeGreaterThan(20)
+      expect(Math.abs(row.scrollWidth - row.clientWidth - past)).toBeLessThan(1.5)
+      if (CSS.supports('animation-timeline: scroll()')) {
+        await frames()
+        expect(fade(row)).not.toMatch(/^(0|$)/)
+        row.scrollLeft = row.scrollWidth
+        await frames()
+        expect(fade(row)).toMatch(/^(0|$)/)
+      }
+    })
+
+    /* A strip that fills its row keeps its size as a tab before the last one is
+       renamed, and so does the last tab, which only moves. */
+    test('the last press box takes the room after its tab, as a tab is renamed, added, and closed', async () => {
+      const host = (await mount(`
+        <helix-tabs label="Shells" style="${tight('44px')}; inline-size: 12rem">
+          <helix-tab dismissible value="a">sh</helix-tab>
+          <helix-tab dismissible value="b">sh</helix-tab>
+        </helix-tabs>`)) as Updatable
+      const row = part(host, 'tabs') as HTMLElement
+      const first = host.querySelector('helix-tab') as HTMLElement
+      const end = (): DOMRect =>
+        (host.querySelector('helix-tab:last-of-type') as HTMLElement).getBoundingClientRect()
+      const room = (): number => row.getBoundingClientRect().right - end().right
+      /** How far past its end the last tab answers a press. */
+      const reach = async (): Promise<number> => {
+        await frames()
+        expect(row.scrollWidth).toBe(row.clientWidth)
+        const { bottom, right, top } = end()
+        let past = 0
+        while (
+          document.elementFromPoint(right + past + 0.5, (top + bottom) / 2) ===
+          host.querySelector('helix-tab:last-of-type')
+        ) {
+          past += 1
+        }
+        return past
+      }
+      const whole = await reach()
+      expect(whole).toBeGreaterThan(15)
+      const width = first.getBoundingClientRect().width + room()
+      for (const spare of [whole + 2, 10, 0]) {
+        first.style.inlineSize = `${width - spare}px`
+        expect(Math.abs((await reach()) - Math.min(spare, whole))).toBeLessThanOrEqual(1)
+      }
+      first.style.removeProperty('inline-size')
+      expect(await reach()).toBe(whole)
+      first.textContent = 'a longer name 12'
+      expect(await reach()).toBeLessThan(whole)
+      first.textContent = 'sh'
+      expect(await reach()).toBe(whole)
+      const added = document.createElement('helix-tab')
+      added.textContent = 'node 12345'
+      host.append(added)
+      expect(await reach()).toBeLessThan(5)
+      added.remove()
+      expect(await reach()).toBe(whole)
+    })
+
+    /* Only the end of the box made the strip scroll. Its start lies over the tab
+       before it, and clipping the tab took that away as well. */
+    for (const direction of ['ltr', 'rtl']) {
+      test(`the last tab of a tight strip still answers a press before its start, ${direction}`, async () => {
+        const region = await mount(`
+          <div dir="${direction}">
+            <helix-tabs label="Shells" style="${tight('44px')}; inline-size: max-content">
+              <helix-tab value="a">a</helix-tab>
+              <helix-tab value="b">b</helix-tab>
+            </helix-tabs>
+          </div>`)
+        const row = part(region.querySelector('helix-tabs') as HTMLElement, 'tabs') as HTMLElement
+        const last = region.querySelector('helix-tab:last-of-type') as HTMLElement
+        await frames()
+        const { bottom, left, right, top } = last.getBoundingClientRect()
+        const before = direction === 'rtl' ? right + 8 : left - 8
+        expect(right - left).toBeLessThan(28)
+        expect(document.elementFromPoint(before, (top + bottom) / 2)).toBe(last)
+        expect(row.scrollWidth).toBe(row.clientWidth)
+      })
+    }
+
+    /* With no padding the mark passes the tab's end by the margin it takes back,
+       into the track's own inset, and clipping the tab cut the end of its X. */
+    test('the last close mark is whole in a segmented strip whose tabs have no padding', async () => {
+      const host = (await mount(`
+        <helix-tabs label="Shells" marker="segmented" style="--tabs-tab-padding-inline: 0px">
+          <helix-tab dismissible value="zsh">zsh</helix-tab>
+          <helix-tab dismissible value="sh">sh</helix-tab>
+        </helix-tabs>`)) as Updatable
+      await frames()
+      const last = host.querySelector('helix-tab:last-of-type') as HTMLElement
+      const dismiss = part(last, 'dismiss') as HTMLElement
+      const mark = dismiss.getBoundingClientRect()
+      expect(mark.right).toBeGreaterThan(last.getBoundingClientRect().right + 2)
+      const at = last.shadowRoot?.elementFromPoint(mark.right - 1, mark.top + mark.height / 2)
+      expect(at?.closest('[part="dismiss"]')).toBe(dismiss)
+    })
+
+    /* A preview or an embed drawn at a scale. The room is read from drawn
+       boxes and used in the page's own pixels. */
+    for (const direction of ['ltr', 'rtl']) {
+      for (const scale of [0.95, 1.5]) {
+        test(`reads the room after the last tab in a box drawn at ${scale}, ${direction}`, async () => {
+          const region = await mount(`
+            <div dir="${direction}" style="transform: scale(${scale}); transform-origin: 0 0">
+              ${`<helix-tabs label="Shells" style="${tight('44px')}; inline-size: max-content">
+                <helix-tab dismissible value="zsh">zsh</helix-tab>
+                <helix-tab dismissible value="sh">sh</helix-tab>
+              </helix-tabs>`.repeat(3)}
+            </div>`)
+          const [snug, roomy, hidden] = [
+            ...region.querySelectorAll<HTMLElement>('helix-tabs'),
+          ] as HTMLElement[] as [HTMLElement, HTMLElement, HTMLElement]
+          roomy.style.inlineSize = `${snug.offsetWidth + 60}px`
+          hidden.style.display = 'none'
+          await frames()
+          const read = (host: HTMLElement): number =>
+            Number.parseFloat(
+              (part(host, 'tabs') as HTMLElement).style.getPropertyValue('--_tabs-last-room'),
+            )
+          const row = part(snug, 'tabs') as HTMLElement
+          expect(row.scrollWidth).toBe(row.clientWidth)
+          expect(read(snug)).toBeLessThanOrEqual(1)
+          expect(Math.abs(read(roomy) - read(snug) - 60)).toBeLessThanOrEqual(1)
+          expect(read(hidden)).toBe(0)
+        })
+      }
+    }
+
+    test('tabs a page lets shrink still shrink to the strip', async () => {
+      const host = (await mount(`
+        <helix-tabs label="Shells" style="inline-size: 8rem">
+          ${['Overview', 'Activity', 'Settings'].map((name) => `<helix-tab style="min-inline-size: 0" value="${name}">${name}</helix-tab>`).join('')}
+        </helix-tabs>`)) as Updatable
+      await host.updateComplete
+      const row = part(host, 'tabs') as HTMLElement
+      expect(row.scrollWidth).toBe(row.clientWidth)
+      expect(fade(row)).toMatch(/^(0|$)/)
+    })
+
+    test("a strip with room to spare keeps the last close mark's whole press target", async () => {
+      const host = (await mount(`
+        <helix-tabs label="Shells" style="${tight('44px')}; inline-size: 30rem">
+          <helix-tab dismissible value="zsh">zsh</helix-tab>
+          <helix-tab dismissible value="sh">sh</helix-tab>
+        </helix-tabs>`)) as Updatable
+      await host.updateComplete
+      const last = host.querySelector('helix-tab:last-of-type') as HTMLElement
+      const mark = (part(last, 'dismiss') as HTMLElement).getBoundingClientRect()
+      const at = document.elementFromPoint(mark.left + 36, mark.top + mark.height / 2)
+      expect(mark.left + 36).toBeGreaterThan(last.getBoundingClientRect().right)
+      expect(at).toBe(last)
+    })
   }
 })
 
