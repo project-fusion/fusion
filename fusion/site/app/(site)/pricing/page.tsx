@@ -2,17 +2,14 @@ import Link from 'next/link'
 import { PageHero } from '@/components/page-hero/page-hero'
 import {
   APP,
-  COLUMNS,
   COMPARE_NOTE,
   CONTACT_PLANS,
   FOLIO_PLANS,
   LIMITS,
-  type LimitRow,
   OFFERS,
   PLANS,
   PRICING,
   QUESTIONS,
-  SET_FOR_YOU,
   SIGN_UP,
 } from '@/content/pricing/pricing'
 import { showsState, stateAppearance } from '@/content/products/products'
@@ -28,31 +25,6 @@ export const metadata = pageMetadata({
 
 /** The column the page leads with, which the table marks as the cards do. */
 const LEAD = PLANS.findIndex((plan) => plan.lead)
-
-/** The plans sold by conversation, as the comparison's one column for both. */
-const CONTACT_COLUMN = CONTACT_PLANS.map((plan) => plan.name).join(' and ')
-
-/**
- * **Agency and Enterprise share a column.** They differ on one limit, how many
- * sites, and read "Set for you" on the rest; two columns of it were most of the
- * table. Where they differ, the cell names each plan's value.
- */
-const contactCell = (limit: LimitRow) => {
-  const values = limit.values.slice(PLANS.length)
-  if (values.every((value) => value === values[0])) {
-    return values[0]
-  }
-  return (
-    <span className={styles.contactValues}>
-      {values
-        .map(
-          (value, index) =>
-            `${CONTACT_PLANS[index]?.name}: ${value.charAt(0).toLowerCase()}${value.slice(1)}`,
-        )
-        .join(' · ')}
-    </span>
-  )
-}
 
 /** A priced plan's price as one phrase: `$19 a month`. */
 const quoted = (index: number) =>
@@ -170,7 +142,7 @@ export default function Page() {
                     {LIMITS.map((limit) => (
                       <div key={limit.name}>
                         <dt>{limit.name}</dt>
-                        <dd>{limit.values[index]}</dd>
+                        <dd>{(limit.card ?? limit.values)[index]}</dd>
                       </div>
                     ))}
                   </dl>
@@ -215,75 +187,51 @@ export default function Page() {
               a heading a step below Folio's own. On a phone the cards above
               hold it. */}
           <div className={styles.compare}>
-            <helix-text as="h3" class={styles.compareTitle} id="limits">
-              Compare Every Folio Limit
-            </helix-text>
+            <div className={styles.compareHead}>
+              <helix-text as="h3" class={styles.compareTitle} id="limits">
+                Compare Every Folio Limit
+              </helix-text>
+              <helix-text as="p" class={styles.caption} emphasis="muted">
+                {COMPARE_NOTE}
+              </helix-text>
+            </div>
             <div className={styles.tableFrame}>
               <table aria-labelledby="limits" className={styles.table}>
                 <colgroup>
                   <col className={styles.labelColumn} />
                   {PLANS.map((plan) => (
-                    <col className={styles.planColumn} key={plan.name} />
+                    <col key={plan.name} />
                   ))}
-                  <col className={styles.contactColumn} />
                 </colgroup>
-                {/* **The names alone stay in view**: with the prices and the
-                    actions in the same row, the header covered 107px of the
-                    rows it names. */}
+                {/* **The names stay in view** as the rows pass under them. The
+                    actions are on the cards above, and once is enough. */}
                 <thead>
                   <tr>
                     <td />
                     {PLANS.map((plan, index) => (
                       <th data-lead={index === LEAD ? '' : undefined} key={plan.name} scope="col">
-                        <span className={styles.columnName}>{plan.name}</span>
+                        {plan.name}
                       </th>
                     ))}
-                    <th scope="col">
-                      <span className={styles.columnName}>{CONTACT_COLUMN}</span>
-                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr className={styles.prices}>
-                    <td className={styles.cornerNote}>{COMPARE_NOTE}</td>
+                  <tr>
+                    <th scope="row">Price</th>
                     {PLANS.map((plan, index) => (
                       <td data-lead={index === LEAD ? '' : undefined} key={plan.name}>
-                        <span className={styles.columnPrice}>{quoted(index)}</span>
-                        <a
-                          className={styles.columnAction}
-                          data-button={plan.lead ? 'solid' : 'outlined'}
-                          data-button-tone="primary"
-                          data-button-width="full"
-                          href={APP}
-                        >
-                          {SIGN_UP.action}
-                        </a>
+                        {quoted(index)}
                       </td>
                     ))}
-                    <td>
-                      <span className={styles.columnPrice}>Contact us</span>
-                      <Link
-                        className={styles.columnAction}
-                        data-button="outlined"
-                        data-button-tone="primary"
-                        data-button-width="full"
-                        href="/contact"
-                      >
-                        Contact Us
-                      </Link>
-                    </td>
                   </tr>
                   {LIMITS.map((limit) => (
                     <tr key={limit.name}>
                       <th scope="row">{limit.name}</th>
-                      {limit.values.slice(0, PLANS.length).map((value, index) => (
-                        <td data-lead={index === LEAD ? '' : undefined} key={COLUMNS[index]}>
-                          {value}
+                      {PLANS.map((plan, index) => (
+                        <td data-lead={index === LEAD ? '' : undefined} key={plan.name}>
+                          {limit.values[index]}
                         </td>
                       ))}
-                      <td data-muted={contactCell(limit) === SET_FOR_YOU ? '' : undefined}>
-                        {contactCell(limit)}
-                      </td>
                     </tr>
                   ))}
                 </tbody>
