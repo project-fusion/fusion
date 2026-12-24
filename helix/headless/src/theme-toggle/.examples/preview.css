@@ -29,6 +29,6 @@ helix-headless-theme-toggle::part(icon) {
   display: inline-flex;
 }
 
-helix-headless-theme-toggle::part(button)[aria-pressed="true"] {
+helix-headless-theme-toggle:state(dark)::part(button) {
   background-color: var(--_gray-line);
 }
