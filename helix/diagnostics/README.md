@@ -410,6 +410,7 @@ diagnostics counts it by kind and tag. None fails a CI job.
 | `mixed-turns` | A chat was given turns both as children and as `turns` data, and draws them as two runs |
 | `misread-direction` | A stat was given `up`, `down` or `neutral`, which are Trend's directions and lay nothing out |
 | `missing-alt` | An image has no `alt`, so a screen reader announces its file name |
+| `missing-columns` | A data table holds no columns, so it draws nothing. Development builds only (the `development` export condition) |
 | `missing-layout` | The three.js graph driver could not load `d3-force-3d` |
 | `missing-name` | A button, form control, button group or open dialog has no accessible name. Development builds only (the `development` export condition) |
 | `missing-row-key` | A selectable data table has no `row-key`, so it knows each row by its place |

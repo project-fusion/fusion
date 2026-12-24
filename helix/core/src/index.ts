@@ -1,6 +1,6 @@
-/* The unregistered-child warning, which a production build resolves to a
-   function that does nothing. See `utils/audit-children`. */
-export { auditChildren, auditEntry } from '#audit-children'
+/* The unregistered-child warnings, of which a production build keeps the first
+   and a shorter wait. See `utils/audit-children`. */
+export { auditChildren, auditColumns, auditEntry } from '#audit-children'
 /* The liquid glass warning, which a production build resolves to a function
    that does nothing. See `utils/audit-glass`. */
 export { auditGlass } from '#audit-glass'

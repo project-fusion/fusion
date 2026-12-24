@@ -1,6 +1,6 @@
 import { definedTags } from '../custom-element/custom-element.js'
 import { howToRegister } from '../how-to-register/how-to-register.js'
-import { reportRuntime } from '../report-runtime/report-runtime.js'
+import { type RuntimeEvent, reportRuntime } from '../report-runtime/report-runtime.js'
 
 /** The container and child tags already reported, so each pair is reported once a page. */
 const reported = new Set<string>()
@@ -89,11 +89,11 @@ const settled = (tag: string): Promise<unknown> =>
  * milliseconds and the tag is still undefined, so an entry a later module or
  * a later chunk imports is not taken for a missing one.
  *
- * **In a development build only**, as `missing-name` is: every container would
- * pay for a sentence meant for the person writing the page. Core imports it as
+ * **A production build asks once, on a timer.** Core imports this as
  * `#audit-children`, which `package.json` resolves here under the
- * `development` condition and to `audit-children-off.ts`, which does nothing,
- * everywhere else.
+ * `development` condition and to `audit-children-off.ts` everywhere else. That
+ * one says the same sentence five seconds in, since a page with no bundler
+ * takes the production files, and carries none of the waiting here.
  *
  * `part` is the child's tag after the tier, such as `option`, and `entry` its
  * family's entry, such as `option`; the host's `tier` gives the rest of both.
@@ -144,6 +144,35 @@ export const auditChildren = (
 }
 
 /**
+ * Reports `event` once for `key`, where `missing` still holds after the page
+ * has loaded, painted, and gone quiet.
+ */
+const reportOnceQuiet = (
+  host: HTMLElement,
+  key: string,
+  missing: () => boolean,
+  event: RuntimeEvent,
+): void => {
+  if (typeof window === 'undefined' || reported.has(key)) {
+    return
+  }
+  /** Whether there is nothing to report now. */
+  const fine = (): boolean => reported.has(key) || !host.isConnected || !missing()
+  const check = async (): Promise<void> => {
+    if (fine()) {
+      return
+    }
+    await whenQuiet()
+    if (fine()) {
+      return
+    }
+    reported.add(key)
+    reportRuntime(event)
+  }
+  afterPaint(() => void check())
+}
+
+/**
  * Reports a property set on a host whose behavior is in an entry of its own
  * that nobody imported, naming the entry.
  *
@@ -167,31 +196,26 @@ export const auditEntry = (
   consequence: string,
   missing: () => boolean,
 ): void => {
-  if (typeof window === 'undefined') {
-    return
-  }
-  const key = `${host.localName}>${entry}`
-  if (reported.has(key)) {
-    return
-  }
-  /** Whether there is nothing to report now. */
-  const fine = (): boolean => reported.has(key) || !host.isConnected || !missing()
-  const check = async (): Promise<void> => {
-    if (fine()) {
-      return
-    }
-    await whenQuiet()
-    if (fine()) {
-      return
-    }
-    reported.add(key)
-    const tier = (host.constructor as { tier?: string }).tier ?? 'helix-headless-'
-    const pkg = tier === 'helix-' ? '@fusion.dev/helix' : '@fusion.dev/helix-headless'
-    reportRuntime({
-      kind: 'unregistered-part',
-      message: `<${host.localName}> has \`${attribute}\` and its entry is not imported, so ${consequence}. Import '${pkg}/${entry}'.`,
-      tag: host.localName,
-    })
-  }
-  afterPaint(() => void check())
+  const tier = (host.constructor as { tier?: string }).tier ?? 'helix-headless-'
+  const pkg = tier === 'helix-' ? '@fusion.dev/helix' : '@fusion.dev/helix-headless'
+  reportOnceQuiet(host, `${host.localName}>${entry}`, missing, {
+    kind: 'unregistered-part',
+    message: `<${host.localName}> has \`${attribute}\` and its entry is not imported, so ${consequence}. Import '${pkg}/${entry}'.`,
+    tag: host.localName,
+  })
 }
+
+/**
+ * Reports a data table that holds no columns, which draws nothing at all.
+ *
+ * Rows alone were enough in the libraries its author may know, and a table
+ * given only `rows` was 0 pixels high with nothing in the console. `missing`
+ * is asked as `auditEntry` asks it, so columns a framework renders later are
+ * not taken for none.
+ */
+export const auditColumns = (host: HTMLElement, column: string, missing: () => boolean): void =>
+  reportOnceQuiet(host, `${host.localName}>columns`, missing, {
+    kind: 'missing-columns',
+    message: `<${host.localName}> holds no columns, so it draws nothing. Write a <${column}> inside it for each field of \`rows\`.`,
+    tag: host.localName,
+  })
