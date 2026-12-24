@@ -94,6 +94,17 @@ describe('a control reaches the target', () => {
     })
   }
 
+  /* A joined group's rounded cut held an item's box to what the item draws. */
+  test('a joined Toggle Group on one row lets the box past its track on touch', () => {
+    const css = readFileSync(join(SRC, 'toggle/group/toggle-group.css'), 'utf8')
+    const touch = css.slice(css.indexOf('@media (pointer: coarse)'))
+    const start = touch.indexOf(':host(:not([marker])) [part="track"][data-one-row] {')
+    expect(start).toBeGreaterThan(-1)
+    const rule = touch.slice(start, touch.indexOf('}', start))
+    expect(rule).toContain('overflow: visible')
+    expect(rule).toContain('--_toggle-reach: 0px')
+  })
+
   for (const sheet of ROWS) {
     test(`${sheet} grows to the target under a coarse pointer`, () => {
       const css = readFileSync(join(SRC, sheet), 'utf8')

@@ -76,7 +76,10 @@
    moves. Where the control is already that size the box sits inside it. */
 [part="item"]::after {
   content: "";
-  inset: calc((var(--helix-size-target) - 100%) / -2);
+  /* Sideways from the group, which holds it at nothing where a neighbor would
+     lose the press. */
+  inset: calc((var(--helix-size-target) - 100%) / -2)
+    var(--_toggle-reach, calc((var(--helix-size-target) - 100%) / -2));
   position: absolute;
 }
 

@@ -613,7 +613,12 @@ export class HelixHeadlessToggleGroup extends MixinControllerValue(MixinField(He
 
     return html`${inside ? nothing : label}<div part="row"><slot name="start"></slot><div part="track">${
       inside ? label : nothing
-    }<span part="highlight" aria-hidden="true" hidden></span><div part="indicator" aria-hidden="true"></div><slot @slotchange=${this.handleItems}></slot><span part="focus" aria-hidden="true" hidden></span></div><slot name="end"></slot></div>${this.renderHint()}${this.renderFeedback()}`
+    }${this.renderMarks()}<slot @slotchange=${this.handleItems}></slot><span part="focus" aria-hidden="true" hidden></span></div><slot name="end"></slot></div>${this.renderHint()}${this.renderFeedback()}`
+  }
+
+  /** The hover wash and the marker, behind the items. A seam, so the styled tier can clip them apart from the items. */
+  protected renderMarks(): TemplateResult {
+    return html`<span part="highlight" aria-hidden="true" hidden></span><div part="indicator" aria-hidden="true"></div>`
   }
 
   /**

@@ -416,6 +416,61 @@
   border-inline-start: 0;
 }
 
+/* The hover wash and the marker lie in the track, and this draws no box. */
+[part="frame"] {
+  display: contents;
+}
+
+/* **On a touch screen a joined item's press reaches the target above and below
+   the group, as a Button's does beside it, and nothing drawn moves.** The
+   track's rounded cut held it to what the item draws: 38 of 44, and 30 at
+   the small size. So the cut moves to the frame, which holds the marker and the hover
+   wash alone, and the items at the ends round their own fills. Sideways an
+   item keeps its own width, where a narrow one lost 8 pixels to its neighbor.
+
+   **One row only**, which the element marks: in a wrapped group the reach
+   would take the press from the row beside it. */
+@media (pointer: coarse) {
+  :host(:not([marker])) [part="track"][data-one-row] {
+    --_toggle-corner: max(
+      0px,
+      var(--toggle-group-radius, var(--helix-radii-sm)) -
+      var(--helix-border-thin)
+    );
+    --_toggle-reach: 0px;
+    overflow: visible;
+  }
+
+  [part="track"][data-one-row] [part="frame"] {
+    border-radius: var(--_toggle-corner);
+    display: block;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  /* The items at the two ends, whose corners are the frame's. A label at the
+     start stands there instead of an item. */
+  :host(:not([marker])) [part="track"][data-one-row] ::slotted(helix-toggle) {
+    --_toggle-radius: var(--_toggle-start, 0) var(--_toggle-end, 0) var(--_toggle-end, 0)
+      var(--_toggle-start, 0);
+  }
+
+  :host(:not([marker]):dir(rtl)) [part="track"][data-one-row] ::slotted(helix-toggle) {
+    --_toggle-radius: var(--_toggle-end, 0) var(--_toggle-start, 0) var(--_toggle-start, 0)
+      var(--_toggle-end, 0);
+  }
+
+  :host(:not([label-placement="start"])) ::slotted(helix-toggle:first-of-type) {
+    --_toggle-start: var(--_toggle-corner);
+  }
+
+  ::slotted(helix-toggle:last-of-type) {
+    --_toggle-end: var(--_toggle-corner);
+  }
+}
+
 /* The underline: ink, two pixels, the chosen segment's whole width along its
    foot, edge to edge (the owner, December 14, 2026: "not have the inset", as
    the S he picked first drew it). At the group's ends the frame's corner
