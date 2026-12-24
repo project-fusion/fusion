@@ -63,7 +63,7 @@ export class HelixHeadlessPrice extends HelixElement {
 
   protected static override markRules = [SPOKEN_RULE]
 
-  /** The price, in the currency's own unit: 35 for $35, not in cents. */
+  /** The price, in the currency's whole unit, so $35 is 35. */
   @property({ converter: numberConverter('amount', undefined) })
   amount?: number
 

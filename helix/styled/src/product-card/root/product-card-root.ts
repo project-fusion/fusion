@@ -48,12 +48,12 @@ import { styles } from './product-card-root.css.js'
  * @csspart link - The link, which holds the name and reaches over the card.
  * @csspart tile - The box the photo fits in.
  *
- * @cssstate fills - The photo fills its tile and may be cropped.
- *
  * @cssproperty --product-card-aspect-ratio - Shape of the photo's tile. Square by default.
  * @cssproperty --product-card-gap - Space between the lines under the photo.
  * @cssproperty --product-card-radius - Corner radius of the photo's tile.
  * @cssproperty --product-card-tile-background-color - Color behind the photo. White by default, in a dark theme too.
+ *
+ * @cssstate fills - The photo fills its tile and may be cropped.
  */
 @customElement('helix-product-card')
 export class HelixProductCard extends HelixHeadlessProductCard {
