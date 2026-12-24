@@ -86,6 +86,19 @@ helix-headless-tabs::part(indicator) {
   translate: var(--indicator-x, 0) var(--indicator-y, 0px);
 }
 
+/* How long a slide takes: none until the highlight has been on a tab for a
+   moment, so it appears where the pointer arrives and slides from there. */
+@property --_slide {
+  inherits: true;
+  initial-value: 0ms;
+  syntax: "<time>";
+}
+
+helix-headless-tabs:state(gliding) {
+  --_slide: 150ms;
+  transition: --_slide 0s 50ms;
+}
+
 /* The wash under the pointer. It is hidden until a stylesheet shows it, and
    it carries the place and size of the tab the pointer is over. */
 helix-headless-tabs::part(highlight) {
@@ -99,21 +112,23 @@ helix-headless-tabs::part(highlight) {
   opacity: 0;
   pointer-events: none;
   position: absolute;
-  transition: opacity 150ms;
+  transition:
+    opacity 150ms,
+    translate var(--_slide),
+    inline-size var(--_slide);
   translate: var(--indicator-x, 0) var(--indicator-y, 0);
 }
 
 helix-headless-tabs:state(gliding)::part(highlight) {
   opacity: 1;
-  transition:
-    opacity 150ms,
-    translate 150ms,
-    inline-size 150ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  helix-headless-tabs::part(highlight),
-  helix-headless-tabs:state(gliding)::part(highlight) {
+  helix-headless-tabs:state(gliding) {
+    transition: none;
+  }
+
+  helix-headless-tabs::part(highlight) {
     transition: opacity 150ms;
   }
 }
