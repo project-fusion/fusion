@@ -91,6 +91,11 @@ class FakeRecognition {
   }
 }
 
+/** happy-dom's own settings, which the DOM's types leave out and a browser lacks. */
+interface HappyWindow {
+  happyDOM?: { settings: { navigation: { disableChildFrameNavigation: boolean } } }
+}
+
 /**
  * The preview pane, and the contract that is the pane's rather than the
  * sandbox's.
@@ -102,11 +107,6 @@ class FakeRecognition {
  * correctly and passes every layout assertion ever written. It fails only
  * against an example that attacks the page, which nothing here runs on purpose.
  */
-/** happy-dom's own settings, which the DOM's types leave out and a browser lacks. */
-interface HappyWindow {
-  happyDOM?: { settings: { navigation: { disableChildFrameNavigation: boolean } } }
-}
-
 describe('the preview pane', () => {
   /* `allow-scripts` with `allow-same-origin` beside it is the same as no sandbox
      at all: a document on its own origin can reach up and remove the attribute.
