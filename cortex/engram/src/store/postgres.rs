@@ -1611,7 +1611,7 @@ impl Postgres {
             return Ok((Some(head), None));
         }
         self.database
-            .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
+            .query(self.replacement())
             .bind(fact.id.0)
             .bind(head.0)
             .execute(&mut *connection)
@@ -2519,7 +2519,7 @@ impl Store for Postgres {
             return Ok(false);
         }
         self.database
-            .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
+            .query(self.replacement())
             .bind(target.0)
             .bind(head.0)
             .execute(&mut *transaction)
@@ -3701,6 +3701,17 @@ impl Postgres {
             .await
             .map_err(storage_error)?;
         Ok(owner.flatten())
+    }
+
+    /// The write that supersedes the fact `$2` with `$1`, where no person
+    /// settled it. It says so, since a server from before `settled` that ran
+    /// on this store may have made the fact current again and left the mark.
+    const fn replacement(&self) -> &'static str {
+        if self.shared {
+            "UPDATE facts SET superseded_by = $1, settled = false WHERE id = $2"
+        } else {
+            "UPDATE facts SET superseded_by = $1 WHERE id = $2"
+        }
     }
 
     /// Whether `old` may be superseded by a fact owned by `owner`: in shared
@@ -5217,6 +5228,19 @@ impl Postgres {
             .await
             .map_err(storage_error)?
             .rows_affected();
+        // What a server from before `settled` settled on this store shows only
+        // in the two owners, and one of them goes now.
+        self.database
+            .query(
+                "UPDATE facts SET settled = true FROM facts AS newer
+                 WHERE newer.id = facts.superseded_by AND NOT facts.settled
+                   AND facts.owner IS DISTINCT FROM newer.owner
+                   AND $1 IN (facts.owner, newer.owner)",
+            )
+            .bind(author)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         for sql in [
             "UPDATE facts SET owner = $2 WHERE owner = $1",
             "UPDATE changes SET author = $2 WHERE author = $1",
@@ -6109,6 +6133,47 @@ mod tests {
             .await
             .unwrap();
             assert!(!settled, "a later correction of it is nobody's decision");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_earlier_server_that_ran_on_the_store_leaves_no_wrong_mark() {
+        with_organizations(1, |admin, organizations| async move {
+            let schema = &organizations[0].schema;
+            let store = shared(&admin, &organizations[0]).await;
+            // It settled a contest, and could not mark it.
+            let (_, first) = states(&store, "alice", "deploys are on Fridays", None).await;
+            let (said, second) =
+                states(&store, "bob", "deploys are on Thursdays", Some(first)).await;
+            assert!(store.resolve(second, first).await.unwrap());
+            // It made a fact current again, and left the mark.
+            let (_, before) = states(&store, "bob", "the review takes a day", None).await;
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "UPDATE {schema}.facts SET settled = superseded_by IS NULL;"
+            )))
+            .execute(admin.pool())
+            .await
+            .unwrap();
+
+            let (again, after) =
+                states(&store, "bob", "the review takes a week", Some(before)).await;
+            assert_eq!(replaced_by(&store, before).await, Some(after));
+            for account in ["alice", "bob"] {
+                store
+                    .relabel(account, crate::DELETED_ACCOUNT)
+                    .await
+                    .unwrap();
+            }
+            for episode in [said, again] {
+                store.set_trust(episode, Trust::Untrusted).await.unwrap();
+            }
+            assert_eq!(
+                replaced_by(&store, first).await,
+                Some(second),
+                "it was settled"
+            );
+            assert_eq!(replaced_by(&store, before).await, None, "nobody settled it");
         })
         .await;
     }
