@@ -127,6 +127,7 @@ const kind = (file: File): string => {
  * @anatomy field
  * @anatomy trigger
  * @anatomy hint?
+ * @practice Listen for the reject event, and show why a file was refused. - The field leaves the file out and draws nothing about it, and only a screen reader is told.
  * @documentation https://fusion.dev/design/components/file-input
  *
  * @slot feedback - The message that says what is wrong with the chosen files.
