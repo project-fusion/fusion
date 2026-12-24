@@ -27,9 +27,8 @@ export type PatternMotif = 'contours' | 'hexagons' | 'stars'
  * background, hidden from assistive technology, and takes no pointer, so the
  * content keeps its clicks. It is hidden on paper.
  *
- * Stars and contours move by themselves for as long as the page is open, so a
- * press on `Motion Toggle` holds them, as `:state(paused)`, and they hold
- * still where the reader asked for less movement.
+ * Stars and contours hold still under `:state(paused)`, and where the reader
+ * asked for less movement.
  *
  * A single tier, as `Aura` is: the drawing is the whole of the component.
  *
