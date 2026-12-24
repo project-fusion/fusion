@@ -7,8 +7,14 @@ const LOOK = 500
  */
 const WAITING = 'helix-sandbox-preview:state(blank)'
 
+/** The mark on the space of a preview that `NearScreen` has not started yet. */
+export const HELD = 'data-preview-held'
+
 /** Whether a preview is still to draw. None is, for a browser that cannot say. */
-const waiting = (): boolean => {
+const waiting = (held: boolean): boolean => {
+  if (held && document.querySelector(`[${HELD}]`)) {
+    return true
+  }
   try {
     return document.querySelector(WAITING) !== null
   } catch {
@@ -20,11 +26,14 @@ const waiting = (): boolean => {
  * Runs `task` once every preview in the page has drawn, at once where it holds
  * none, and answers with what calls it off. It asks after the previews' own
  * elements are in, since the mark is theirs.
+ *
+ * With `held`, it waits for the previews that `NearScreen` holds as well: the
+ * rest of Helix, downloaded beside them, made the last one later.
  */
-export const whenPreviewsDrawn = (task: () => void): (() => void) => {
+export const whenPreviewsDrawn = (task: () => void, held = false): (() => void) => {
   let timer: ReturnType<typeof setTimeout> | undefined
   const look = (): void => {
-    if (waiting()) {
+    if (waiting(held)) {
       timer = setTimeout(look, LOOK)
     } else {
       task()

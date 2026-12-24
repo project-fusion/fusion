@@ -165,7 +165,7 @@ export function HelixElements(): null {
       if (live && !savesData()) {
         stopLooking = whenPreviewsDrawn(() => {
           callOff = whenIdle(() => void wholeLibrary())
-        })
+        }, true)
       }
     })
     const reach = (event: Event) => {
