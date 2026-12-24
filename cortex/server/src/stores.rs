@@ -269,7 +269,9 @@ impl Stores {
     /// Relabels the account `account` as [`DELETED_ACCOUNT`] in
     /// `organization`'s memory, once the platform deleted it: its requests
     /// are withdrawn and lose their text, and what it shared stays the
-    /// organization's under that name. An account that never wrote here
+    /// organization's under that name, as does each record of what it read,
+    /// approved, or set. A trust policy it turned on ends, as one does whose
+    /// person left. An account that never wrote here
     /// changes nothing, and so does relabeling again.
     ///
     /// **Run it again once the person can no longer write.** The service
@@ -297,6 +299,7 @@ impl Stores {
         crate::requests::relabel(&self.held(organization)?, &author, DELETED_ACCOUNT)
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
+        relabel_records(&self.held(organization)?, &author, DELETED_ACCOUNT).await?;
         store.relabel(&author, DELETED_ACCOUNT).await?;
         // A relabel writes outside the store's change log, so its readers
         // are told here: a service keeping the graph lets it go.
@@ -422,6 +425,44 @@ impl Stores {
             .map_err(failed)?;
         Ok(())
     }
+}
+
+/// Puts `to` in place of `author` in every record the server's own tables
+/// keep of who did what, in one write: a policy and what it raised name the
+/// same person, so neither is seen without the other.
+///
+/// Their open requests to approve a source close first. Two people deleted
+/// take one name, and an asker has one open for a source.
+async fn relabel_records(held: &Database, author: &str, to: &str) -> Result<()> {
+    let failed = |error: sqlx::Error| Error::Storage(error.to_string());
+    let mut transaction = held.begin().await?;
+    sqlx::query(
+        "UPDATE source_requests SET state = 'expired' WHERE state = 'open' AND asked_by = $1",
+    )
+    .bind(author)
+    .execute(&mut *transaction)
+    .await
+    .map_err(failed)?;
+    for sql in [
+        "UPDATE reads SET author = $2 WHERE author = $1",
+        "UPDATE contest_rechecks SET author = $2 WHERE author = $1",
+        "UPDATE organization_settings SET set_by = $2 WHERE set_by = $1",
+        "UPDATE source_requests SET asked_by = $2 WHERE asked_by = $1",
+        "UPDATE source_requests SET decided_by = $2 WHERE decided_by = $1",
+        "UPDATE source_grants SET approved_by = $2 WHERE approved_by = $1",
+        "UPDATE source_grants SET trusted_by = $2 WHERE trusted_by = $1",
+        "UPDATE policy_trusted SET enabled_by = $2 WHERE enabled_by = $1",
+        "UPDATE source_items SET principal = $2 WHERE principal = $1",
+        "UPDATE source_items SET replaced_principal = $2 WHERE replaced_principal = $1",
+    ] {
+        sqlx::query(sql)
+            .bind(author)
+            .bind(to)
+            .execute(&mut *transaction)
+            .await
+            .map_err(failed)?;
+    }
+    transaction.commit().await.map_err(failed)
 }
 
 #[cfg(test)]

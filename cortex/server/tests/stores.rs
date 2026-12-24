@@ -308,6 +308,110 @@ async fn an_expired_request_goes_with_no_pass_over_its_organization() {
     stores.remove(organization).await.unwrap();
 }
 
+/// Every place in `held`'s schema that still holds `text`, as `table.column`:
+/// asked of the catalog, so a column added later is asked too.
+async fn places_holding(held: &Database, text: &str) -> Vec<String> {
+    let mut transaction = held.begin().await.unwrap();
+    let columns: Vec<(String, String)> = sqlx::query_as(
+        "SELECT c.table_name::text, c.column_name::text
+             FROM information_schema.columns c
+             JOIN information_schema.tables t USING (table_schema, table_name)
+             WHERE c.table_schema = current_schema() AND t.table_type = 'BASE TABLE'",
+    )
+    .fetch_all(&mut *transaction)
+    .await
+    .unwrap();
+    let mut places = Vec::new();
+    for (table, column) in columns {
+        let found: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            r#"SELECT EXISTS (SELECT 1 FROM "{table}" WHERE position($1 IN "{column}"::text) > 0)"#
+        )))
+        .bind(text)
+        .fetch_one(&mut *transaction)
+        .await
+        .unwrap();
+        if found {
+            places.push(format!("{table}.{column}"));
+        }
+    }
+    transaction.commit().await.unwrap();
+    places.sort();
+    places
+}
+
+/// What `account` read, approved, asked and set, one row in each table that
+/// keeps who did it.
+async fn acted(held: &Database, account: &str) {
+    let mut transaction = held.begin().await.unwrap();
+    let source = account.replace(':', "-");
+    let sql = format!(
+        "INSERT INTO reads (author, kind, route, facts) VALUES ('{account}', 'member', 'nearest', '{{}}');
+         INSERT INTO contest_rechecks (author, facts) VALUES ('{account}', '{{}}');
+         INSERT INTO organization_settings (name, value, set_by, set_at)
+             VALUES ('{source}', true, '{account}', now());
+         INSERT INTO source_grants (name, scopes, kinds, writer, hourly, daily, approved_by, approved_at,
+                 trusted_kinds, trusted_by, trusted_at)
+             VALUES ('{source}', '{{helix}}', '{{pr}}', 'github', 1, 1, '{account}', now(),
+                 '{{pr}}', '{account}', now());
+         INSERT INTO policy_trusted (episode, source, key, kind, enabled_by, enabled_at, raised_at, facts)
+             VALUES (gen_random_uuid(), '{source}', '1', 'pr', '{account}', now(), now(), '{{}}');
+         INSERT INTO source_items (source, key, hash, episode, principal, replaced_principal, batch, written_at)
+             VALUES ('{source}', '1', 'h', gen_random_uuid(), '{account}', '{account}', gen_random_uuid(), now());
+         INSERT INTO source_requests (id, name, writer, asked_by, asked_at, expires_at, state, replaces_writer, decided_by)
+             VALUES (gen_random_uuid(), 'shared-name', 'github', '{account}', now(), now() + interval '1 day',
+                     'open', 'owner', NULL),
+                    (gen_random_uuid(), 'decided-name', 'github', 'github:acme/web', now(), now(),
+                     'declined', NULL, '{account}');"
+    );
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_deleted_account_is_named_nowhere_in_what_it_read_approved_or_set() {
+    let database = lazy();
+    if !superuser(&database).await {
+        return;
+    }
+    let stores = Stores::new(database);
+    let organization = Uuid::now_v7();
+    stores.provision(organization).await.unwrap();
+    let store = stores.store(organization).await.unwrap();
+    let held = stores.held(organization).unwrap();
+    let accounts = ["alice-1f0c", "bob-77d2", "carol-93ab"];
+    for account in accounts {
+        let author = format!("account:{account}");
+        store
+            .record(&said("we ship on Fridays", &author))
+            .await
+            .unwrap();
+        ask_as(&held, &author, &["pending"]).await;
+        acted(&held, &author).await;
+    }
+    assert!(
+        places_holding(&held, "account:alice-1f0c").await.len() >= 12,
+        "each table that keeps who did it was written"
+    );
+    // Two people who each had a request open for one source take one name.
+    for account in ["alice-1f0c", "bob-77d2"] {
+        stores.relabel(organization, account).await.unwrap();
+        let author = format!("account:{account}");
+        assert_eq!(places_holding(&held, &author).await, Vec::<String>::new());
+    }
+    let mut transaction = held.begin().await.unwrap();
+    let open: Vec<String> =
+        sqlx::query_scalar("SELECT asked_by FROM source_requests WHERE state = 'open'")
+            .fetch_all(&mut *transaction)
+            .await
+            .unwrap();
+    transaction.commit().await.unwrap();
+    assert_eq!(open, ["account:carol-93ab"], "another person's stays");
+    stores.remove(organization).await.unwrap();
+}
+
 #[tokio::test]
 async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
     let database = lazy();
