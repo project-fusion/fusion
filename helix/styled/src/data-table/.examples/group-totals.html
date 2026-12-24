@@ -1,0 +1,49 @@
+<!-- @summary Invoices grouped by status. Each group's band holds its total under the Amount column, and a last row holds the total of them all. -->
+
+<helix-data-table
+  group-by="status"
+  id="invoices"
+  label="Invoices"
+  row-key="id"
+>
+  <helix-table-column
+    field="client"
+    sortable
+    width="minmax(8rem, 1fr)"
+  >Client</helix-table-column>
+  <helix-table-column
+    field="hours"
+    min-table-width="28rem"
+    sortable
+    summary="sum"
+    text-align="end"
+  >Hours</helix-table-column>
+  <helix-table-column
+    field="amount"
+    id="amount"
+    sortable
+    text-align="end"
+  >Amount</helix-table-column>
+</helix-data-table>
+
+<script>
+  const money = new Intl.NumberFormat('en-US', { currency: 'USD', style: 'currency' })
+  const amount = document.getElementById('amount')
+  amount.cell = (row) => money.format(row.amount)
+  amount.summary = ({ sum }) => money.format(sum)
+
+  const invoices = document.getElementById('invoices')
+  invoices.groups = [
+    { key: 'overdue', label: 'Overdue' },
+    { key: 'sent', label: 'Sent' },
+    { key: 'paid', label: 'Paid' },
+  ]
+  invoices.rows = [
+    { amount: 4200, client: 'Northwind', hours: 28, id: 'I-31', status: 'sent' },
+    { amount: 1875.5, client: 'Contoso', hours: 12.5, id: 'I-30', status: 'overdue' },
+    { amount: 9600, client: 'Fabrikam', hours: 64, id: 'I-29', status: 'paid' },
+    { amount: 640, client: 'Tailspin', hours: 4, id: 'I-28', status: 'sent' },
+    { amount: 3150, client: 'Litware', hours: 21, id: 'I-27', status: 'paid' },
+    { amount: 720.25, client: 'Adatum', hours: 5.25, id: 'I-26', status: 'overdue' },
+  ]
+</script>

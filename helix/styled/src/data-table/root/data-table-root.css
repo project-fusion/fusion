@@ -309,6 +309,7 @@
    `radii-sm`: square, it was the one ring in the library drawn without one. */
 [part~="cell"]:focus-visible,
 [part="more-cell"]:focus-visible,
+[part^="summary-"]:focus-visible,
 [part~="select"]:focus-visible,
 [part="select-all"]:focus-visible,
 [part="row-grip"]:focus-visible,
@@ -1064,6 +1065,88 @@ slot[name="error"]::slotted(*) {
   padding-inline: var(--data-table-padding-inline, var(--helix-space-none) var(--helix-space-md));
 }
 
+/* **Where a column adds up, the band is a row of cells**: the name's, across
+   the columns before the first answer, then one under each column. The name
+   wraps there, since on a phone it has one column's width and not the row's. */
+[part="band-cell"],
+[part="band-summary"],
+[part="summary-label"],
+[part="summary-cell"] {
+  position: relative;
+}
+
+[part="band-cell"]:not(:last-child),
+[part="summary-label"] {
+  flex-wrap: wrap;
+  grid-column: span var(--data-table-span, 1);
+}
+
+[part="summary"] {
+  display: contents;
+  color: var(--data-table-color, var(--helix-color-foreground));
+}
+
+[part="band-summary"],
+[part="summary-label"],
+[part="summary-cell"] {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  font-family: var(--helix-font-sans);
+  font-size: var(--data-table-text, var(--helix-text-control));
+  font-variant-numeric: tabular-nums;
+  justify-content: var(--data-table-cell-align, start);
+  min-block-size: var(--helix-size-control);
+  min-inline-size: 0;
+  padding-block: var(--data-table-padding-block, calc(var(--helix-space-control) * 0.5));
+  padding-inline: var(--data-table-padding-inline, var(--helix-space-none) var(--helix-space-md));
+}
+
+[part="band-summary"] {
+  background-color: var(--data-table-band-background-color, var(--helix-color-wash-sm));
+  border-block-end: var(--helix-border-thin) solid
+    var(--data-table-rule-color, var(--helix-color-border));
+}
+
+[part="band-summary"]:last-child,
+[part="summary-cell"]:last-child {
+  padding-inline-end: var(--data-table-padding-inline, var(--helix-space-none));
+}
+
+/* The rule stands over the last row's own, so the two are one line. */
+[part="summary-label"],
+[part="summary-cell"] {
+  border-block-start: var(--helix-border-thin) solid
+    var(--data-table-rule-color, var(--helix-color-border));
+  font-weight: var(--helix-weight-semibold);
+  margin-block-start: calc(var(--helix-border-thin) * -1);
+}
+
+/* The first column's own answer, at the end of the cell that holds the name. */
+[part="summary-value"] {
+  gap: var(--helix-space-xs);
+  margin-inline-start: auto;
+}
+
+[part="summary-label"]:has([part="summary-value"]) {
+  gap: var(--helix-space-xs);
+}
+
+/* **The summary row stays at the bottom while the rows scroll**, as the
+   headings stay at the top, and covers what passes under it the same way. */
+:host([windowed]) :is([part="summary-label"], [part="summary-cell"]),
+:host(:state(grouped)) :is([part="summary-label"], [part="summary-cell"]) {
+  background-color: var(--data-table-summary-background-color, var(--helix-color-background));
+  inset-block-end: 0;
+  position: sticky;
+  z-index: var(--helix-layer-sticky);
+}
+
+/* A row an arrow key reaches stops clear of what stays over the rows. */
+:host(:state(grouped)) [part="table"]:has([part="summary"]) {
+  scroll-padding-block-end: calc(var(--helix-size-control) + var(--helix-border-thin));
+}
+
 [part="band-name"] {
   font-weight: var(--helix-weight-semibold);
 }
@@ -1076,12 +1159,8 @@ slot[name="error"]::slotted(*) {
 /* **The band's fill reaches as far as a row's**, drawn past each end of the
    cell as a row's is, so its name stays on the words' column and its rule on
    the rules' column. */
-:host(:not([bleed="none"])) [part="band-cell"] {
-  position: relative;
-}
-
-:host(:not([bleed="none"])) [part="band-cell"]::before,
-:host(:not([bleed="none"])) [part="band-cell"]::after {
+:host(:not([bleed="none"])) [part="band"] > :first-child::before,
+:host(:not([bleed="none"])) [part="band"] > :last-child::after {
   background-color: inherit;
   content: "";
   inline-size: var(--_data-table-bleed);
@@ -1090,13 +1169,13 @@ slot[name="error"]::slotted(*) {
   position: absolute;
 }
 
-:host(:not([bleed="none"])) [part="band-cell"]::before {
+:host(:not([bleed="none"])) [part="band"] > :first-child::before {
   border-end-start-radius: var(--helix-radii-sm);
   border-start-start-radius: var(--helix-radii-sm);
   inset-inline-start: calc(var(--_data-table-bleed) * -1);
 }
 
-:host(:not([bleed="none"])) [part="band-cell"]::after {
+:host(:not([bleed="none"])) [part="band"] > :last-child::after {
   border-end-end-radius: var(--helix-radii-sm);
   border-start-end-radius: var(--helix-radii-sm);
   inset-inline-end: calc(var(--_data-table-bleed) * -1);
@@ -1104,15 +1183,46 @@ slot[name="error"]::slotted(*) {
 
 /* In the inset form the band is one rounded fill across the reach, its name
    on the words' column. */
-:host([bleed="inset"]) [part="band-cell"] {
-  border-radius: var(--helix-radii-sm);
-  margin-inline: calc(var(--_data-table-bleed) * -1);
+:host([bleed="inset"]) [part="band"] > :first-child {
+  border-end-start-radius: var(--helix-radii-sm);
+  border-start-start-radius: var(--helix-radii-sm);
+  margin-inline-start: calc(var(--_data-table-bleed) * -1);
   padding-inline-start: var(--_data-table-bleed);
 }
 
-:host([bleed="inset"]) [part="band-cell"]::before,
-:host([bleed="inset"]) [part="band-cell"]::after {
+:host([bleed="inset"]) [part="band"] > :last-child {
+  border-end-end-radius: var(--helix-radii-sm);
+  border-start-end-radius: var(--helix-radii-sm);
+  margin-inline-end: calc(var(--_data-table-bleed) * -1);
+}
+
+/* An answer stays on the words' column inside the fill. */
+:host([bleed="inset"]) [part="band-summary"]:last-child {
+  padding-inline-end: var(--_data-table-bleed);
+}
+
+:host([bleed="inset"]) [part="band"] > :first-child::before,
+:host([bleed="inset"]) [part="band"] > :last-child::after {
   content: none;
+}
+
+/* The summary row covers the reach as well, where rows pass under it. */
+:host(:not([bleed="none"])) [part="summary"] > :first-child::before,
+:host(:not([bleed="none"])) [part="summary"] > :last-child::after {
+  background-color: inherit;
+  content: "";
+  inline-size: var(--_data-table-bleed);
+  inset-block: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+:host(:not([bleed="none"])) [part="summary"] > :first-child::before {
+  inset-inline-start: calc(var(--_data-table-bleed) * -1);
+}
+
+:host(:not([bleed="none"])) [part="summary"] > :last-child::after {
+  inset-inline-end: calc(var(--_data-table-bleed) * -1);
 }
 
 /* The spacers are geometry rather than content: they carry the room the rows
@@ -1179,8 +1289,13 @@ slot[name="error"]::slotted(*) {
   }
 
   /* The name in its weight says where a group starts, on paper as on screen. */
-  [part="band-cell"] {
+  [part="band-cell"],
+  [part="band-summary"] {
     background-color: transparent;
+  }
+
+  [part="summary"] > * {
+    position: static;
   }
 }
 
@@ -1227,6 +1342,38 @@ slot[name="error"]::slotted(*) {
 }
 
 [part~="cell-pinned-end"] {
+  inset-inline-end: var(--data-table-pin-offset, 0px);
+}
+
+/* A pinned column's answers stay with it, a band's wash laid over the page's
+   ground so nothing shows through it either. */
+:is([part="band"], [part="summary"]) > [data-pin] {
+  position: sticky;
+  z-index: 1;
+}
+
+[part="summary"] > [data-pin] {
+  background-color: var(--data-table-summary-background-color, var(--helix-color-background));
+}
+
+/* Over the row's other cells, which stick too. */
+:host([windowed]) [part="summary"] > [data-pin],
+:host(:state(grouped)) [part="summary"] > [data-pin] {
+  z-index: calc(var(--helix-layer-sticky) + 1);
+}
+
+[part="band"] > [data-pin] {
+  background-color: var(--data-table-pinned-background-color, var(--helix-color-background));
+  background-image: linear-gradient(
+    var(--data-table-band-background-color, var(--helix-color-wash-sm)) 0 0
+  );
+}
+
+:is([part="band"], [part="summary"]) > [data-pin="start"] {
+  inset-inline-start: var(--data-table-pin-offset, 0px);
+}
+
+:is([part="band"], [part="summary"]) > [data-pin="end"] {
   inset-inline-end: var(--data-table-pin-offset, 0px);
 }
 

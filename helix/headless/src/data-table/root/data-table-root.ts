@@ -136,6 +136,7 @@ import {
   groupRows,
 } from '../group.js'
 import { toggledOpen } from '../keys.js'
+import { isDrawn, Summary } from '../summary.js'
 import { type Grown, grow } from '../tree.js'
 import {
   type ColumnType,
@@ -295,6 +296,26 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  *   the next page has its band drawn again at the top of that page.
  * - A `windowed` table draws every row of its page while grouped.
  * - A tree grid is not grouped.
+ *
+ * **A summary row.** `summary` on a column adds it up: `sum`, `average`, `min`,
+ * `max`, `count`, or a function of your own. The table draws the answer under
+ * the column in a row after the last one, named by `summary-label`, and in the
+ * band of each group while the rows are grouped.
+ *
+ * - It counts every row that passes the search and the filters, on every page,
+ *   and an edit not yet saved as its cell shows it. The selection does not
+ *   change it, and a sort does not move it.
+ * - The row's name, or the group's, runs up to the first column with a summary.
+ *   Where that is the first column, its answer follows the name.
+ * - A column that is hidden, or dropped by `min-table-width`, takes its answer
+ *   with it.
+ * - The row stays at the bottom of a `windowed` table while the rows scroll, and
+ *   the arrow keys reach it after the last row.
+ * - In `mode="server"` the table holds one page, so it adds nothing up. A
+ *   function still draws, given the page's rows, and can return your server's
+ *   answer for its `group`.
+ * - A tree grid draws no summary row, since a parent often holds the sum of its
+ *   children. An export and a copy hold the rows alone.
  *
  * `load-more` adds a row after the last one with a button that sends
  * `helix-load-more`. A `windowed` table also sends it by itself once a reader
@@ -474,6 +495,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @csspart band-cell - The band's one cell, which spans every column and names the group's `rowgroup`.
  * @csspart band-count - How many rows the group holds, in the words of `group-count-label`.
  * @csspart band-name - The group's name: its `label` in `groups`, or its key.
+ * @csspart band-summary - A column's summary of the group, in its band, with `summary` on a column.
  * @csspart before - The space that stands in for the rows above the window. Only while `windowed`.
  * @csspart cell - One cell.
  * @csspart cell-boolean - Added to `cell` in an editable boolean column, which holds a checkbox that toggles in place.
@@ -598,6 +620,10 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @csspart select-selected - Added to `select` in a selected row.
  * @csspart skeleton-cell - A placeholder cell in a row a loading table keeps room for, one under each column. Hidden from screen readers.
  * @csspart skeleton-row - A placeholder row a loading table with no rows draws for each row it keeps room for, in place of the loading line. Hidden from screen readers, which hear the live region.
+ * @csspart summary - The row after the last one that sums up the columns, with `summary` on a column. Give it `display: contents` where the cells lay out on one grid, as the styled tier does.
+ * @csspart summary-cell - A column's summary of every row, in the `summary` row.
+ * @csspart summary-label - The first cell of the `summary` row, which holds its name.
+ * @csspart summary-value - A column's summary inside the cell that holds the name, where the first column has one.
  * @csspart table - The grid. While `windowed`, the box that scrolls, which needs only a block size on this tier.
  * @csspart toggle - The mark in a row header that a press opens and closes its row by, in a tree grid.
  * @csspart toggle-mark - The caret in `toggle`. It points along the line while the row is closed and down while it is open.
@@ -611,6 +637,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @cssproperty --data-table-move-duration - How long a row takes to slide to its new place, or to fade in. Unset, nothing moves.
  * @cssproperty --data-table-move-easing - The curve a row slides and fades in along.
  * @cssproperty --data-table-pin-offset - How far a pinned column's cell stays from its end of the row, in pixels: the width of the pinned columns before it. The component writes it on each cell of a pinned column, and the stylesheet reads it.
+ * @cssproperty --data-table-span - How many columns the name of a band or of the summary row runs across. The component writes it on that cell, with `summary` on a column, and the stylesheet reads it.
  * @cssproperty --data-table-template - The column track list, worked out from the columns. The component writes it inline on the element that reads it, so setting it has no effect. Set a column's `width` to change it.
  *
  * @cssstate empty - While there are no rows to show and none are loading.
@@ -1347,6 +1374,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   sortedLabel =
     '{direction, select, ascending {Sorted by {column}, ascending} descending {Sorted by {column}, descending} other {Sorted by {column}}}'
 
+  /** The name of the row that sums up the columns, with `summary` on a column. */
+  @words
+  @property({ attribute: 'summary-label' })
+  summaryLabel = 'Total'
+
   /**
    * The number of rows in the whole result, for when the table cannot count
    * them.
@@ -1522,6 +1554,19 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** Whether the last render drew the `more` row, which follows the page's rows. */
   private moreDrawn = false
+
+  /** What the summary row drew under each column, or nothing where there is no such row. */
+  private summed: ReadonlyMap<HelixHeadlessTableColumn, unknown> | undefined
+
+  /** How many rows of the grid follow the page's: the one that asks for more, and the summary. */
+  private get tail(): number {
+    return (this.moreDrawn ? 1 : 0) + (this.summed ? 1 : 0)
+  }
+
+  /** The summary row's place in the grid, or `undefined` where there is none. */
+  private get summaryAt(): number | undefined {
+    return this.summed ? this.drawnPage.length + (this.moreDrawn ? 1 : 0) : undefined
+  }
 
   /**
    * Whether `rows` has held a row, after which the rows the page served are
@@ -2106,7 +2151,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         return found
       }
     }
-    return Math.min(asked, rows.length - 1 + (this.moreDrawn ? 1 : 0))
+    return Math.min(asked, rows.length - 1 + this.tail)
   }
 
   /**
@@ -5146,20 +5191,178 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   ): TemplateResult {
     const { band, place } = group
     const id = `band-${place}`
-    return html`<div part="group" role="rowgroup" aria-labelledby=${id}>
+    const summed = this.summaryOf(
+      this.grouping().rows.slice(band.start, band.start + band.count),
+      band.key,
+    )
+    const lead = summed ? this.summaryLead : undefined
+    const first = lead?.value ? summed?.get(lead.value) : undefined
+    /* An answer inside the name's cell is no part of the group's name. */
+    const named = isDrawn(first)
+    return html`<div part="group" role="rowgroup" aria-labelledby=${named ? `${id}-name ${id}-count` : id}>
       <div
         part="band"
         role="row"
         aria-rowindex=${this.rowIndex(band.start - this.groupOffset) + place}
-      ><span part="band-cell" role="rowheader" id=${id} aria-colspan=${this.cellCount}
-          ><span part="band-name">${band.label}</span> <span part="band-count">${formatWords(
+      ><span
+          part="band-cell"
+          role="rowheader"
+          id=${id}
+          aria-colspan=${lead?.cells ?? this.cellCount}
+          data-pin=${lead?.pinned ? 'start' : nothing}
+          style=${lead ? `--data-table-span: ${lead.cells}` : nothing}
+          ><span part="band-name" id=${named ? `${id}-name` : nothing}>${band.label}</span> <span part="band-count" id=${named ? `${id}-count` : nothing}>${formatWords(
             this,
             'groupCountLabel',
             { count: band.count },
-          )}</span></span
-        ></div>
+          )}</span>${named ? html`<span part="summary-value">${this.isolated(first)}</span>` : nothing}</span
+        >${lead && summed ? this.renderSummaries('band-summary', summed, lead) : nothing}</div>
       ${repeat(group.rows, key, line)}
     </div>`
+  }
+
+  /**
+   * Whether a column has an answer to give: its `summary` is a function, or
+   * names a sum the table can work out. In `server` mode it holds one page of
+   * the result, and a page's sum under the word Total is wrong, so there a name
+   * draws nothing.
+   */
+  private sums(column: HelixHeadlessTableColumn): boolean {
+    return (
+      typeof column.summary === 'function' || (Boolean(column.summary) && this.mode !== 'server')
+    )
+  }
+
+  /** The table's own sums, kept while `windowed`, which renders on every scroll. */
+  private readonly keptSums = new WeakMap<
+    readonly DataRow[],
+    Map<HelixHeadlessTableColumn, { by: string; compare: unknown; sums: Summary }>
+  >()
+
+  private sumsOf(
+    column: HelixHeadlessTableColumn,
+    rows: readonly DataRow[],
+    group: string | undefined,
+  ): Summary {
+    const read = (row: DataRow): unknown => column.order(this.shownRow(row))
+    if (!this.windowing || this.edits.size > 0) {
+      return new Summary(rows, group, read)
+    }
+    const { compare, field: by } = column
+    const held = this.keptSums.get(rows) ?? new Map()
+    this.keptSums.set(rows, held)
+    const kept = held.get(column)
+    if (kept?.by === by && kept.compare === compare) {
+      return kept.sums
+    }
+    const sums = new Summary(rows, group, read)
+    held.set(column, { by, compare, sums })
+    return sums
+  }
+
+  /** What each column says about these rows, or nothing where none says anything. */
+  private summaryOf(
+    rows: readonly DataRow[],
+    group?: string,
+  ): Map<HelixHeadlessTableColumn, unknown> | undefined {
+    const said = new Map<HelixHeadlessTableColumn, unknown>()
+    for (const column of this.shownColumns) {
+      if (this.sums(column)) {
+        const value = column.summarize(this.sumsOf(column, rows, group))
+        if (isDrawn(value)) {
+          said.set(column, value)
+        }
+      }
+    }
+    return said.size > 0 ? said : undefined
+  }
+
+  /**
+   * How the name's cell is laid out, in a band and in the summary row alike, so
+   * the answers line up down the table: how many cells it covers, whether it
+   * stays with the columns pinned to the start, and the first column, where
+   * that one's answer shares the cell.
+   *
+   * It covers the columns before the first that adds up, and stops at the
+   * pinned ones, since past them it would lie over what scrolls.
+   */
+  private get summaryLead(): {
+    cells: number
+    columns: number
+    pinned: boolean
+    value: HelixHeadlessTableColumn | undefined
+  } {
+    const shown = this.shownColumns
+    const first = shown.findIndex((column) => this.sums(column))
+    const pins = shown.filter((column) => this.pinnedState[column.field] === 'start').length
+    const columns = Math.max(1, pins > 0 ? Math.min(first, pins) : first)
+    return {
+      cells: this.lead + columns,
+      columns,
+      pinned: pins > 0,
+      value: first === 0 ? shown[0] : undefined,
+    }
+  }
+
+  /** The cells after the name's, one under each column, empty where the column says nothing. */
+  private renderSummaries(
+    part: 'band-summary' | 'summary-cell',
+    summed: ReadonlyMap<HelixHeadlessTableColumn, unknown>,
+    { columns }: { columns: number },
+    stop?: number,
+  ): TemplateResult {
+    const inBand = part === 'band-summary'
+    return html`${this.shownColumns.slice(columns).map((column, index) => {
+      const place = this.lead + columns + index
+      const edge = edgeOf(column.textAlign)
+      const pin = this.pinnedState[column.field]
+      const style = [
+        edge ? `--data-table-cell-align: ${edge}` : '',
+        pin ? `--data-table-pin-offset: ${this.pinOffsets.get(column.field) ?? 0}px` : '',
+      ]
+        .filter(Boolean)
+        .join('; ')
+      const value = this.isolated(summed.get(column) ?? nothing)
+      return inBand
+        ? html`<span part="band-summary" role="gridcell" data-pin=${pin ?? nothing} style=${style || nothing}>${value}</span>`
+        : html`<span
+            part="summary-cell"
+            role="gridcell"
+            tabindex=${stop === place ? '0' : '-1'}
+            data-column=${place}
+            data-pin=${pin ?? nothing}
+            style=${style || nothing}
+          >${value}</span>`
+    })}`
+  }
+
+  /**
+   * The row that sums up the whole result: its name, then each column's answer.
+   *
+   * **A row of the grid the arrow keys reach**, after the last one, since it
+   * holds what a reader came for. It is no row of the data: it is never
+   * selected, edited, moved, or exported.
+   */
+  private renderSummary(page: readonly DataRow[]): TemplateResult | typeof nothing {
+    const { summed } = this
+    if (!summed) {
+      return nothing
+    }
+    const at = page.length + (this.moreDrawn ? 1 : 0)
+    const lead = this.summaryLead
+    const first = lead.value ? summed.get(lead.value) : undefined
+    const stop = this.currentRow(page) === at ? this.currentColumn : -1
+    return html`<div part="summary" role="row" aria-rowindex=${this.counts.rows ?? nothing} data-row=${at}
+      ><span
+        part="summary-label"
+        role="rowheader"
+        aria-colspan=${lead.cells > 1 ? lead.cells : nothing}
+        tabindex=${stop >= 0 && stop < lead.cells ? '0' : '-1'}
+        data-column="0"
+        data-pin=${lead.pinned ? 'start' : nothing}
+        style=${`--data-table-span: ${lead.cells}`}
+        >${this.summaryLabel}${isDrawn(first) ? html`<span part="summary-value">${this.isolated(first)}</span>` : nothing}</span
+      >${this.renderSummaries('summary-cell', summed, lead, stop)}</div>`
   }
 
   /**
@@ -5346,6 +5549,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.drawnPage = serving ? [] : page
     /* After the rows, while there are rows to follow and none are on their way. */
     this.moreDrawn = this.loadMore && !this.loading && this.errorText === '' && page.length > 0
+    /* Every row the page is cut from, so the answer is the same on each page. */
+    this.summed =
+      serving || this.childField || page.length === 0
+        ? undefined
+        : this.summaryOf(this.mode === 'server' ? this.rows : this.arrange().rows)
     const rows = this.windowOf(page)
     const kept = this.keptRow(page)
     const headStop = this.currentRow(page) === -1
@@ -5398,10 +5606,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.counts = {
       columns: columns.length ? columns.length + this.lead : undefined,
       rows: countKnown
-        ? counted +
-          1 +
-          (this.moreDrawn ? 1 : 0) +
-          (this.grouped && !serving ? this.grouping().bands.length : 0)
+        ? counted + 1 + this.tail + (this.grouped && !serving ? this.grouping().bands.length : 0)
         : undefined,
     }
     const selecting = this.selecting
@@ -5474,7 +5679,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
               : reserved > 0
                 ? this.renderSkeleton(reserved, this.lead, columns)
                 : this.renderStatus(filled, 'gridcell')
-        }
+        }${this.renderSummary(page)}
       </div>
       ${this.errorText === '' ? this.renderLive(filled) : html`<span part="live" role="status">${this.errorText}</span>`}
       ${this.renderEdits()}
@@ -5865,8 +6070,18 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       /* One cell spans the row, so every column lands on it. */
       return this.partNamed('more-cell')
     }
+    if (row === this.summaryAt) {
+      /* The name runs across the columns before the first answer, so each of
+         those lands on it. */
+      return this.summaryCells.findLast((cell) => Number(cell.dataset.column) <= column) ?? null
+    }
     const line = this.renderRoot.querySelector(`[part~="row"][data-row="${row}"]`)
     return line?.querySelector<HTMLElement>(`:scope > [data-column="${column}"]`) ?? null
+  }
+
+  /** The cells of the summary row, in order. */
+  private get summaryCells(): HTMLElement[] {
+    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part="summary"] > [data-column]')]
   }
 
   /** The cell an event came from or through, and its place in the grid. */
@@ -5968,7 +6183,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   /** How many rows Page Up and Page Down move: those that fit in view, less one. */
   private pageStep(cell: HTMLElement): number {
     return pageRows(
-      scrollRoom(this.partNamed('table'), { covered: this.headHeight() }),
+      scrollRoom(this.partNamed('table'), { covered: this.headHeight() + this.summaryHeight() }),
       cell.getBoundingClientRect().height || this.estimate,
     )
   }
@@ -5976,6 +6191,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   /** How tall the headings are, which stick over the rows in a windowed table. */
   private headHeight(): number {
     return this.cellAt(-1, 0)?.getBoundingClientRect().height ?? 0
+  }
+
+  /** How tall the summary row is, which stays over the rows in a windowed table. */
+  private summaryHeight(): number {
+    return this.summaryCells[0]?.getBoundingClientRect().height ?? 0
   }
 
   /** Whether focus is on a cell of the grid, or inside one. */
@@ -6035,10 +6255,14 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const frame = box.getBoundingClientRect()
     const rect = target.getBoundingClientRect()
     const top = row === -1 ? frame.top : frame.top + this.headHeight()
-    if (rect.top < top) {
+    /* The summary row stays over the rows at the bottom of the box. */
+    const bottom = frame.bottom - this.summaryHeight()
+    if (row === this.summaryAt) {
+      /* In view already, wherever the rows are. */
+    } else if (rect.top < top) {
       box.scrollTop -= top - rect.top
-    } else if (rect.bottom > frame.bottom) {
-      box.scrollTop += rect.bottom - frame.bottom
+    } else if (rect.bottom > bottom) {
+      box.scrollTop += rect.bottom - bottom
     }
     if (rect.left < frame.left) {
       box.scrollLeft -= frame.left - rect.left
@@ -6114,7 +6338,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (this.handleEditableKey(event, place)) {
       return
     }
-    const last = this.drawnPage.length - 1 + (this.moreDrawn ? 1 : 0)
+    const last = this.drawnPage.length - 1 + this.tail
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'c') {
       /* Text the reader selected in the cell is the browser's to copy. */
       if (this.selectedIn(place.cell)) {
@@ -6154,9 +6378,13 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     /* The map Table's `grid` reads, with the row of headings always on top. */
+    const across = Number(place.cell.getAttribute('aria-colspan')) || 1
     const to = gridMove(
       event.key,
-      place,
+      /* Forward out of the summary row's name is past every column it covers. */
+      place.row === this.summaryAt && inlineStep(this, event.key) > 0
+        ? { ...place, column: place.column + across - 1 }
+        : place,
       { last, top: -1, width: this.cellCount },
       {
         control: event.ctrlKey || event.metaKey,
