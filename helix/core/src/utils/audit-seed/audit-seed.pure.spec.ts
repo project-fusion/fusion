@@ -70,5 +70,6 @@ describe('statusMessage', () => {
   test('names the scheme, the status, and the distance', () => {
     const message = statusMessage('light', 'warning', 0.035)
     expect(message).toContain('In light, the primary color is 0.035 from the warning color')
+    expect(message).toContain('so the warning color reads as the brand.')
   })
 })
