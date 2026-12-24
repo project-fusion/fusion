@@ -1,7 +1,7 @@
 ---
 description: Your site's free address on fusionsites.app, and how to put your site on your own domain.
-kicker: Folio Help
-path: /folio/help/your-sites-address
+kicker: Folio Docs
+path: /folio/docs/your-sites-address
 title: Your Site's Address
 ---
 
@@ -13,7 +13,7 @@ app.fusion.dev/camp-pine has its site at camp-pine.fusionsites.app. The site
 keeps that address if you change your workspace's address later.
 
 Visitors cannot open a new site until you publish it the first time.
-[Getting Started](/folio/help/getting-started) says how. The address is then a
+[Getting Started](/folio/docs/getting-started) says how. The address is then a
 link on your workspace's **Home**, and in **Settings**, under **Products**.
 
 Your free address keeps working after you add your own domain. Drafts are

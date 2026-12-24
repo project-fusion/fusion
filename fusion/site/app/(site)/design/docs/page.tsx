@@ -37,6 +37,13 @@ export default function DocsIndex() {
           <helix-text as="p" class={styles.lede} emphasis="muted">
             Install Helix, set a theme, and read how each part works.
           </helix-text>
+          {/* The components are one press from here at every width: the sidebar
+              that lists them folds away on a phone. */}
+          <helix-flex>
+            <Link data-button="outlined" href="/design/components">
+              All Components
+            </Link>
+          </helix-flex>
         </helix-flex>
 
         {/*

@@ -1,7 +1,7 @@
 ---
 description: Edit in a draft, review your changes, ask for approval, and publish.
-kicker: Folio Help
-path: /folio/help/editing-and-publishing
+kicker: Folio Docs
+path: /folio/docs/editing-and-publishing
 title: Editing and Publishing
 ---
 

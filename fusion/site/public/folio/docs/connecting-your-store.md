@@ -1,7 +1,7 @@
 ---
 description: Connect the Shopify store that your site is built to sell from.
-kicker: Folio Help
-path: /folio/help/connecting-your-store
+kicker: Folio Docs
+path: /folio/docs/connecting-your-store
 title: Connecting Your Store
 ---
 

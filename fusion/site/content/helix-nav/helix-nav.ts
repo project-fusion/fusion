@@ -54,12 +54,11 @@ const AFTER = 'Essentials'
  * Every family, under a row that goes to the index.
  *
  * The index row comes first because it is the whole of what the rows under it
- * are part of, and it carries `/helix` rather than a family, so it is never
- * marked current while a component is open.
+ * are part of.
  */
 const components = (): NavSection => ({
   entries: [
-    { href: '/helix', label: 'All components' },
+    { href: '/design/components', label: 'All components' },
     ...getFamilies().map((family) => ({
       href: `/design/components/${family.slug}`,
       label: family.label,

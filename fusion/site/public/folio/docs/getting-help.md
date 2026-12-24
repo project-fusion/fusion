@@ -1,7 +1,7 @@
 ---
 description: How to reach Fusion's support, and how to report a site that breaks the rules.
-kicker: Folio Help
-path: /folio/help/getting-help
+kicker: Folio Docs
+path: /folio/docs/getting-help
 title: Getting Help
 ---
 

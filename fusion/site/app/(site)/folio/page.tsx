@@ -1,5 +1,5 @@
 import { ProductPage } from '@/components/product-page/product-page'
-import { FOLIO_CLOSE, FOLIO_HELP, FOLIO_HERO, HOME, PROOFS, START } from '@/content/folio/folio'
+import { FOLIO_CLOSE, FOLIO_HERO, FOLIO_MORE, HOME, PROOFS, START } from '@/content/folio/folio'
 import { PRODUCTS } from '@/content/products/products'
 import { pageMetadata } from '@/utils/metadata/metadata'
 
@@ -28,7 +28,7 @@ export default function Page() {
       hero={FOLIO_HERO}
       id="folio"
       mark="folio"
-      more={FOLIO_HELP}
+      more={FOLIO_MORE}
       name={product.name}
       proofs={PROOFS}
       proofsTitle="Edit, Then Publish When It Is Ready"

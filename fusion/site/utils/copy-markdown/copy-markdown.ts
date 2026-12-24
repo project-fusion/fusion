@@ -3,6 +3,7 @@ import { CONTACT } from '@/content/contact/contact'
 import type { CopyBlock, PageCopy } from '@/content/copy/copy'
 import { CORTEX_TEAMS_PAGE } from '@/content/cortex-teams/cortex-teams'
 import { FOLIO_PAGE } from '@/content/folio/folio'
+import { FOLIO_DOCS, folioDocsCopy } from '@/content/folio-docs/folio-docs'
 import { GRAPH } from '@/content/graph/graph'
 import { HARTLEY } from '@/content/hartley/hartley'
 import { LANDING } from '@/content/landing/landing'
@@ -152,6 +153,9 @@ export const copyFor = (path: string): PageCopy | undefined => {
   }
   if (path === '/design/docs') {
     return guidesCopy()
+  }
+  if (path === FOLIO_DOCS) {
+    return folioDocsCopy()
   }
   return COPY[path] ?? verticalCopy(path)
 }

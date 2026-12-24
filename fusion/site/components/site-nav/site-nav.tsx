@@ -39,8 +39,8 @@ const DEVELOPERS: LinkMenu = {
     {
       items: [
         { href: '/design/docs', label: 'Helix Docs' },
-        { href: '/design/components', label: 'Components' },
         { href: '/cortex/docs', label: 'Cortex Docs' },
+        { href: '/folio/docs', label: 'Folio Docs' },
       ],
       title: 'Docs',
     },
@@ -63,7 +63,6 @@ const RESOURCES: LinkMenu = {
         { href: '/insights', label: 'Insights' },
         { href: '/announcements', label: 'Announcements' },
         { href: '/company/thesis', label: 'Thesis' },
-        { href: '/folio/help', label: 'Folio Help' },
       ],
       title: 'Reading',
     },

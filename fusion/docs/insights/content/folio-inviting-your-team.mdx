@@ -1,7 +1,7 @@
 ---
 description: Invite people to your workspace, and choose what each person can do in Folio.
-kicker: Folio Help
-path: /folio/help/inviting-your-team
+kicker: Folio Docs
+path: /folio/docs/inviting-your-team
 title: Inviting Your Team
 ---
 
@@ -64,7 +64,7 @@ Invitations**.
 
 An approver is anyone whose role can approve changes. Choose the roles under
 **Who can approve**, in Folio's **Settings**, under **Workflow**.
-[Editing and Publishing](/folio/help/editing-and-publishing) says how
+[Editing and Publishing](/folio/docs/editing-and-publishing) says how
 approval works.
 
 To let a client approve:
@@ -88,7 +88,7 @@ approves changes can join as a client.
 
 Nobody who is an editor already loses the role. An invitation you already sent
 works while your plan still has room for its role.
-[Plans and Billing](/folio/help/plans-and-billing) has more.
+[Plans and Billing](/folio/docs/plans-and-billing) has more.
 
 ### When Your Plan's Editors Are Taken
 
