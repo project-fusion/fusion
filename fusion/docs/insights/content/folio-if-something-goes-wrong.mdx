@@ -9,7 +9,7 @@ title: If Something Goes Wrong
 
 1. Look for an email from Fusion in your spam folder.
 2. Check that you typed your address correctly.
-3. If your address is a Google account, choose **Continue With Google**. It
+3. If your address is a Google account, choose **Continue with Google**. It
    signs you in with no email.
 4. Wait an hour, then ask for one more link.
 
@@ -23,7 +23,7 @@ you asked for it. Ask for a new link, and open the newest email in that same
 browser.
 
 Some companies' mail systems open links to check them, which uses the link up.
-If your address is a Google account, **Continue With Google** avoids this.
+If your address is a Google account, **Continue with Google** avoids this.
 
 If the link was in an invitation, see
 [Inviting Your Team](/folio/help/inviting-your-team).

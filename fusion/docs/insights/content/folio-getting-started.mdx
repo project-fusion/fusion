@@ -8,7 +8,7 @@ title: Getting Started
 ## Sign In
 
 1. Go to [app.fusion.dev](https://app.fusion.dev).
-2. Choose **Continue With Google**, or type your email and choose
+2. Choose **Continue with Google**, or type your email and choose
    **Send Link**. Open the link in the same browser.
 3. The first time, **Welcome to Fusion** asks for your name. Check the box that
    says you are at least 18 and accept Fusion's terms, then choose
