@@ -1715,7 +1715,9 @@ impl Postgres {
     /// [`crate::given_back`] reads them.
     ///
     /// In shared mode a line behind a fact ends where a person settled a
-    /// contest, so what they decided stays decided. `settled` says so and the
+    /// contest, so what they decided stays decided, between two facts of one
+    /// owner too: where the fact that stood is no longer trusted, it is held
+    /// and the other stays replaced. `settled` says so and the
     /// owners alone cannot: once both accounts are deleted, both facts have
     /// the one name [`crate::DELETED_ACCOUNT`]. Returns the facts made current
     /// again, and the ones that contest them.
@@ -6133,6 +6135,49 @@ mod tests {
             .await
             .unwrap();
             assert!(!settled, "a later correction of it is nobody's decision");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_contest_settled_between_two_facts_of_one_owner_stays_settled_as_trust_falls() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            // Alice said one, a page she read said the other, and Bob
+            // confirmed the page's. Then his yes is taken back.
+            let trusted =
+                written(&store, "alice", "deploys are on Fridays", Trust::Workspace).await;
+            let rumor = written(&store, "alice", "deploys are on Sundays", Trust::Untrusted).await;
+            assert!(store.contest(rumor, trusted).await.unwrap());
+            let yes = store.confirm(rumor, "bob").await.unwrap();
+            assert_eq!(replaced_by(&store, trusted).await, Some(rumor));
+            store.forget_episode(yes).await.unwrap();
+            let held = store.fact(rumor).await.unwrap().unwrap();
+            assert_eq!((held.trust, held.contests), (Trust::Untrusted, None));
+            assert_eq!(
+                replaced_by(&store, trusted).await,
+                Some(rumor),
+                "Bob decided, and only a person undoes it"
+            );
+
+            // Two people quoted through one source, whose facts it owns.
+            let source = "source:fusion-work";
+            let first = written(&store, source, "the build is nightly", Trust::Workspace).await;
+            let said = Episode::new("the build is hourly", Id::new())
+                .within(Scope::Project("web".to_owned()))
+                .trusted(Trust::Workspace)
+                .by(source);
+            store.record(&said).await.unwrap();
+            let second = Fact::new("the build is hourly", vec![said.id], 0.8);
+            store.assert_fact(&second, None).await.unwrap();
+            assert!(store.contest(second.id, first).await.unwrap());
+            assert!(store.resolve(second.id, first).await.unwrap());
+            store.set_trust(said.id, Trust::Untrusted).await.unwrap();
+            assert_eq!(replaced_by(&store, first).await, Some(second.id));
+            assert_eq!(
+                store.fact(second.id).await.unwrap().unwrap().trust,
+                Trust::Untrusted
+            );
         })
         .await;
     }
