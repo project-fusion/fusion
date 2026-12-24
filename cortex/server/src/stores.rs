@@ -436,21 +436,18 @@ impl Stores {
 async fn relabel_records(held: &Database, author: &str, to: &str) -> Result<()> {
     let failed = |error: sqlx::Error| Error::Storage(error.to_string());
     let mut transaction = held.begin().await?;
-    sqlx::query(
-        "UPDATE source_requests SET state = 'expired' WHERE state = 'open' AND asked_by = $1",
-    )
-    .bind(author)
-    .execute(&mut *transaction)
-    .await
-    .map_err(failed)?;
+    // A source's grant before its requests, in the order approving one locks
+    // them, so the two never wait on each other.
     for sql in [
+        "UPDATE source_grants SET approved_by = $2 WHERE approved_by = $1",
+        "UPDATE source_grants SET trusted_by = $2 WHERE trusted_by = $1",
         "UPDATE reads SET author = $2 WHERE author = $1",
         "UPDATE contest_rechecks SET author = $2 WHERE author = $1",
         "UPDATE organization_settings SET set_by = $2 WHERE set_by = $1",
-        "UPDATE source_requests SET asked_by = $2 WHERE asked_by = $1",
+        "UPDATE source_requests SET asked_by = $2,
+             state = CASE WHEN state = 'open' THEN 'expired' ELSE state END
+         WHERE asked_by = $1",
         "UPDATE source_requests SET decided_by = $2 WHERE decided_by = $1",
-        "UPDATE source_grants SET approved_by = $2 WHERE approved_by = $1",
-        "UPDATE source_grants SET trusted_by = $2 WHERE trusted_by = $1",
         "UPDATE policy_trusted SET enabled_by = $2 WHERE enabled_by = $1",
         "UPDATE source_items SET principal = $2 WHERE principal = $1",
         "UPDATE source_items SET replaced_principal = $2 WHERE replaced_principal = $1",
