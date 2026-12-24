@@ -1,3 +1,5 @@
+import { watchPageMode } from '../audit-page-mode/audit-page-mode.js'
+import { bytesOf, contrastOf } from '../color-bytes/color-bytes.js'
 import { reportRuntime } from '../report-runtime/report-runtime.js'
 
 /**
@@ -65,21 +67,6 @@ export const statusMessage = (scheme: 'dark' | 'light', status: string, distance
   'Choose a seed further from it, or build the theme with the theme engine, which turns the ' +
   'status colors clear of the brand.'
 
-/** The WCAG relative luminance of three bytes. */
-const luminance = (bytes: readonly number[]): number => {
-  const [red = 0, green = 0, blue = 0] = bytes.map((byte) => {
-    const channel = byte / 255
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-}
-
-/** The contrast of two colors, as three bytes each, from 1 to 21. */
-export const contrastOf = (one: readonly number[], other: readonly number[]): number => {
-  const [low, high] = [luminance(one), luminance(other)].sort((a, b) => a - b) as [number, number]
-  return (high + 0.05) / (low + 0.05)
-}
-
 /**
  * The scheme a page color belongs to: light when black text on it measures
  * more than white text does.
@@ -95,9 +82,6 @@ type Probe = {
   statuses: number[][]
   text: number[]
 }
-
-/** The canvas that turns a computed color into bytes, made on the first measure. */
-let context: CanvasRenderingContext2D | null | undefined
 
 /**
  * The warning for one scheme, naming only the measures that fall under their
@@ -152,6 +136,9 @@ export const contrastMessage = (scheme: 'dark' | 'light', text: number, fill: nu
  * that was written, and off a canvas, which turns any color syntax into bytes. A
  * seed on a `[data-helix-theme]` element is not looked at.
  *
+ * **It also starts `watchPageMode`**, which reports a page whose body stays
+ * behind when the color mode changes, so that needs no condition of its own.
+ *
  * **In a development build only**, as `missing-name` is. Core imports it as
  * `#audit-seed`, which `package.json` resolves here under the `development`
  * condition and to `audit-seed-off.ts`, which does nothing, everywhere else.
@@ -163,6 +150,7 @@ export const auditSeed = (): void => {
   const root = document.documentElement
   if (!watching && typeof MutationObserver !== 'undefined') {
     watching = true
+    watchPageMode()
     let queued = false
     const queue = (): void => {
       changed = true
@@ -211,17 +199,10 @@ export const auditSeed = (): void => {
   }
   audited = seed
   changed = false
-  context ??= document.createElement('canvas').getContext?.('2d', { willReadFrequently: true })
-  if (!context) {
+  if (!bytesOf('#000')) {
     return
   }
-  const pen = context
-  const bytes = (value: string): number[] => {
-    pen.fillStyle = '#000'
-    pen.fillStyle = value
-    pen.fillRect(0, 0, 1, 1)
-    return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3)
-  }
+  const bytes = (value: string): number[] => bytesOf(value)?.slice(0, 3) ?? []
   const [light, dark] = (['light', 'dark'] as const).map((scheme) => {
     const probe = document.createElement('span')
     probe.style.cssText =
