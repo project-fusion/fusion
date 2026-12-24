@@ -25,7 +25,7 @@ export async function GET() {
     '> Fusion Development Group builds Helix and Cortex, two systems you build your',
     '> own products on. Helix has the components, charts, maps, and graphs for your',
     '> interface. Cortex records what your AI systems know and where each fact came',
-    '> from. We also build products with them for clients.',
+    '> from. Folio is our CMS for websites. We also build products for clients.',
     '',
     'Every page on this site has a sibling `.md` at the same path plus the',
     'extension. The component reference and the design-system documentation are',
