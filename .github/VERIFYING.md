@@ -189,17 +189,20 @@ is visible to that pull request alone, so every pull request after a lockfile
 change compiled every dependency from cold: 23 minutes for `rust` on run
 38697333389. `seed-cargo` looks each entry up first, and on a miss runs the
 job's own command under the job's own key, so a change to one of those jobs'
-caches is a change to its matrix too.
+caches is a change to its matrix too. A pull request restores `main`'s entries
+and saves none of its own, since that entry could evict one of `main`'s from the
+10 GB they share.
 
 **A compile that stops short keeps what it compiled.** `rust-cache` saves only
-when a job passes, so a cold compile that ran out of time kept nothing and the
-next run started as cold. A job that fails or is stopped saves its target
-directory, without the binaries it linked, as a `cargo-progress-…` entry, and
-the next run lays the newest one over what `rust-cache` restored. Each run
-starts where the last one stopped, until one passes and `rust-cache` saves the
-whole. `.github/scripts/stop-cargo.sh` stops the compile first, since a step
-that runs out of time leaves cargo running and tar cannot read a directory
-rustc is still writing.
+on `main` and only when a job passes, so a cold compile that ran out of time
+kept nothing and the next run started as cold. A job that fails or is stopped
+saves its target directory, without the binaries it linked, as a
+`cargo-progress-…` entry, and the next run lays the newest one over what
+`rust-cache` restored. Each run starts where the last one stopped, until one
+passes. On `main`, `rust-cache` then saves the whole.
+`.github/scripts/stop-cargo.sh` stops the compile first, since a step that runs
+out of time leaves cargo running and tar cannot read a directory rustc is still
+writing.
 
 **Line tables only** in `rust` and `cli`. On Linux each binary carries the
 debug info of every dependency it links: the tests filled the runner's disk

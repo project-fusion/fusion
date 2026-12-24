@@ -49,17 +49,11 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # `helix new` is the scaffolder under test. The setup builds the binary
+      # from this tree, or restores one built from the same sources, and
+      # `HELIX_BIN` names it, so nothing here compiles a second one.
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
-
-      # `helix new` is the scaffolder under test, so the binary is built here
-      # rather than taken from a release that predates the change.
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable, 14 Sep 2026
-      - name: Restore the Cargo cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Build helix
-        run: cargo build -p fusion-helix-cli
 
       # The tarballs are packed from `dist`, and `files` names what `analyze`
       # writes, so both run before anything is packed.
