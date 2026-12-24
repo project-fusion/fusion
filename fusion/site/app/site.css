@@ -1301,6 +1301,11 @@ helix-sandbox-preview:state(blank)::after {
     animation: none;
   }
 
+  [data-masthead]::part(content),
+  [data-masthead]::part(end) {
+    animation: none;
+  }
+
   /* It still waits its second, and then stands still. */
   helix-sandbox-preview::after {
     animation: siteWaitShown 0.01ms 1s both;
