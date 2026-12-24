@@ -32,6 +32,7 @@ import { property } from 'lit/decorators.js'
  * @anatomy item
  * @anatomy label
  * @anatomy value
+ * @practice {totals} For a summary, set `width="auto"` and `justify="between"`. - The list is then as wide as its widest pair, with labels on the start edge and values on the end edge in tabular figures.
  * @documentation https://fusion.dev/design/components/description-list
  *
  * @slot - The items.
