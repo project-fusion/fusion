@@ -20,4 +20,6 @@ through each task.
   store.
 - [Plans and Billing](/folio/help/plans-and-billing): what your workspace
   includes today.
+- [If Something Goes Wrong](/folio/help/if-something-goes-wrong): sign-in
+  emails, photos, and mistakes on your site.
 - [Getting Help](/folio/help/getting-help): how to reach us.

@@ -8,6 +8,7 @@ const PAGES = [
   'editing-and-publishing',
   'getting-help',
   'getting-started',
+  'if-something-goes-wrong',
   'inviting-your-team',
   'plans-and-billing',
   'your-sites-address',
