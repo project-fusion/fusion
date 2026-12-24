@@ -11,85 +11,14 @@ import { type Account, AccountButton, AccountRows } from '@/components/site-acco
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
 import { GROUPS, PRODUCTS, showsState, stateAppearance } from '@/content/products/products'
+import { isCovered, type LinkMenu, SECTIONS } from '@/content/site-menu/site-menu'
 import { MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
 
 /** The id of the box under the bar that each page's strands go quiet behind. */
 export const MASTHEAD_QUIET = 'masthead-quiet'
 
-/** A link in a menu. */
-interface MenuLink {
-  /**
-   * In the drawer alone, where the bar shows the same place as an icon: the
-   * icon goes at the width the drawer's button comes, so there is always one.
-   */
-  drawerOnly?: true
-  href: string
-  label: string
-}
-
-/** A menu of plain links, in two short columns. */
-interface LinkMenu {
-  groups: readonly { items: readonly MenuLink[]; title: string }[]
-  label: string
-}
-
-const DEVELOPERS: LinkMenu = {
-  groups: [
-    {
-      items: [
-        { href: '/design/docs', label: 'Helix Docs' },
-        { href: '/cortex/docs', label: 'Cortex Docs' },
-        { href: '/folio/docs', label: 'Folio Docs' },
-      ],
-      title: 'Docs',
-    },
-    {
-      items: [
-        { href: '/design/sandbox', label: 'Sandbox' },
-        { href: '/design/theme', label: 'Theme Builder' },
-        { drawerOnly: true, href: 'https://github.com/project-fusion', label: 'GitHub' },
-      ],
-      title: 'Tools',
-    },
-  ],
-  label: 'Developers',
-}
-
-const RESOURCES: LinkMenu = {
-  groups: [
-    {
-      items: [
-        { href: '/insights', label: 'Insights' },
-        { href: '/announcements', label: 'Announcements' },
-        { href: '/company/thesis', label: 'Thesis' },
-      ],
-      title: 'Reading',
-    },
-    {
-      items: [
-        { href: '/company/security', label: 'Security' },
-        { href: '/status', label: 'Status' },
-        { href: '/contact', label: 'Contact' },
-      ],
-      title: 'Company',
-    },
-  ],
-  label: 'Resources',
-}
-
 const PRODUCTS_LABEL = 'Products'
-
-/**
- * The top level after Products, for the bar and the drawer alike: Products,
- * Developers, Services, Resources and Pricing (the owner, December 22, 2026).
- */
-const SECTIONS: readonly (LinkMenu | MenuLink)[] = [
-  DEVELOPERS,
-  { href: '/company/services', label: 'Services' },
-  RESOURCES,
-  { href: '/pricing', label: 'Pricing' },
-]
 
 /**
  * The products in their two columns, for the bar's panel and the drawer alike.
@@ -494,6 +423,9 @@ export function SiteNav({
               >
                 <div className={`${styles.columns} ${styles.linkMenu}`}>
                   <LinkGroups menu={section} pathname={pathname} />
+                  {/* The trigger is marked by what its panel marks, and no link
+                      in it is a page the menu only covers. */}
+                  {isCovered(section, pathname) && <span aria-current="page" hidden />}
                 </div>
               </helix-megamenu>
             ) : (
