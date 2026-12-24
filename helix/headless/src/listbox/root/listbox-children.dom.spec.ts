@@ -20,13 +20,16 @@ type Report = { kind: string; message: string }
 const told = async (markup: string, expected = 0): Promise<Report[]> => {
   const key = Symbol.for('fusion.dev/helix/runtime-log')
   const log = (globalThis as Record<symbol, unknown>)[key]
-  const before = Array.isArray(log) ? log.length : 0
+  /* The log keeps its first events and no more, and a run of every spec fills it. */
+  if (Array.isArray(log)) {
+    log.length = 0
+  }
   document.body.innerHTML = markup
   await settle(document.body.firstElementChild as Updatable)
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   const heard = (): Report[] => {
     const after = (globalThis as Record<symbol, unknown>)[key]
-    return ((Array.isArray(after) ? after.slice(before) : []) as Report[]).filter(
+    return ((Array.isArray(after) ? after : []) as Report[]).filter(
       (one) => one.kind === 'unregistered-part',
     )
   }
@@ -92,7 +95,10 @@ describe('a listbox drawing `items` whose option was never imported', () => {
     const list = document.body.firstElementChild as Updatable & { items: unknown[] }
     const key = Symbol.for('fusion.dev/helix/runtime-log')
     const log = (globalThis as Record<symbol, unknown>)[key]
-    const before = Array.isArray(log) ? log.length : 0
+    /* The log keeps its first events and no more, and a run of every spec fills it. */
+    if (Array.isArray(log)) {
+      log.length = 0
+    }
     list.items = ['Apple', 'Banana']
     await settle(list)
     list.items = ['Cherry']
@@ -101,7 +107,7 @@ describe('a listbox drawing `items` whose option was never imported', () => {
     /* The audit reports once the page has gone quiet for `QUIET` milliseconds. */
     await new Promise((resolve) => setTimeout(resolve, QUIET + 50))
     const after = (globalThis as Record<symbol, unknown>)[key]
-    const heard = ((Array.isArray(after) ? after.slice(before) : []) as Report[]).filter(
+    const heard = ((Array.isArray(after) ? after : []) as Report[]).filter(
       (one) => one.kind === 'unregistered-part',
     )
     expect(heard.map((one) => one.message)).toEqual([

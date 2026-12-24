@@ -20,13 +20,16 @@ type Report = { kind: string; message: string }
 const told = async (markup: string, expected = 0): Promise<Report[]> => {
   const key = Symbol.for('fusion.dev/helix/runtime-log')
   const log = (globalThis as Record<symbol, unknown>)[key]
-  const before = Array.isArray(log) ? log.length : 0
+  /* The log keeps its first events and no more, and a run of every spec fills it. */
+  if (Array.isArray(log)) {
+    log.length = 0
+  }
   document.body.innerHTML = markup
   await settle(document.body.firstElementChild as Updatable)
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   const heard = (): Report[] => {
     const after = (globalThis as Record<symbol, unknown>)[key]
-    return ((Array.isArray(after) ? after.slice(before) : []) as Report[]).filter(
+    return ((Array.isArray(after) ? after : []) as Report[]).filter(
       (one) => one.kind === 'unregistered-part',
     )
   }
@@ -105,7 +108,10 @@ describe('a palette whose commands were never imported', () => {
     }
     const key = Symbol.for('fusion.dev/helix/runtime-log')
     const log = (globalThis as Record<symbol, unknown>)[key]
-    const before = Array.isArray(log) ? log.length : 0
+    /* The log keeps its first events and no more, and a run of every spec fills it. */
+    if (Array.isArray(log)) {
+      log.length = 0
+    }
     document.body.innerHTML = `<spec-late-cmd-command inline>
       <spec-late-cmd-option value="new">New file</spec-late-cmd-option>
     </spec-late-cmd-command>`
@@ -120,7 +126,7 @@ describe('a palette whose commands were never imported', () => {
     )
     await new Promise((resolve) => setTimeout(resolve, QUIET + 50))
     const after = (globalThis as Record<symbol, unknown>)[key]
-    const heard = ((Array.isArray(after) ? after.slice(before) : []) as Report[]).filter(
+    const heard = ((Array.isArray(after) ? after : []) as Report[]).filter(
       (one) => one.kind === 'unregistered-part',
     )
     expect(heard).toEqual([])

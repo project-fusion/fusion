@@ -436,7 +436,10 @@ describe('a picker whose entry was never imported', () => {
   ): Promise<{ kind: string; message: string }[]> => {
     const key = Symbol.for('fusion.dev/helix/runtime-log')
     const log = (globalThis as Record<symbol, unknown>)[key]
-    const before = Array.isArray(log) ? log.length : 0
+    /* The log keeps its first events and no more, and a run of every spec fills it. */
+    if (Array.isArray(log)) {
+      log.length = 0
+    }
     document.body.innerHTML = markup
     await settle(document.body.firstElementChild as Updatable)
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -444,7 +447,7 @@ describe('a picker whose entry was never imported', () => {
     /* The audit reports once the page has gone quiet for `QUIET` milliseconds. */
     await new Promise((resolve) => setTimeout(resolve, QUIET + 50))
     const after = (globalThis as Record<symbol, unknown>)[key]
-    return (Array.isArray(after) ? after.slice(before) : []) as { kind: string; message: string }[]
+    return (Array.isArray(after) ? after : []) as { kind: string; message: string }[]
   }
 
   test('is reported with the tag to define', async () => {
