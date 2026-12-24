@@ -177,7 +177,7 @@ export const COMPARE_NOTE =
 
 export const QUESTIONS = [
   {
-    body: 'No. You add a credit card when you first need one: when free AI usage runs out, when a site goes live on your own domain, or when you pass a plan’s limit.',
+    body: 'No. Every new workspace is on the Free plan, and we do not ask for a credit card. Paid plans, with your own domain and more AI usage, come later.',
     name: 'Do I Need a Credit Card to Start?',
   },
   {

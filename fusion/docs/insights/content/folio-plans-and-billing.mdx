@@ -7,8 +7,8 @@ title: Plans and Billing
 
 ## Your Plan Today
 
-Every new workspace is on the Free plan. We do not ask for a card. The plan
-includes:
+Every new workspace is on the Free plan. We do not ask for a credit card. The
+plan includes:
 
 - one Folio site, at its free address on fusionsites.app;
 - one editor, counting owners and admins. Viewers and clients are free;
