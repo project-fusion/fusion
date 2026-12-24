@@ -81,20 +81,20 @@
   - radio "Data"
   - radio "Depth"
   - radio "Surfaces"
-  - text: Color mode
-  - button "Color mode Dark": Dark
-  - text: Octaves
-  - group "Octaves":
-    - button "Decrease Octaves"
-    - spinbutton "Octaves": "8"
-    - button "Increase Octaves"
-  - text: Bloom
-  - slider "Bloom minimum": "35"
-  - slider "Bloom maximum": "65"
-  - switch "Reduced motion" [checked]
-  - text: Reduced motion
-  - checkbox "Ship with the audit" [checked]
-  - text: Ship with the audit
+  - text: Delivery
+  - button "Delivery Standard": Standard
+  - text: Quantity
+  - group "Quantity":
+    - button "Decrease Quantity"
+    - spinbutton "Quantity": "8"
+    - button "Increase Quantity"
+  - text: Price range
+  - slider "Price range minimum": "35"
+  - slider "Price range maximum": "65"
+  - switch "Gift wrap" [checked]
+  - text: Gift wrap
+  - checkbox "Email me a receipt" [checked]
+  - text: Email me a receipt
   - button "Primary"
   - button "Secondary"
   - button "Subtle"
@@ -103,8 +103,8 @@
   - status "3 unread": "3"
   - text: Verification code
   - textbox "Verification code"
-  - text: Documentation
-  - radiogroup "Documentation":
+  - text: Product quality
+  - radiogroup "Product quality":
     - radio "1 out of 5"
     - radio "2 out of 5"
     - radio "3 out of 5"
