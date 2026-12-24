@@ -8,7 +8,9 @@ import {
   HelixElement,
   HelixReadingChangeEvent,
   HelixReadingPressEvent,
+  heldInside,
   isRtl,
+  levelsOf,
   linear,
   MixinChartSource,
   MixinChartStatus,
@@ -17,6 +19,7 @@ import {
   type Row,
   repeat,
   rowValues,
+  ScaleMemory,
   seriesIndex,
   ticks,
   words,
@@ -260,6 +263,7 @@ const nice = ([low, high]: [number, number]): [number, number] => {
  * @csspart empty - The words in place of the drawing when the table has no readings: the `empty` slot, falling back to `empty-text`. Not drawn while the table cannot be read yet, on the server and during hydration.
  * @csspart error - The words in place of the drawing while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
  * @csspart gridline - One line across the plot, drawn when `gridlines` is set.
+ * @csspart gridline-leaving - A gridline at a level its scale no longer has, kept hidden at its place on the new scale, so a stylesheet can fade it out as it moves. Set together with `gridline`.
  * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart live - The readout: a polite live region that says the row the keys moved to. Hide it visually.
  * @csspart loading - The words in place of the drawing while `loading` is set and there are no readings: the `loading` slot, falling back to `loading-text`.
@@ -297,9 +301,11 @@ const nice = ([low, high]: [number, number]): [number, number] => {
  * @csspart x-axis - The values along the horizontal axis, under the plot.
  * @csspart x-name - The name of the horizontal measure.
  * @csspart x-tick - One labeled value on the horizontal axis. Each axis has its own tick part, because `::part()` cannot tell which axis a tick is on. The one at the far edge carries `data-edge="end"`.
+ * @csspart x-tick-leaving - A value the horizontal scale no longer has, kept `hidden` at its place on the new scale, held inside the plot, so a stylesheet can fade it out as it moves. Set together with `x-tick`.
  * @csspart y-axis - The values along the vertical axis, beside the plot.
  * @csspart y-name - The name of the vertical measure.
  * @csspart y-tick - One labeled value on the vertical axis.
+ * @csspart y-tick-leaving - A value the vertical scale no longer has, kept `hidden` at its place on the new scale, held inside the plot, so a stylesheet can fade it out as it moves. Set together with `y-tick`.
  *
  * @cssproperty --chart-point-weight - How large a point is drawn under `size-by`, from 0 to 1, by area, in steps of a thirty-second. The component writes it on each `point`, `point-ring`, and `point-active`, and the stylesheet that sizes the point reads it.
  * @cssproperty --chart-point-x - The horizontal position of a `point-active`, as a percentage. The component writes it.
@@ -691,28 +697,42 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
         ${this.renderEmpty()}
       </div>`
     }
+    this.acrossBefore = this.acrossMemory.before(field.x)
+    this.upBefore = this.upMemory.before(field.y)
     const format = formatNumbers(wordsLocale(this))
     const along = linear(field.x, [0, PLOT_WIDTH])
     const up = linear(field.y, [PLOT_HEIGHT, 0])
     return html`<div dir="ltr" part="plane">
         ${this.renderPlot(field, along, up)}
         <div aria-hidden="true" part="x-axis">
-          ${ticks(field.x).map((level) => {
-            /* Marked at the far edge, where a label centered on its level
-               would hang half past the chart. */
-            const place = along(level)
-            return html`<span
-              data-edge=${place >= PLOT_WIDTH ? 'end' : nothing}
-              part="x-tick"
-              style="--chart-tick: ${place}%"
-              >${format(level)}</span
-            >`
-          })}
+          ${repeat(
+            levelsOf(field.x, this.acrossBefore),
+            (one) => one.level,
+            ({ leaving, level }) => {
+              /* Marked at the far edge, where a label centered on its level
+                 would hang half past the chart. */
+              const place = leaving ? heldInside(along(level)) : along(level)
+              return html`<span
+                ?hidden=${leaving}
+                data-edge=${place >= PLOT_WIDTH ? 'end' : nothing}
+                part="x-tick${leaving ? ' x-tick-leaving' : ''}"
+                style="--chart-tick: ${place}%"
+                >${format(level)}</span
+              >`
+            },
+          )}
         </div>
         <div aria-hidden="true" part="y-axis">
-          ${ticks(field.y).map(
-            (level) =>
-              html`<span part="y-tick" style="--chart-tick: ${up(level)}%">${format(level)}</span>`,
+          ${repeat(
+            levelsOf(field.y, this.upBefore),
+            (one) => one.level,
+            ({ leaving, level }) =>
+              html`<span
+                ?hidden=${leaving}
+                part="y-tick${leaving ? ' y-tick-leaving' : ''}"
+                style="--chart-tick: ${leaving ? heldInside(up(level)) : up(level)}%"
+                >${format(level)}</span
+              >`,
           )}
         </div>
         <span aria-hidden="true" dir="auto" part="x-name">${field.xName}</span>
@@ -748,22 +768,8 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
         viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}"
         xmlns="http://www.w3.org/2000/svg"
       >
-        ${
-          this.rulesX
-            ? ticks(field.x).map(
-                (level) =>
-                  svg`<line part="gridline" x1=${along(level)} x2=${along(level)} y1="0" y2=${PLOT_HEIGHT} />`,
-              )
-            : nothing
-        }
-        ${
-          this.rulesY
-            ? ticks(field.y).map(
-                (level) =>
-                  svg`<line part="gridline" x1="0" x2=${PLOT_WIDTH} y1=${up(level)} y2=${up(level)} />`,
-              )
-            : nothing
-        }
+        ${this.rulesX ? this.renderRules(field.x, this.acrossBefore, along, true) : nothing}
+        ${this.rulesY ? this.renderRules(field.y, this.upBefore, up, false) : nothing}
         ${this.renderTrends(field, along, up)}
         ${this.renderPoints(field)}
       </svg>
@@ -786,6 +792,41 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
       })}
       ${this.renderTooltip()}
     </div>`
+  }
+
+  /** The scales drawn before these, whose levels the axes and the rules leave from. */
+  private readonly acrossMemory = new ScaleMemory()
+  private readonly upMemory = new ScaleMemory()
+  private acrossBefore: readonly [number, number] | undefined
+  private upBefore: readonly [number, number] | undefined
+
+  /**
+   * One scale's rules, keyed by level and moved by `translate`, as Bar and
+   * Line Chart's are, so a rule a new scale keeps moves to its new level and
+   * one it drops stays, hidden, for its fade.
+   */
+  private renderRules(
+    domain: readonly [number, number],
+    before: readonly [number, number] | undefined,
+    place: (value: number) => number,
+    down: boolean,
+  ): TemplateResult {
+    return svg`${repeat(
+      levelsOf(domain, before),
+      (one) => one.level,
+      ({ leaving, level }) => {
+        const at = leaving ? heldInside(place(level)) : place(level)
+        return svg`<line
+          part="gridline${leaving ? ' gridline-leaving' : ''}"
+          style=${down ? `translate: ${at}px 0` : `translate: 0 ${at}px`}
+          visibility=${leaving ? 'hidden' : nothing}
+          x1="0"
+          x2=${down ? '0' : PLOT_WIDTH}
+          y1="0"
+          y2=${down ? PLOT_HEIGHT : '0'}
+        />`
+      },
+    )}`
   }
 
   /** Each series' points as they were last drawn while it was shown, by its depth. */

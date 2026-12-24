@@ -56,7 +56,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-[part="gridline"] {
+[part~="gridline"] {
   stroke: var(--scatter-chart-gridline-color, var(--helix-color-border));
   stroke-width: var(--helix-border-thin);
   vector-effect: non-scaling-stroke;
@@ -166,6 +166,7 @@
 [part="x-axis"],
 [part="y-axis"] {
   display: grid;
+  position: relative;
 }
 
 [part="x-axis"] {
@@ -176,8 +177,8 @@
   grid-area: y-axis;
 }
 
-[part="x-tick"],
-[part="y-tick"] {
+[part~="x-tick"],
+[part~="y-tick"] {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-xs);
   font-variant-numeric: tabular-nums;
@@ -187,7 +188,7 @@
   white-space: nowrap;
 }
 
-[part="x-tick"] {
+[part~="x-tick"] {
   inset-inline-start: var(--chart-tick);
   justify-self: start;
   translate: -50% 0;
@@ -195,23 +196,46 @@
 
 /* The label at the far end ends at the plot's edge: centered on it, half the
    number hung past the chart and was cut off by the box the chart sits in. */
-[part="x-tick"][data-edge="end"] {
+[part~="x-tick"][data-edge="end"] {
   translate: -100% 0;
 }
 
-[part="y-tick"] {
+[part~="y-tick"] {
   align-self: start;
   inset-block-start: var(--chart-tick);
   justify-self: end;
   translate: 0 -50%;
 }
 
+/* **Where the browser moves no path's shape, as in Safari, the scales take
+   their new levels at once**, with the points they measure, as `LineChart`'s
+   does. */
+@supports not (d: path("M0 0")) {
+  :host {
+    --_chart-scale-duration: 0s;
+  }
+}
+
+/* A number the scale dropped stands out of the grid while it fades, so the
+   column beside the plot is as wide as the numbers that stay. */
+[part~="x-tick-leaving"],
+[part~="y-tick-leaving"] {
+  position: absolute;
+}
+
+[part~="y-tick-leaving"] {
+  inset-inline-end: 0;
+}
+
 /* Every other level across once the chart is narrow, counted from the far end
    so the edge of the plot keeps its number. Measured at 380 pixels wide, the
    labels from 1,000 to 1,600 ran into one another. The rules all stay: a rule
-   without a number is still a level, and a number without room is not. */
+   without a number is still a level, and a number without room is not. A
+   number the scale dropped goes at once here, since half of them were not
+   showing. */
 @container (inline-size < 30rem) {
-  [part="x-tick"]:nth-last-child(even) {
+  [part~="x-tick"]:nth-last-child(even of :not([part~="x-tick-leaving"])),
+  [part~="x-tick-leaving"] {
     visibility: hidden;
   }
 }

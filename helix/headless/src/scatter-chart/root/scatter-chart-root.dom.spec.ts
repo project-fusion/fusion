@@ -584,3 +584,49 @@ describe('the plot, to a screen reader', () => {
     expect(keys.textContent).not.toBe('')
   })
 })
+
+/* As Line, Area, and Bar Chart's do, so a stylesheet can move the ruler with
+   the points it measures. */
+describe('a range that changed', () => {
+  test('keeps the numbers and rules it still has, and holds the ones it dropped, hidden', async () => {
+    await import('../../legend/index.js')
+    await mount(
+      `<div>${LOAD}<helix-headless-scatter-chart for="load" gridlines></helix-headless-scatter-chart><helix-headless-legend entries="measures" for="load"></helix-headless-legend></div>`,
+    )
+    const host = document.querySelector('helix-headless-scatter-chart') as Chart
+    const legend = document.querySelector('helix-headless-legend') as Chart & {
+      hiddenSeries: string
+    }
+    await legend.updateComplete
+    await host.updateComplete
+    const numbers = (): string[] => all(host, 'y-tick').map((one) => one.textContent?.trim() ?? '')
+    const place = (one: HTMLElement | undefined): number =>
+      Number.parseFloat(one?.style.getPropertyValue('--chart-tick') ?? '')
+    expect(numbers()).toContain('10')
+    expect(all(host, 'y-tick-leaving')).toHaveLength(0)
+    const forty = all(host, 'y-tick').find((one) => one.textContent?.trim() === '40')
+    const across = all(host, 'x-tick')
+    const from = place(forty)
+    legend.hiddenSeries = 'p50'
+    await legend.updateComplete
+    await host.updateComplete
+    await host.updateComplete
+    const kept = all(host, 'y-tick').find((one) => one.textContent?.trim() === '40')
+    expect(kept).toBe(forty as HTMLElement)
+    expect(place(kept)).not.toBe(from)
+    const leaving = all(host, 'y-tick-leaving')
+    expect(leaving.map((one) => one.textContent?.trim())).toContain('10')
+    for (const one of leaving) {
+      expect(one.hidden).toBe(true)
+      expect(place(one)).toBeGreaterThanOrEqual(0)
+      expect(place(one)).toBeLessThanOrEqual(100)
+    }
+    expect(all(host, 'gridline-leaving')).toHaveLength(leaving.length)
+    expect(
+      all(host, 'gridline-leaving').every((one) => one.getAttribute('visibility') === 'hidden'),
+    ).toBe(true)
+    /* The scale across did not change, so nothing on it did. */
+    expect(all(host, 'x-tick')).toEqual(across)
+    expect(all(host, 'x-tick-leaving')).toHaveLength(0)
+  })
+})
