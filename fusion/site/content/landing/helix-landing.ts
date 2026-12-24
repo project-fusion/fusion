@@ -38,7 +38,7 @@ export const HERO = {
   accent: 'Software With AI Agents',
   /** The longer form, for a search result and a link preview. */
   description:
-    'Helix gives your agents one design system, Cortex gives them memory, and our engineers build with you.',
+    'Folio is a CMS for websites, Helix gives your agents one design system, Cortex gives them memory, and our engineers build with you.',
   install: 'bun add @fusion.dev/helix',
   /**
    * **One sentence, because the hero already says enough.** `Ship faster` is the
