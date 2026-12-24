@@ -34,6 +34,7 @@ import { styles } from './file-input-root.css.js'
  * @anatomy field
  * @anatomy trigger
  * @anatomy hint?
+ * @practice Listen for the reject event, and show why a file was refused. - The field leaves the file out and draws nothing about it, and only a screen reader is told.
  * @documentation https://fusion.dev/design/components/file-input
  *
  * @cssproperty --file-input-background-color - Fill behind the field.
