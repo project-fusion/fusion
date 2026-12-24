@@ -1,0 +1,7 @@
+helix-flex {
+  max-inline-size: 14rem;
+}
+
+helix-tag {
+  flex: none;
+}
