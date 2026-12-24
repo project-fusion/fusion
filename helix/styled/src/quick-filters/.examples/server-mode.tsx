@@ -18,7 +18,7 @@ const page = (status = '') => ({
   total: totals[status] ?? 128,
 })
 
-const status = (value: string) =>
+const statusView = (value: string) =>
   JSON.stringify({ filters: [{ field: 'status', operator: 'any', values: [value] }] })
 
 export function Example() {
@@ -38,13 +38,13 @@ export function Example() {
         </helix-quick-filter>
         <helix-quick-filter
           count={12}
-          view={status('Overdue')}
+          view={statusView('Overdue')}
         >
           Overdue
         </helix-quick-filter>
         <helix-quick-filter
           count={116}
-          view={status('Paid')}
+          view={statusView('Paid')}
         >
           Paid
         </helix-quick-filter>
