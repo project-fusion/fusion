@@ -109,6 +109,8 @@ const keepFocus = (event: Event): void => event.preventDefault()
  * @anatomy label
  * @anatomy cell
  * @anatomy hint?
+ * @practice Set `type="alphanumeric"` for a code with letters. - The default keeps digits alone, and drops a letter typed or pasted.
+ * @practice Set `case="upper"` where your service reads a code in capitals. - Letters are then turned to capitals as they are typed or pasted.
  * @documentation https://fusion.dev/design/components/pin-input
  *
  * @slot feedback - The message that says what is wrong, for content richer than a string. It shows while there is a message.
