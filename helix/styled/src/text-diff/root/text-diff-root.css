@@ -1,0 +1,93 @@
+/* The size and the leading of the text around it, so a change sits in a table
+   cell or a card as the value it stands for would. */
+:host {
+  color: var(--helix-color-foreground);
+  display: block;
+  font-family: var(--helix-font-sans);
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* The text keeps the lines it was written in. */
+[part~="text"] {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* **The words stay in the page's own ink on a wash of the tone**, so a change
+   is as easy to read as the words around it. A piece that wraps closes its
+   wash at the end of each line. */
+[part="added"],
+[part="removed"] {
+  border-radius: calc(var(--helix-radii-sm) / 2);
+  box-decoration-break: clone;
+  padding: calc(var(--helix-space-2xs) / 4) calc(var(--helix-space-2xs) / 2);
+}
+
+[part="added"] {
+  /* A green this light barely shows on a dark page, so its wash is deeper there. */
+  background-color: light-dark(
+    color-mix(in oklab, var(--text-diff-added-color, var(--helix-color-success)) 14%, transparent),
+    color-mix(in oklab, var(--text-diff-added-color, var(--helix-color-success)) 28%, transparent)
+  );
+  text-decoration: none;
+}
+
+[part="removed"] {
+  background-color: color-mix(
+    in oklab,
+    var(--text-diff-removed-color, var(--helix-color-danger)) 12%,
+    transparent
+  );
+  text-decoration-color: color-mix(
+    in oklab,
+    var(--text-diff-removed-color, var(--helix-color-danger)) 70%,
+    transparent
+  );
+  text-decoration-line: line-through;
+}
+
+/* What came sits a little off what went, since no space is written between them. */
+[part="removed"] + [part="added"] {
+  margin-inline-start: calc(var(--helix-space-2xs) / 2);
+}
+
+/* **Replaced whole, the old text is struck over the new one**, and neither
+   takes a wash: with nothing kept there are no words to pick out. */
+[part~="replaced"] [part="added"],
+[part~="replaced"] [part="removed"] {
+  background-color: transparent;
+  display: block;
+  margin-inline-start: 0;
+  padding: 0;
+}
+
+[part~="replaced"] [part="removed"] {
+  color: var(--helix-color-foreground-muted);
+  margin-block-end: calc(var(--helix-space-2xs) / 2);
+}
+
+/* What a screen reader hears is not part of the text, copied or selected. */
+[data-spoken] {
+  user-select: none;
+}
+
+/* Paper and forced colors drop the wash, so what came is underlined there, as
+   an `<ins>` is without a stylesheet. */
+@media print {
+  [part="added"] {
+    text-decoration: underline;
+  }
+}
+
+@media (forced-colors: active) {
+  [part="added"] {
+    text-decoration: underline;
+  }
+
+  [part="removed"] {
+    text-decoration-color: currentColor;
+  }
+}
