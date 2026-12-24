@@ -1,0 +1,79 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --_gray-surface: light-dark(#fafafa, #18181b);
+  --_gray-subtle: light-dark(#f0f0f1, #232326);
+  --_gray-edge: light-dark(#e6e6e8, #313136);
+  --_gray-fill: light-dark(#e2e2e5, #2f2f33);
+  --_gray-line: light-dark(#c9c9ce, #45454b);
+  --_gray-mark: light-dark(#8e8e96, #86868f);
+  --_gray-muted: light-dark(#63636b, #a1a1aa);
+  --_gray-strong: light-dark(#2a2a2e, #e9e9ec);
+  --_radius-control: 0.25rem;
+  --_radius-surface: 0.5rem;
+  --_radius-panel: 0.75rem;
+}
+
+helix-headless-progress::part(track) {
+  background-color: var(--_gray-subtle);
+  block-size: 0.5rem;
+  border-radius: 9999px;
+  display: block;
+  inline-size: 100%;
+  overflow: hidden;
+}
+
+/* With no value the fraction is held at 1, so a fill drawn from it alone is a
+   full bar. The host moves and the fill reads the place from it. */
+@property --_at {
+  inherits: true;
+  initial-value: 0%;
+  syntax: "<percentage>";
+}
+
+helix-headless-progress {
+  display: block;
+}
+
+helix-headless-progress[indeterminate] {
+  animation: progress-travel 1.5s linear infinite;
+}
+
+helix-headless-progress::part(indicator) {
+  background-color: var(--_gray-strong);
+  block-size: 100%;
+  border-radius: inherit;
+  display: block;
+  inline-size: calc(var(--progress-fraction, 0) * 100%);
+}
+
+helix-headless-progress[indeterminate]::part(indicator) {
+  inline-size: 30%;
+  margin-inline-start: var(--_at);
+}
+
+@keyframes progress-travel {
+  from {
+    --_at: -30%;
+  }
+
+  to {
+    --_at: 100%;
+  }
+}
+
+/* Still, and striped, so it does not read as a bar that is full. */
+@media (prefers-reduced-motion: reduce) {
+  helix-headless-progress[indeterminate] {
+    animation: none;
+  }
+
+  helix-headless-progress[indeterminate]::part(indicator) {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--_gray-strong) 0 0.25rem,
+      transparent 0.25rem 0.5rem
+    );
+    inline-size: 100%;
+  }
+}
