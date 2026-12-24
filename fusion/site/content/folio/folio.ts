@@ -43,8 +43,8 @@ export const PROOFS: readonly Proof[] = [
     title: 'Edit Your Content in Forms',
   },
   {
-    body: 'A change waits as a draft until someone publishes it. Changes keeps who published what, and when.',
-    claim: 'Drafts, and a record of every change.',
+    body: 'A change waits as a draft until someone publishes it. Folio keeps who published what, and when.',
+    claim: 'Drafts, and a record of what was published.',
     id: 'changes',
     name: 'Changes',
     shots: [],
