@@ -15,7 +15,7 @@ export function Example() {
         y={0}
       >
         <helix-image
-          alt="Seawater over pale sand"
+          alt="Sunlight through the surface of the sea, seen from below"
           shape="rounded"
           src="/media/scale/seawater-400.jpg"
         ></helix-image>

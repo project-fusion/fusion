@@ -3,7 +3,7 @@
   - button "Previous picture"
   - button "Next picture"
   - button "Close"
-  - group "Seawater over pale sand":
-    - img "Seawater over pale sand"
+  - group "Sunlight through the surface of the sea, seen from below":
+    - img "Sunlight through the surface of the sea, seen from below"
     - text: Shallow water at the beach in the morning.
   - status: 1 of 2

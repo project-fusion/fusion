@@ -1,8 +1,8 @@
 - button "Open gallery"
 - dialog "Beach photos":
   - button "Close"
-  - group "Seawater over pale sand":
-    - img "Seawater over pale sand"
+  - group "Sunlight through the surface of the sea, seen from below":
+    - img "Sunlight through the surface of the sea, seen from below"
     - text: Shallow water at the beach in the morning.
   - group "The sun low over open water":
     - img "The sun low over open water"

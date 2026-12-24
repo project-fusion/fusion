@@ -46,11 +46,11 @@ export function Example() {
         </helix-button-group>
 
         <helix-lightbox-item
-          label="Seawater over pale sand"
+          label="Sunlight through the surface of the sea, seen from below"
           value="seawater"
         >
           <helix-image
-            alt="Seawater over pale sand"
+            alt="Sunlight through the surface of the sea, seen from below"
             src="/media/scale/seawater-800.jpg"
           ></helix-image>
           <helix-text slot="description">Shallow water at the beach in the morning.</helix-text>
