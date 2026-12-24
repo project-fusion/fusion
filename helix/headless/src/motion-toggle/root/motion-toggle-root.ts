@@ -12,17 +12,19 @@ import { html, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 
 /**
- * @summary A button that pauses every motion on the page that starts by itself, and lets it run again.
+ * @summary A button that pauses the page's backgrounds, carousels, and autoplaying videos, and lets them run again.
  *
  * @description
  * WCAG 2.2.2 asks that motion which starts by itself and runs longer than
  * five seconds can be paused. **This is one control for the whole page**: a
- * press pauses every Helix component that moves by itself, and another lets
- * them run again.
+ * press pauses the components below, and another lets them run again.
  *
  * - `Carousel` stops rotating under `autoplay`.
  * - `Video` pauses a video that started itself under `autoplay`.
- * - `Aura`, `Orb`, and `Strands` hold the frame they show.
+ * - `Aura`, `Dot Field`, `Orb`, `Pattern`, and `Strands` hold the frame they
+ *   show.
+ * - `Border Beam`, `Marquee`, `Rotating Text`, `Shimmer Text`, and `Shine`
+ *   stop.
  * - A graph that `connectGraph` lays out stops where its notes stand, and its
  *   three.js view stops turning.
  * - A map layer's `frames` stop on the frame they show.
@@ -49,7 +51,7 @@ import { property, state } from 'lit/decorators.js'
  * @instead video - One video, which has a pause button of its own.
  * @anatomy button
  * @anatomy icon
- * @practice Put it where a reader looks first, such as the page's header. - One press pauses every Helix component on the page that moves by itself.
+ * @practice Put it where people see it at once, such as the page's header. - One press pauses the page's backgrounds, carousels, and autoplaying videos.
  * @documentation https://fusion.dev/design/components/motion-toggle
  *
  * @slot - The button's text, where it shows more than its icon. Defaults to nothing, the icon alone, named by `label`.
