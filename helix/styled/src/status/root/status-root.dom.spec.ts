@@ -91,7 +91,10 @@ describe('status', () => {
     /* Paused, so the ring is measured at its own size. */
     pauseMotion()
     await settle()
-    const [dotted, iconed] = [...row.querySelectorAll('helix-status')] as [Updatable, Updatable]
+    const [dotted, iconed] = [...row.querySelectorAll<Updatable>('helix-status')] as [
+      Updatable,
+      Updatable,
+    ]
     await Promise.all([dotted.updateComplete, iconed.updateComplete])
     const icon = iconed.querySelector('i') as HTMLElement
     for (const [ring, mark] of [
@@ -117,7 +120,7 @@ describe('status', () => {
     const line = (await mount(
       '<p style="font-size: 16px; line-height: 24px; margin: 0">Site <helix-status>Up</helix-status> <helix-status label="Up"></helix-status></p>',
     )) as HTMLElement
-    const statuses = [...line.querySelectorAll('helix-status')] as Updatable[]
+    const statuses = [...line.querySelectorAll<Updatable>('helix-status')]
     await Promise.all(statuses.map((one) => one.updateComplete))
     const top = line.getBoundingClientRect().top
     for (const status of statuses) {
@@ -145,7 +148,10 @@ describe('status', () => {
     const row = (await mount(
       '<div style="color: rgb(1, 2, 3)"><helix-status tone="danger">Failed</helix-status><helix-status ink="tone" tone="danger">Failed</helix-status></div>',
     )) as HTMLElement
-    const [plain, inked] = [...row.querySelectorAll('helix-status')] as [Updatable, Updatable]
+    const [plain, inked] = [...row.querySelectorAll<Updatable>('helix-status')] as [
+      Updatable,
+      Updatable,
+    ]
     await Promise.all([plain.updateComplete, inked.updateComplete])
     expect(style(plain, 'label').color).toBe('rgb(1, 2, 3)')
     expect(style(inked, 'label').color).toBe(style(inked, 'mark').color)
