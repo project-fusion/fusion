@@ -176,6 +176,10 @@ export const widthAt = (
   return w0 + t * (w1 - w0)
 }
 
+/** The width a line layer is drawn at, in pixels, as the markup writes it. */
+const strokeOf = (layer: SnapshotLayer, zoom: number): number =>
+  layer.width ? +widthAt(layer.width, zoom).toFixed(2) : 1
+
 /** How near a point is kept to the line it was simplified onto, in pixels. */
 const TOLERANCE = 0.8
 
@@ -230,6 +234,21 @@ const simplified = (points: ScreenPoint[]): ScreenPoint[] => {
 export interface SnapshotOptions {
   /** The fetch the tiles are asked for with, where a server has its own, such as one that caches. */
   fetch?: typeof fetch | undefined
+  /**
+   * The smallest thing drawn, in pixels from corner to corner: a smaller patch
+   * of ground, and a shorter line where its road is under a pixel wide, are
+   * left out. Those are most of a picture's weight and the least of what is
+   * seen. A wider road is drawn however short, since tiles cut a highway into
+   * pieces and a missing one is a gap in it. 0 by default, which leaves out
+   * nothing more.
+   */
+  least?: number | undefined
+  /**
+   * How far the page sees to each side of the view's center, in pixels, where
+   * that is not half its `width`. What is past it is neither asked for nor
+   * drawn. The picture keeps its size, so its camera stays where it was.
+   */
+  reach?: { left: number; right: number } | undefined
   /** How long each request may take, in milliseconds, before the snapshot is given up. 3000 by default. */
   timeout?: number | undefined
   /** A TileJSON URL for vector tiles in the OpenMapTiles schema: the one given to `mapLibreStyle`. `FUSION_TILES` by default. */
@@ -304,6 +323,10 @@ const MARGIN = 16
  * writes it in the frame's `attribution` slot, marked as Helix's:
  * `connectMap` hides it once the renderer's credit is written, or at once
  * where the page slotted its own.
+ *
+ * **Drawn once for boxes of many sizes.** The page scales the picture to its
+ * box's height, and `snapshotCamera` gives the renderer the camera that lines
+ * up with it there. `reach` and `least` leave out what the page does not show.
  *
  * **The picture is whole or nothing.** `picture` is an empty string where
  * any tile the view needs cannot be read in time, or the view is not
@@ -380,11 +403,14 @@ export const mapSnapshot = async (
   const credit = typeof attribution === 'string' ? creditParts([attribution]) : []
   const deepest = (tiles as { maxzoom?: number }).maxzoom ?? 14
   const camera = cameraOf(view)
+  const middle = view.width / 2
+  const from = Math.max(0, middle - (options.reach?.left ?? middle))
+  const to = Math.min(view.width, middle + (options.reach?.right ?? middle))
   const corners: ScreenPoint[] = [
-    [0, 0],
-    [view.width, 0],
-    [0, view.height],
-    [view.width, view.height],
+    [from, 0],
+    [to, 0],
+    [from, view.height],
+    [to, view.height],
   ]
   const ground = corners.map((corner) => camera.toWorld(corner))
   /* **The zoom the tiles are asked at**: the view's, as deep as the tiles go,
@@ -423,6 +449,7 @@ export const mapSnapshot = async (
     extent: number,
     closed: boolean,
     smallest: number,
+    least: number,
   ): string => {
     let path = ''
     for (const ring of rings) {
@@ -438,15 +465,15 @@ export const mapSnapshot = async (
       }
       const xs = points.map(([x]) => x)
       const ys = points.map(([, y]) => y)
+      const size = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
       if (
-        Math.max(...xs) < -MARGIN ||
-        Math.min(...xs) > view.width + MARGIN ||
+        size < least ||
+        Math.max(...xs) < from - MARGIN ||
+        Math.min(...xs) > to + MARGIN ||
         Math.max(...ys) < -MARGIN ||
         Math.min(...ys) > view.height + MARGIN ||
         (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) < smallest ||
-        (!closed &&
-          Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) <
-            SHORTEST)
+        (!closed && size < SHORTEST)
       ) {
         continue
       }
@@ -506,6 +533,7 @@ export const mapSnapshot = async (
       if (!source) {
         continue
       }
+      const road = layer.kind === 'line' && strokeOf(layer, view.zoom) >= 1
       for (let index = 0; index < source.length; index++) {
         const feature = source.feature(index)
         const kind = String(feature.properties.class ?? '')
@@ -523,6 +551,7 @@ export const mapSnapshot = async (
           source.extent,
           layer.kind === 'fill',
           layer.smallest ?? 0,
+          road ? 0 : (options.least ?? 0),
         )
         if (path) {
           drawn.get(layer.id)?.push(path)
@@ -547,13 +576,7 @@ export const mapSnapshot = async (
              place two covered: a quarter of Austin's land cover drew as
              holes. A tile's holes wind the other way, and still cut out. */
           `<path style="fill:${color}" d="${paths.join('')}"/>`
-        : `<path style="fill:none;stroke:${color};stroke-width:${+widthAt(
-            layer.width ?? [
-              [0, 1],
-              [1, 1],
-            ],
-            view.zoom,
-          ).toFixed(2)}px;stroke-linecap:round;stroke-linejoin:round" d="${paths.join('')}"/>`
+        : `<path style="fill:none;stroke:${color};stroke-width:${strokeOf(layer, view.zoom)}px;stroke-linecap:round;stroke-linejoin:round" d="${paths.join('')}"/>`
     })
     .join('')
   /* **At its own size in any box**, which a smaller one crops. Helix's base

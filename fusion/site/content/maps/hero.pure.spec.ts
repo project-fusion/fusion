@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { cameraOf, worldOf } from '@fusion.dev/helix-map/snapshot'
-import { trimmed } from '../../utils/map-snapshot/trimmed'
-import { cameraFor } from '../../utils/map-view/map-view'
-import { HERO_VIEWS, type HeroLayout, PLACES, trimOf } from './hero'
+import { cameraOf, snapshotCamera, worldOf } from '@fusion.dev/helix-map/snapshot'
+import { HERO_VIEWS, type HeroLayout, PLACES } from './hero'
 
 /** The hero at a window's size, as `maps.module.css` lays it out. */
 const laid = (width: number, height: number) => {
@@ -91,58 +89,6 @@ describe('the wide camera', () => {
   test.each([600, 900, 1400])('reads one level of tiles at a window %d tall', (height) => {
     const { view } = HERO_VIEWS.wide
     const box = laid(1440, height)
-    expect(Math.floor(cameraFor(view, box, box.anchor).zoom)).toBe(Math.floor(view.zoom))
-  })
-})
-
-describe('cameraFor', () => {
-  const { view } = HERO_VIEWS.wide
-
-  test('is the view itself in a box of its height about its middle', () => {
-    expect(cameraFor(view, { height: view.height, width: 1000 }, 500)).toEqual({
-      center: [view.center.lng, view.center.lat],
-      padding: { bottom: 0, left: 0, right: 0, top: 0 },
-      pitch: 45,
-      zoom: view.zoom,
-    })
-  })
-
-  test('zooms by one where the box is twice as tall', () => {
-    expect(cameraFor(view, { height: view.height * 2, width: 1000 }, 500).zoom).toBeCloseTo(
-      view.zoom + 1,
-    )
-  })
-
-  test('pads the side the anchor is away from, so its middle is the anchor', () => {
-    const { padding } = cameraFor(view, { height: 700, width: 1000 }, 760)
-    expect((padding.left + 1000 - padding.right) / 2).toBe(760)
-    expect(padding.right).toBe(0)
-  })
-})
-
-describe('trimmed', () => {
-  const picture = (style: string, d: string): string =>
-    `<svg><path style="${style}" d="${d}"/></svg>`
-  const only = { from: 100, least: 24, to: 300 }
-
-  test('leaves out what is wholly to one side, and keeps what crosses in', () => {
-    const drawn = trimmed(
-      picture('stroke-width:2px', 'M10 10l50 0M60 10l50 0M200 10l50 0M290 10l50 0M310 10l50 0'),
-      only,
-    )
-    expect(drawn).toBe(picture('stroke-width:2px', 'M60 10l50 0M200 10l50 0M290 10l50 0'))
-  })
-
-  test('leaves out small ground and short hairlines, and keeps a short piece of a road', () => {
-    const shapes = 'M150 10l10 -10M150 10l30 -10'
-    expect(trimmed(picture('stroke-width:0.6px', shapes), only)).toContain('d="M150 10l30 -10"')
-    expect(trimmed(picture('fill:red', 'M150 10l10 10l-10 0zM150 10l40 40l-9 0z'), only)).toContain(
-      'd="M150 10l40 40l-9 0z"',
-    )
-    expect(trimmed(picture('stroke-width:2px', shapes), only)).toContain(shapes)
-  })
-
-  test('says what of a layout is seen, in the picture’s own pixels', () => {
-    expect(trimOf(HERO_VIEWS.wide)).toEqual({ from: 0, least: 24, to: 2000 })
+    expect(Math.floor(snapshotCamera(view, box).zoom)).toBe(Math.floor(view.zoom))
   })
 })

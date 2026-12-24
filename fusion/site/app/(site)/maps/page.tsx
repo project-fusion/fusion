@@ -6,7 +6,7 @@ import { Lede } from '@/components/lede/lede'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Snippet } from '@/components/snippet/snippet'
 import { GOOGLE_FACES } from '@/content/faces/faces.generated'
-import { HERO_VIEWS, type HeroView, STANDS, trimOf } from '@/content/maps/hero'
+import { HERO_VIEWS, type HeroView, LEAST, STANDS } from '@/content/maps/hero'
 import {
   ELEVATION,
   MAP_BASICS,
@@ -144,7 +144,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     : undefined
   const [narrow, middle, wide] = await Promise.all(
     ([HERO_VIEWS.narrow, HERO_VIEWS.middle, HERO_VIEWS.wide] as const).map((one) =>
-      snapshotOf(one.view, trimOf(one)),
+      snapshotOf(one.view, { least: LEAST, reach: one.reach }),
     ),
   )
   const credit = [wide, middle, narrow].find((one) => one?.credit.length)?.credit ?? []

@@ -95,3 +95,61 @@ export const cameraOf = (view: MapView): MapCamera => {
     },
   }
 }
+
+/** A camera for MapLibre's `jumpTo`. Its constructor does not read `padding`. */
+export interface SnapshotCamera {
+  bearing: number
+  /** Longitude, then latitude. */
+  center: [number, number]
+  /** Pixels from each edge of the box, which put `center` at the anchor. */
+  padding: { bottom: number; left: number; right: number; top: number }
+  pitch: number
+  zoom: number
+}
+
+/** The box a map is shown in. */
+export interface SnapshotBox {
+  /** Where the view's center stands, in pixels from the box's left edge. The middle by default. */
+  anchor?: number | undefined
+  /** The box's height in CSS pixels, which the page scales the picture to. */
+  height: number
+  /** The box's width in CSS pixels. */
+  width: number
+}
+
+/**
+ * The camera that lines the live map up with a snapshot of `view`, in a box
+ * of any size: the picture is scaled to the box's height and its center stands
+ * at `anchor`.
+ *
+ * **Scaling the picture is the same as zooming the map**, tilt and all:
+ * MapLibre stands its camera a distance from the ground that follows the box's
+ * height, so a box twice as tall at one zoom more is the same picture twice
+ * the size. The anchor is given as padding, which moves the point the tilt
+ * vanishes toward along with the center. Measured on a map at 32 sizes from
+ * 390 by 420 to 2560 by 772, no place was more than 0.2 pixels off.
+ *
+ * **Asked in the page and not handed back by `mapSnapshot`**, since the box is
+ * known only there, and a snapshot is cached and sent as plain data.
+ *
+ * Past a whole zoom the live map reads the next level of tiles, whose streets
+ * can lie up to 3 pixels from the picture's.
+ */
+export const snapshotCamera = (
+  view: MapView,
+  { anchor, height, width }: SnapshotBox,
+): SnapshotCamera => {
+  const at = anchor ?? width / 2
+  return {
+    bearing: view.bearing ?? 0,
+    center: [view.center.lng, view.center.lat],
+    padding: {
+      bottom: 0,
+      left: Math.max(2 * at - width, 0),
+      right: Math.max(width - 2 * at, 0),
+      top: 0,
+    },
+    pitch: view.pitch ?? 0,
+    zoom: view.zoom + Math.log2(height / view.height),
+  }
+}

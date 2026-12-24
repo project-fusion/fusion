@@ -4,8 +4,6 @@
  * otherwise each have to learn the same two things about it.
  */
 
-import type { MapView } from '@fusion.dev/helix-map/snapshot'
-
 /** A place as a map is framed around it. */
 export interface Placed {
   lat: number
@@ -60,39 +58,3 @@ export const clearOf = (map: Element, panel: Element | null, bar?: Element | nul
     top: edge * 3,
   }
 }
-
-/** A camera as MapLibre is given it. */
-export interface Camera {
-  center: [number, number]
-  padding: Clearance
-  pitch: number
-  zoom: number
-}
-
-/**
- * The live map's camera for a picture drawn on the server from `view`, which
- * the page scales to the box's height and stands with its center `anchor`
- * pixels from the box's left edge.
- *
- * **Scaling the picture is the same as zooming the map**, tilt and all:
- * MapLibre stands its camera a distance from the ground that follows the box's
- * height, so a box twice as tall at one zoom more is the same picture twice
- * the size. The anchor is given as padding, which moves the point the tilt
- * vanishes toward along with the center. Measured on a map at 32 sizes from
- * 390 by 420 to 2560 by 772, no place was more than 0.2 pixels off.
- */
-export const cameraFor = (
-  view: MapView,
-  box: { height: number; width: number },
-  anchor: number,
-): Camera => ({
-  center: [view.center.lng, view.center.lat],
-  padding: {
-    bottom: 0,
-    left: Math.max(2 * anchor - box.width, 0),
-    right: Math.max(box.width - 2 * anchor, 0),
-    top: 0,
-  },
-  pitch: view.pitch ?? 0,
-  zoom: view.zoom + Math.log2(box.height / view.height),
-})

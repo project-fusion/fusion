@@ -1,5 +1,4 @@
 import type { MapView } from '@fusion.dev/helix-map/snapshot'
-import type { Trim } from '@/utils/map-snapshot/trimmed'
 
 /** The hero's layouts, each with a camera of its own: a phone's, a tablet's, and a desktop's. */
 export type HeroLayout = 'middle' | 'narrow' | 'wide'
@@ -37,7 +36,7 @@ const MIDDLE = { lat: 30.2745, lng: -97.7507 }
  * picture held a camera measured at 1440 by 900, and on any other screen the
  * streets jumped as one faded into the other.
  *
- * **`height` is the height the camera is for**, and `cameraFor` carries it to
+ * **`height` is the height the camera is for**, and `snapshotCamera` carries it to
  * any other. The page stands the center at `--_maps-anchor` in
  * `maps.module.css`, which also says which layout is on. The picture is wider
  * than the hero, which crops it: `reach` covers the wide layout to 2560
@@ -81,11 +80,4 @@ export const HERO_VIEWS = {
 export const STANDS = 0.35
 
 /** The smallest patch of ground and the shortest hairline the pictures keep, in pixels. */
-const LEAST = 24
-
-/** What of a layout's picture the page shows. */
-export const trimOf = ({ reach, view }: HeroView): Trim => ({
-  from: view.width / 2 - reach.left,
-  least: LEAST,
-  to: view.width / 2 + reach.right,
-})
+export const LEAST = 24
