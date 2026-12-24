@@ -57,6 +57,12 @@ import '../../color-picker/index.js'
  * returns focus to the control that opened it: the trigger after a press, and
  * the field after ArrowDown.
  *
+ * With `inline`, the picker opens in the page under the field, and what follows
+ * moves down. Use it where a floating panel would cover what the color changes,
+ * such as a theme setting on a phone. Opening moves focus into the picker and
+ * scrolls it into view. It stays open while you work elsewhere on the page, and
+ * the trigger or Escape closes it.
+ *
  * The component sets `--color-input-swatch`, so do not set it yourself. It
  * holds the resolved color, so the styled tier can paint the swatch without
  * parsing the value.
@@ -144,7 +150,7 @@ import '../../color-picker/index.js'
  * @csspart picker-wheel - The hue ring round the square, with `wheel`.
  * @csspart picker-wheel-hue - The range input behind the hue ring.
  * @csspart preview - The chip showing the color, inside the trigger.
- * @csspart surface - The floating panel.
+ * @csspart surface - The panel that holds the picker, which floats unless `inline` is set.
  * @csspart trigger - The control that opens the panel.
  *
  * @cssproperty --color-input-swatch - The chosen color, painted over the checkerboard that shows transparency.
@@ -220,6 +226,20 @@ export class HelixHeadlessColorInput extends MixinPickerField(
    */
   @property({ reflect: true })
   format?: ColorFormat
+
+  /**
+   * Opens the picker in the page, under the field, in place of the panel that
+   * floats over it.
+   */
+  @property({ reflect: true, type: Boolean })
+  inline = false
+
+  /**
+   * Hides the eyedropper in the panel, which appears in browsers that support
+   * one. Passed to the panel; see Color Picker's `no-eyedropper`.
+   */
+  @property({ attribute: 'no-eyedropper', type: Boolean })
+  noEyedropper = false
 
   /**
    * Hides the button in the panel that changes the format.
@@ -341,6 +361,11 @@ export class HelixHeadlessColorInput extends MixinPickerField(
     return this.control ?? this.partNamed('trigger')
   }
 
+  /** In the page with `inline`, and floating over it otherwise. */
+  protected override get floats(): boolean {
+    return !this.inline
+  }
+
   /** The swatch's words in `swatch`, which its label points at, and never drawn. */
   private renderSwatchValue(): TemplateResult | typeof nothing {
     return this.trigger === 'swatch'
@@ -428,13 +453,19 @@ export class HelixHeadlessColorInput extends MixinPickerField(
    * `ColorPicker` says what it is doing rather than reaching for a panel it
    * cannot know it is in. A floating panel left up during an eyedropper is one
    * the reader cannot dismiss and may well be trying to sample from underneath.
+   * One in the page covers nothing, and closing it would move the page under
+   * the reader's pointer, so it stays.
    */
   private readonly handleSampleStart = (): void => {
-    this.requestOpen(false)
+    if (this.floats) {
+      this.requestOpen(false)
+    }
   }
 
   private readonly handleSampleEnd = (): void => {
-    this.requestOpen(true)
+    if (this.floats) {
+      this.requestOpen(true)
+    }
   }
 
   /**
@@ -528,10 +559,11 @@ export class HelixHeadlessColorInput extends MixinPickerField(
         swatch: picker-swatch, swatches: picker-swatches, value: picker-value,
         wheel: picker-wheel, wheel-hue: picker-wheel-hue"
       ?invalid=${this.resolvedFeedback !== ''}
-      .feedback=${this.resolvedFeedback}
+      .feedback=${this.floats ? this.resolvedFeedback : ''}
       ?alpha=${this.alpha}
       ?wheel=${this.wheel}
       ?channel-fields=${this.channelFields}
+      ?no-eyedropper=${this.noEyedropper}
       ?no-format=${this.noFormat}
       ?no-value=${this.trigger !== 'swatch'}
       .colorWords=${this.colorWords}
@@ -588,7 +620,7 @@ export class HelixHeadlessColorInput extends MixinPickerField(
           aria-controls="surface"
           aria-disabled=${this.readOnly ? 'true' : nothing}
           aria-expanded=${this.open ? 'true' : 'false'}
-          aria-haspopup="dialog"
+          aria-haspopup=${this.floats ? 'dialog' : nothing}
           aria-label=${this.trigger === 'swatch' ? nothing : this.triggerLabel}
           aria-labelledby=${
             this.trigger === 'swatch'
@@ -620,22 +652,31 @@ export class HelixHeadlessColorInput extends MixinPickerField(
       ${
         /* A dialog, which is what the trigger's `aria-haspopup` promised: the
            surface had no role, so the promise named something that was not
-           there. Named by the trigger's words, which say what it is for. */
-        ''
+           there. Named by the trigger's words, which say what it is for.
+
+           In the page it is a group, since nothing there is over anything, and
+           the hint and the message come first: they are the field's, and stay
+           beside it. */
+        this.floats ? nothing : this.renderNotes()
       }
       <div
         part="surface"
         id="surface"
-        role="dialog"
+        role=${this.floats ? 'dialog' : 'group'}
         aria-label=${this.triggerLabel}
-        popover="manual"
+        popover=${this.floats ? 'manual' : nothing}
         ?hidden=${!this.open}
       >
         <slot name="panel-header"></slot>
         ${this.renderPicker()}
         <slot name="panel-footer"></slot>
       </div>
-      ${this.renderHint()}${this.renderFeedback()}`
+      ${this.floats ? this.renderNotes() : nothing}`
+  }
+
+  /** The hint and the message under the field. */
+  private renderNotes(): TemplateResult {
+    return html`${this.renderHint()}${this.renderFeedback()}`
   }
 }
 

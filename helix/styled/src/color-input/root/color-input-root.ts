@@ -27,6 +27,10 @@ import { styles } from './color-input-root.css.js'
  * panel's edges and takes its rounded corners. The picker pads its own lower
  * rows.
  *
+ * With `inline`, the picker sits in the page under the field with no panel
+ * around it, as wide as the field up to 28rem. Set `--color-picker-grid-ratio`
+ * for a shorter square, such as `5 / 2` on a phone.
+ *
  * @since 0.1.0
  * @status stable
  * @category forms
@@ -44,7 +48,7 @@ import { styles } from './color-input-root.css.js'
  * @cssproperty --color-input-background-color - Fill behind the field.
  * @cssproperty --color-input-border-color - Color of the panel's edge.
  * @cssproperty --color-input-border-width - Width of the panel's edge. Defaults to `--helix-border-floating`, a hairline, so the panel has an edge as well as its shadow over a dark page. Set it to `0` for the shadow alone.
- * @cssproperty --color-input-panel-size - Width of the panel, and so of the square.
+ * @cssproperty --color-input-panel-size - Width of the panel, and so of the square. Defaults to 264px, and to the field's width with `inline`.
  * @cssproperty --color-input-shadow - Shadow under the panel. Defaults to `--helix-shadow-floating`, so the panel keeps a shadow over any content below it.
  *   `--helix-shadow-floating`: a floating surface sits over content nobody can predict, so it
  *   keeps a lift by default.

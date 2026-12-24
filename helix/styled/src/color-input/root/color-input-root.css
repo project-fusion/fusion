@@ -143,6 +143,44 @@
   margin: var(--helix-space-none) var(--helix-space-sm) var(--helix-space-sm);
 }
 
+/* **In the page, the panel is the picker and no more**: no ground, edge, or
+   shadow, since it is over nothing, and no entrance. As wide as the field, up
+   to the widest a picker draws. `:not([hidden])` holds it open where the shared
+   sheet closes every surface that is not an open popover. */
+:host([inline]) [part="surface"] {
+  --helix-color-border: var(--_floating-line);
+  backdrop-filter: none;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  inline-size: var(--color-input-panel-size, 100%);
+  margin-block-start: var(--helix-space-sm);
+  max-block-size: none;
+  opacity: 1;
+  overflow: visible;
+  position: static;
+  scale: 1;
+  transform: none;
+  transition: none;
+}
+
+:host([inline]) [part="surface"]:not([hidden]) {
+  display: block;
+}
+
+:host([inline]) [part="picker"] {
+  padding: var(--helix-space-none);
+}
+
+:host([inline]) ::slotted([slot="panel-header"]) {
+  margin: var(--helix-space-none) var(--helix-space-none) var(--helix-space-sm);
+}
+
+:host([inline]) ::slotted([slot="panel-footer"]) {
+  margin: var(--helix-space-sm) var(--helix-space-none) var(--helix-space-none);
+}
+
 @media (prefers-reduced-motion: reduce) {
   [part="field"] {
     transition: none;
