@@ -178,8 +178,11 @@
 }
 
 /* The first crumb's own anchor is pulled back as a slotted one is above, so a
-   trail of `href` crumbs starts its first word, or its icon, on the edge too. */
-:host(:first-child) a[part="link"] {
+   trail of `href` crumbs starts its first word, or its icon, on the edge too.
+   So is the current page where it is the first crumb, which is a page at the
+   top of a site: it is text with the same inset, and it stood 8 pixels in. */
+:host(:first-child) a[part="link"],
+:host([current]:first-child) [part="link"] {
   margin-inline-start: calc(var(--helix-space-xs) * -1);
 }
 
