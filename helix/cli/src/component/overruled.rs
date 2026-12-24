@@ -22,8 +22,9 @@
 //! against each of the family's parts, which it cannot reach. A part's tag is
 //! its file's folder, which is how the tree is read everywhere else.
 //!
-//! **Three shapes are exempt.** A `::part()` is the published door and is meant
-//! to win. A selector list naming a `data-` recipe beside the component is one
+//! **Four shapes are exempt.** A `::part()` is the published door and is meant
+//! to win. A `::before` or an `::after` is a box of its own, so what it sets
+//! replaces nothing the component says about its host. A selector list naming a `data-` recipe beside the component is one
 //! decision written for a plain element and for the component alike. And a
 //! document rule written with `:not(:defined)` applies only before the
 //! component upgrades, so it cannot kill a declaration the component makes once
@@ -88,7 +89,7 @@ fn reaches(selector: &str, prefix: &str) -> Option<(String, String)> {
         let Some(tag) = tag_pattern.find(one) else {
             continue;
         };
-        if one.contains("::part(") {
+        if one.contains("::") {
             continue;
         }
         return Some((past_compound(&one[tag.end()..]), tag.as_str().to_owned()));
