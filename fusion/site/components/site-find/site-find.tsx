@@ -59,7 +59,12 @@ const DESTINATIONS: Findable[] = [
     items: [
       { href: '/insights', label: 'Insights' },
       { href: '/company/thesis', label: 'Thesis' },
-      { description: 'Start, edit, and publish a site', href: '/folio/help', label: 'Folio Help' },
+      {
+        description: 'Start, edit, and publish a site',
+        href: '/folio/docs',
+        label: 'Folio Docs',
+        words: 'Folio Docs Help',
+      },
     ],
   },
 ]

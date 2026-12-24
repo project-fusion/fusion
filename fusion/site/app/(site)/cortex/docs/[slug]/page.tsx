@@ -1,12 +1,9 @@
 import { docSources, findPage, pages } from '@fusion.dev/cortex-docs'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { docsShell } from '@/components/docs-shell/docs-shell'
-import { PageOutline } from '@/components/page-outline/page-outline'
+import { DocsPage } from '@/components/docs-page/docs-page'
 import { pageMetadata } from '@/utils/metadata/metadata'
-import { outlineOf } from '@/utils/outline/outline'
 import { renderMdx } from '../../../../../utils/mdx/mdx'
-import prose from './page.module.css'
 
 /**
  * One page of Cortex's docs, compiled from the MDX the package inlines, the way
@@ -42,20 +39,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   }
 
   return (
-    <>
-      <article className={docsShell.docsMain}>
-        <helix-text emphasis="muted" scale="label">
-          {page.section}
-        </helix-text>
-
-        <div className={prose.prose} data-prose>
-          {await renderMdx(source)}
-        </div>
-      </article>
-
-      <aside className={docsShell.docsRail}>
-        <PageOutline className={docsShell.docsRailTitle} entries={outlineOf(source)} />
-      </aside>
-    </>
+    <DocsPage section={page.section} source={source}>
+      {await renderMdx(source)}
+    </DocsPage>
   )
 }

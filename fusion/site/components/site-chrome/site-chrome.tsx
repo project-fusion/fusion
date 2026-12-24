@@ -14,13 +14,13 @@ const findable = (kind: RouteKind) =>
     .map((route) => ({ description: route.description, href: route.path, label: route.title }))
 
 /**
- * The pages of Folio's help, as palette items: the palette itself holds the first one. Each answers to the words of its description
+ * The pages of Folio's docs, as palette items: the palette itself holds the first one. Each answers to the words of its description
  * too: the page on inviting a team is titled "Inviting", and a reader types
  * "invite", or "domain" for the page on a site's address.
  */
-const folioHelp = () =>
+const folioDocs = () =>
   routes()
-    .filter((route) => route.path.startsWith('/folio/help/'))
+    .filter((route) => route.path.startsWith('/folio/docs/'))
     .map((route) => ({
       description: route.description,
       href: route.path,
@@ -63,14 +63,14 @@ export function SiteChrome({
        * *`Route.description` is the caption**, which is what its own comment
        *           says it is for: `llms.txt` *and a search result*. Matching is still on
        *           the title, so what somebody types is measured against the name rather
-       *           than against prose about it, but for Folio's help.
+       *           than against prose about it, but for Folio's docs.
        */}
       <SiteNav
         findable={[
           { group: 'Components', items: findable('component') },
           { group: 'Documentation', items: findable('doc') },
           { group: 'Writing', items: findable('insight') },
-          { group: 'Folio Help', items: folioHelp() },
+          { group: 'Folio Docs', items: folioDocs() },
         ]}
         path={path}
       />

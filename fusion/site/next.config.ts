@@ -231,6 +231,10 @@ const config: NextConfig = {
       { destination: '/cortex', permanent: true, source: '/agents' },
       { destination: '/maps', permanent: true, source: '/design/maps' },
       { destination: '/cortex/:path*', permanent: true, source: '/agents/:path*' },
+      /* Folio's help is Folio Docs. Every app before the change opens the old
+         addresses from Help, so these stay. */
+      { destination: '/folio/docs.md', permanent: true, source: '/folio/help.md' },
+      { destination: '/folio/docs/:path*', permanent: true, source: '/folio/help/:path*' },
     ]
   },
 

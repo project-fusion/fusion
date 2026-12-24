@@ -1,7 +1,7 @@
 ---
 description: What to do when a sign-in email does not come, a photo does not upload or show, or you published a mistake.
-kicker: Folio Help
-path: /folio/help/if-something-goes-wrong
+kicker: Folio Docs
+path: /folio/docs/if-something-goes-wrong
 title: If Something Goes Wrong
 ---
 
@@ -26,7 +26,7 @@ Some companies' mail systems open links to check them, which uses the link up.
 If your address is a Google account, **Continue with Google** avoids this.
 
 If the link was in an invitation, see
-[Inviting Your Team](/folio/help/inviting-your-team).
+[Inviting Your Team](/folio/docs/inviting-your-team).
 
 ## A Photo Does Not Upload or Show
 

@@ -1,7 +1,7 @@
 ---
 description: Sign in, create a workspace, add Folio, make your first page, and publish your site.
-kicker: Folio Help
-path: /folio/help/getting-started
+kicker: Folio Docs
+path: /folio/docs/getting-started
 title: Getting Started
 ---
 
@@ -72,7 +72,7 @@ Once it is ready, Folio appears in the bar on the left.
    pick a block, such as a photo with a heading, or a row of short points.
 
 Folio keeps your edits in a draft as you type. Your site does not change until
-you publish. [Editing and Publishing](/folio/help/editing-and-publishing) says
+you publish. [Editing and Publishing](/folio/docs/editing-and-publishing) says
 how.
 
 ## Publish Your Site
