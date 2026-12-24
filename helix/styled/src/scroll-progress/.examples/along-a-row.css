@@ -1,0 +1,18 @@
+/* A framed row, wider than its box, so it scrolls sideways. */
+.gallery {
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-sm);
+  overflow: hidden;
+}
+
+.steps {
+  display: flex;
+  gap: var(--helix-space-sm);
+  overflow: auto;
+  padding: var(--helix-space-md);
+}
+
+.steps helix-card {
+  flex: none;
+  inline-size: 14rem;
+}
