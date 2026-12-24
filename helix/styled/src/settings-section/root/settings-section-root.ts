@@ -22,6 +22,11 @@ import { styles } from './settings-section-root.css.js'
  * a settings page does; inside a flex row or a grid track sized to content it
  * has no width of its own to measure.
  *
+ * **A setting with a short control goes in a `helix-settings-section-row`**: its
+ * name and a line of what it changes at the start, and the control, such as a
+ * switch or a select, at the end, with a hairline between two rows. A field
+ * with a label of its own goes in the section as it is.
+ *
  * The last section draws no hairline when it is its parent's last child, so
  * end a settings column with its last section.
  *
@@ -41,11 +46,13 @@ import { styles } from './settings-section-root.css.js'
  * @anatomy heading
  * @anatomy description
  * @anatomy body
+ * @anatomy row?
  * @practice Give every section a one-line description of what its fields change. - The column beside the fields is read first, and a heading alone leaves the reader to guess.
  * @practice {stacked} Put a wide table in a `stacked` section. - Beside the name the table is squeezed into the field column.
+ * @practice {rows} Put a `<label for>` in a row's `label` slot. - It names the control for a screen reader, and a press on the words acts on it.
  * @documentation https://fusion.dev/design/components/settings-section
  *
- * @slot - The fields, in a column.
+ * @slot - The fields, in a column, or `helix-settings-section-row`s, one a setting.
  * @slot description - Replaces `description`, for a line with a link or more than one line.
  * @slot heading - Replaces `heading`, for a name with more than words in it. Inline content only, since it already sits in a heading.
  *
@@ -55,9 +62,9 @@ import { styles } from './settings-section-root.css.js'
  * @csspart heading - The section's name, a heading at `heading-level`.
  * @csspart section - The section landmark, named by its heading.
  *
- * @cssproperty --settings-section-body-gap - The space between the fields.
+ * @cssproperty --settings-section-body-gap - The space between the fields, and on each side of the hairline between two rows.
  * @cssproperty --settings-section-body-max-inline-size - How wide the fields' column grows. `none` lets a list take the whole column.
- * @cssproperty --settings-section-border-color - The hairline under the section.
+ * @cssproperty --settings-section-border-color - The hairline under the section, and between its rows.
  * @cssproperty --settings-section-column-gap - The space between the name's column and the fields'.
  * @cssproperty --settings-section-head-inline-size - The width of the name's column.
  * @cssproperty --settings-section-heading-font-size - The size of the section's name.
