@@ -38,6 +38,7 @@ import { styles } from './color-input-root.css.js'
  * @anatomy trigger
  * @anatomy hint?
  * @anatomy surface
+ * @practice {swatch-only} Set `trigger="swatch"` where the color is one setting among many, such as in a toolbar. - A swatch cannot be read or pasted into until the panel is open, so keep the field where the color is the answer.
  * @documentation https://fusion.dev/design/components/color-input
  *
  * @cssproperty --color-input-background-color - Fill behind the field.
