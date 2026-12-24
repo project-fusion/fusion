@@ -1,0 +1,37 @@
+<!-- @summary A list of every shortcut, opened by a chord you choose or by a button. -->
+<!-- @min 360 -->
+<helix-toolbar label="Document">
+  <helix-button id="sheet-save">Save</helix-button>
+  <helix-button id="sheet-share">Share</helix-button>
+  <helix-button id="sheet-open">Keyboard shortcuts</helix-button>
+</helix-toolbar>
+
+<!-- Each Kbd gives its control the shortcut, which the overlay reads. -->
+<helix-kbd
+  activate="click"
+  for="sheet-save"
+  hidden
+  keys="mod+s"
+  within="document"
+></helix-kbd>
+<helix-kbd
+  activate="click"
+  for="sheet-share"
+  hidden
+  keys="mod+shift+s"
+  within="document"
+></helix-kbd>
+
+<helix-shortcut-overlay
+  id="overlay"
+  sheet-keys="mod+/"
+></helix-shortcut-overlay>
+
+<script type="module">
+  const overlay = document.getElementById('overlay')
+  document.getElementById('sheet-open').addEventListener('click', () => overlay.showSheet())
+
+  /* Opened once at first, a frame after each Kbd has written its shortcut, so
+     the list is in the picture. */
+  requestAnimationFrame(() => requestAnimationFrame(() => overlay.showSheet()))
+</script>
