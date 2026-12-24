@@ -84,6 +84,25 @@ describe('status', () => {
     expect(style(status, 'ring').opacity).toBe('0')
   })
 
+  drawn('centers the ring on the dot, and on an icon wider than it', async () => {
+    const row = (await mount(
+      '<div><helix-status running>Up</helix-status><helix-status running><i slot="icon" style="block-size: 20px; display: block; inline-size: 20px"></i>Up</helix-status></div>',
+    )) as HTMLElement
+    /* Paused, so the ring is measured at its own size. */
+    pauseMotion()
+    await settle()
+    const [dotted, iconed] = [...row.querySelectorAll('helix-status')] as [Updatable, Updatable]
+    await Promise.all([dotted.updateComplete, iconed.updateComplete])
+    const icon = iconed.querySelector('i') as HTMLElement
+    for (const [ring, mark] of [
+      [box(dotted, 'ring'), box(dotted, 'dot')],
+      [box(iconed, 'ring'), icon.getBoundingClientRect()],
+    ] as const) {
+      expect(ring.left + ring.width / 2).toBeCloseTo(mark.left + mark.width / 2, 0)
+      expect(ring.top + ring.height / 2).toBeCloseTo(mark.top + mark.height / 2, 0)
+    }
+  })
+
   drawn('centers the dot on the first line of a word that wraps', async () => {
     const status = (await mount(
       '<helix-status style="inline-size: 90px; line-height: 20px">Waiting for its records</helix-status>',
