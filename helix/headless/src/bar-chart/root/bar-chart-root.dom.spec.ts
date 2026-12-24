@@ -822,6 +822,44 @@ describe('more columns than pixels', () => {
     expect(middle).toBeCloseTo((1.5 * 100) / 1500, 3)
   })
 
+  /* As its line does, so a stylesheet can fade it out where it stood. */
+  test('keeps the path of a series a legend hid, where it was last drawn, hidden', async () => {
+    await import('../../legend/index.js')
+    const rows = Array.from(
+      { length: 1500 },
+      (_, at) => `<tr><th>p${at}</th><td>5</td><td>90</td></tr>`,
+    )
+    await mount(
+      `<div><table id="pair"><thead><tr><th>At</th><th>Low</th><th>High</th></tr></thead><tbody>${rows.join('')}</tbody></table><helix-headless-bar-chart for="pair"></helix-headless-bar-chart><helix-headless-legend for="pair"></helix-headless-legend></div>`,
+    )
+    const host = document.querySelector('helix-headless-bar-chart') as Pointed
+    const legend = document.querySelector('helix-headless-legend') as HTMLElement & {
+      hiddenSeries: string
+      updateComplete: Promise<unknown>
+    }
+    const hide = async (name: string): Promise<void> => {
+      legend.hiddenSeries = name
+      await legend.updateComplete
+      await host.updateComplete
+      await host.updateComplete
+    }
+    await hide('')
+    const [low, high] = paths(host) as [Element, Element]
+    const [lowBefore, highBefore] = [low.getAttribute('d'), high.getAttribute('d')]
+    await hide('High')
+    expect(paths(host)).toEqual([low, high])
+    expect(low.getAttribute('part')).toBe('bar')
+    expect(low.getAttribute('d')).not.toBe(lowBefore as string)
+    expect(high.getAttribute('part')).toBe('bar bar-hidden')
+    expect(high.getAttribute('visibility')).toBe('hidden')
+    expect(high.getAttribute('d')).toBe(highBefore as string)
+    await hide('')
+    expect(paths(host)).toEqual([low, high])
+    expect(high.getAttribute('part')).toBe('bar')
+    expect(high.hasAttribute('visibility')).toBe(false)
+    expect(high.getAttribute('d')).toBe(highBefore as string)
+  })
+
   test('keeps each column an element where every column has a pixel and a gap', async () => {
     const host = await chart(many(200), 'for="many"')
     expect(paths(host)).toHaveLength(0)

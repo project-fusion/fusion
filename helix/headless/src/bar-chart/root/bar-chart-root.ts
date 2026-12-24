@@ -76,6 +76,20 @@ interface ColumnBox {
   thickness: number
 }
 
+/** The columns of one series that share a tone and a side of zero, as one path. */
+interface DensePath {
+  /** The path's data. */
+  d: string
+  /** The `data-tone` its columns share, where their cells name one. */
+  ink: string | undefined
+  /** What tells it from the chart's other paths. */
+  key: string
+  /** Whether its columns are below zero. */
+  sinks: boolean
+  /** Its series' place in the palette. */
+  tone: number
+}
+
 /** One series drawn as columns: its place in the slot and its place in the palette. */
 interface ColumnSeries {
   /** Whether a legend hid the series, whose columns then shrink to nothing where they stand. */
@@ -221,7 +235,7 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart bar - One column. Under `stacked`, one segment of a category's column. Past one column a pixel, a path of the columns of one series that share a `data-tone` and a side of zero, each a rectangle in it.
  * @csspart bar-end - The bar at a column's far end, the end away from zero, which is the end to round. A column standing alone is its own far end. Under `stacked`, the last positive segment above zero and the last negative one below it. Its `data-end` is `positive` or `negative`. A blank or a zero is never the end. Set together with `bar`, and never on a path of columns.
  * @csspart bar-end-negative - A far end below zero, whose far end is its bottom, or its inline start when the bars run across. Set together with `bar-end`.
- * @csspart bar-hidden - A column of a series a legend hid, shrunk to nothing on the baseline where it stood and `visibility="hidden"`, so a stylesheet can fade it as it shrinks and grow it back when the series is shown. Under `stacked`, a segment of no length where it stood in the stack. Set together with `bar`, and never on a path of columns.
+ * @csspart bar-hidden - A column of a series a legend hid, shrunk to nothing on the baseline where it stood and `visibility="hidden"`, so a stylesheet can fade it as it shrinks and grow it back when the series is shown. Under `stacked`, a segment of no length where it stood in the stack. A path of columns keeps the place it was last drawn in. Set together with `bar`.
  * @csspart bar-negative - A bar below zero, standing alone or any segment of a stack below it, whose base is its top, or its inline end when the bars run across. On a path of columns, every column in it is below zero. Set together with `bar`.
  * @csspart bar-wash-end - The far stop of a bar's gradient, where one is used.
  * @csspart bar-wash-start - The stop of a bar's gradient at its base.
@@ -1021,7 +1035,14 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       marks = held.marks
     } else if (dense) {
       marks = this.renderPaths(
-        { abreast, count: categories.length, pixel, sideways, slot },
+        {
+          abreast,
+          count: categories.length,
+          hidden: drawn.filter((one) => one.hidden).map(({ tone }) => tone),
+          pixel,
+          sideways,
+          slot,
+        },
         (index, add) =>
           columnsAt(
             index,
@@ -1179,6 +1200,9 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       }
     | undefined
 
+  /** Each series' paths as they were last drawn while it was shown, by its tone. */
+  private readonly shownPaths = new Map<number, DensePath[]>()
+
   /** The `data-tone` names the cells give, held by the series they were read from. */
   private tones = new WeakMap<Series[], string[]>()
 
@@ -1263,7 +1287,14 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
    * and striped where the hatch beat against the pixels.
    */
   private renderPaths(
-    plot: { abreast: number; count: number; pixel: number; sideways: boolean; slot: number },
+    plot: {
+      abreast: number
+      count: number
+      hidden: number[]
+      pixel: number
+      sideways: boolean
+      slot: number
+    },
     each: (
       index: number,
       add: (
@@ -1277,7 +1308,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       ) => void,
     ) => void,
   ): TemplateResult {
-    const { abreast, count, pixel, sideways, slot } = plot
+    const { abreast, count, hidden, pixel, sideways, slot } = plot
     const paths = new Map<
       string,
       {
@@ -1322,14 +1353,36 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
         path.d.push(rectangle(at * pixel + path.depth * share, near, share, far - near))
       }
     }
-    return svg`${[...paths.values()].map(
-      ({ d, ink, sinks, tone }) =>
+    const shown = [...paths].map(
+      ([key, { d, ink, sinks, tone }]): DensePath => ({ d: d.join(''), ink, key, sinks, tone }),
+    )
+    for (const tone of new Set(shown.map((one) => one.tone))) {
+      this.shownPaths.set(
+        tone,
+        shown.filter((one) => one.tone === tone),
+      )
+    }
+    /* A series a legend hid keeps the paths it was last drawn with, hidden,
+       as its line does, so a stylesheet can fade them out where they stood
+       while the others move to the new scale. Each is keyed and in the order
+       of the series, so no series' columns travel to another's. */
+    const marks = [
+      ...shown.map((one) => ({ ...one, unseen: false })),
+      ...hidden.flatMap((tone) =>
+        (this.shownPaths.get(tone) ?? []).map((one) => ({ ...one, unseen: true })),
+      ),
+    ].sort((one, other) => one.tone - other.tone)
+    return svg`${repeat(
+      marks,
+      (one) => one.key,
+      ({ d, ink, sinks, tone, unseen }) =>
         svg`<path
-          d=${d.join('')}
+          d=${d}
           data-series=${seriesIndex(tone)}
           data-tone=${ink ?? nothing}
-          part="bar${sinks ? ' bar-negative' : ''}"
+          part="bar${sinks ? ' bar-negative' : ''}${unseen ? ' bar-hidden' : ''}"
           style=${this.paintOf(tone, ink)}
+          visibility=${unseen ? 'hidden' : nothing}
         />`,
     )}`
   }

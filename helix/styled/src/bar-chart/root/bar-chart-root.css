@@ -259,6 +259,8 @@ path[part~="bar"],
  */
 [part~="bar"] {
   transition:
+    d var(--_chart-move-duration, var(--helix-duration-normal))
+    var(--_chart-move-easing, var(--helix-easing-decelerate)),
     height var(--_chart-move-duration, var(--helix-duration-normal))
     var(--_chart-move-easing, var(--helix-easing-decelerate)),
     width var(--_chart-move-duration, var(--helix-duration-normal))
@@ -277,9 +279,22 @@ path[part~="bar"],
    below keeps each of its columns as a bar of no length on the baseline, or
    a segment of no length where it stood in a stack, with
    `visibility="hidden"`, which `visibility` above holds off until the fade
-   has run. Shown again, it grows back out of the baseline as it fades in. */
+   has run. A path of columns fades where it stood, as a line does, while the
+   other paths travel with the axis by `d`. Shown again, a column grows back
+   out of the baseline as it fades in. */
 [part~="bar-hidden"] {
   opacity: 0;
+}
+
+/* **Where the browser moves no path's shape, as in Safari, the scale of
+   columns drawn as paths takes its new levels at once**, with them, as
+   `LineChart`'s does. */
+@supports not (d: path("M0 0")) {
+  [part="axis"]:has(~ [part="plot"] path[part~="bar"]),
+  [part="plot"]:has(path[part~="bar"]),
+  [part="plot"]:has(path[part~="bar"]) ~ [part="axis"] {
+    --_chart-scale-duration: 0s;
+  }
 }
 
 /* The columns drawn again over a path of them, for the reading shown, stand
