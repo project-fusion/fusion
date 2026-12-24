@@ -20,7 +20,7 @@ npm run dev
 | File | What it holds |
 |---|---|
 | `app/helix-elements.tsx` | The import that registers the Helix elements |
-| `app/app.css` | Your own styles, loaded after Helix's |
+| `app/app.css` | Your own styles, loaded after Helix's. Set `--helix-seed-brand` on `:root` here to use your brand color |
 | `app/icon.svg` | The icon in the browser tab. Replace it with yours |
 
 `app/helix-elements.tsx` registers every Helix element, so a production build
