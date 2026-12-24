@@ -83,10 +83,11 @@ export const isFetch = (data: unknown): data is PreviewFetch => {
 /**
  * The prefixes a `relay` value names: each a path that starts and ends with a
  * slash, such as `/sandbox/`. Anything else in the value is ignored, so `/`
- * alone, which would be the whole site, is not a prefix.
+ * alone, which would be the whole site, is not a prefix. Nothing names none:
+ * the property is `null` once its attribute is taken off.
  */
-export const relayPrefixes = (value: string): string[] =>
-  value
+export const relayPrefixes = (value: string | null | undefined): string[] =>
+  (value ?? '')
     .split(/\s+/)
     .filter((prefix) => PATH.test(prefix) && prefix.length > 2 && prefix.endsWith('/'))
     .filter((prefix) => !prefix.split('/').some((part) => part === '.' || part === '..'))
