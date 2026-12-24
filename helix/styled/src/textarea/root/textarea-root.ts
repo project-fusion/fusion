@@ -28,6 +28,8 @@ import '../../voice-level/index.js'
  * @anatomy label
  * @anatomy field
  * @anatomy hint?
+ * @practice Set `max-rows` with `auto-grow`. - Without it, the field grows with all of its text.
+ * @practice {rows-and-length} Name the limit in `hint` where you set `maxlength`. - The browser stops taking characters there without saying why.
  * @documentation https://fusion.dev/design/components/textarea
  *
  * @cssproperty --textarea-background-color - Fill behind the text.
