@@ -152,7 +152,7 @@ export default function Page() {
 
         <section className={styles.closingCard} data-band data-closing id="close">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
-            <SectionTitle>Start Building With Helix</SectionTitle>
+            <SectionTitle>Start Building with Helix</SectionTitle>
             <Lede>
               Install Helix, import its stylesheet, then pick a component from the reference.
             </Lede>

@@ -41,9 +41,11 @@ comments are rewritten only when the code around them changes.
     however well it sounds.
 12. **American spelling, Title Case headings, exact names and numbers.**
     Title Case capitalizes every word except a, an, the, and, but, or, nor,
-    for, of, in, on, at, to, by, and as, unless it is first or last, and never
-    changes a product or code name. One of those words used as an adverb or a
-    particle is capitalized: "Turn Layers On and Off". A heading written as a
+    for, as, and the prepositions of four letters or fewer: of, in, on, at, to,
+    by, with, from, into, onto, over, upon, per, and via. A word that is first or last
+    is always capitalized, and a product or code name never changes. One of
+    those words used as an adverb or a particle is capitalized: "Turn Layers On
+    and Off", "Hand Over", "Sign In with Google". A heading written as a
     sentence, with its period, stays sentence case. A navigation item that
     names a page is that page's title, so it is Title Case too, and so are
     filter items. Buttons and menu items are Title Case: "Publish", "Sign Out",

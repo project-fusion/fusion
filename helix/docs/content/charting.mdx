@@ -82,7 +82,7 @@ turns. `@fusion.dev/helix-plot` can also draw all six with three.js, lit and
 in perspective, in a view you can drag round and zoom. The
 [spatial charts guide](./spatial-charts) covers both.
 
-## Charts Read Their Data From a Table
+## Charts Read Their Data from a Table
 
 ```html
 <table id="revenue">
@@ -178,7 +178,7 @@ Set `announce-changes` to have the chart say its summary when its readings
 change, such as on a dashboard a reader leaves open. The words are
 `changed-label`.
 
-## Charts Drawn From Data
+## Charts Drawn from Data
 
 Where your page has no table to show, give the chart its readings in `data`,
 in the shape a table has. The chart renders its own hidden table for a screen
@@ -278,7 +278,7 @@ To chart a formatted cell, or to give a number exactly, write it in
 The chart reads `data-value` when a cell has one, and the cell's text otherwise.
 The table and the tooltip still show `$1.2k`.
 
-## Charts With Many Readings
+## Charts with Many Readings
 
 A chart builds what it can show, and that is bounded by its size. It holds
 each reading once, as a number in its series, and writes a reading's words only

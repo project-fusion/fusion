@@ -1,4 +1,4 @@
-# Using Helix With an Agent
+# Using Helix with an Agent
 
 This guide is what an agent reads before writing Helix code. The `helix` skill
 carries it as `guide.md`, beside a `SKILL.md` that runs the work in
@@ -121,7 +121,7 @@ so a menu closing inside a dialog does not close the dialog. `helix-before-selec
 listen for them on a container. If a listener on a wrapper receives nothing, the
 event is a lifecycle event. Put the listener on the element.
 
-### 4. Styling a Disabled Control With `:disabled`
+### 4. Styling a Disabled Control with `:disabled`
 
 ```css
 helix-input:disabled { … }   /* right: matches a disabled fieldset too */
@@ -181,7 +181,7 @@ Know two rules before you search:
   properties. If two controls in a row need different heights, change the
   layout.
 
-## Styling Components From Outside
+## Styling Components from Outside
 
 You can style a component in three ways. Try them in this order:
 

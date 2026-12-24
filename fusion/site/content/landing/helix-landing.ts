@@ -35,7 +35,7 @@ export const HERO = {
    * thing. Two fields keep one sentence in one place and let the page decide
    * which half is painted.
    */
-  accent: 'Software With AI Agents',
+  accent: 'Software with AI Agents',
   /** The longer form, for a search result and a link preview. */
   description:
     'Folio is a CMS for websites, Helix gives your agents one design system, Cortex gives them memory, and our engineers build with you.',
@@ -98,7 +98,7 @@ export const PROBLEM = {
 export const MECHANISMS: readonly Capability[] = [
   {
     bullets: ['Enter one brand color and get a full palette'],
-    claim: 'Set Your Brand With One Color',
+    claim: 'Set Your Brand with One Color',
     name: 'Theming',
   },
   {

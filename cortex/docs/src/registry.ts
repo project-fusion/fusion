@@ -104,7 +104,7 @@ export const pages: DocPage[] = [
     order: 5,
     section: 'Guides',
     slug: 'team-memory',
-    title: 'Sharing Memory With Your Team',
+    title: 'Sharing Memory with Your Team',
   },
   {
     description:
@@ -112,7 +112,7 @@ export const pages: DocPage[] = [
     order: 6,
     section: 'Guides',
     slug: 'context',
-    title: 'Starting a Session From Its Context',
+    title: 'Starting a Session from Its Context',
   },
   {
     description:

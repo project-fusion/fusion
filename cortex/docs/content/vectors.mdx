@@ -14,7 +14,7 @@ none of its words.
 Start with a model on your own machine. The text you embed is your memory, and
 a local model keeps it on the device.
 
-## Embed With a Local Model
+## Embed with a Local Model
 
 Ollama serves embedding models beside chat models. Pull one, and the
 `ollama::Embeddings` client calls it at `http://localhost:11434`.
@@ -135,7 +135,7 @@ assert!(backfill(&store, &embedder, 32).await.unwrap().is_empty(), "nothing is l
 
 [//]: # (/rust)
 
-## A Vector From Another Model Is Never Compared
+## A Vector from Another Model Is Never Compared
 
 Two models place the same text in different spaces, so a similarity between
 their vectors means nothing. Each `Embedding` names the model that made it,
@@ -161,7 +161,7 @@ An embedder's model name includes the length when you set one, as in
 two spaces. After a change of model, a fact embedded by the old one scores
 nothing by vector until `backfill` embeds it again.
 
-## Rank Facts With Recall
+## Rank Facts with Recall
 
 `Vector` is a Recall scorer. It embeds the question as a query and scores each
 fact by the cosine similarity of the two vectors. `Weighted` combines scorers,
