@@ -32,8 +32,9 @@ If the link was in an invitation, see
 
 - A file can be up to 20 MB.
 - JPEG, PNG, and WebP photos show in every browser.
-- A photo from an iPhone can be a HEIC file, which most browsers do not show.
-  Save it as a JPEG, and upload it again.
+- Folio does not take HEIC photos, since most browsers do not show them. A
+  photo from an iPhone can be one. Save it as a JPEG, and upload that. On a Mac,
+  **Export** in Preview makes a JPEG.
 - The Free plan holds 1 GB of photos and files.
 
 ## You Published a Mistake
