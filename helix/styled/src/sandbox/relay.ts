@@ -44,6 +44,13 @@ export interface PreviewFetched {
 /** The most bytes the page passes on for one file: four times the largest the site serves. */
 export const RELAY_LIMIT = 8 * 1024 * 1024
 
+/**
+ * How long one download may take, in milliseconds. Under the minute a frame
+ * waits, so a download that stalls is given up here first, and the frames that
+ * joined it load the file themselves.
+ */
+export const RELAY_PATIENCE = 50_000
+
 /** The most requests one frame may have open at once. */
 export const RELAY_OPEN = 16
 
@@ -138,6 +145,7 @@ const download = async (
       mode: 'same-origin',
       redirect: 'error',
       referrerPolicy: 'same-origin',
+      signal: AbortSignal.timeout(RELAY_PATIENCE),
     })
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
     const claimed = Number(response.headers.get('content-length') ?? '0')

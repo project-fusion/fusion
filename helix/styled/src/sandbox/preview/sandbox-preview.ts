@@ -23,6 +23,11 @@ const SETTLE = 120
  */
 const PAINT_PATIENCE = 1000
 
+/** The tab `open()` opens, whose own script passes a relayed file to its frame. */
+interface PreviewTab extends Window {
+  helixPreviewAnswer?: (message: PreviewFetched, transfer: Transferable[]) => void
+}
+
 import type { CSSResultGroup } from 'lit'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
@@ -534,11 +539,14 @@ export class HelixSandboxPreview extends HelixElement {
    * with a refusal and never sent. The frame document's address is the base,
    * so a relative path means what it meant there.
    */
-  private async answer(request: PreviewFetch, to: Window): Promise<void> {
+  private async answer(
+    request: PreviewFetch,
+    post: (message: PreviewFetched, transfer: Transferable[]) => void,
+  ): Promise<void> {
     const reply = (fetched: Omit<PreviewFetched, 'id' | 'type'>): void => {
       const message: PreviewFetched = { ...fetched, id: request.id, type: 'helix-preview-fetched' }
       const transfer = fetched.body instanceof ArrayBuffer ? [fetched.body] : []
-      to.postMessage(message, { targetOrigin: HelixSandboxPreview.target, transfer })
+      post(message, transfer)
     }
     const base = new URL(this.src || '/', location.href).href
     const url = relayAddress(request.path, base, location.origin, relayPrefixes(this.relay))
@@ -715,7 +723,10 @@ export class HelixSandboxPreview extends HelixElement {
     /* Behind both checks above, so only this element's own frame, still on
        an opaque origin, can ask. */
     if (isFetch(data)) {
-      void this.answer(data, event.source as Window)
+      const to = event.source as Window
+      void this.answer(data, (message, transfer) =>
+        to.postMessage(message, { targetOrigin: HelixSandboxPreview.target, transfer }),
+      )
       return
     }
     if (data?.type === 'helix-preview-ready') {
@@ -905,7 +916,9 @@ export class HelixSandboxPreview extends HelixElement {
        it: posted from here it came from this page, and the frame refused it. */
     /* **The tab's frame is relayed by this page**, which still holds the tab:
        a listener added to the tab's window from here hears what its frame
-       posts there, under the checks this element's own frame is held to. */
+       posts there, under the checks this element's own frame is held to. The
+       answer goes back through a function of the tab's script, for the same
+       reason as the example does. */
     /* Dictation is listened for the same way, with the tab's own recognizer
        and a button of its own over the frame. */
     const button = tab.document.createElement('button')
@@ -939,16 +952,26 @@ export class HelixSandboxPreview extends HelixElement {
         return
       }
       if (relays && isFetch(event.data)) {
-        void this.answer(event.data, event.source as Window)
+        void this.answer(event.data, (message, transfer) =>
+          (tab as PreviewTab).helixPreviewAnswer?.(message, transfer),
+        )
       }
     })
     const send = tab.document.createElement('script')
     send.textContent = `const frame = document.currentScript.previousElementSibling
 const loaded = frame.onload
+const send = () => frame.contentWindow.postMessage(${JSON.stringify(this.message)}, '*')
 frame.onload = () => {
   loaded()
-  frame.contentWindow.postMessage(${JSON.stringify(this.message)}, '*')
-}`
+  send()
+}
+addEventListener('message', (event) => {
+  if (event.source === frame.contentWindow && event.data?.type === 'helix-preview-ready') {
+    send()
+  }
+})
+window.helixPreviewAnswer = (message, transfer) =>
+  frame.contentWindow.postMessage(message, '*', transfer)`
     body.append(frame, send, button)
     return tab
   }

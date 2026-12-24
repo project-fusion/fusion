@@ -285,7 +285,8 @@ The messages:
 
 Each message is an object with a `type` naming it. The preview sends
 `helix-preview-render` once the frame posts `helix-preview-ready` or fires
-`load`, and again after each edit settles. The frame writes `source` into its
+`load`, and again after each edit settles. A frame that does both is sent the
+same example twice, so draw each one over the last. The frame writes `source` into its
 body and `styles` into a stylesheet. The preview accepts a message only from
 its own frame, and only from an opaque origin, so the frame keeps the sandbox
 it was given. The types are exported from `@fusion.dev/helix/sandbox` as

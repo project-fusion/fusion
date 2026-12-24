@@ -851,6 +851,31 @@ describe('the error, and the controls', () => {
     const sends = frame.nextElementSibling as HTMLScriptElement
     expect(sends.localName).toBe('script')
     expect(sends.textContent).toContain('"source":"<p>Hello</p>"')
+    /* Run as the tab runs it. A frame whose script arrives after its page has
+       loaded says when it is ready, and is sent the example again. */
+    const sent: unknown[][] = []
+    const inner = { postMessage: (...args: unknown[]) => sent.push(args) }
+    const opened: { helixPreviewAnswer?: (message: unknown, transfer: unknown[]) => void } = {}
+    const stand = { contentWindow: inner, onload: () => {} }
+    let hear = (_: unknown): void => {}
+    new Function('document', 'window', 'addEventListener', sends.textContent ?? '')(
+      { currentScript: { previousElementSibling: stand } },
+      opened,
+      (_: string, listener: (event: unknown) => void) => {
+        hear = listener
+      },
+    )
+    stand.onload()
+    expect(sent).toHaveLength(1)
+    hear({ data: { type: 'helix-preview-ready' }, source: {} })
+    expect(sent).toHaveLength(1)
+    hear({ data: { type: 'helix-preview-ready' }, source: inner })
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toEqual(sent[0] as unknown[])
+    const file = { type: 'helix-preview-fetched' }
+    const transfer: unknown[] = []
+    opened.helixPreviewAnswer?.(file, transfer)
+    expect(sent[2]).toEqual([file, '*', transfer])
 
     window.open = (() => null) as typeof window.open
     expect(host.open()).toBeNull()
