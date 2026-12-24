@@ -4202,6 +4202,65 @@ async fn an_answer_ended_as_the_listener_loses_its_place_is_read_again_with_no_r
 }
 
 #[tokio::test]
+async fn an_answer_a_reader_puts_back_as_a_refresh_waits_is_still_read_again() {
+    keeping(|world| async move {
+        a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let read = || async {
+            world
+                .call("page-bob", Method::GET, "facts", json!({}))
+                .await;
+            world.server.kept_now(world.organization) > 0
+        };
+        let doubt = || async {
+            world
+                .run(
+                    "SELECT pg_notify('cortex_changes_' || oid::text, 'dropped')
+                     FROM pg_namespace WHERE nspname = current_schema()"
+                        .to_owned(),
+                )
+                .await;
+            for _ in 0..500 {
+                if world.server.kept_now(world.organization) == 0 {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+            panic!("what was kept ends");
+        };
+        let mut kept = false;
+        for _ in 0..100 {
+            kept = read().await;
+            if kept {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert!(kept, "a read is kept once the listener hears");
+        // Past any refresh the first reads began.
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+
+        // The channel is in doubt, and a reader asks before the refresh
+        // reads: it finds the answer already kept, and must still leave a
+        // task that follows the next change.
+        doubt().await;
+        assert!(read().await, "a reader puts the answer back");
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+
+        doubt().await;
+        let mut again = false;
+        for _ in 0..100 {
+            if world.server.kept_now(world.organization) > 0 {
+                again = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert!(again, "read again with no reader");
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn the_contested_read_pairs_a_contest_of_a_replaced_fact_with_what_stands() {
     within(|world| async move {
         let challenger = a_fact(
