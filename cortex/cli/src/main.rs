@@ -232,7 +232,8 @@ enum Verb {
     /// it came from, which `forget` takes. A paragraph recorded from the same
     /// file before is left out, unless you say `--again`.
     ///
-    /// A file you name is trusted as `workspace`, and stdin as `untrusted`.
+    /// A file you name is trusted as `workspace`, and stdin as `untrusted`,
+    /// as is a pipe, `/dev/stdin`, or `/dev/fd/3` where you name one.
     /// `--trust` lowers that, or raises it after you confirm on the terminal.
     /// `CORTEX_SESSION_TRUST` is the most either gets without that yes: set it
     /// where an agent's shell starts.
@@ -624,13 +625,14 @@ fn parse_at(text: &str) -> Outcome<DateTime<Utc>> {
         })
 }
 
-/// The text of `file`, and whether it is a file, which a pipe with a name is
-/// not.
+/// The text of `file`, and whether it is a file the command was given by
+/// name, which a pipe is not, nor anything a shell opened for it.
 fn read(file: &std::path::Path) -> std::io::Result<(String, bool)> {
     let mut opened = std::fs::File::open(file)?;
     let mut text = String::new();
     opened.read_to_string(&mut text)?;
-    Ok((text, opened.metadata()?.is_file()))
+    let kept = opened.metadata()?.is_file() && !source::handed(file);
+    Ok((text, kept))
 }
 
 /// The notes in `files`, or on stdin, none above this session's ceiling.
@@ -646,7 +648,7 @@ fn notes(files: &[PathBuf], whole: bool, source: Option<&str>) -> Outcome<Vec<No
     for file in files {
         // A file Cortex opened is the workspace's; stdin is whatever fed it,
         // and a name given for it never changes that. So is a pipe that has a
-        // file's name, such as `/dev/stdin`.
+        // file's name, and `/dev/stdin`, whatever the shell put there.
         let (text, address, trust) = if file.as_os_str() == "-" {
             let mut text = String::new();
             std::io::stdin()
