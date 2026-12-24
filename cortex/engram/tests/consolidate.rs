@@ -727,6 +727,48 @@ async fn an_untrusted_contradiction_contests_a_trusted_fact() {
 }
 
 #[tokio::test]
+async fn past_the_facts_a_model_is_shown_one_said_again_is_still_one_fact() {
+    for (name, store) in stores().await {
+        let seen = Episode::new("What we knew before.", Id::new());
+        store.record(&seen).await.unwrap();
+        let unsure = Fact::new("Staging resets every night at two.", vec![seen.id], 0.3);
+        store.assert_fact(&unsure, None).await.unwrap();
+        for room in 1..=60 {
+            let sure = Fact::new(format!("Room {room} is on this floor."), vec![seen.id], 0.9);
+            store.assert_fact(&sure, None).await.unwrap();
+        }
+        let again = Episode::new(
+            "As a reminder, staging gets reset at two each night.",
+            Id::new(),
+        );
+        store.record(&again).await.unwrap();
+        // The model says it in words of its own, and names the first fact shown.
+        let model = scripted(&[
+            r#"{"facts": [{"statement": "The staging site is reset nightly.", "confidence": 0.8, "episodes": [1], "restates": 1}]}"#,
+        ]);
+
+        consolidate(&model, store.as_ref(), &Options::default())
+            .await
+            .unwrap();
+
+        let shown = model.requests()[0].messages[1].joined();
+        assert!(
+            shown.contains("1. Staging resets every night"),
+            "{name}: {shown}"
+        );
+        assert!(
+            shown.contains("\n50. "),
+            "{name}: the other places are filled"
+        );
+        assert!(!shown.contains("\n51. "), "{name}: and no more");
+        let facts = current(store.as_ref()).await;
+        assert_eq!(facts.len(), 61, "{name}: no second fact");
+        let held = facts.iter().find(|fact| fact.id == unsure.id).unwrap();
+        assert_eq!(held.derived_from, [seen.id, again.id], "{name}");
+    }
+}
+
+#[tokio::test]
 async fn a_trusted_batch_is_shown_no_less_trusted_fact() {
     for (name, store) in stores().await {
         store

@@ -262,7 +262,9 @@ first.** The model says which episodes a fact rests on, and the model is not
 trusted. In a batch that held a web page beside one of your files, a claim
 from the page could name the file as its source and take the file's trust. So
 a batch is one scope and one trust level, and it is shown only the known facts
-at its trust or above.
+at its trust or above. It is shown 50 at most: where there are more, the ones
+that share the most words with each episode, so a fact said again is still
+matched to the one you have.
 
 [//]: # (rust:fusion-cortex-engram::trust::Trust::highest)
 

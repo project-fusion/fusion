@@ -2642,7 +2642,14 @@ impl Store for Postgres {
         .await
     }
 
-    async fn known(&self, scope: &Scope, trust: Trust, most: usize) -> Result<Vec<Fact>> {
+    /// Reads what each fact says, and then only the chosen ones whole.
+    async fn known(
+        &self,
+        scope: &Scope,
+        trust: Trust,
+        about: &[&str],
+        most: usize,
+    ) -> Result<Vec<Fact>> {
         let trusts: Vec<&str> = Trust::ALL
             .into_iter()
             .filter(|one| *one >= trust)
@@ -2651,19 +2658,38 @@ impl Store for Postgres {
         let mut transaction = self.database.snapshot().await?;
         let rows = self
             .database
-            .query(concat!(
-                "SELECT ",
-                fact_columns!(),
-                " FROM facts WHERE superseded_by IS NULL AND scope = $1
+            .query(
+                "SELECT id, content FROM facts WHERE superseded_by IS NULL AND scope = $1
                      AND scope_name IS NOT DISTINCT FROM $2
                      AND (trust = ANY($3::text[]) OR (trust IS NULL AND $4))
-                 ORDER BY confidence DESC, seq LIMIT $5"
-            ))
+                 ORDER BY confidence DESC, seq",
+            )
             .bind(scope.kind())
             .bind(scope.name())
             .bind(&trusts)
             .bind(Trust::default() >= trust)
-            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let near = {
+            let contents: Vec<&str> = rows
+                .iter()
+                .map(|row| row.try_get("content").map_err(storage_error))
+                .collect::<Result<_>>()?;
+            crate::nearby::nearby(&contents, about, most)
+        };
+        let near: Vec<uuid::Uuid> = near
+            .into_iter()
+            .map(|at| rows[at].try_get("id").map_err(storage_error))
+            .collect::<Result<_>>()?;
+        let rows = self
+            .database
+            .query(concat!(
+                "SELECT ",
+                fact_columns!(),
+                " FROM facts WHERE id = ANY($1::uuid[]) ORDER BY array_position($1::uuid[], id)"
+            ))
+            .bind(near)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;

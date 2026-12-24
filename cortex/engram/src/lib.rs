@@ -1005,6 +1005,7 @@ pub mod consolidate;
 pub mod contest;
 pub mod embed;
 pub mod graph;
+mod nearby;
 mod scope;
 #[cfg(feature = "shared")]
 pub mod shared;

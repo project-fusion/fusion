@@ -38,7 +38,7 @@ use fusion_cortex_extract::{extract, JsonSchema, Prompt, Schema};
 use fusion_cortex_trace::Node;
 use serde::Deserialize;
 
-use crate::Fact;
+use crate::{nearby::words, Fact};
 
 /// The name and version every output of the check records, with
 /// [`Wording::Changed`], the check's default.
@@ -162,27 +162,6 @@ pub fn prompt(wording: Wording) -> Prompt {
         text: text.to_owned(),
         version: version.to_owned(),
     }
-}
-
-/// Words too common to tie two facts together.
-const COMMON: &[&str] = &[
-    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have", "in", "is",
-    "it", "its", "not", "of", "on", "or", "that", "the", "their", "this", "to", "was", "were",
-    "will", "with", "yet",
-];
-
-/// The letters a word is matched on: its first five, so the forms of one
-/// word match (migration and migrations, escalate and escalates).
-const STEM: usize = 5;
-
-/// A fact's words, lowercase, each cut to its first [`STEM`] letters, with
-/// common words left out.
-fn words(text: &str) -> HashSet<String> {
-    text.split(|letter: char| !letter.is_alphanumeric() && letter != '#' && letter != '.')
-        .map(|word| word.trim_matches('.').to_lowercase())
-        .filter(|word| word.len() > 1 && !COMMON.contains(&word.as_str()))
-        .map(|word| word.chars().take(STEM).collect())
-        .collect()
 }
 
 /// The earlier facts of `fact`'s scope that share the most words with it, at

@@ -8,7 +8,9 @@
 //!
 //! **The model is shown the current facts of the same scope, at the batch's
 //! trust or above**, numbered, and says which one a new fact says again and
-//! which one it contradicts. The pass then applies three rules:
+//! which one it contradicts. Where there are more than [`Options::known`], it
+//! is shown the ones that share the most words with each episode. The pass
+//! then applies three rules:
 //!
 //! - **A contradiction supersedes, unless the known fact is more trusted.**
 //!   A fact that contradicts a known one is asserted as its successor, and
@@ -113,7 +115,8 @@ pub struct Claim {
 pub struct Options {
     /// The most episodes one extraction reads.
     pub batch: usize,
-    /// The most known facts one extraction is shown, most confident first.
+    /// The most known facts one extraction is shown: past that many, the
+    /// nearest to its episodes by their words, and then the most confident.
     pub known: usize,
     /// Whether one extraction reads one author's episodes only, so every
     /// fact it draws rests on one person's word, as a shared store requires.
@@ -328,7 +331,8 @@ pub async fn consolidate_into(
             trust
         };
         for batch in episodes.chunks(options.batch.max(1)) {
-            let known = store.known(&scope, shown, options.known).await?;
+            let about: Vec<&str> = batch.iter().map(|one| one.content.as_str()).collect();
+            let known = store.known(&scope, shown, &about, options.known).await?;
             Batch {
                 embedder,
                 episodes: batch,
