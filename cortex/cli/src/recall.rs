@@ -203,7 +203,7 @@ pub async fn recall(
     let recall = shared
         .recall(&asked, &scopes, most)
         .await
-        .map_err(|error| sharing::refused("cannot read shared memory", &error))?;
+        .map_err(|error| sharing::refused("cannot read Cortex for Teams", &error))?;
     Ok(report_of(question, &recall, read, quarantine))
 }
 
@@ -233,6 +233,10 @@ pub async fn run(ask: Ask, settings: &Settings, json: bool, paint: Paint) -> Out
     if question.trim().is_empty() {
         return Err(Failure::input("nothing to recall", "give a question"));
     }
+    // Someone with only notes of their own wants another command.
+    crate::place(settings).map_err(|failure| {
+        failure.hint("cortex ask, for your own notes, or cortex login, for your organization's")
+    })?;
     let (shared, _) = crate::reach(settings).await?;
     let report = recall(
         &shared,
@@ -335,13 +339,13 @@ pub fn render(report: &Report, paint: Paint) -> String {
     if report.facts.is_empty() && report.left_out.is_empty() {
         return match &report.question {
             Some(question) => {
-                format!("Team memory holds no fact near \"{question}\". It does not know.")
+                format!("Cortex for Teams holds no fact near \"{question}\". It does not know.")
             }
-            None => "Team memory holds no fact near it. It does not know.".to_owned(),
+            None => "Cortex for Teams holds no fact near it. It does not know.".to_owned(),
         };
     }
     let mut out = format!(
-        "{} {} from team memory, ranked {ranked}.\n{}\n",
+        "{} {} from Cortex for Teams, ranked {ranked}.\n{}\n",
         report.facts.len(),
         if report.facts.len() == 1 {
             "fact"

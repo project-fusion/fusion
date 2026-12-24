@@ -42,7 +42,7 @@ impl Forgotten for Shared {
     async fn gone(&self, facts: &[fusion_cortex_core::Id]) -> Outcome<Vec<fusion_cortex_core::Id>> {
         Shared::gone(self, facts)
             .await
-            .map_err(|error| refused("cannot ask what shared memory forgot", &error))
+            .map_err(|error| refused("cannot ask what Cortex for Teams forgot", &error))
     }
 }
 
@@ -332,7 +332,7 @@ pub fn scope(scope: &Scope, named: bool) -> Outcome<Scope> {
         .hint("--scope organization, or --scope project:<name>")),
         Scope::Team(_) => Err(Failure::input(
             "a team scope is not shared",
-            "shared memory holds the organization's scope and its projects",
+            "Cortex for Teams holds the organization's scope and its projects",
         )
         .hint("--scope organization, or --scope project:<name>")),
     }
@@ -447,7 +447,7 @@ pub async fn nearest(
     let found = shared
         .recall(&question, &scopes, most)
         .await
-        .map_err(|error| refused("cannot read shared memory", &error))?;
+        .map_err(|error| refused("cannot read Cortex for Teams", &error))?;
     Ok(near(&question, &scopes, found))
 }
 

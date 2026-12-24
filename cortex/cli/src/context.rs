@@ -71,9 +71,9 @@ pub struct Ask {
     #[arg(long, value_name = "WORDS")]
     pub search: Option<String>,
 
-    /// Leave out team memory: the item's title goes to no service.
+    /// Leave out Cortex for Teams: the item's title goes to no service.
     ///
-    /// Without it, where the config names shared memory, the context ends
+    /// Without it, where the config names an organization, the context ends
     /// with the team facts nearest the item's title.
     #[arg(long)]
     pub no_team: bool,
@@ -355,9 +355,10 @@ async fn team(context: &mut Context, settings: &Settings, most: usize) {
                 ..found
             });
         }
-        Err(failure) => context
-            .skipped
-            .push(format!("team memory: {}: {}", failure.what, failure.why)),
+        Err(failure) => context.skipped.push(format!(
+            "Cortex for Teams: {}: {}",
+            failure.what, failure.why
+        )),
     }
 }
 
@@ -780,7 +781,11 @@ fn render_one(context: &Context, paint: Paint) -> String {
         }
     }
     if let Some(team) = &context.team {
-        let _ = writeln!(out, "\n{}", paint.bold("Team memory near its title"));
+        let _ = writeln!(
+            out,
+            "\n{}",
+            paint.bold("Your organization's facts near its title")
+        );
         let _ = writeln!(out, "{}", crate::recall::render(team, paint));
     }
     for skipped in &context.skipped {

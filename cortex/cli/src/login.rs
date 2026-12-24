@@ -130,7 +130,7 @@ impl Place {
         if host(&self.issuer) == host(SIGN_IN) && !is_fusion(&self.service) {
             return Err(Failure::input(
                 format!("{} asks for a sign-in to Fusion", printable(&self.service)),
-                "a sign-in to Fusion goes to Fusion's own service alone, since it opens your team memory there",
+                "a sign-in to Fusion goes to Fusion's own service alone, since it opens Cortex for Teams there",
             )
             .hint(format!("cortex login --service {SERVICE}")));
         }
@@ -147,7 +147,7 @@ impl Place {
         if is_fusions(self) && !same_origin(&self.approvals, APPROVALS) {
             return Err(Failure::input(
                 format!(
-                    "{} is not where Fusion's team memory is approved",
+                    "{} is not where Fusion approves requests to share",
                     written(&self.approvals)
                 ),
                 "the config file names Fusion's service beside someone else's approval page",
@@ -670,10 +670,10 @@ fn pick(
 ) -> Outcome<usize> {
     if listed.is_empty() {
         return Err(Failure::input(
-            "no team memory to sign in to",
-            "your account belongs to no organization with team memory",
+            "no organization to sign in to",
+            "your account belongs to no organization with Cortex for Teams",
         )
-        .hint("ask an owner to add you, or add team memory in the organization's settings"));
+        .hint("ask an owner or admin of an organization that has it to add you"));
     }
     let Some(wanted) = wanted.map(str::trim) else {
         return if listed.len() == 1 {
@@ -697,7 +697,7 @@ fn pick(
         [at] => Ok(*at),
         [] => Err(Failure::input(
             format!("no organization of yours is named {}", printable(wanted)),
-            "it has no team memory, or you are not a member of it",
+            "it does not have Cortex for Teams, or you are not a member of it",
         )
         .choices(listed.iter().map(described).collect())),
         _ => Err(Failure::input(
@@ -1151,7 +1151,7 @@ impl Forgotten {
 fn not_signed_in() -> Failure {
     Failure::input(
         "not signed in",
-        "there is no sign-in to this organization's shared memory",
+        "there is no sign-in to your organization in Cortex for Teams",
     )
     .hint("cortex login")
 }
@@ -1159,16 +1159,15 @@ fn not_signed_in() -> Failure {
 fn refused_by_service(error: &Error) -> Failure {
     match error {
         Error::Status { status: 401, .. } => Failure::input(
-            "the shared memory service refused the sign-in",
+            "Cortex for Teams refused the sign-in",
             "it is not a member's, or it has ended",
         )
         .hint("cortex login"),
-        Error::Transport(why) => Failure::input(
-            "cannot reach the shared memory service",
-            crate::render::line(why),
-        ),
+        Error::Transport(why) => {
+            Failure::input("cannot reach Cortex for Teams", crate::render::line(why))
+        }
         other => Failure::input(
-            "the shared memory service refused",
+            "Cortex for Teams refused",
             crate::render::line(&other.to_string()),
         ),
     }

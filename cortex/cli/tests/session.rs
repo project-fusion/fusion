@@ -771,6 +771,18 @@ fn a_prefix_forgets_every_source_under_it_and_a_dry_run_forgets_nothing() {
     assert_eq!(nothing.status.code(), Some(3));
 }
 
+#[test]
+fn recall_names_ask_to_someone_with_only_notes_of_their_own() {
+    let dir = Scratch::new("recall");
+    let run = Run::scripted(&dir.store());
+    let output = run.cortex(&["recall", "When does the release ship?"]);
+    assert_eq!(output.status.code(), Some(3));
+    let said = String::from_utf8_lossy(&output.stderr);
+    for expected in ["Cortex for Teams", "cortex ask", "cortex login"] {
+        assert!(said.contains(expected), "{expected}: {said}");
+    }
+}
+
 /// How many episodes an `ingest` report holds, and how many it left out.
 fn counted(report: &Value) -> (usize, u64) {
     (
