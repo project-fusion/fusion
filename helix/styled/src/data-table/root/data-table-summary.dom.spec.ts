@@ -116,6 +116,21 @@ describe('totals', () => {
     }
   })
 
+  measured('leave a pinned heading over the one that scrolls past it', async () => {
+    for (const attrs of ['group-by="team"', 'windowed', '']) {
+      const element = await table(attrs, 320)
+      element.view = { columns: { pinned: { name: 'start' } } }
+      await settle(element)
+      get(element, '[part="table"]').scrollLeft = 90
+      await settle(element)
+      const name = element.querySelector('helix-table-column') as HTMLElement
+      const heading = name.shadowRoot?.querySelector('[part="column"]') as HTMLElement
+      const place = heading.getBoundingClientRect()
+      const over = document.elementFromPoint(place.right - 4, place.top + place.height / 2)
+      expect(over).toBe(name)
+    }
+  })
+
   measured('keep a name with its pinned column while the table scrolls sideways', async () => {
     const element = await table('group-by="team"', 320)
     element.view = { columns: { pinned: { name: 'start' } } }
