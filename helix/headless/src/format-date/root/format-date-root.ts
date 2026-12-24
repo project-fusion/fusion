@@ -80,7 +80,7 @@ const STYLES: readonly Intl.RelativeTimeFormatStyle[] = ['long', 'narrow', 'shor
  * @instead time-input - A time you type or pick in a form.
  * @instead date-picker - A month calendar you choose dates on.
  * @practice Set `elapsed` in a feed, and `relative` where a reading stands alone. - In en-US, a compact 3m can mean three minutes or three months.
- * @practice Set `fields` to style one field of a date, such as the year in a lighter ink. - Without `fields`, the reading is one text with no parts inside it.
+ * @practice {fields} Set `fields` to style one field of a date, such as the year in a lighter ink. - Without `fields`, the reading is one text with no parts inside it.
  * @documentation https://fusion.dev/design/components/format-date
  *
  * @csspart day - The day of the month, with `fields`.

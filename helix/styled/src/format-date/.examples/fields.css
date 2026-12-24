@@ -1,0 +1,3 @@
+helix-format-date::part(year) {
+  color: var(--helix-color-foreground-muted);
+}
