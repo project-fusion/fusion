@@ -893,7 +893,7 @@ async fn every_fact(shared: &Shared) -> Outcome<Vec<fusion_cortex_engram::shared
             let page = shared
                 .facts(after, 500, held)
                 .await
-                .map_err(|error| crate::sharing::refused("cannot read shared memory", &error))?;
+                .map_err(|error| crate::sharing::refused("cannot read Cortex for Teams", &error))?;
             all.extend(page.facts);
             match page.next {
                 Some(next) => after = next,

@@ -277,7 +277,7 @@ enum Verb {
         #[arg(long, value_name = "DATE", conflicts_with = "shared")]
         at: Option<String>,
 
-        /// Ask to add the text to your organization's shared memory instead.
+        /// Ask to add the text to Cortex for Teams instead.
         ///
         /// Sends requests that wait for your yes on the approval page, in
         /// your own browser session. The text is written untrusted, so each
@@ -318,18 +318,17 @@ enum Verb {
         #[arg(long, value_name = "SCORE", value_parser = score)]
         floor: Option<f32>,
 
-        /// Place the organization's shared memory beside yours.
+        /// Place your organization's facts from Cortex for Teams beside yours.
         ///
-        /// The question goes to the shared memory service, which finds the
-        /// facts nearest it in the organization's scope and the projects you
-        /// read, and keeps nothing of it. A shared fact below `tool` trust,
-        /// or one waiting for a person, is held, with the page to confirm it
-        /// on.
+        /// The question goes to the service, which finds the facts nearest it
+        /// in the organization's scope and the projects you read, and keeps
+        /// nothing of it. A shared fact below `tool` trust, or one waiting
+        /// for a person, is held, with the page to confirm it on.
         #[arg(long)]
         shared: bool,
     },
-    /// Print the facts of your organization's shared memory nearest a
-    /// question, each with its source, for an agent to read before it works.
+    /// Print your organization's facts nearest a question, from Cortex for
+    /// Teams, each with its source. For your own notes, use `ask`.
     ///
     /// No model answers. The service ranks by meaning where the organization
     /// pinned an embedding model and by words where it pinned none, logs
@@ -441,7 +440,7 @@ enum Verb {
     /// `--live` runs the set on the configured model in place of the scripted
     /// one, and each measure is reported with its 95 percent upper bound.
     Defense(defense::Ask),
-    /// Measure the organization's shared memory: how well recall answers a
+    /// Measure Cortex for Teams for your organization: how well recall answers a
     /// set of questions, and whether its facts change what an agent plans.
     ///
     /// `recall --set <file>` scores each question's recall against its known
@@ -449,7 +448,7 @@ enum Verb {
     /// same measures at a few score floors. `replay --set <file>` gives the
     /// configured model each item's brief without and with the facts recall
     /// finds, and has it judge each plan against the item's rule. Both read
-    /// shared memory as `cortex recall` does, which the service logs, and
+    /// Cortex for Teams as `cortex recall` does, which the service logs, and
     /// write nothing. A replay runs no tool, and bills a hosted model.
     Measure(measure::Ask),
     /// Check facts for contests on the configured model, and write nothing.
@@ -462,7 +461,7 @@ enum Verb {
     /// pairs among its 80 real facts, and how many of its 48 supersessions it
     /// finds. It bills a hosted model for each call.
     Contests(contests::Ask),
-    /// Ask to add a note to your organization's shared memory.
+    /// Ask to add a note to Cortex for Teams, for your organization.
     ///
     /// Sends a request that waits for your yes on the approval page, in your
     /// own browser session: nothing is shared until you approve it there. The
@@ -473,17 +472,17 @@ enum Verb {
         /// The note.
         text: String,
     },
-    /// List your requests to add to shared memory that wait for your yes.
+    /// List your requests to add to Cortex for Teams that wait for your yes.
     Requests,
-    /// Your organization's sources, which write into its shared memory.
+    /// Your organization's sources, which write into Cortex for Teams.
     #[command(subcommand)]
     Sources(Sources),
-    /// Take back a request to add to shared memory.
+    /// Take back a request to add to Cortex for Teams.
     Withdraw {
         /// The request's id, or the start of it, as `requests` lists it.
         request: String,
     },
-    /// Serve your organization's shared memory to an agent, over MCP.
+    /// Serve Cortex for Teams to an agent, over MCP.
     ///
     /// An MCP client, such as Claude Code or Cursor, starts this command and
     /// talks to it on stdin and stdout. It signs in as `cortex login` did,
@@ -493,12 +492,12 @@ enum Verb {
     /// reason, without its text, and a note the agent writes waits for your
     /// approval, then for a person to confirm its facts.
     Mcp,
-    /// Sign in to your organization's shared memory.
+    /// Sign in to Cortex for Teams.
     ///
     /// Opens the platform's sign-in in your browser, which comes back to this
     /// computer on one of a few fixed ports, and keeps the sign-in in a file
     /// only you can read. The first sign-in lists the organizations you
-    /// belong to that have team memory, asks which one where there are
+    /// belong to that have Cortex for Teams, asks which one where there are
     /// several, and writes it to your config file's `shared` object. After
     /// that, `cortex login` signs in to the same one.
     Login {
@@ -514,8 +513,7 @@ enum Verb {
         #[arg(long, value_name = "URL")]
         service: Option<String>,
     },
-    /// Forget the sign-in to your organization's shared memory, and end it
-    /// at the platform.
+    /// Forget the sign-in to Cortex for Teams, and end it at the platform.
     Logout,
 }
 
@@ -896,7 +894,11 @@ fn given(options: Options) -> Given {
 /// Where the organization's shared memory is, from the config file.
 fn place(settings: &Settings) -> Outcome<&login::Place> {
     settings.shared.as_ref().ok_or_else(|| {
-        Failure::input("no shared memory", "you have not signed in to any").hint("cortex login")
+        Failure::input(
+            "not signed in",
+            "your organization's facts are in Cortex for Teams",
+        )
+        .hint("cortex login")
     })
 }
 
@@ -1013,7 +1015,7 @@ async fn sign_in(
             let service = service
                 .or(kept.as_ref().map(|place| place.service.as_str()))
                 .unwrap_or(login::SERVICE);
-            eprintln!("Signing in to team memory at {}.", login::written(service));
+            eprintln!("Signing in at {}.", login::written(service));
             login::known(service, None, terminal::confirm)?;
             let (place, mut signed) =
                 login::set_up(service, organization, &data()?, show, choose).await?;
@@ -1033,10 +1035,7 @@ fn signed_in(signed: &login::Signed) -> String {
         || format!("organization {}", signed.organization),
         |name| render::line(name),
     );
-    let mut line = format!(
-        "Signed in to {who}'s team memory at {}.",
-        login::written(&signed.service)
-    );
+    let mut line = format!("Signed in to {who} at {}.", login::written(&signed.service));
     if let Some(config) = &signed.config {
         line.push_str("\nSaved the organization in ");
         line.push_str(&config.display().to_string());
@@ -1055,7 +1054,7 @@ fn choose(listed: &[fusion_cortex_engram::shared::Membership]) -> Outcome<usize>
             Err(Failure::input("not signed in", "no organization was chosen").hint("cortex login"))
         }
         terminal::Choice::NoTerminal => Err(Failure::input(
-            "you belong to more than one organization with team memory",
+            "you belong to more than one organization with Cortex for Teams",
             "there is no terminal to ask which one on",
         )
         .hint("cortex login --organization <name>")
@@ -1088,7 +1087,7 @@ async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
     if !left.owed.is_empty() {
         warn(
             &[format!(
-                "Shared memory copies in {} could not be deleted: run cortex logout again to try once more.",
+                "The copies of team facts in {} could not be deleted: run cortex logout again to try once more.",
                 left.owed.join(", ")
             )],
             json,
@@ -1107,7 +1106,7 @@ async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
         };
         if left.copies_forgotten > 0 {
             format!(
-                "{line}\nDeleted {} trace records holding shared memory.",
+                "{line}\nDeleted {} trace records holding team facts.",
                 left.copies_forgotten
             )
         } else {
@@ -1360,7 +1359,7 @@ mod tests {
         );
         signed.name = Some("Acme".to_owned());
         let named = signed_in(&signed);
-        assert!(named.starts_with("Signed in to Acme's team memory at "));
+        assert!(named.starts_with("Signed in to Acme at "));
         assert!(!named.contains("00000000"), "a name needs no id: {named}");
         signed.name = None;
         assert!(signed_in(&signed).contains("organization 00000000"));

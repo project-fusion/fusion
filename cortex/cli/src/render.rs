@@ -214,7 +214,7 @@ pub fn asked(report: &Asked, paint: Paint) -> String {
         let _ = write!(
             out,
             "\n{} {}\n  {}\n",
-            paint.bold("from shared memory"),
+            paint.bold("from Cortex for Teams"),
             label::printable(&given.content),
             paint.dim(&format!(
                 "{}, {}",
