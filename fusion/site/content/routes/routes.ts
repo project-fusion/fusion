@@ -136,6 +136,14 @@ const PROSE: Route[] = [
     title: 'Plans and Billing',
   },
   {
+    description: findSitePage('/folio/help/if-something-goes-wrong')?.description ?? '',
+    kind: 'page',
+    path: '/folio/help/if-something-goes-wrong',
+    priority: 0.5,
+    section: 'Folio',
+    title: 'If Something Goes Wrong',
+  },
+  {
     description: findSitePage('/folio/help/getting-help')?.description ?? '',
     kind: 'page',
     path: '/folio/help/getting-help',
