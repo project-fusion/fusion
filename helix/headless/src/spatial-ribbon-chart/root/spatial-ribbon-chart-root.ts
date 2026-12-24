@@ -124,6 +124,7 @@ const SERIES = 24
  * @anatomy grid
  * @anatomy ribbon
  * @anatomy tick
+ * @practice Put the series with the lowest values in the first numeric column. - The first ribbon stands in front, where a tall one hides those behind it.
  * @documentation https://fusion.dev/design/components/spatial-ribbon-chart
  *
  * @slot - The renderer's box, which the 3D drawing is made in.
