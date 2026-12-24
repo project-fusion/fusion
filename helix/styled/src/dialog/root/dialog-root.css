@@ -104,10 +104,29 @@
   /* The panel takes the width it is given and stops short of the viewport on a
      narrow screen. */
   inline-size: min(var(--dialog-inline-size, 28rem), calc(100vw - var(--helix-space-xl)));
-  /* Never taller than the screen, and scrolling inside itself when it would be. */
-  max-block-size: calc(100dvh - var(--helix-space-xl));
+  /* **Between the top of what the reader sees and the on-screen keyboard.**
+     The keyboard covers the window without making it smaller, so the panel's
+     box ends where the keyboard starts. With no keyboard neither property is
+     set, and the box is the window, as the browser's own rule has it. */
+  inset-block-end: var(--sheet-keyboard-inset, 0px);
+  inset-block-start: max(
+    0px,
+    100% -
+    var(--sheet-keyboard-inset, 0px) -
+    var(--sheet-available-block-size, 100%)
+  );
+  /* Never taller than that room, and scrolling inside itself when it would be.
+     A phone on its side leaves about 80 pixels over its keyboard, and there
+     the gap around the panel gives way to the field in use. */
+  max-block-size: max(
+    var(--sheet-available-block-size, 100dvh) -
+    var(--helix-space-xl),
+    min(var(--sheet-available-block-size, 100dvh), 8rem)
+  );
   overflow-y: auto;
   padding: var(--dialog-padding, var(--_dialog-inset));
+  /* A field scrolled to keeps its focus ring clear of the edge. */
+  scroll-padding-block: var(--helix-space-sm);
 }
 
 /* The UA hides a closed dialog with `dialog:not([open]) { display: none }`, and
@@ -275,7 +294,11 @@
     inline-size: 100vw;
     max-inline-size: 100vw;
     /* Room above, so the page is still visibly there behind it. */
-    max-block-size: calc(100dvh - var(--helix-space-3xl));
+    max-block-size: max(
+      var(--sheet-available-block-size, 100dvh) -
+      var(--helix-space-3xl),
+      min(var(--sheet-available-block-size, 100dvh), 8rem)
+    );
     /* Clear of the home indicator in an app with no browser bar under it. */
     padding-block-end: calc(
       var(--dialog-padding, var(--_dialog-inset)) +

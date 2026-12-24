@@ -801,3 +801,88 @@ describe('a drawer with no name', () => {
     }
   })
 })
+
+describe('the on-screen keyboard', () => {
+  /** A visual viewport as a phone gives it: `covered` pixels less than the window. */
+  const phone = (): { cover: (covered: number) => void; restore: () => void } => {
+    const view = Object.assign(new EventTarget(), {
+      height: window.innerHeight,
+      offsetTop: 0,
+      pageTop: 0,
+      scale: 1,
+    })
+    const was = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: view })
+    return {
+      cover: (covered) => {
+        view.height = window.innerHeight - covered
+        view.dispatchEvent(new Event('resize'))
+      },
+      restore: () => {
+        if (was) {
+          Object.defineProperty(window, 'visualViewport', was)
+        } else {
+          delete (window as { visualViewport?: unknown }).visualViewport
+        }
+      },
+    }
+  }
+
+  const opened = async (attributes: string): Promise<{ drawer: Drawer; inset: () => string }> => {
+    const drawer = (await mount(
+      `<helix-headless-drawer label="Filters" ${attributes}><input></helix-headless-drawer>`,
+    )) as Drawer
+    drawer.show()
+    await drawer.updateComplete
+    const panel = part(drawer, 'panel') as HTMLElement
+    return { drawer, inset: () => panel.style.getPropertyValue('--sheet-keyboard-inset') }
+  }
+
+  test('lifts a bottom drawer, and no other placement', async () => {
+    const { cover, restore } = phone()
+    try {
+      for (const [attributes, lifted] of [
+        ['placement="bottom"', '300px'],
+        ['placement="top"', ''],
+        ['', ''],
+      ] as const) {
+        cover(0)
+        const { inset } = await opened(attributes)
+        cover(300)
+        expect([attributes, inset()]).toEqual([attributes, lifted])
+      }
+    } finally {
+      restore()
+    }
+  })
+
+  test('leaves a drawer that is not modal, whose page may own the keyboard', async () => {
+    const { cover, restore } = phone()
+    try {
+      const { drawer, inset } = await opened('placement="bottom"')
+      expect((drawer as unknown as { modal: boolean }).modal).toBe(true)
+      ;(drawer as unknown as { modal: boolean }).modal = false
+      drawer.close()
+      await drawer.updateComplete
+      drawer.show()
+      await drawer.updateComplete
+      cover(300)
+      expect(inset()).toBe('')
+    } finally {
+      restore()
+    }
+  })
+
+  test('opens one resting short of the whole to its largest snap point', async () => {
+    const { cover, restore } = phone()
+    try {
+      const { drawer } = await opened('placement="bottom" snap-points="0.5 1"')
+      const snap = (): number => (drawer as unknown as { snap: number }).snap
+      expect(snap()).toBe(0.5)
+      cover(300)
+      expect(snap()).toBe(1)
+    } finally {
+      restore()
+    }
+  })
+})

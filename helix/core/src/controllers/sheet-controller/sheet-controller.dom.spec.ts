@@ -253,8 +253,10 @@ describe('drawing', () => {
 
 describe('the on-screen keyboard', () => {
   /** A visual viewport `height` tall from the top of the window, as a keyboard leaves it. */
-  const keyboard = (height: number): EventTarget & { height: number; offsetTop: number } => {
-    const view = Object.assign(new EventTarget(), { height, offsetTop: 0 })
+  const keyboard = (
+    height: number,
+  ): EventTarget & { height: number; offsetTop: number; pageTop: number } => {
+    const view = Object.assign(new EventTarget(), { height, offsetTop: 0, pageTop: 0 })
     const was = Object.getOwnPropertyDescriptor(window, 'visualViewport')
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: view })
     restores.push(() => {
@@ -301,6 +303,39 @@ describe('the on-screen keyboard', () => {
     setOpen(false)
     expect(surface.style.getPropertyValue('--sheet-keyboard-inset')).toBe('')
     expect(surface.style.getPropertyValue('--sheet-available-block-size')).toBe('')
+  })
+
+  /* The field's bottom is at 120 in the window either way: iOS counts it from
+     the top of what it panned to, and counts the pan in the page's scroll. */
+  for (const { bottom, name, pageTop } of [
+    { bottom: 120, name: 'measured from the window', pageTop: 24 },
+    { bottom: 96, name: 'measured from the pan, as on iOS', pageTop: 0 },
+  ]) {
+    test(`stays under a field the window is panned up to, ${name}`, () => {
+      const view = keyboard(window.innerHeight)
+      const field = document.createElement('input')
+      field.getBoundingClientRect = () => ({ bottom }) as DOMRect
+      const { scrim, setOpen, surface } = setup('sheet', false, () => field)
+      setOpen(true)
+      Object.assign(view, { height: 384, offsetTop: 24, pageTop })
+      view.dispatchEvent(new Event('scroll'))
+      expect(surface.style.getPropertyValue('--sheet-available-block-size')).toBe('288px')
+      expect(scrim.style.getPropertyValue('--sheet-anchor-block-end')).toBe('120px')
+    })
+  }
+
+  test('a pinch lifts nothing, since it is not a keyboard', () => {
+    const view = keyboard(window.innerHeight)
+    const { setOpen, surface } = setup('sheet')
+    setOpen(true)
+    Object.assign(view, {
+      height: window.innerHeight / 2,
+      offsetTop: 40,
+      pageTop: 40,
+      scale: 2,
+    })
+    view.dispatchEvent(new Event('resize'))
+    expect(surface.style.getPropertyValue('--sheet-keyboard-inset')).toBe('0px')
   })
 
   test('writes nothing for a popover', () => {
