@@ -1141,6 +1141,20 @@ async fn another_principals_word_through_the_same_source_contests() {
     );
 }
 
+/// Every deleted account has the one name, so it stands for no one person.
+#[tokio::test]
+async fn a_deleted_accounts_word_never_replaces_anothers() {
+    let deleted = fusion_cortex_server::DELETED_ACCOUNT;
+    let (replaced, contests) =
+        two_pins(deleted, deleted, fusion_cortex_engram::Trust::Untrusted).await;
+    if (replaced, contests) == (false, false)
+        && std::env::var(fusion_cortex_core::postgres::TEST_DATABASE).is_err()
+    {
+        return;
+    }
+    assert!(!replaced && contests, "two of them may be two people");
+}
+
 #[tokio::test]
 async fn a_newer_pin_never_replaces_a_more_trusted_one() {
     let (replaced, contests) = two_pins(
@@ -1320,18 +1334,6 @@ async fn a_ledger_that_does_not_answer_is_asked_again_in_a_minute() {
             assert!(
                 left > most - 30.0 && left <= most,
                 "{status}: waits {left} seconds"
-            );
-        }
-        // One that keeps not answering is asked less and less, up to every
-        // ten minutes.
-        let worker = world.worker(Arc::clone(&models), Arc::new(Away(503)));
-        for most in [60.0, 120.0, 240.0, 480.0, 600.0, 600.0] {
-            sql(&world, "UPDATE episodes SET claimed_until = NULL").await;
-            worker.pass(world.organization).await.unwrap();
-            let left = waits(&world).await;
-            assert!(
-                left > most - 30.0 && left <= most,
-                "waits {left} seconds of {most}"
             );
         }
         // No model was asked, so no try is counted, and the item is read

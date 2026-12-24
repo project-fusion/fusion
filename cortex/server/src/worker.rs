@@ -78,7 +78,7 @@ pub trait Ledger: Send + Sync {
     ///
     /// A [`Refusal`] where the balance cannot cover it, and the episodes wait
     /// ten minutes; or one with a status of 500 or more where the ledger
-    /// cannot answer now, and they wait one.
+    /// cannot answer now, and they wait one, then longer each time, up to ten.
     async fn reserve(
         &self,
         organization: Uuid,
@@ -179,9 +179,9 @@ pub struct Worker {
     looked: Mutex<HashMap<Uuid, Instant>>,
     /// When each organization's rows past their use were last deleted.
     pruned: Mutex<HashMap<Uuid, Instant>>,
-    /// How many times in a row the ledger has not answered for each
-    /// organization, so the wait before it is asked again grows.
-    away: Mutex<HashMap<Uuid, u32>>,
+    /// Each organization the ledger last did not answer for, with the wait
+    /// its items were given and when that wait ends ([`longer`]).
+    away: Mutex<HashMap<Uuid, (Duration, Instant)>>,
 }
 
 /// How often an organization's rows past their use are deleted
@@ -195,6 +195,22 @@ const FAILED_WAIT: Duration = Duration::from_secs(600);
 /// How long a batch waits where the ledger could not answer, as while the
 /// host restarts it. No try is counted, since no model was asked.
 const AWAY_WAIT: Duration = Duration::from_secs(60);
+
+/// The wait after a ledger that did not answer at `now`, and when it ends:
+/// [`AWAY_WAIT`] at first, then twice the wait `before` once that has passed,
+/// up to [`FAILED_WAIT`]. Items that come while others wait are given the same
+/// wait, so many in one short outage do not wait long.
+fn longer(before: Option<(Duration, Instant)>, now: Instant) -> (Duration, Instant) {
+    let wait = match before {
+        None => AWAY_WAIT,
+        Some((wait, ends)) if now < ends => wait,
+        Some((wait, _)) => wait.saturating_mul(2).min(FAILED_WAIT),
+    };
+    match before {
+        Some((_, ends)) if now < ends => (wait, ends),
+        _ => (wait, now + wait),
+    }
+}
 
 /// How long items wait that a pass handed back untried, as when the store was
 /// too busy or failed on another item.
@@ -314,17 +330,16 @@ impl Worker {
     }
 
     /// How long `organization`'s items wait after a ledger that did not
-    /// answer: [`AWAY_WAIT`] at first, then twice as long each time in a row,
-    /// up to [`FAILED_WAIT`].
+    /// answer, by [`longer`].
     fn away(&self, organization: Uuid) -> Duration {
         let mut away = self
             .away
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let times = away.entry(organization).or_default();
-        let wait = AWAY_WAIT.saturating_mul(1 << (*times).min(8));
-        *times = times.saturating_add(1);
-        wait.min(FAILED_WAIT)
+        let now = Instant::now();
+        let kept = longer(away.get(&organization).copied(), now);
+        away.insert(organization, kept);
+        kept.0
     }
 
     /// The ledger answered for `organization`: the next time it does not, the
@@ -752,10 +767,14 @@ impl Worker {
         let ids: Vec<Id> = current.iter().map(|fact| fact.id).collect();
         let owners = store.owners(&ids).await?;
         // A source's fact, or one whose owner is not known, is no person's.
+        // Nor is a deleted account's, a name every one of them shares.
         let person = |fact: &Fact| {
             owners
                 .get(&fact.id)
-                .filter(|owner| !fusion_cortex_engram::from_source(owner))
+                .filter(|owner| {
+                    !fusion_cortex_engram::from_source(owner)
+                        && owner.as_str() != crate::DELETED_ACCOUNT
+                })
                 .cloned()
         };
         let mut groups: Vec<(Option<String>, Vec<Fact>, Vec<Fact>)> = Vec::new();
@@ -815,7 +834,9 @@ impl Worker {
             same_source && {
                 let of_later = crate::sources::principals_of(held, &later.derived_from).await;
                 let of_earlier = crate::sources::principals_of(held, &earlier.derived_from).await;
-                of_later.len() == 1 && of_later == of_earlier
+                of_later.len() == 1
+                    && of_later == of_earlier
+                    && !of_later.iter().any(|one| one == crate::DELETED_ACCOUNT)
             }
         };
         let written = if (one_persons || one_sources) && earlier.trust <= later.trust {
@@ -1206,5 +1227,24 @@ fn rejected(error: &Error) -> bool {
         Error::Status { status, .. } => matches!(status, 400 | 413 | 422),
         Error::Provider(_) | Error::InvalidOutput(_) => true,
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wait_grows_once_it_has_passed_and_not_with_each_item() {
+        let start = Instant::now();
+        let first = longer(None, start);
+        assert_eq!(first, (AWAY_WAIT, start + AWAY_WAIT));
+        let soon = start + Duration::from_secs(5);
+        assert_eq!(longer(Some(first), soon), first, "another item, meanwhile");
+        let mut kept = first;
+        for seconds in [120, 240, 480, 600, 600] {
+            kept = longer(Some(kept), kept.1);
+            assert_eq!(kept.0, Duration::from_secs(seconds));
+        }
     }
 }
