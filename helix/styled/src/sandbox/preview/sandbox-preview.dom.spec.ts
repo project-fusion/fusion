@@ -102,9 +102,9 @@ class FakeRecognition {
  * correctly and passes every layout assertion ever written. It fails only
  * against an example that attacks the page, which nothing here runs on purpose.
  */
-/** happy-dom's own settings, which the DOM's types leave out. */
+/** happy-dom's own settings, which the DOM's types leave out and a browser lacks. */
 interface HappyWindow {
-  happyDOM: { settings: { navigation: { disableChildFrameNavigation: boolean } } }
+  happyDOM?: { settings: { navigation: { disableChildFrameNavigation: boolean } } }
 }
 
 describe('the preview pane', () => {
@@ -1083,13 +1083,17 @@ describe('the relay', () => {
         opener: window,
       })
       /* The tab's frame is not loaded: this address answers nothing. */
-      const { navigation } = (window as unknown as HappyWindow).happyDOM.settings
-      navigation.disableChildFrameNavigation = true
+      const settings = (window as unknown as HappyWindow).happyDOM?.settings
+      if (settings) {
+        settings.navigation.disableChildFrameNavigation = true
+      }
       const original = window.open
       window.open = (() => tab) as unknown as typeof window.open
       ;(host as unknown as { open: () => void }).open()
       window.open = original
-      navigation.disableChildFrameNavigation = false
+      if (settings) {
+        settings.navigation.disableChildFrameNavigation = false
+      }
       const frame = tabDocument.querySelector('iframe') as HTMLIFrameElement
       Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
       const ask = async (id: string, origin = 'null', source: Window = target): Promise<void> => {
