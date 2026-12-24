@@ -1,0 +1,14 @@
+/* Positioned, so the pointer is placed against it. */
+.page {
+  block-size: 9rem;
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-sm);
+  overflow: hidden;
+  padding: var(--helix-space-md);
+  position: relative;
+}
+
+.selection {
+  background-color: color-mix(in oklab, var(--helix-color-series-4) 25%, transparent);
+  color: inherit;
+}
