@@ -33,3 +33,17 @@ export function loadUndefined(): Promise<void> {
   const tags = [...document.querySelectorAll(':not(:defined)')].map((element) => element.localName)
   return loadFamilies(new Set(tags.map(familyOf).filter((family) => family !== undefined)))
 }
+
+/** How long the page's families wait for the header's, at most, in milliseconds. */
+const HEADER_PATIENCE = 5000
+
+/**
+ * Loads the header's families, and settles once they are in, or after five
+ * seconds, so that one stalled file does not hold back the page.
+ */
+export function loadHeader(families: Iterable<string>): Promise<void> {
+  return Promise.race([
+    loadFamilies(families),
+    new Promise<void>((settle) => setTimeout(settle, HEADER_PATIENCE)),
+  ])
+}
