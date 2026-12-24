@@ -1,0 +1,23 @@
+.product {
+  display: grid;
+  gap: 0.25rem;
+  max-inline-size: 16rem;
+  position: relative;
+}
+
+.product > img {
+  aspect-ratio: 1;
+  inline-size: 100%;
+  object-fit: contain;
+}
+
+.product::part(link) {
+  color: inherit;
+  font-weight: 600;
+}
+
+.product::part(link)::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
