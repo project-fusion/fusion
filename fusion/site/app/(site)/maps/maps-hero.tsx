@@ -11,7 +11,11 @@ import {
   motionOf,
 } from '@fusion.dev/helix-map'
 import { followTheme, mapLibreDriver, mapLibreStyle } from '@fusion.dev/helix-map/maplibre'
-import type { CreditPart } from '@fusion.dev/helix-map/snapshot'
+import {
+  type CreditPart,
+  type SnapshotCamera,
+  snapshotCamera,
+} from '@fusion.dev/helix-map/snapshot'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import hero from '@/components/hero/hero.module.css'
@@ -19,11 +23,11 @@ import { Lede } from '@/components/lede/lede'
 import { MapCredit } from '@/components/map-credit/map-credit'
 import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
 import { ThemeTry } from '@/components/theme-try/theme-try'
-import { HERO_VIEWS, type HeroLayout, PLACES, STANDS, trimOf } from '@/content/maps/hero'
+import { HERO_VIEWS, type HeroLayout, PLACES, STANDS } from '@/content/maps/hero'
 import { MAP_FAILED, MAPS, MAPS_HERO } from '@/content/maps/maps'
 import { WALK } from '@/content/maps/routes'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer/use-coarse-pointer'
-import { type Camera, cameraFor, clearOf } from '@/utils/map-view/map-view'
+import { clearOf } from '@/utils/map-view/map-view'
 import { loadMapLibre } from '@/utils/maplibre/maplibre'
 import type { SentTheme } from '@/utils/scope-theme/scope-theme'
 import { type Mode, useScopeTheme, YOURS } from '@/utils/scope-theme/use-scope-theme'
@@ -64,9 +68,12 @@ const LAYOUTS = ['narrow', 'middle', 'wide'] as const satisfies readonly HeroLay
 
 /** Where a layout's picture begins and ends, for its streets to fade out before. */
 const edgesOf = (layout: HeroLayout): React.CSSProperties => {
-  const { from, to } = trimOf(HERO_VIEWS[layout])
-  const part = (at: number): string => `${(at / HERO_VIEWS[layout].view.width) * 100}%`
-  return { '--_maps-from': part(from), '--_maps-to': part(to) } as React.CSSProperties
+  const { reach, view } = HERO_VIEWS[layout]
+  const part = (from: number): string => `${(from / view.width + 0.5) * 100}%`
+  return {
+    '--_maps-from': part(-reach.left),
+    '--_maps-to': part(reach.right),
+  } as React.CSSProperties
 }
 
 /**
@@ -75,14 +82,14 @@ const edgesOf = (layout: HeroLayout): React.CSSProperties => {
  * through `anchor`, so the layout and the place are written once, in
  * `maps.module.css`, for the picture and the map alike.
  */
-const opening = (box: Element, anchor: Element): Camera => {
+const opening = (box: Element, anchor: Element): SnapshotCamera => {
   const room = box.getBoundingClientRect()
   const named = getComputedStyle(anchor).getPropertyValue('--_maps-layout').trim()
-  return cameraFor(
-    HERO_VIEWS[LAYOUTS.find((layout) => layout === named) ?? 'wide'].view,
-    room,
-    anchor.getBoundingClientRect().left - room.left,
-  )
+  return snapshotCamera(HERO_VIEWS[LAYOUTS.find((layout) => layout === named) ?? 'wide'].view, {
+    anchor: anchor.getBoundingClientRect().left - room.left,
+    height: room.height,
+    width: room.width,
+  })
 }
 
 /**

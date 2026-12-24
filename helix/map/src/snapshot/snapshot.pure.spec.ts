@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { PbfWriter } from 'pbf'
 import { mapLibreStyle } from '../style/map-style.js'
 import { cssColor, mix, parseColor } from '../style/oklab.js'
-import { cameraOf, worldOf } from './camera.js'
+import { cameraOf, snapshotCamera, worldOf } from './camera.js'
 import { mapSnapshot, SNAPSHOT_LAYERS, widthAt } from './snapshot.js'
 
 const COLORS = {
@@ -83,6 +83,36 @@ describe('the camera', () => {
     const [x, y] = camera.toScreen([cx + 100, cy]) ?? [0, 0]
     expect(x).toBeCloseTo(400, 6)
     expect(y).toBeCloseTo(200, 6)
+  })
+})
+
+describe('snapshotCamera', () => {
+  const view = {
+    center: { lat: 30.27, lng: -97.75 },
+    height: 727,
+    pitch: 45,
+    width: 2560,
+    zoom: 12.9,
+  }
+
+  test('is the view itself in a box of its height, about its middle', () => {
+    expect(snapshotCamera(view, { height: view.height, width: 1000 })).toEqual({
+      bearing: 0,
+      center: [-97.75, 30.27],
+      padding: { bottom: 0, left: 0, right: 0, top: 0 },
+      pitch: 45,
+      zoom: 12.9,
+    })
+  })
+
+  test('zooms by one where the box is twice as tall', () => {
+    expect(snapshotCamera(view, { height: view.height * 2, width: 1000 }).zoom).toBeCloseTo(13.9)
+  })
+
+  test('pads the side the anchor is away from, so its middle is the anchor', () => {
+    const { padding } = snapshotCamera(view, { anchor: 760, height: 700, width: 1000 })
+    expect((padding.left + 1000 - padding.right) / 2).toBe(760)
+    expect(padding.right).toBe(0)
   })
 })
 
@@ -288,6 +318,32 @@ describe('mapSnapshot', () => {
         14,
       ).toFixed(2)}px`,
     )
+  })
+
+  test('asks for no tile past its reach, and draws the same picture size', async () => {
+    const [all, near]: [string[], string[]] = [[], []]
+    const tiles = 'https://tiles.test/tiles.json'
+    const wide = { ...view, width: 1600 }
+    await mapSnapshot(wide, { fetch: serving(all), tiles })
+    const { picture } = await mapSnapshot(wide, {
+      fetch: serving(near),
+      reach: { left: 200, right: 200 },
+      tiles,
+    })
+    expect(near.length).toBeLessThan(all.length)
+    expect(near).toContain('https://tiles.test/14/8192/8191.pbf')
+    expect(picture).toContain('width="1600"')
+    expect(picture).toContain('var(--helix-color-info) 30%')
+  })
+
+  test('leaves out ground smaller than `least`, and keeps a road a pixel wide or more', async () => {
+    const { picture } = await mapSnapshot(view, {
+      fetch: serving([]),
+      least: 5000,
+      tiles: 'https://tiles.test/tiles.json',
+    })
+    expect(picture).not.toContain('var(--helix-color-info) 30%')
+    expect(picture).toContain('var(--helix-color-primary) 60%')
   })
 
   test('is nothing where the tiles cannot be read', async () => {

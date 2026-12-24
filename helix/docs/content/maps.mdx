@@ -251,6 +251,31 @@ in time, so the picture is whole or absent and the map draws in its place. Each
 request is given `timeout` milliseconds, 3000 by default. Cache only a snapshot
 whose `picture` is not empty.
 
+**Draw one snapshot for boxes of many sizes.** Scale the picture to its box's
+height, stand its center where you want it, and give MapLibre the camera
+`snapshotCamera` returns for that box:
+
+```js
+import { snapshotCamera } from '@fusion.dev/helix-map/snapshot'
+
+const box = document.querySelector('#map').getBoundingClientRect()
+const map = new maplibregl.Map({ container: 'map', style })
+map.jumpTo(snapshotCamera(view, { anchor: 900, height: box.height, width: box.width }))
+```
+
+`anchor` is where the center stands, in pixels from the box's left edge, and is
+the middle by default. Give the camera to `jumpTo`, since MapLibre's constructor
+does not read the padding that sets the anchor. When the scaled zoom passes a whole number, MapLibre
+reads the next level of tiles, and streets can move by up to 3 pixels.
+
+Two options make the picture smaller. `reach` is how far the page sees to each
+side of the center, in the picture's pixels, and leaves out the rest. `least`
+leaves out ground and hairlines smaller than that many pixels, corner to corner:
+
+```js
+const snapshot = await mapSnapshot(view, { least: 24, reach: { left: 600, right: 300 } })
+```
+
 A snapshot reads the tiles at `FUSION_TILES` from your server by default.
 Pass the `tiles` you give `mapLibreStyle` as `mapSnapshot(view, { tiles })` to
 read your own.
