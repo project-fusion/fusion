@@ -233,7 +233,7 @@ export const PRODUCTS: Product[] = [
        promised here. */
     state: 'Beta',
     stateNote: 'Invitation-only from mid-January',
-    summary: 'A CMS for your website.',
+    summary: 'A smart, easy CMS for your website.',
   },
   {
     body: 'A design system of web components. Your team and your AI agents build with the same form fields, tables, charts, maps, and graphs, and Helix checks what each one writes.',
