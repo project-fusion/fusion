@@ -63,7 +63,7 @@ export default function Page() {
             <a
               data-button="outlined"
               data-density="lg"
-              href="https://github.com/project-fusion/fusion/discussions"
+              href="https://github.com/orgs/project-fusion/discussions"
             >
               GitHub Discussions
             </a>
