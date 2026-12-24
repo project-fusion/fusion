@@ -29,6 +29,7 @@ import '../../tooltip/index.js'
  * @anatomy grid
  * @anatomy ribbon
  * @anatomy tick
+ * @practice Put the series with the lowest values in the first numeric column. - The first ribbon stands in front, where a tall one hides those behind it.
  * @documentation https://fusion.dev/design/components/spatial-ribbon-chart
  *
  * @cssproperty --spatial-ribbon-chart-block-size - How tall the plot is. By default, as tall as it is wide and 26em at most.
