@@ -20,13 +20,16 @@ type Report = { kind: string; message: string }
 const told = async (markup: string, expected = 0): Promise<Report[]> => {
   const key = Symbol.for('fusion.dev/helix/runtime-log')
   const log = (globalThis as Record<symbol, unknown>)[key]
-  const before = Array.isArray(log) ? log.length : 0
+  /* The log keeps its first events and no more, and a run of every spec fills it. */
+  if (Array.isArray(log)) {
+    log.length = 0
+  }
   document.body.innerHTML = markup
   await settle(document.body.firstElementChild as Updatable)
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   const heard = (): Report[] => {
     const after = (globalThis as Record<symbol, unknown>)[key]
-    return ((Array.isArray(after) ? after.slice(before) : []) as Report[]).filter(
+    return ((Array.isArray(after) ? after : []) as Report[]).filter(
       (one) => one.kind === 'unregistered-part',
     )
   }
@@ -95,14 +98,15 @@ describe('a filter field whose source draws options nobody registered', () => {
     host.source = () => ['status:']
     await settle(host)
     const key = Symbol.for('fusion.dev/helix/runtime-log')
-    const before = ((globalThis as Record<symbol, unknown>)[key] as Report[]).length
+    /* Emptied for the same reason as in `told`. */
+    ;((globalThis as Record<symbol, unknown>)[key] as Report[]).length = 0
     const control = part(host as unknown as HTMLElement, 'control') as HTMLInputElement
     control.focus()
     control.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }))
     await settle(host)
-    const heard = ((globalThis as Record<symbol, unknown>)[key] as Report[])
-      .slice(before)
-      .filter((one) => one.kind === 'unregistered-part')
+    const heard = ((globalThis as Record<symbol, unknown>)[key] as Report[]).filter(
+      (one) => one.kind === 'unregistered-part',
+    )
     expect(heard.map((one) => one.message)).toEqual([
       '<spec-src-option> is not registered, so the suggestions `source` gave cannot be chosen. Define <spec-src-option> as you defined <spec-src-filter-input>.',
     ])
