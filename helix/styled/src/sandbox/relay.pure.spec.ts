@@ -23,6 +23,12 @@ describe('relayPrefixes', () => {
   test('refuses the whole site, a path without a closing slash, and a step up', () => {
     expect(relayPrefixes('/ /api /a/../ /./ https://x.dev/sandbox/ /%2e%2e/')).toEqual([])
   })
+
+  test('names none for no value, which is what the property holds once its attribute is taken off', () => {
+    expect(relayPrefixes(null)).toEqual([])
+    expect(relayPrefixes(undefined)).toEqual([])
+    expect(relayPrefixes('')).toEqual([])
+  })
 })
 
 describe('relayAddress', () => {

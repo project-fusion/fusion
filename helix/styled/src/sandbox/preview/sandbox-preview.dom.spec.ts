@@ -1149,6 +1149,16 @@ describe('the relay', () => {
     expect(hasState(host, 'blank')).toBe(false)
   }, 6000)
 
+  test('answers a frame that asks after `relay` is taken off, and relays nothing', async () => {
+    const { answers, ask, fetched, host } = await harness(
+      'src="/sandbox/frame.html" relay="/sandbox/"',
+    )
+    host.removeAttribute('relay')
+    await ask('/sandbox/frame.js')
+    expect(fetched).toEqual([])
+    expect(answers.map((answer) => answer.ok)).toEqual([false])
+  })
+
   test('answers only its own frame, and only while the frame’s origin is opaque', async () => {
     const { answers, ask, fetched, target } = await harness(
       'src="/sandbox/frame.html" relay="/sandbox/"',
