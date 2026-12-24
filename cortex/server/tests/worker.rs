@@ -1286,6 +1286,62 @@ impl Ledger for Breaking {
     }
 }
 
+/// A ledger that cannot answer, with the status it is given.
+struct Away(u16);
+
+#[async_trait]
+impl Ledger for Away {
+    async fn reserve(&self, _: Uuid, _: usize) -> Result<String, Refusal> {
+        Err(Refusal::new(self.0, "away", "Not now."))
+    }
+
+    async fn settle(&self, _: Uuid, _: &str, _: usize) -> Result<(), Refusal> {
+        Ok(())
+    }
+
+    async fn cancel(&self, _: Uuid, _: &str) -> Result<(), Refusal> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_ledger_that_does_not_answer_is_asked_again_in_a_minute() {
+    let models = scripts(&[FRIDAYS]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        for (status, most) in [(503, 60.0), (402, 600.0)] {
+            sql(&world, "UPDATE episodes SET claimed_until = NULL").await;
+            let worker = world.worker(Arc::clone(&models), Arc::new(Away(status)));
+            assert!(matches!(
+                worker.pass(world.organization).await.unwrap(),
+                Pass::Waiting(_)
+            ));
+            let left = waits(&world).await;
+            assert!(
+                left > most - 30.0 && left <= most,
+                "{status}: waits {left} seconds"
+            );
+        }
+        // No model was asked, so no try is counted, and the item is read
+        // once the ledger answers.
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let counted: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM unread_items")
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(counted, 0, "a ledger that is away counts against no item");
+        sql(&world, "UPDATE episodes SET claimed_until = NULL").await;
+        let worker = world.worker(models, Arc::new(Unmetered));
+        assert!(matches!(
+            worker.pass(world.organization).await.unwrap(),
+            Pass::Consolidated { .. }
+        ));
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_pass_that_fails_before_its_model_is_called_costs_nothing() {
     let models = scripts(&[FRIDAYS]);

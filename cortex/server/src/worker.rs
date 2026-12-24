@@ -76,7 +76,9 @@ pub trait Ledger: Send + Sync {
     ///
     /// # Errors
     ///
-    /// A [`Refusal`] where the balance cannot cover it; the episodes wait.
+    /// A [`Refusal`] where the balance cannot cover it, and the episodes wait
+    /// ten minutes; or one with a status of 500 or more where the ledger
+    /// cannot answer now, and they wait one.
     async fn reserve(
         &self,
         organization: Uuid,
@@ -186,6 +188,10 @@ const PRUNE_EVERY: Duration = Duration::from_secs(3_600);
 /// How long a batch the balance could not cover waits before a worker claims
 /// it again, and a fact the embedding model refused before it is tried again.
 const FAILED_WAIT: Duration = Duration::from_secs(600);
+
+/// How long a batch waits where the ledger could not answer, as while the
+/// host restarts it. No try is counted, since no model was asked.
+const AWAY_WAIT: Duration = Duration::from_secs(60);
 
 /// How long items wait that a pass handed back untried, as when the store was
 /// too busy or failed on another item.
@@ -397,9 +403,16 @@ impl Worker {
         let reservation = if let Some(reservation) = claim.reservation {
             reservation
         } else {
-            let Ok(fresh) = self.ledger.reserve(organization, episodes.len()).await else {
-                store.release(&self.id, &episodes, FAILED_WAIT).await?;
-                return Ok(Pass::Waiting("the organization's balance"));
+            let fresh = match self.ledger.reserve(organization, episodes.len()).await {
+                Ok(fresh) => fresh,
+                Err(refusal) if refusal.status >= 500 => {
+                    store.release(&self.id, &episodes, AWAY_WAIT).await?;
+                    return Ok(Pass::Waiting("a ledger that did not answer"));
+                }
+                Err(_) => {
+                    store.release(&self.id, &episodes, FAILED_WAIT).await?;
+                    return Ok(Pass::Waiting("the organization's balance"));
+                }
             };
             if !store.reserve(&self.id, &episodes, &fresh).await? {
                 // Not stored: no one else can hold it, so it goes back.
