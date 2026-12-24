@@ -9,10 +9,14 @@ Team memory holds the facts your organization shares, each with the note it came
 from. It is a service that Fusion hosts, in beta, by invitation, for company
 workspaces.
 
-By default, your personal memory stays on your machine, and your team sees none
-of it unless you share it. If you choose a hosted model, Cortex sends that model
-the notes, facts, and questions it reads. If you choose a Postgres store, your
-memory is kept on that server.
+By default, your personal memory stays on your machine, and the service receives
+none of it unless you or your agent asks to share it. A question to team memory
+goes to the service, which does not keep it.
+
+If you choose a hosted model, Cortex sends that model the notes, facts, and
+questions it reads. With `ask --shared`, the model that answers also gets your
+team's facts. If you choose a Postgres store, that server keeps your memory, your
+questions and answers, and copies of the team facts that `ask --shared` used.
 
 ## Sign In
 
@@ -41,8 +45,8 @@ cortex login
 ```
 
 The sign-in is kept in a file only you can read. Once Fusion turns on team
-memory for your workspace, an owner or admin adds it in the workspace's settings,
-and adds you as a member.
+memory for your company's workspace, an owner or admin adds it in the workspace's
+settings. Every member can then use it.
 
 ## Share a Note
 
@@ -50,12 +54,15 @@ and adds you as a member.
 cortex share "Deploys are on Fridays."
 ```
 
-`share` prints the address of an approval page. **Nothing joins team memory
-until you approve it there.** The page shows the exact text that is stored.
+`share` prints the address of an approval page. **Nothing you or your agent asks
+to share joins team memory until you approve it there.** The page shows the exact
+text that is stored.
 
 `share` sends the text to the service, which keeps it with your request. Owners
 and admins can read a request that waits. It expires after 24 hours if you do not
-approve it, and is then deleted.
+approve it, and is deleted within a day after that. If your workspace removes
+team memory while a request waits, its text is deleted with that memory, 30 days
+later.
 
 To share a file you did not write, such as meeting notes, use `ingest`:
 
@@ -69,6 +76,31 @@ each one, because the words are someone else's.
 `cortex requests` lists what waits for your approval, and `cortex withdraw`
 takes a request back. Add `--scope project:checkout` to share with one project.
 Without it, a note is for the whole organization.
+
+## After You Approve
+
+The service sends the text, with the workspace's current facts, to Anthropic's
+Claude, which draws new facts from it. Every member of the workspace can read
+them, and the text they came from.
+
+Fusion runs the database, so a few of our staff could read what it holds. We do
+so only to fix a problem, to answer your request, or where the law requires it.
+
+You, an owner, or an admin can forget what you shared. It stays if you leave the
+workspace, and then only an owner or admin can forget it. Backups keep forgotten
+text for up to 7 days. A copy that `ask --shared` left on a member's computer is
+deleted the next time they run `ask --shared`, or when they run `cortex logout`.
+
+The service logs each time someone recalls facts, or an agent or the terminal
+asks what one rests on: when, which account, and which facts. It does not log the
+question. Each entry is deleted after 400 days.
+
+## Approved Sources
+
+An owner or admin can approve a source, such as a repository's merged pull
+requests. It then adds items on its own, without a yes for each one. Their facts
+are held until a person confirms them, unless an owner or admin turned on trust
+for that kind of item.
 
 ## Recall a Fact
 
