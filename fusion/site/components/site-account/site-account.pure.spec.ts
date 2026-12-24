@@ -57,7 +57,7 @@ describe('the links', () => {
     expect(ACCOUNT_LINKS.map((link) => link.label)).toEqual([
       'Open the App',
       'Your Account',
-      'Billing',
+      'Plan and Usage',
       'Sign Out',
     ])
     expect(ACCOUNT_LINKS.at(-1)?.href).toBe('https://app.fusion.dev/auth/sign-out')
