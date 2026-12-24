@@ -50,7 +50,7 @@ function PictureFrame({ className, css, html, layout = 'centered' }: Props) {
   return (
     /* Hidden on a wrapper, so it is hidden in the server's markup as well,
        before the effect makes the frame inert. */
-    <span aria-hidden="true" className={className} data-site-picture="">
+    <span aria-hidden="true" className={className} data-preview-box="" data-site-picture="">
       <helix-sandbox-preview
         color-mode={scheme}
         label="Family picture"
