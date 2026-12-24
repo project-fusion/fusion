@@ -1,0 +1,9 @@
+helix-headless-price::part(prices) {
+  display: flex;
+  font-variant-numeric: lining-nums;
+  gap: 0.5rem;
+}
+
+helix-headless-price::part(amount) {
+  font-weight: 600;
+}

@@ -1,0 +1,39 @@
+/* A price is a word in a line until a page gives it a box, so it takes the size
+   of the text around it. */
+:host {
+  display: inline-block;
+}
+
+[part="prices"] {
+  align-items: baseline;
+  column-gap: 0.4em;
+  display: flex;
+  flex-wrap: wrap;
+  font-family: var(--price-font-family, inherit);
+  font-size: var(--price-size, inherit);
+  /* A face with old-style figures sets "$3,080" at uneven heights. */
+  font-variant-numeric: lining-nums;
+}
+
+/* An amount never breaks, whatever its locale puts between the figure and the
+   currency. */
+[part="amount"],
+[part="compare"] {
+  white-space: nowrap;
+}
+
+[part="amount"] {
+  font-weight: var(--helix-weight-semibold);
+}
+
+[part="compare"] {
+  color: var(--price-compare-color, var(--helix-color-foreground-muted));
+  font-size: max(0.875em, var(--helix-text-xs));
+  text-decoration-thickness: from-font;
+}
+
+[part="caption"]::slotted(*) {
+  color: var(--price-caption-color, var(--helix-color-foreground-muted));
+  display: block;
+  font-size: var(--helix-text-sm);
+}
