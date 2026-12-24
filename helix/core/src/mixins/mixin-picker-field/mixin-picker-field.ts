@@ -361,6 +361,9 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
       }
       if (event.key === 'Escape' && this.open) {
         event.stopPropagation()
+        /* Taken as well as stopped: a native `<dialog>` around the field
+           closes on an Escape nobody prevented, whoever stopped the event. */
+        event.preventDefault()
         this.dismiss()
         return
       }

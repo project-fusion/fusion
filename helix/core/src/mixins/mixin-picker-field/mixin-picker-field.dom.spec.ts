@@ -204,13 +204,19 @@ describe('the panel', () => {
       escaped += 1
     }
     document.addEventListener('keydown', heard)
-    control(host).dispatchEvent(
-      new KeyboardEvent('keydown', { bubbles: true, composed: true, key: 'Escape' }),
-    )
+    const event = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      key: 'Escape',
+    })
+    control(host).dispatchEvent(event)
     document.removeEventListener('keydown', heard)
     await host.updateComplete
     expect(host.open).toBe(false)
     expect(escaped).toBe(0)
+    /* A native `<dialog>` around the field closes on one nobody prevented. */
+    expect(event.defaultPrevented).toBe(true)
   })
 
   /* The hand-off is the whole difficulty: the caret goes back to a field that
