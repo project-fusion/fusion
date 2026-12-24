@@ -7,9 +7,17 @@ const covering = (pathname: string) =>
     (section) => section.label,
   )
 
-test('Developers holds the components and their pages, and nothing beside them', () => {
-  expect(covering('/design/components')).toEqual(['Developers'])
-  expect(covering('/design/components/button')).toEqual(['Developers'])
-  expect(covering('/design/components-of-another')).toEqual([])
-  expect(covering('/pricing')).toEqual([])
+test('Developers holds the docs, the components, and their pages, and nothing beside them', () => {
+  for (const pathname of [
+    '/design/components',
+    '/design/components/button',
+    '/design/docs/introduction',
+    '/cortex/docs/team-memory',
+    '/folio/docs/getting-started',
+  ]) {
+    expect(covering(pathname)).toEqual(['Developers'])
+  }
+  for (const pathname of ['/design/components-of-another', '/cortex', '/folio', '/pricing']) {
+    expect(covering(pathname)).toEqual([])
+  }
 })

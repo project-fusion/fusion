@@ -18,9 +18,9 @@ export interface LinkMenu {
 }
 
 const DEVELOPERS: LinkMenu = {
-  /* The components are reached from Helix Docs, and a reader there is still in
+  /* A reader inside the docs, or at a component reached from them, is still in
      this section. */
-  covers: ['/design/components'],
+  covers: ['/design/docs', '/design/components', '/cortex/docs', '/folio/docs'],
   groups: [
     {
       items: [
