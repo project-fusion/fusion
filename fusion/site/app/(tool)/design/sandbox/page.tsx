@@ -1,3 +1,4 @@
+import { ElementsReady } from '@/components/helix-elements/elements-ready'
 import { HelixElements } from '@/components/helix-elements/helix-elements'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { floatingTags, listFamilies } from '../../../../content/catalog/catalog'
@@ -37,32 +38,34 @@ export default function SandboxPage() {
       {/* On the page rather than in `sandbox/layout.tsx`, which is an ancestor
           of `specs/` and would register the library into the one document that
           must not have it. */}
-      <HelixElements whole />
+      <HelixElements />
       {/* The page's name for a screen reader's heading list, which the panes
           alone do not give. Hidden by the same rule as the gallery's count. */}
       <h1 data-hidden-visually>Sandbox</h1>
-      <SandboxWorkbench
-        families={families}
-        findable={[
-          {
-            group: 'Components',
-            items: families.map((family) => ({
-              alternate: `/design/sandbox?family=${family.slug}`,
-              alternateLabel: 'Open in the sandbox',
-              href: `/design/components/${family.slug}`,
-              label: family.label,
-            })),
-          },
-          {
-            group: 'Writing',
-            items: INSIGHTS.map((insight) => ({
-              href: `/insights/${insight.slug}`,
-              label: insight.title,
-            })),
-          },
-        ]}
-        floating={floatingTags()}
-      />
+      <ElementsReady>
+        <SandboxWorkbench
+          families={families}
+          findable={[
+            {
+              group: 'Components',
+              items: families.map((family) => ({
+                alternate: `/design/sandbox?family=${family.slug}`,
+                alternateLabel: 'Open in the sandbox',
+                href: `/design/components/${family.slug}`,
+                label: family.label,
+              })),
+            },
+            {
+              group: 'Writing',
+              items: INSIGHTS.map((insight) => ({
+                href: `/insights/${insight.slug}`,
+                label: insight.title,
+              })),
+            },
+          ]}
+          floating={floatingTags()}
+        />
+      </ElementsReady>
     </>
   )
 }
