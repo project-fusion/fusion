@@ -216,14 +216,20 @@ describe('a strip of tabs', () => {
       }
       first.style.removeProperty('inline-size')
       expect(await reach()).toBe(whole)
-      first.textContent = 'a longer name 12'
+      /* A letter at a time, since a name's width differs by system. */
+      while (room() >= whole) {
+        first.textContent += 'n'
+      }
       expect(await reach()).toBeLessThan(whole)
       first.textContent = 'sh'
       expect(await reach()).toBe(whole)
       const added = document.createElement('helix-tab')
-      added.textContent = 'node 12345'
       host.append(added)
-      expect(await reach()).toBeLessThan(5)
+      await frames()
+      while (room() >= whole) {
+        added.textContent += 'n'
+      }
+      expect(await reach()).toBeLessThan(whole)
       added.remove()
       expect(await reach()).toBe(whole)
     })
