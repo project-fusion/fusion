@@ -417,7 +417,8 @@ export class HelixSandboxPreview extends HelixElement {
   /**
    * Path prefixes the frame may ask this page to fetch for it, separated by
    * spaces, each starting and ending with a slash, such as `/sandbox/ /fonts/`.
-   * Empty relays nothing.
+   * Empty relays nothing. A file may be up to 8 MB and take up to 50 seconds.
+   * Past either limit the page refuses it, and the frame has to load it itself.
    */
   @property()
   relay = ''
@@ -546,7 +547,11 @@ export class HelixSandboxPreview extends HelixElement {
     const reply = (fetched: Omit<PreviewFetched, 'id' | 'type'>): void => {
       const message: PreviewFetched = { ...fetched, id: request.id, type: 'helix-preview-fetched' }
       const transfer = fetched.body instanceof ArrayBuffer ? [fetched.body] : []
-      post(message, transfer)
+      /* A tab closed, or on another page, since it asked has nothing to take
+         the answer, and posting to it throws. */
+      try {
+        post(message, transfer)
+      } catch {}
     }
     const base = new URL(this.src || '/', location.href).href
     const url = relayAddress(request.path, base, location.origin, relayPrefixes(this.relay))
@@ -943,7 +948,6 @@ export class HelixSandboxPreview extends HelixElement {
       }
     })
     const { restricted } = this
-    const relays = relayPrefixes(this.relay).length > 0
     tab.addEventListener('message', (event: MessageEvent) => {
       if (event.source !== frame.contentWindow || event.origin !== 'null') {
         return
@@ -951,7 +955,9 @@ export class HelixSandboxPreview extends HelixElement {
       if (dictation.take(event, restricted)) {
         return
       }
-      if (relays && isFetch(event.data)) {
+      /* Answered without `relay` too, with a refusal, so the frame loads its
+         files itself at once in place of waiting. */
+      if (isFetch(event.data)) {
         void this.answer(event.data, (message, transfer) =>
           (tab as PreviewTab).helixPreviewAnswer?.(message, transfer),
         )
