@@ -4397,6 +4397,51 @@ async fn activity_names_the_source_item_kind_of_an_episode_so_a_week_counts_its_
 }
 
 #[tokio::test]
+async fn activity_ends_now_where_no_end_is_named_or_one_ahead_and_at_one_that_is_past() {
+    within(|world| async move {
+        a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let read = |span: String| {
+            let world = &world;
+            async move {
+                let (status, page) = world
+                    .call(
+                        "cli-bob",
+                        Method::GET,
+                        &format!("activity{span}"),
+                        json!({}),
+                    )
+                    .await;
+                assert_eq!(status, StatusCode::OK, "{span}: {page}");
+                let until: DateTime<Utc> = page["until"].as_str().unwrap().parse().unwrap();
+                (until, page["changes"].as_array().unwrap().len())
+            }
+        };
+        let written = |at: DateTime<Utc>| at.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string();
+        let began = Utc::now();
+        let (since, tomorrow) = (began - Duration::days(1), began + Duration::days(1));
+
+        let (until, all) = read(String::new()).await;
+        assert!(all > 0, "the newest changes are in it");
+        assert!(until < began + Duration::hours(1), "it ends now: {until}");
+
+        let span = format!("?since={}&until={}", written(since), written(tomorrow));
+        let (until, ahead) = read(span).await;
+        assert_eq!(ahead, all, "an end ahead hides nothing");
+        assert!(until < began + Duration::hours(1), "and is now: {until}");
+
+        let past = began - Duration::hours(1);
+        let span = format!("?since={}&until={}", written(since), written(past));
+        let (until, before) = read(span).await;
+        assert_eq!(
+            (written(until), before),
+            (written(past), 0),
+            "a past end stays"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_graph_says_how_long_each_step_of_its_read_took() {
     within(|world| async move {
         a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
