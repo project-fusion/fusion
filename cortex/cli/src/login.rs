@@ -59,6 +59,9 @@ const SIGN_IN: &str = "https://qgpzruhhtbxkoowtonzd.supabase.co/auth/v1";
 /// held to and its path is not, so the page can move.
 const APPROVALS: &str = "https://app.fusion.dev/memory";
 
+/// How long `login` waits for the organization's name, which it can do without.
+const NAMED: Duration = Duration::from_secs(5);
+
 /// How close to its end an access token is refreshed.
 const MARGIN: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
 
@@ -549,13 +552,29 @@ fn credentials_path(data: &Path) -> PathBuf {
 /// in time, or the service refuses the tokens.
 pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outcome<Signed> {
     let tokens = browse(place, show).await?;
+    let access = tokens.access.clone();
     keep(place, tokens, data).await?;
     Ok(Signed {
         organization: place.organization,
-        name: None,
+        name: name_of(place, &access).await,
         service: place.service.clone(),
         config: None,
     })
+}
+
+/// The name of the organization `place` names, as the service lists it for the
+/// person `access` signed in, or `None` where it does not say in time: they
+/// are signed in all the same.
+async fn name_of(place: &Place, access: &str) -> Option<String> {
+    let listed = Shared::memberships(place.service.as_str(), access);
+    tokio::time::timeout(NAMED, listed)
+        .await
+        .ok()?
+        .ok()?
+        .iter()
+        .find(|one| one.id == place.organization)
+        .map(|one| printable(&one.name))
+        .filter(|name| !name.trim().is_empty())
 }
 
 /// Signs in to the service at `service` with nothing configured: asks the
@@ -2764,6 +2783,13 @@ mod tests {
             format!("https://app.example.com/memory/{}", Uuid::from_u128(7))
         );
         assert!(shared(&place, &data).await.is_ok(), "the sign-in is kept");
+        // Signing in again, with the place configured, names it too.
+        let again = login(&place, &data, consent).await.unwrap();
+        assert_eq!(again.name.as_deref(), Some("Acme"));
+        let mut other = place.clone();
+        other.organization = Uuid::from_u128(8);
+        let unlisted = login(&other, &data, consent).await.unwrap();
+        assert_eq!(unlisted.name, None, "the service did not list it");
         fs::remove_dir_all(&data).unwrap();
 
         let (base, asked) = hosted(serde_json::json!([])).await;

@@ -1025,7 +1025,9 @@ async fn sign_in(
     Ok(Code::Ok)
 }
 
-/// How `login` prints. The name is its owner's, and the service gives it.
+/// How `login` prints: where the person is signed in, by the organization's id
+/// only where its name is not known, and one thing to do next. The name is its
+/// owner's, and the service gives it.
 fn signed_in(signed: &login::Signed) -> String {
     let who = signed.name.as_ref().map_or_else(
         || format!("organization {}", signed.organization),
@@ -1040,6 +1042,7 @@ fn signed_in(signed: &login::Signed) -> String {
         line.push_str(&config.display().to_string());
         line.push('.');
     }
+    line.push_str("\n\nNext, ask it a question:\n  cortex recall \"When do we deploy?\"");
     line
 }
 
@@ -1340,7 +1343,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sign_in_prints_the_organization_on_one_line() {
+    fn a_sign_in_prints_the_organization_on_one_line_and_what_to_do_next() {
         let mut signed = login::Signed {
             organization: uuid::Uuid::nil(),
             name: Some("Acme\u{1b}[2J\nSaved".to_owned()),
@@ -1348,8 +1351,17 @@ mod tests {
             config: None,
         };
         let printed = signed_in(&signed);
-        assert!(!printed.contains(['\u{1b}', '\n']), "{printed}");
-        assert!(printed.ends_with("at https://memory.example.com."));
+        let (first, next) = printed.split_once('\n').unwrap();
+        assert!(!first.contains('\u{1b}'), "{first}");
+        assert!(first.ends_with("at https://memory.example.com."), "{first}");
+        assert_eq!(
+            next,
+            "\nNext, ask it a question:\n  cortex recall \"When do we deploy?\""
+        );
+        signed.name = Some("Acme".to_owned());
+        let named = signed_in(&signed);
+        assert!(named.starts_with("Signed in to Acme's team memory at "));
+        assert!(!named.contains("00000000"), "a name needs no id: {named}");
         signed.name = None;
         assert!(signed_in(&signed).contains("organization 00000000"));
     }
