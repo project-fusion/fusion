@@ -30,7 +30,8 @@ one includes.
 
 ## See Your Plan
 
-Owners, admins, and billing managers see the plan.
+Everyone in the workspace sees the plan. Owners, admins, and billing managers
+also see what the workspace spends on AI.
 
 1. Open the account menu, and choose **Settings**.
 2. Under your workspace, open **Plan and Usage**. **Plan** names the plan and
@@ -38,8 +39,8 @@ Owners, admins, and billing managers see the plan.
 
 ## Choose Who Manages Billing
 
-A billing manager sees the plan without editing anything, such as your
-bookkeeper. An owner adds one.
+A billing manager, such as your bookkeeper, sees what the workspace spends
+without editing anything. An owner adds one.
 
 1. Invite the person as a member, as
    [Inviting Your Team](/folio/help/inviting-your-team) says.
