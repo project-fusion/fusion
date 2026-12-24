@@ -33,7 +33,7 @@ import { styles } from './description-list-root.css.js'
  * @anatomy item
  * @anatomy label
  * @anatomy value
- * @practice {totals} For a summary, set `width="auto"` and `justify="between"`. - The list is then as wide as its widest pair, with labels on the start edge and values on the end edge in tabular figures.
+ * @practice {totals} For a summary, set `direction="row"`, `width="auto"`, and `justify="between"`. - The list is then as wide as its widest pair, with labels on the start edge and values on the end edge in tabular figures.
  * @documentation https://fusion.dev/design/components/description-list
  *
  * @cssproperty --description-list-column-gap - The space between the column of labels and the column of values, with `direction="row"`.
