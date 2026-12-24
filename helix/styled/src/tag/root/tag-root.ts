@@ -25,6 +25,7 @@ import { styles } from './tag-root.css.js'
  * @instead button - A word that performs an action.
  * @anatomy label
  * @practice {group} Remove a dismissed tag in your listener. - The tag does not remove itself, because your code owns the list it is in.
+ * @practice {whole-label} Set `flex: none` on a tag that must keep its whole label. - In a narrow row a tag gives way and ends in an ellipsis, even beside text that could wrap.
  * @documentation https://fusion.dev/design/components/tag
  *
  * @slot - The tag's label.
