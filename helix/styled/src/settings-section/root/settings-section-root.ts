@@ -42,7 +42,7 @@ import { styles } from './settings-section-root.css.js'
  * @anatomy description
  * @anatomy body
  * @practice Give every section a one-line description of what its fields change. - The column beside the fields is read first, and a heading alone leaves the reader to guess.
- * @practice Put a wide table in a `stacked` section. - Beside the name the table is squeezed into the field column.
+ * @practice {stacked} Put a wide table in a `stacked` section. - Beside the name the table is squeezed into the field column.
  * @documentation https://fusion.dev/design/components/settings-section
  *
  * @slot - The fields, in a column.
