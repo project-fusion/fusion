@@ -93,6 +93,20 @@ export function bootstrap(config: PreviewBootstrap): void {
     }
   })
 
+  /* The page's color mode, before the script that reads the rest of the message
+     is here: a document with no scheme is white, and shows as a white box on a
+     dark page where the preview is shown before it draws. */
+  window.addEventListener('message', (event: MessageEvent) => {
+    const data = event.data as { colorMode?: unknown; type?: unknown } | null
+    if (
+      event.source === window.parent &&
+      data?.type === 'helix-preview-render' &&
+      (data.colorMode === 'dark' || data.colorMode === 'light')
+    ) {
+      document.documentElement.style.colorScheme = data.colorMode
+    }
+  })
+
   /** Asks the page for `path`, as text or as bytes. */
   const ask = (path: string, as: 'bytes' | 'text', patience = config.patience): Promise<Relayed> =>
     new Promise((resolve, reject) => {
