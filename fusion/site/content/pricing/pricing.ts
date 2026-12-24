@@ -173,7 +173,7 @@ export const LIMITS: LimitRow[] = [
 
 /** The line under the comparison's heading. */
 export const COMPARE_NOTE =
-  'Prices are monthly. Editors include owners and admins, and viewers and clients are free. Nonprofits and camps get a discount on every paid plan.'
+  'Prices are monthly. Editors include owners and admins, and viewers and clients are free. Nonprofits get a discount on every paid plan.'
 
 /** Every plan's name, in the table's column order. */
 export const COLUMNS = [
@@ -183,8 +183,8 @@ export const COLUMNS = [
 
 export const QUESTIONS = [
   {
-    body: 'No. You add a card when you first need one: when free AI usage runs out, when a site goes live on your own domain, or when you pass a plan’s limit.',
-    name: 'Do I Need a Card to Start?',
+    body: 'No. You add a credit card when you first need one: when free AI usage runs out, when a site goes live on your own domain, or when you pass a plan’s limit.',
+    name: 'Do I Need a Credit Card to Start?',
   },
   {
     body: 'Anyone who can change a site, and that includes owners and admins. Viewers and clients are free on every plan, and a client can approve changes.',
@@ -199,7 +199,7 @@ export const QUESTIONS = [
     name: 'What Happens at a Limit?',
   },
   {
-    body: 'Nonprofits and camps get a discount on every paid plan. Contact us to set it up.',
+    body: 'Nonprofits get a discount on every paid plan. Contact us to set it up.',
     name: 'Do Nonprofits Get a Discount?',
   },
 ]
