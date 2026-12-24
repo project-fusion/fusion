@@ -2,6 +2,7 @@ import type { CSSResult, ReactiveController, ReactiveControllerHost, ReactiveEle
 import { unsafeCSS } from 'lit'
 import { DRAGS_RULE } from '../../helix-element/mark-rules.js'
 import { lockScroll, unlockScroll } from '../../utils/scroll-lock/scroll-lock.js'
+import { endExit, hidePopover } from '../../utils/surface-exit/surface-exit.js'
 import { DragDismissController } from '../drag-dismiss-controller/drag-dismiss-controller.js'
 import {
   followKeyboard,
@@ -348,6 +349,7 @@ export class SheetController implements ReactiveController {
     }
     backdrop.addEventListener('click', this.handleBackdropClick)
     backdrop.addEventListener('mousedown', this.handleBackdropMouseDown)
+    endExit(backdrop)
     backdrop.showPopover?.()
     this.shownBackdrop = backdrop
   }
@@ -357,7 +359,7 @@ export class SheetController implements ReactiveController {
     backdrop.removeEventListener('click', this.handleBackdropClick)
     backdrop.removeEventListener('mousedown', this.handleBackdropMouseDown)
     if (backdrop.isConnected) {
-      backdrop.hidePopover?.()
+      hidePopover(backdrop)
     }
     this.shownBackdrop = undefined
   }

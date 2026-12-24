@@ -4,9 +4,11 @@ import {
   autofocusTarget,
   BackdropPress,
   CommandController,
+  closeDialog,
   customElement,
   drawDismiss,
   drawDismissGlyph,
+  endExit,
   FocusScopeController,
   focusAs,
   focusableElements,
@@ -484,7 +486,7 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
          is unchanged. */
       void this.openWhenSlotted(dialog)
     } else if (!this.open && dialog.open) {
-      dialog.close()
+      closeDialog(dialog)
     }
   }
 
@@ -511,6 +513,7 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
     )
     /* Re-checked, because both facts can have moved while that resolved. */
     if (this.open && !dialog.open && this.isConnected) {
+      endExit(dialog)
       dialog.showModal()
       /* A toast showing before it stays on top. See `keepAbove`. */
       raiseAbove()
