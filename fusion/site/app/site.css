@@ -798,6 +798,33 @@ helix-skip-link:not(:defined) {
   position: absolute;
 }
 
+/* **The masthead's logo shows before any script**, where the finished bar puts
+   it, so nothing moves when the definition lands. The bar's other controls need
+   their script, and stay hidden until a press on them does something. On a slow
+   phone that was eight seconds with nothing at the top of the page (December
+   24, 2026). Only the site's own masthead: a tool hides its bar until the whole
+   tool is there. */
+[data-masthead]:not(:defined) {
+  align-items: center;
+  display: flex;
+  inset-block-start: 0;
+  padding-inline: max(
+    var(--app-header-padding),
+    calc((100% - var(--app-header-max-inline-size)) / 2 + var(--app-header-padding))
+  );
+  position: sticky;
+  z-index: var(--helix-layer-sticky);
+}
+
+[data-masthead]:not(:defined) > :not([slot="start"]) {
+  display: none;
+}
+
+[data-masthead]:not(:defined) > [slot="start"] {
+  display: flex;
+  visibility: visible;
+}
+
 /* **A page's text, and the rows that hold it, show before their definition.** `helix.css`
    hides a tag until its definition loads, and on a slow connection that is four
    to seven seconds with no title, and on Pricing three prices with no plan
@@ -964,9 +991,12 @@ helix-app-header {
    appeared whole in one frame over a hero that was already rising. An
    animation, because a transition here would replace the bar's own. It runs
    once, on the first frame the tag is defined, and the bar
-   stays mounted across routes. */
+   stays mounted across routes. The site's logo is there already, so only what
+   comes beside it fades in. */
 @media (prefers-reduced-motion: no-preference) {
-  helix-app-header:defined {
+  helix-app-header:not([data-masthead]):defined,
+  [data-masthead]::part(content),
+  [data-masthead]::part(end) {
     animation: site-fade-in calc(var(--helix-duration-slow) * 2) var(--helix-easing-decelerate);
   }
 }

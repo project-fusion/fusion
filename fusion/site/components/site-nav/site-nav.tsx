@@ -451,6 +451,7 @@ export function SiteNav({
       <div className={styles.navGlass} data-lit={scrolled || openPanel ? '' : undefined} />
 
       <helix-app-header
+        data-masthead=""
         /* Describes the page it is over, and nothing more. The sheet under it
          * does the painting in both states, so this no longer decides whether
          * the bar has glass: the hooks in `site.css` hold it clear at all

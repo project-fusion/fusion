@@ -1,8 +1,21 @@
+.lockup {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--helix-space-xs);
+}
+
+/* Full strength in either mode, the same as the name beside it. The hub draws
+   itself in the accent. */
+.mark {
+  color: var(--helix-color-foreground);
+  flex: none;
+}
+
 /* Mixed case, and large enough to be worth setting. **Never `text-transform:
    uppercase` here**, however much a wordmark is read as a shape rather than as
    letters: everything that identifies Funnel Display lives in its lowercase, the
    angled cut on the `F` and the wide round `u`. */
-.wordmark::part(text) {
+.name {
   /* Full strength, black on a white page and white on a black one. The lockup
      sits inside `<a data-link="quiet">`, which paints navigation in the muted
      foreground so that a column of rows does not shout, and the wordmark was
