@@ -14,7 +14,7 @@ export function Example() {
           key={currency}
           locale={locale}
         >
-          <span slot="caption">{terms}</span>
+          <span slot="description">{terms}</span>
         </helix-price>
       ))}
     </div>

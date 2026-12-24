@@ -55,6 +55,6 @@ describe('price', () => {
     expect(text(await price('amount="0" currency="USD" locale="en-US"'), 'amount')).toBe('$0')
     const host = await price('currency="USD"')
     expect(part(host, 'prices')).toBeNull()
-    expect(part(host, 'caption')).not.toBeNull()
+    expect(part(host, 'description')).not.toBeNull()
   })
 })
