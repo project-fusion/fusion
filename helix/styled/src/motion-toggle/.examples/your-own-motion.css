@@ -1,0 +1,24 @@
+.live {
+  animation: breathe 2s ease-in-out infinite alternate;
+  background-color: var(--helix-color-danger);
+  block-size: 0.75rem;
+  border-radius: 50%;
+  inline-size: 0.75rem;
+}
+
+/* The toggle writes this attribute on the document element. */
+:root[data-helix-motion="paused"] .live {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live {
+    animation: none;
+  }
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.3;
+  }
+}
