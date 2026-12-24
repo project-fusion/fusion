@@ -43,7 +43,7 @@ helix-headless-map::part(attribution) {
   padding: 0.25rem 0.5rem;
 }
 
-helix-headless-map::part(attribution):empty {
+helix-headless-map:not(:has([slot="attribution"]))::part(attribution) {
   display: none;
 }
 
