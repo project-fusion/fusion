@@ -102,6 +102,11 @@ class FakeRecognition {
  * correctly and passes every layout assertion ever written. It fails only
  * against an example that attacks the page, which nothing here runs on purpose.
  */
+/** happy-dom's own settings, which the DOM's types leave out. */
+interface HappyWindow {
+  happyDOM: { settings: { navigation: { disableChildFrameNavigation: boolean } } }
+}
+
 describe('the preview pane', () => {
   /* `allow-scripts` with `allow-same-origin` beside it is the same as no sandbox
      at all: a document on its own origin can reach up and remove the attribute.
@@ -1062,6 +1067,54 @@ describe('the relay', () => {
     await ask('/sandbox/frame.js')
     expect(fetched).toEqual([])
     expect(answers.map((answer) => answer.ok)).toEqual([false])
+  })
+
+  test("answers a tab's frame through the tab's own script, and survives a tab that is gone", async () => {
+    for (const [relay, ok] of [
+      ['relay="/sandbox/"', true],
+      ['', false],
+    ] as const) {
+      const { host, target } = await harness(`src="/sandbox/frame.html" ${relay}`)
+      const tabDocument = document.implementation.createHTMLDocument('')
+      const passed: { id: string; ok: boolean }[] = []
+      const tab = Object.assign(new EventTarget(), {
+        document: tabDocument,
+        helixPreviewAnswer: (message: { id: string; ok: boolean }) => passed.push(message),
+        opener: window,
+      })
+      /* The tab's frame is not loaded: this address answers nothing. */
+      const { navigation } = (window as unknown as HappyWindow).happyDOM.settings
+      navigation.disableChildFrameNavigation = true
+      const original = window.open
+      window.open = (() => tab) as unknown as typeof window.open
+      ;(host as unknown as { open: () => void }).open()
+      window.open = original
+      navigation.disableChildFrameNavigation = false
+      const frame = tabDocument.querySelector('iframe') as HTMLIFrameElement
+      Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
+      const ask = async (id: string, origin = 'null', source: Window = target): Promise<void> => {
+        tab.dispatchEvent(
+          new MessageEvent('message', {
+            data: { as: 'text', id, path: './frame.js', type: 'helix-preview-fetch' },
+            origin,
+            source,
+          }),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      await ask('one')
+      await ask('two', location.origin)
+      await ask('three', 'null', window)
+      expect(passed.map((message) => [message.id, message.ok])).toEqual([['one', ok]])
+      /* The tab has closed, and what it held throws. An unhandled rejection
+         fails the run. */
+      tab.helixPreviewAnswer = () => {
+        throw new TypeError('gone')
+      }
+      await ask('four')
+      expect(passed).toHaveLength(1)
+      restore?.()
+    }
   })
 
   test('a frame that loads before its script has come is still loading until it has', async () => {
