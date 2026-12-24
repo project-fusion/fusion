@@ -24,6 +24,9 @@ A few exports are for your own code:
 - `duplicateRegistrations` lists each tag that two classes asked to register,
   which is what two copies of Helix on one page look like.
   `@fusion.dev/helix-diagnostics` reports the same list.
+- `copyRoles`, from `@fusion.dev/helix-core/testing`, lets Playwright's
+  `getByRole` find every element. See
+  [Using the Elements](https://fusion.dev/design/docs/using-the-elements#copy-the-roles-in-your-tests).
 - The event classes the elements dispatch, such as `HelixBeforeChangeEvent`,
   type a handler. An editor of your own sends `HelixBeforeEditEvent` to a
   sandbox. See [Sandbox](https://fusion.dev/design/docs/sandbox).
