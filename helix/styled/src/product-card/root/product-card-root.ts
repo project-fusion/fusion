@@ -34,7 +34,7 @@ import { styles } from './product-card-root.css.js'
  * @anatomy label
  * @anatomy price?
  * @anatomy details?
- * @practice Give the photo an empty `alt`. - The name beside it says the same, and a customer hears it once.
+ * @practice Leave the alternative text of the photo empty, as `alt=""`. - The name beside it says the same, and a customer hears it once.
  * @practice {fit} Set `fit="contain"` on a tall photo that a crop would spoil. - A towel or a poster loses its ends.
  * @documentation https://fusion.dev/design/components/product-card
  *

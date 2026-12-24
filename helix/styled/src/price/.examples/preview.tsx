@@ -6,7 +6,7 @@ export function Example() {
       compare-at={3080}
       currency="USD"
     >
-      <span slot="caption">Per camper, with a $1,500 deposit</span>
+      <span slot="description">Per camper, with a $1,500 deposit</span>
     </helix-price>
   )
 }

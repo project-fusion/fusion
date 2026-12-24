@@ -1,24 +1,29 @@
 <!-- @summary One amount in three currencies, each as its own locale writes it, with its terms. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+>
+
 <div class="terms">
   <helix-price
     amount="1250"
     currency="USD"
     locale="en-US"
   >
-    <span slot="caption">per year</span>
+    <span slot="description">per year</span>
   </helix-price>
   <helix-price
     amount="1250.5"
     currency="EUR"
     locale="de-DE"
   >
-    <span slot="caption">pro Jahr</span>
+    <span slot="description">pro Jahr</span>
   </helix-price>
   <helix-price
     amount="125000"
     currency="INR"
     locale="en-IN"
   >
-    <span slot="caption">per year</span>
+    <span slot="description">per year</span>
   </helix-price>
 </div>

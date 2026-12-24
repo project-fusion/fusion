@@ -35,7 +35,7 @@ describe('styled price', () => {
 
   cascade('puts the terms under it, at their own size', async () => {
     const price = await mounted(
-      '<helix-price amount="28" currency="USD" style="--price-size: 40px"><span slot="caption">each</span></helix-price>',
+      '<helix-price amount="28" currency="USD" style="--price-size: 40px"><span slot="description">each</span></helix-price>',
     )
     const terms = price.querySelector('span') as HTMLElement
     const line = part(price, 'prices') as HTMLElement

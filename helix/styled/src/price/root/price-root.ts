@@ -18,12 +18,12 @@ import { styles } from './price-root.css.js'
  * and `compare-label` before the two, since a line through a price says nothing
  * aloud.
  *
- * `caption` is for the terms, such as "per camper" or a deposit, on a line of
+ * `description` is for the terms, such as "per camper" or a deposit, on a line of
  * their own under the price.
  *
  * It takes the size of the text around it.
  *
- * With no `amount`, it draws the caption alone.
+ * With no `amount`, it draws the description alone.
  *
  * @since 0.317.0
  * @status experimental
@@ -33,20 +33,20 @@ import { styles } from './price-root.css.js'
  * @instead stat - A figure and how it has changed, on a dashboard.
  * @anatomy amount
  * @anatomy compare?
- * @anatomy caption?
+ * @anatomy description?
  * @practice {sale} Set `compare-at` to what it sold for before. - The line through it tells a customer that they pay less than others did.
- * @practice {terms} Put what the amount covers in `caption`. - A deposit or "per person" changes what a customer pays.
+ * @practice {terms} Put what the amount covers in `description`. - A deposit or "per person" changes what a customer pays.
  * @documentation https://fusion.dev/design/components/price
  *
- * @slot caption - The terms of the price, under it, such as "per camper" or a deposit.
+ * @slot description - The terms of the price, under it, such as "per camper" or a deposit.
  *
  * @csspart amount - The price it is.
- * @csspart caption - The slot the terms arrive through.
  * @csspart compare - The price it was, a `<del>`.
+ * @csspart description - The slot the terms arrive through.
  * @csspart prices - The line that holds both.
  *
- * @cssproperty --price-caption-color - The color of the terms. Defaults to `--helix-color-foreground-muted`.
  * @cssproperty --price-compare-color - The color of the price it was. Defaults to `--helix-color-foreground-muted`.
+ * @cssproperty --price-description-color - The color of the terms. Defaults to `--helix-color-foreground-muted`.
  * @cssproperty --price-font-family - The face the prices are set in. Defaults to the text around them.
  * @cssproperty --price-size - The size of the price it is. The price it was follows it, and stays smaller.
  */

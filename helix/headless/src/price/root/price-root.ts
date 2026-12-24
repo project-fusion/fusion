@@ -28,10 +28,10 @@ const CODE = /^[a-z]{3}$/i
  * and `compare-label` before the two, since a line through a price says nothing
  * aloud.
  *
- * `caption` is for the terms, such as "per camper" or a deposit, on a line of
+ * `description` is for the terms, such as "per camper" or a deposit, on a line of
  * their own under the price.
  *
- * With no `amount`, it draws the caption alone.
+ * With no `amount`, it draws the description alone.
  *
  * @since 0.317.0
  * @status experimental
@@ -41,16 +41,16 @@ const CODE = /^[a-z]{3}$/i
  * @instead stat - A figure and how it has changed, on a dashboard.
  * @anatomy amount
  * @anatomy compare?
- * @anatomy caption?
+ * @anatomy description?
  * @practice {sale} Set `compare-at` to what it sold for before. - The line through it tells a customer that they pay less than others did.
- * @practice {terms} Put what the amount covers in `caption`. - A deposit or "per person" changes what a customer pays.
+ * @practice {terms} Put what the amount covers in `description`. - A deposit or "per person" changes what a customer pays.
  * @documentation https://fusion.dev/design/components/price
  *
- * @slot caption - The terms of the price, under it, such as "per camper" or a deposit.
+ * @slot description - The terms of the price, under it, such as "per camper" or a deposit.
  *
  * @csspart amount - The price it is.
- * @csspart caption - The slot the terms arrive through.
  * @csspart compare - The price it was, a `<del>`.
+ * @csspart description - The slot the terms arrive through.
  * @csspart prices - The line that holds both.
  */
 @customElement('helix-headless-price')
@@ -119,7 +119,7 @@ export class HelixHeadlessPrice extends HelixElement {
               ? html` <del part="compare"><span data-spoken>${this.compareLabel} </span>${this.write(compareAt)}</del>`
               : nothing
           }</div>`
-    }<slot name="caption" part="caption"></slot>`
+    }<slot name="description" part="description"></slot>`
   }
 }
 

@@ -1,11 +1,11 @@
 export function Example() {
   return (
     <helix-headless-price
-      amount={28}
-      compare-at={35}
+      amount={2680}
+      compare-at={3080}
       currency="USD"
     >
-      <span slot="caption">Ships in two days</span>
+      <span slot="description">Per camper, with a $1,500 deposit</span>
     </helix-headless-price>
   )
 }

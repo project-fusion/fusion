@@ -6,7 +6,7 @@
 
 [part="prices"] {
   align-items: baseline;
-  column-gap: 0.4em;
+  column-gap: var(--helix-space-xs);
   display: flex;
   flex-wrap: wrap;
   font-family: var(--price-font-family, inherit);
@@ -32,8 +32,15 @@
   text-decoration-thickness: from-font;
 }
 
-[part="caption"]::slotted(*) {
-  color: var(--price-caption-color, var(--helix-color-foreground-muted));
+[part="description"]::slotted(*) {
+  color: var(--price-description-color, var(--helix-color-foreground-muted));
   display: block;
   font-size: var(--helix-text-sm);
+}
+
+/* Ink and nothing else, so paper takes it as it is. */
+@media print {
+  :host {
+    print-color-adjust: economy;
+  }
 }
