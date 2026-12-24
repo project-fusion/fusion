@@ -69,7 +69,7 @@ export const CORTEX_TEAMS_SETUP = {
 /** The close: where to start. */
 export const CORTEX_TEAMS_CLOSE = {
   lede: 'Tell us who will use it. We turn it on for your organization.',
-  title: 'Start With One Team',
+  title: 'Start with One Team',
 }
 
 export const CORTEX_TEAMS_PAGE: PageCopy = {

@@ -271,7 +271,7 @@ export const MAPS: PageCopy = {
     {
       body: ['Helix, the map connector, and MapLibre.', `\`${MAP_INSTALL}\``],
       kicker: 'Install',
-      title: 'Install With One Command',
+      title: 'Install with One Command',
     },
     {
       body: ['MapLibre or Leaflet draws the map itself.'],
@@ -280,7 +280,7 @@ export const MAPS: PageCopy = {
         name: layer.title,
       })),
       kicker: 'Parts',
-      title: 'Six Parts, From Elements to Tiles',
+      title: 'Six Parts, from Elements to Tiles',
     },
   ],
   lede: 'Interactive maps styled with your theme. Add places, routes, live positions, and thousands of data points to a map drawn by MapLibre or Leaflet. Add terrain with MapLibre.',

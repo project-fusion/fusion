@@ -177,7 +177,7 @@ export default function Page() {
         <Band>
           <helix-flex align-items="start" class={band.bandSection} direction="column" gap="md">
             <Eyebrow>For Teams</Eyebrow>
-            <SectionTitle>Share Memory With Your Team</SectionTitle>
+            <SectionTitle>Share Memory with Your Team</SectionTitle>
             <Lede>
               Cortex for Teams is the hosted version: your organization’s facts in one place, for
               people and their agents. It is in beta, by invitation.
@@ -193,7 +193,7 @@ export default function Page() {
             page, and the one place it asks for something. */}
         <section className={styles.closingCard} data-band data-closing id="close">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
-            <SectionTitle>Start Building With Cortex</SectionTitle>
+            <SectionTitle>Start Building with Cortex</SectionTitle>
             <Lede>Install the command line, then follow the quickstart.</Lede>
             <helix-flex
               class="siteActions"

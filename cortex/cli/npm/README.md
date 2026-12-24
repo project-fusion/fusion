@@ -62,6 +62,6 @@ npm install --global @fusion.dev/cortex-cli@latest
 `--json` is on every verb. [The quickstart](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/quickstart.mdx)
 runs a session from install to `forget`, and
 [the command page](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/command.mdx)
-walks through a week of notes. [Sharing Memory With Your
+walks through a week of notes. [Sharing Memory with Your
 Team](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/team-memory.mdx)
 covers sign-in, approval, and MCP.

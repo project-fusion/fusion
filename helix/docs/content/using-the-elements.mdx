@@ -23,7 +23,7 @@ export default function Page() {
 
 Each section below covers a problem that has cost us time in practice.
 
-## Bind Helix Events With `onhelix-*`
+## Bind Helix Events with `onhelix-*`
 
 ```tsx
 <helix-tabs onhelix-before-activate={(event) => setPane(event.detail.value)} />
@@ -136,7 +136,7 @@ We generate the file from the element sources, and it lists every tag by name.
 CSS has no selector for any custom element, and a bare `:not(:defined)` would
 also hide your framework's development overlay.
 
-## Import From Subpaths
+## Import from Subpaths
 
 ```ts
 import '@fusion.dev/helix/card' // ✅ one family

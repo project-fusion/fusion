@@ -370,7 +370,7 @@ export default async function Home() {
 
         <section className={styles.closingCard} data-band data-closing id="close">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
-            <SectionTitle>Work With Us</SectionTitle>
+            <SectionTitle>Work with Us</SectionTitle>
             <Lede>
               Tell us what you need built. If we are not the right team for it, we will tell you.
             </Lede>

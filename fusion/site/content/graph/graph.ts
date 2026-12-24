@@ -137,7 +137,7 @@ export const GRAPH: PageCopy = {
         name: pillar.name,
       })),
       kicker: 'Theme',
-      title: 'Themed Graphs With a Searchable List',
+      title: 'Themed Graphs with a Searchable List',
     },
     {
       body: [
@@ -164,7 +164,7 @@ export const GRAPH: PageCopy = {
       body: ['Models, outlines, and solids, with no layout to wait for.'],
       items: GRAPH_SHAPES.map((shape) => ({ body: shape.body, name: shape.title })),
       kicker: 'Shapes',
-      title: 'Shaped From the First Frame',
+      title: 'Shaped from the First Frame',
     },
     {
       body: [
@@ -180,7 +180,7 @@ export const GRAPH: PageCopy = {
         `\`${GRAPH_INSTALL}\``,
       ],
       kicker: 'Install',
-      title: 'Install With One Command',
+      title: 'Install with One Command',
     },
     {
       body: ['Sigma.js, cosmos.gl, or three.js draws the graph itself.'],
@@ -189,7 +189,7 @@ export const GRAPH: PageCopy = {
         name: layer.title,
       })),
       kicker: 'Parts',
-      title: 'Four Parts, From Element to Renderer',
+      title: 'Four Parts, from Element to Renderer',
     },
   ],
   lede: 'Interactive graphs styled with your theme, in 2D, in 3D, and on 3D models. Drawn by Sigma.js, cosmos.gl, or three.js.',

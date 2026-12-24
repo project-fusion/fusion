@@ -38,7 +38,7 @@ export const LANDING: PageCopy = {
         'Your code and your decisions go into Fusion. Helix checks every screen, and Cortex keeps every decision with its reason.',
       ],
       from: 'products',
-      title: 'What Goes Into Fusion and What Comes Out',
+      title: 'What Goes into Fusion and What Comes Out',
     },
     {
       body: [BUILD.lede],
@@ -110,7 +110,7 @@ export const LANDING: PageCopy = {
     },
     {
       body: ['Tell us what you need built. If we are not the right team for it, we will tell you.'],
-      title: 'Work With Us',
+      title: 'Work with Us',
     },
   ],
   /**

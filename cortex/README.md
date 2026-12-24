@@ -12,7 +12,7 @@ cortex ask "When does the release ship?"
 ```
 
 The [quickstart](docs/content/quickstart.mdx) sets up the two local models these
-use, and [Sharing Memory With Your Team](docs/content/team-memory.mdx) covers
+use, and [Sharing Memory with Your Team](docs/content/team-memory.mdx) covers
 `cortex login`.
 
 Packages are flat inside this folder, one directory each, the same arrangement

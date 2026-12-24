@@ -9,7 +9,7 @@ title: The Work We Take On
 
 Interface and intelligence work, shipped into your repository.
 
-## Start With the Audit
+## Start with the Audit
 
 The audit takes up to two weeks at a fixed price. At the end, it may show that
 you do not need a larger engagement. Tell us what you are trying to do, and we
