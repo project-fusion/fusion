@@ -12,6 +12,7 @@
 //! pipe are `fusion-rules`'s, and `fusion cortex ...` routes here and returns
 //! this binary's code untouched.
 
+mod ceiling;
 mod contests;
 mod context;
 mod decisions;
@@ -47,6 +48,7 @@ use serde::Serialize;
 use fusion_cortex_engram::{shared::Purpose, Fact, Trust};
 
 use crate::{
+    ceiling::Ceiling,
     memory::{Asking, Memory, Note},
     settings::{Given, Settings},
 };
@@ -232,6 +234,8 @@ enum Verb {
     ///
     /// A file you name is trusted as `workspace`, and stdin as `untrusted`.
     /// `--trust` lowers that, or raises it after you confirm on the terminal.
+    /// `CORTEX_SESSION_TRUST` is the most either gets without that yes: set it
+    /// where an agent's shell starts.
     Ingest {
         /// The files to read.
         files: Vec<PathBuf>,
@@ -620,7 +624,16 @@ fn parse_at(text: &str) -> Outcome<DateTime<Utc>> {
         })
 }
 
-/// The notes in `files`, or on stdin.
+/// The text of `file`, and whether it is a file, which a pipe with a name is
+/// not.
+fn read(file: &std::path::Path) -> std::io::Result<(String, bool)> {
+    let mut opened = std::fs::File::open(file)?;
+    let mut text = String::new();
+    opened.read_to_string(&mut text)?;
+    Ok((text, opened.metadata()?.is_file()))
+}
+
+/// The notes in `files`, or on stdin, none above this session's ceiling.
 fn notes(files: &[PathBuf], whole: bool, source: Option<&str>) -> Outcome<Vec<Note>> {
     let stdin = PathBuf::from("-");
     let files = if files.is_empty() {
@@ -628,10 +641,12 @@ fn notes(files: &[PathBuf], whole: bool, source: Option<&str>) -> Outcome<Vec<No
     } else {
         files
     };
+    let ceiling = Ceiling::session()?;
     let mut notes = Vec::new();
     for file in files {
         // A file Cortex opened is the workspace's; stdin is whatever fed it,
-        // and a name given for it never changes that.
+        // and a name given for it never changes that. So is a pipe that has a
+        // file's name, such as `/dev/stdin`.
         let (text, address, trust) = if file.as_os_str() == "-" {
             let mut text = String::new();
             std::io::stdin()
@@ -641,14 +656,20 @@ fn notes(files: &[PathBuf], whole: bool, source: Option<&str>) -> Outcome<Vec<No
                 })?;
             (text, source.unwrap_or("stdin").to_owned(), Trust::Untrusted)
         } else {
-            let text = std::fs::read_to_string(file).map_err(|error| {
+            let (text, kept) = read(file).map_err(|error| {
                 Failure::input(
                     format!("cannot read {}", file.display()),
                     error.to_string().to_lowercase(),
                 )
             })?;
-            (text, source::file(file), Trust::Workspace)
+            let trust = if kept {
+                Trust::Workspace
+            } else {
+                Trust::Untrusted
+            };
+            (text, source::file(file), trust)
         };
+        let trust = ceiling.over(trust);
         if whole {
             let text = text.trim();
             if !text.is_empty() {
@@ -895,17 +916,11 @@ async fn reach(
 async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
     match verb {
         Verb::Share { text } => {
+            let purpose = Ceiling::session()?.sharing();
             let scope = sharing::scope(&settings.scope, settings.scope_named)?;
             let (shared, place) = reach(settings).await?;
-            let report = sharing::ask(
-                &shared,
-                place,
-                Purpose::Share,
-                &[text],
-                &scope,
-                "cortex share",
-            )
-            .await?;
+            let report =
+                sharing::ask(&shared, place, purpose, &[text], &scope, "cortex share").await?;
             emit(&report, json, sharing::requested);
             Ok(if report.stopped.is_some() {
                 Code::Input

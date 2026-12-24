@@ -106,9 +106,9 @@ its episodes. The four levels, from the most trusted:
 | Trust | Given to |
 | --- | --- |
 | `person` | What you typed, and confirmed on the terminal |
-| `workspace` | A file you name, which `ingest` reads itself |
+| `workspace` | A file you name, which `ingest` reads itself, whoever wrote it |
 | `tool` | A tool's result that Trace does not mark untrusted |
-| `untrusted` | Text from stdin, a web page, an MCP server's answer, or anything a model wrote after reading one |
+| `untrusted` | Text from stdin, a web page, or an MCP server's answer |
 
 A file is `workspace` and stdin is `untrusted`. `--source` names where text
 from stdin came from, and leaves it `untrusted`. `--trust` lowers a note's
@@ -126,6 +126,21 @@ Cortex asks on the terminal itself, and refuses where there is none, as in an
 agent's shell or CI, so only you raise trust. An agent that runs as you can
 open a terminal of its own, so the check slows an agent down and is no
 boundary.
+
+Cortex cannot tell who wrote a file. A note your agent writes after it reads a
+web page, and then ingests, is `workspace` unless you say otherwise. Set
+`CORTEX_SESSION_TRUST` where the agent starts:
+
+```bash
+CORTEX_SESSION_TRUST=untrusted claude
+```
+
+It is the most that `ingest` gives any text in that session, a file included.
+A `--trust` above it asks you on the terminal. `cortex share` then asks to add
+the note as `untrusted`, so its facts are held until a person confirms them. No
+flag or config file sets it, and Cortex records nothing when its value is not
+one of the four levels. An agent that runs as you can start a command without
+the variable, so this too is no boundary.
 
 A less trusted fact never supersedes a more trusted one. When an untrusted
 page contradicts a fact from your notes, `consolidate` keeps both current:
@@ -363,6 +378,7 @@ and the first of those that is set wins. The config file is JSON, named
 | `--scope` | `CORTEX_SCOPE` | `personal` | The scope new episodes are recorded in |
 | `--read` | `CORTEX_READ` | `personal` and the scope you write to | The scopes `ask` reads, comma-separated in the variable |
 | `--script` | `CORTEX_SCRIPT` | none | The script the `scripted` provider and embedder answer from |
+| none | `CORTEX_SESSION_TRUST` | none | The most trust `ingest` and `share` give text without your yes |
 | `--local` | none | off | Says that a `chat` or `responses` server runs on your machine |
 | `--quarantine` | none | off | Holds every untrusted fact until you confirm it, in every scope |
 | `--config` | `CORTEX_CONFIG` | `config.json` in a `cortex` folder in your config directory | The config file |
