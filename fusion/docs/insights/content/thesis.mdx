@@ -60,7 +60,8 @@ person wrote every line of code. It matters now that most lines are generated.
 ## Where the Work Stands
 
 - **Helix** is released, under the MIT license.
-- **Cortex** is released. Its hosted memory for teams is in beta, by invitation.
+- **Cortex** is released. Cortex for Teams, its hosted version, is in beta, by
+  invitation.
 - **Maps** is in beta, and free during it.
 - **Folio** is in beta. You can join the waitlist for a workspace.
 - **Hartley** is in alpha on macOS. It has no public download.
