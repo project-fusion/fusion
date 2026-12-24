@@ -846,6 +846,100 @@ describe('the knobs on what shows it', () => {
   })
 })
 
+/* An info mark: the trigger does nothing but explain, so its press asks for the
+   words. A finger enters as it lands and leaves as it lifts, before its click. */
+describe('`show-on="click"`', () => {
+  const pointer = (type: string, pointerType: string): Event =>
+    Object.assign(new Event(type), { pointerType })
+
+  const mark = async (tip: Tooltip): Promise<HTMLButtonElement> => {
+    await tip.updateComplete
+    return tip.querySelector('button') as HTMLButtonElement
+  }
+
+  /** A tap as a touch screen sends it. */
+  const tap = async (tip: Tooltip): Promise<void> => {
+    tip.dispatchEvent(pointer('pointerenter', 'touch'))
+    tip.dispatchEvent(pointer('pointerleave', 'touch'))
+    ;(await mark(tip)).click()
+    await tip.updateComplete
+  }
+
+  const rest = (time = 30): Promise<void> => new Promise((resolve) => setTimeout(resolve, time))
+
+  test('a tap shows it and a second tap hides it', async () => {
+    const tip = await tooltip('content="Since the 1st" show-on="click" delay-out="5"')
+    await tap(tip)
+    await rest()
+    expect(tip.open).toBe(true)
+    await tap(tip)
+    expect(tip.open).toBe(false)
+  })
+
+  test('a finger held down does not show it before the tap', async () => {
+    const tip = await tooltip('content="Since the 1st" show-on="click" delay="5"')
+    tip.dispatchEvent(pointer('pointerenter', 'touch'))
+    await rest()
+    expect(tip.open).toBe(false)
+  })
+
+  test('a click under a resting mouse keeps it, and leaving hides it', async () => {
+    const tip = await tooltip('content="Since the 1st" show-on="click" delay="0" delay-out="5"')
+    tip.dispatchEvent(pointer('pointerenter', 'mouse'))
+    await rest()
+    expect(tip.open).toBe(true)
+    ;(await mark(tip)).click()
+    await tip.updateComplete
+    expect(tip.open).toBe(true)
+    tip.dispatchEvent(pointer('pointerleave', 'mouse'))
+    await rest()
+    expect(tip.open).toBe(false)
+  })
+
+  test('moving focus on hides what a press showed, and focus that goes nowhere does not', async () => {
+    const tip = await tooltip('content="Since the 1st" show-on="click"')
+    const leave = async (relatedTarget: Element | null): Promise<void> => {
+      ;(await mark(tip)).dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget }))
+      await tip.updateComplete
+    }
+    ;(await mark(tip)).click()
+    await tip.updateComplete
+    expect(tip.open).toBe(true)
+    /* A press on the bubble's words, which take no focus. */
+    await leave(null)
+    expect(tip.open).toBe(true)
+    await leave(document.body)
+    expect(tip.open).toBe(false)
+  })
+
+  test('a press on the bubble leaves it up', async () => {
+    const tip = await tooltip('content="Since the 1st" show-on="click"')
+    await tap(tip)
+    part(tip, 'surface')?.dispatchEvent(new Event('click', { bubbles: true, composed: true }))
+    await tip.updateComplete
+    expect(tip.open).toBe(true)
+  })
+
+  test('a mark in a label does not pass its press to the field', async () => {
+    const host = await mount(
+      '<label>Usage <helix-headless-tooltip content="Since the 1st" show-on="click"><span id="mark">?</span></helix-headless-tooltip><input></label>',
+    )
+    await (host.querySelector('helix-headless-tooltip') as Tooltip).updateComplete
+    const press = new Event('click', { bubbles: true, cancelable: true, composed: true })
+    host.querySelector('#mark')?.dispatchEvent(press)
+    expect(press.defaultPrevented).toBe(true)
+  })
+
+  test('without it, a press still hides the bubble', async () => {
+    const tip = await tooltip('content="Save" delay="0"')
+    tip.show()
+    await tip.updateComplete
+    ;(await mark(tip)).click()
+    await tip.updateComplete
+    expect(tip.open).toBe(false)
+  })
+})
+
 describe('entering and exiting', () => {
   /* Polls until neither phase holds, rather than sleeping a fixed time. */
   const settled = async (host: HTMLElement): Promise<void> => {

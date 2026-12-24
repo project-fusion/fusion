@@ -91,17 +91,20 @@ const warmth = (): Warmth => {
  * with no `delay`, and the first one hides. The same holds for `skip-delay`
  * milliseconds after a tooltip hides, 300 unless you set it. `show-on="focus"`
  * shows the tooltip on keyboard focus only, for a hint a pointer does not need.
+ * `show-on="click"` also shows it on a press, for a trigger that does nothing
+ * but explain, since a touch screen has no hover.
  *
  * @since 0.1.0
  * @status stable
  * @category overlays
  * @aliases Hint, Popup label
  * @use A short text that names an icon-only control or adds a detail to it.
- * @instead popover - Anything you click, type in, or select.
+ * @instead popover - Anything you click, type in, or select, and an explanation with a link in it.
  * @anatomy surface
  * @anatomy arrow?
  * @practice {described} Place the tooltip beside its trigger, name the trigger in `for`, and name the tooltip in the trigger's aria-describedby. - The trigger is then described in the server's HTML and at rest, in every browser, before anyone points at it or focuses it.
- * @practice Write what people need before they act on the page itself, and an extra detail in `content`. - The bubble shows only on hover and on focus, and hides at the press.
+ * @practice Write what people need before they act on the page itself, and an extra detail in `content`. - By default the bubble shows only on hover and on focus, and hides at the press.
+ * @practice {click} Set `show-on="click"` where the trigger does nothing but explain, such as an info mark. - A touch screen has no hover, so without it a tap shows nothing.
  * @documentation https://fusion.dev/design/components/tooltip
  *
  * @slot - The trigger, in the wrapping form. The tooltip describes it, as it
@@ -266,11 +269,14 @@ export class HelixHeadlessTooltip extends MixinControllerOpen(HelixElement) {
 
   /**
    * What shows the bubble. Unset, it is a pointer resting on the trigger and
-   * keyboard focus. `focus` is keyboard focus alone, for a hint a pointer does
-   * not need, such as a shortcut a mouse reader has no use for.
+   * keyboard focus, and a press hides it. `focus` is keyboard focus alone, for
+   * a hint a pointer does not need, such as a shortcut a mouse reader has no
+   * use for. `click` adds a press to hover and focus, for a trigger that does
+   * nothing but explain, such as an info mark: a tap shows the bubble, and a
+   * second tap or a press elsewhere hides it.
    */
   @property({ attribute: 'show-on' })
-  showOn?: 'focus'
+  showOn?: 'click' | 'focus'
 
   /**
    * How long after a tooltip hides the next one still shows at once, with no
@@ -568,8 +574,8 @@ export class HelixHeadlessTooltip extends MixinControllerOpen(HelixElement) {
    * A reader scanning a toolbar has already waited once, and waiting again on
    * every control turns the scan into a series of pauses.
    */
-  private readonly showLater = (): void => {
-    if (this.showOn === 'focus') {
+  private readonly showLater = (event: Event): void => {
+    if (this.showOn === 'focus' || this.awaitsTap(event)) {
       return
     }
     this.holds.add('pointer')
@@ -622,8 +628,21 @@ export class HelixHeadlessTooltip extends MixinControllerOpen(HelixElement) {
     }
   }
 
+  /**
+   * Whether a finger arrived or left where `show-on="click"` waits for its tap.
+   * A finger enters as it lands and leaves as it lifts, both before the click,
+   * so following it would open the bubble under a long press and close every
+   * bubble a tap had shown.
+   */
+  private awaitsTap(event: Event | undefined): boolean {
+    return this.showOn === 'click' && (event as PointerEvent | undefined)?.pointerType === 'touch'
+  }
+
   /** Hides after `delayOut`, so crossing the gap to the bubble does not close it. */
-  private readonly hideLater = (): void => {
+  private readonly hideLater = (event?: Event): void => {
+    if (this.awaitsTap(event)) {
+      return
+    }
     this.holds.delete('pointer')
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.release(), this.delayOut)
@@ -661,7 +680,13 @@ export class HelixHeadlessTooltip extends MixinControllerOpen(HelixElement) {
     this.showForReader()
   }
 
-  private readonly releaseFocus = (): void => {
+  private readonly releaseFocus = (event: Event): void => {
+    /* With `show-on="click"`, focus that goes nowhere is a press on something
+       that takes none. On the bubble, a reader is selecting its words, and
+       anywhere else the press outside has closed it already. */
+    if (this.showOn === 'click' && (event as FocusEvent).relatedTarget === null) {
+      return
+    }
     this.holds.delete('focus')
     this.release()
   }
@@ -696,13 +721,53 @@ export class HelixHeadlessTooltip extends MixinControllerOpen(HelixElement) {
    * `persist` opts out entirely, holds included: a tooltip whose content becomes
    * the confirmation has not spent its hint, it has changed it, and the pointer
    * really is still over the trigger. See the property.
+   *
+   * `show-on="click"` is a trigger that does nothing but explain, so its press
+   * asks for the hint rather than spending it. See `togglePressed`.
    */
-  private readonly handleActivate = (): void => {
+  private readonly handleActivate = (event: Event): void => {
+    if (this.showOn === 'click') {
+      this.togglePressed(event)
+      return
+    }
     if (this.persist) {
       return
     }
     this.holds.clear()
     this.hide()
+  }
+
+  /**
+   * A press on the trigger, with `show-on="click"`: shows the bubble, or hides
+   * the one a tap or the keyboard has up.
+   *
+   * **One a resting pointer holds stays.** The mouse showed it, so a click there
+   * asks for what is already on screen, and leaving hides it as ever. Any other
+   * press holds the bubble as focus does, so moving focus on releases it.
+   */
+  private togglePressed(event: Event): void {
+    const path = event.composedPath()
+    /* In the wrapping form the bubble is inside the host, and a tap on its
+       words is a reader selecting them. */
+    if (this.bubble && path.includes(this.bubble)) {
+      return
+    }
+    /* A `<label>` around the trigger passes the click on to its field, which
+       takes focus and raises the keyboard over the words. The browser spares a
+       native button inside a label and does not know a Helix one is a control. */
+    const around = path.slice(path.indexOf(event.currentTarget as EventTarget) + 1)
+    if (around.some((one) => one instanceof HTMLLabelElement)) {
+      event.preventDefault()
+    }
+    if (this.holds.has('pointer')) {
+      this.showForReader()
+    } else if (this.open) {
+      this.holds.clear()
+      this.hide()
+    } else {
+      this.holds.add('focus')
+      this.showForReader()
+    }
   }
 
   /**
