@@ -1,0 +1,89 @@
+:host {
+  align-content: start;
+  color: var(--helix-color-foreground);
+  display: grid;
+  gap: var(--product-card-gap, var(--helix-space-2xs));
+  /* What the link's reach is measured from. */
+  position: relative;
+}
+
+/* White in a dark theme too: a product photo is shot on white, and any other
+   tile shows the edge of the picture. */
+[part="tile"] {
+  --_fit: contain;
+
+  aspect-ratio: var(--product-card-aspect-ratio, 1);
+  background-color: var(--product-card-tile-background-color, #ffffff);
+  border-radius: var(--product-card-radius, var(--helix-radii-lg));
+  margin-block-end: var(--helix-space-xs);
+  overflow: hidden;
+}
+
+:host(:state(fills)) [part="tile"] {
+  --_fit: cover;
+}
+
+/* `Image` fits its picture by a hook of its own. An `<img>` takes the tile's
+   shape rather than a height, because a page's reset often sets its height
+   to `auto`, and a page's sheet wins over this one. */
+[part="tile"] ::slotted(*) {
+  --image-aspect: var(--product-card-aspect-ratio, 1);
+  --image-fit: var(--_fit);
+
+  aspect-ratio: var(--product-card-aspect-ratio, 1);
+  display: block;
+  inline-size: 100%;
+  object-fit: var(--_fit);
+}
+
+[part="label"] {
+  font-weight: var(--helix-weight-semibold);
+  line-height: var(--helix-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* A heading is the name, set as the name. */
+slot[name="label"]::slotted(*) {
+  font: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+}
+
+[part="link"] {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The link reaches over the card, so its name stays the product's own. */
+[part="link"]::after {
+  border-radius: var(--product-card-radius, var(--helix-radii-lg));
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+[part="link"]:focus-visible {
+  outline: none;
+}
+
+[part="link"]:focus-visible::after {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: var(--helix-size-focus-offset);
+}
+
+[part="details"] {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [part="tile"] ::slotted(*) {
+    transition: scale var(--helix-duration-normal) var(--helix-easing-standard);
+  }
+}
+
+@media (hover: hover) {
+  :host(:hover) [part="tile"]:has(+ [part="label"] [part="link"]) ::slotted(*) {
+    scale: 1.03;
+  }
+}
