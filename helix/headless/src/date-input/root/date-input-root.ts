@@ -134,6 +134,8 @@ const dates = (value: string): string[] =>
  * @anatomy trigger
  * @anatomy hint?
  * @anatomy surface
+ * @practice {range} Set `months="2"` with `mode="range"`. - A start in one month and an end in the next are then on show together.
+ * @practice Set `autocomplete="bday"` for a birthday. - Autofill is off until you ask for it.
  * @documentation https://fusion.dev/design/components/date-input
  *
  * @slot clear-icon - Replaces the cross on the clear button, under `clearable`.
