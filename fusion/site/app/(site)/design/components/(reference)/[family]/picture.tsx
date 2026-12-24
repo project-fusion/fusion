@@ -2,6 +2,7 @@
 
 import type { HelixSandboxPreview } from '@fusion.dev/helix'
 import { useEffect, useRef } from 'react'
+import { NearScreen } from '@/components/near-screen/near-screen'
 import { PREVIEW_RELAY } from '@/preview/preview-relay'
 import { useSiteScheme } from '@/utils/site-scheme/site-scheme'
 import { useInertFrame } from './inert-frame'
@@ -21,9 +22,17 @@ interface Props {
  * `preview/preview-picture.ts`.
  *
  * Hidden from assistive technology, since the row's words name the family and
- * the situation it is for.
+ * the situation it is for. It waits until it is near the screen.
  */
-export function FamilyPicture({ className, css, html, layout = 'centered' }: Props) {
+export function FamilyPicture(props: Props) {
+  return (
+    <NearScreen className={props.className}>
+      <PictureFrame {...props} />
+    </NearScreen>
+  )
+}
+
+function PictureFrame({ className, css, html, layout = 'centered' }: Props) {
   const scheme = useSiteScheme()
   const preview = useRef<HelixSandboxPreview>(null)
 
