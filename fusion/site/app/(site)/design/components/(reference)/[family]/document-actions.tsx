@@ -1,6 +1,6 @@
 'use client'
 
-import type { HelixMenu } from '@fusion.dev/helix'
+import type { HelixMenu, HelixMenuItem } from '@fusion.dev/helix'
 import { useEffect, useRef, useState } from 'react'
 import { absolute } from '@/utils/site/site'
 
@@ -24,7 +24,7 @@ import { absolute } from '@/utils/site/site'
  * catch the first and miss the second.
  */
 
-/** How long the trigger says it copied before going back to saying nothing. */
+/** How long the row says what came of the copy before it offers the copy again. */
 const SETTLE = 2000
 
 export function DocumentActions({
@@ -36,14 +36,19 @@ export function DocumentActions({
   /** The canonical example's slug, where the family has one. */
   headline?: string
 }) {
+  const copy = useRef<HelixMenuItem>(null)
   const menu = useRef<HelixMenu>(null)
-  const [copied, setCopied] = useState(false)
+  const [outcome, setOutcome] = useState<'Copied' | 'Not Copied'>()
 
   useEffect(() => {
     const node = menu.current
     if (!node) {
       return
     }
+    /* The menu stays open after Copy Markdown, since that row is where the
+       outcome is said. Written as an attribute, which the row reads whenever it
+       is defined: React writes no `false` to a custom element it hydrates. */
+    copy.current?.setAttribute('close-on-select', 'false')
     const onSelect = (event: Event) => {
       const value = (event as CustomEvent<{ value?: string }>).detail?.value
       if (value !== 'copy-markdown') {
@@ -54,22 +59,27 @@ export function DocumentActions({
          serve a menu row almost nobody opens. It is a static file on this
          origin, so the request is a cache hit in every case that matters. */
       void fetch(`/design/components/${family}.md`)
-        .then((response) => response.text())
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`${response.status}`)
+          }
+          return response.text()
+        })
         .then((markdown) => navigator.clipboard.writeText(markdown))
-        .then(() => setCopied(true))
-        .catch(() => setCopied(false))
+        .then(() => setOutcome('Copied'))
+        .catch(() => setOutcome('Not Copied'))
     }
     node.addEventListener('helix-select', onSelect)
     return () => node.removeEventListener('helix-select', onSelect)
   }, [family])
 
   useEffect(() => {
-    if (!copied) {
+    if (!outcome) {
       return
     }
-    const timer = setTimeout(() => setCopied(false), SETTLE)
+    const timer = setTimeout(() => setOutcome(undefined), SETTLE)
     return () => clearTimeout(timer)
-  }, [copied])
+  }, [outcome])
 
   /* The prompt both agents are handed. It points at the document rather than
      pasting it, because the document is a stable public URL and a pasted copy
@@ -102,7 +112,9 @@ export function DocumentActions({
         View Markdown
       </helix-menu-item>
 
-      <helix-menu-item value="copy-markdown">{copied ? 'Copied' : 'Copy Markdown'}</helix-menu-item>
+      <helix-menu-item ref={copy} value="copy-markdown">
+        {outcome ?? 'Copy Markdown'}
+      </helix-menu-item>
 
       <helix-menu-item
         href={`https://claude.ai/new?q=${encodeURIComponent(prompt)}`}

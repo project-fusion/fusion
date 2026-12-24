@@ -32,7 +32,9 @@ export function OutageForm() {
       again.current = true
       sent.current?.focus()
     } else if (again.current) {
-      input.current?.focus()
+      /* The field is new, and takes no focus until it has drawn itself. */
+      const field = input.current
+      void field?.updateComplete.then(() => field.focus())
     }
   }, [asked])
 
@@ -65,15 +67,15 @@ export function OutageForm() {
           <strong>Check your inbox.</strong> If {asked} is not on the list yet, we sent it a link to
           confirm. The link works for 3 days. An address gets at most one link a day.
         </p>
-        <button
-          data-button="outlined"
+        <helix-button
+          emphasis="outlined"
           onClick={() => {
             setAsked('')
           }}
           type="button"
         >
           Use Another Address
-        </button>
+        </helix-button>
       </div>
     )
   }
@@ -93,9 +95,9 @@ export function OutageForm() {
           required
           type="email"
         />
-        <button data-button="solid" type="submit">
-          {pending ? 'Sending…' : 'Email Me About Outages'}
-        </button>
+        <helix-button emphasis="solid" pending={pending} pending-label="Sending" type="submit">
+          Email Me About Outages
+        </helix-button>
       </div>
       <p aria-live="polite" className={styles.refused} role="status">
         {refused && refused !== 'address' ? REFUSED[refused] : ''}
