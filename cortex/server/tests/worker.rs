@@ -1322,6 +1322,18 @@ async fn a_ledger_that_does_not_answer_is_asked_again_in_a_minute() {
                 "{status}: waits {left} seconds"
             );
         }
+        // One that keeps not answering is asked less and less, up to every
+        // ten minutes.
+        let worker = world.worker(Arc::clone(&models), Arc::new(Away(503)));
+        for most in [60.0, 120.0, 240.0, 480.0, 600.0, 600.0] {
+            sql(&world, "UPDATE episodes SET claimed_until = NULL").await;
+            worker.pass(world.organization).await.unwrap();
+            let left = waits(&world).await;
+            assert!(
+                left > most - 30.0 && left <= most,
+                "waits {left} seconds of {most}"
+            );
+        }
         // No model was asked, so no try is counted, and the item is read
         // once the ledger answers.
         let held = world.stores.held(world.organization).unwrap();

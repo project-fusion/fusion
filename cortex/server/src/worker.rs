@@ -179,6 +179,9 @@ pub struct Worker {
     looked: Mutex<HashMap<Uuid, Instant>>,
     /// When each organization's rows past their use were last deleted.
     pruned: Mutex<HashMap<Uuid, Instant>>,
+    /// How many times in a row the ledger has not answered for each
+    /// organization, so the wait before it is asked again grows.
+    away: Mutex<HashMap<Uuid, u32>>,
 }
 
 /// How often an organization's rows past their use are deleted
@@ -306,7 +309,31 @@ impl Worker {
             refused: Mutex::new(HashMap::new()),
             looked: Mutex::new(HashMap::new()),
             pruned: Mutex::new(HashMap::new()),
+            away: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// How long `organization`'s items wait after a ledger that did not
+    /// answer: [`AWAY_WAIT`] at first, then twice as long each time in a row,
+    /// up to [`FAILED_WAIT`].
+    fn away(&self, organization: Uuid) -> Duration {
+        let mut away = self
+            .away
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let times = away.entry(organization).or_default();
+        let wait = AWAY_WAIT.saturating_mul(1 << (*times).min(8));
+        *times = times.saturating_add(1);
+        wait.min(FAILED_WAIT)
+    }
+
+    /// The ledger answered for `organization`: the next time it does not, the
+    /// wait starts over.
+    fn answered(&self, organization: Uuid) {
+        self.away
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&organization);
     }
 
     /// Settles `reservation`, which covered `episodes` episodes, if this
@@ -404,12 +431,17 @@ impl Worker {
             reservation
         } else {
             let fresh = match self.ledger.reserve(organization, episodes.len()).await {
-                Ok(fresh) => fresh,
+                Ok(fresh) => {
+                    self.answered(organization);
+                    fresh
+                }
                 Err(refusal) if refusal.status >= 500 => {
-                    store.release(&self.id, &episodes, AWAY_WAIT).await?;
+                    let wait = self.away(organization);
+                    store.release(&self.id, &episodes, wait).await?;
                     return Ok(Pass::Waiting("a ledger that did not answer"));
                 }
                 Err(_) => {
+                    self.answered(organization);
                     store.release(&self.id, &episodes, FAILED_WAIT).await?;
                     return Ok(Pass::Waiting("the organization's balance"));
                 }
