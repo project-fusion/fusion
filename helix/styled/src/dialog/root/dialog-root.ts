@@ -179,7 +179,8 @@ export class HelixDialog extends HelixHeadlessDialog {
   /**
    * **A new height while open moves from the old one**, measured after layout
    * and before the frame is painted, so the panel never shows at its new size
-   * first. The sizes heard while the move runs are the move's own, and pass.
+   * first. The panel is not watched while the move runs, since the sizes in
+   * between are the move's own, and it is measured again where the move ends.
    * A new width lays out at once, since that is the window or the page
    * changing rather than what the panel holds, and the panel scrolls nothing
    * while it moves, so a growing panel shows no scroll bar on its way.
@@ -220,6 +221,11 @@ export class HelixDialog extends HelixHeadlessDialog {
     if (!(duration >= 1) || performance.now() - this.arrived < duration) {
       return
     }
+    /* **Let go of before it moves.** The move puts the panel back at its old
+       height inside the observer's own report, and a panel still watched then
+       sent the page a `ResizeObserver loop` error, which an error tracker
+       records. Measured in Chromium and WebKit, December 23, 2026. */
+    this.sizes?.unobserve(surface)
     const move = surface.animate(
       [
         { blockSize: `${from.block}px`, overflowY: 'hidden' },
@@ -234,6 +240,7 @@ export class HelixDialog extends HelixHeadlessDialog {
     const done = (): void => {
       if (this.resizing === move) {
         this.resizing = undefined
+        this.sizes?.observe(surface)
       }
     }
     void move.finished.then(done, done)
