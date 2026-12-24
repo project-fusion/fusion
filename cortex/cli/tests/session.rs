@@ -665,6 +665,60 @@ fn a_pipe_with_a_file_s_name_is_untrusted() {
     assert_eq!(piped["episodes"][0]["trust"], "untrusted");
 }
 
+/// A file the shell opened for stdin, or for another number, is what fed the
+/// command and no file it was given, by every name that leads there.
+#[cfg(unix)]
+#[test]
+fn a_file_the_shell_opened_is_untrusted_by_any_name() {
+    let scratch = Scratch::new("handed");
+    let run = Run::scripted(&scratch.store());
+    let page = scratch.0.join("page.md");
+    std::fs::write(&page, "Deploys are on Fridays.\n").unwrap();
+    let link = scratch.0.join("notes.md");
+    std::os::unix::fs::symlink("/dev/stdin", &link).unwrap();
+    let kept = scratch.0.join("kept.md");
+    std::os::unix::fs::symlink("page.md", &kept).unwrap();
+    let trust = |script: &str| {
+        let mut command = isolated("sh");
+        command
+            .args(["-c", script])
+            .env("CORTEX", env!("CARGO_BIN_EXE_cortex"))
+            .env("PAGE", &page)
+            .env("LINK", &link)
+            .env("KEPT", &kept);
+        for (name, value) in &run.env {
+            command.env(name, value);
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{script}: {output:?}");
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        report["episodes"][0]["trust"].as_str().unwrap().to_owned()
+    };
+    for named in [
+        r#""$CORTEX" ingest --again --json < "$PAGE""#,
+        r#""$CORTEX" ingest --again --json /dev/stdin < "$PAGE""#,
+        r#""$CORTEX" ingest --again --json /dev/fd/0 < "$PAGE""#,
+        r#""$CORTEX" ingest --again --json /dev/../dev/fd/3 3< "$PAGE""#,
+        r#""$CORTEX" ingest --again --json "$LINK" < "$PAGE""#,
+        "\"$CORTEX\" ingest --again --json /dev/stdin <<END\nDeploys are on Fridays.\nEND",
+    ] {
+        assert_eq!(trust(named), "untrusted", "{named}");
+    }
+    #[cfg(target_os = "macos")]
+    assert_eq!(
+        trust(r#""$CORTEX" ingest --again --json /DEV/stdin < "$PAGE""#),
+        "untrusted",
+        "a disk that ignores case"
+    );
+    for named in [
+        r#""$CORTEX" ingest --again --json "$PAGE""#,
+        r#""$CORTEX" ingest --again --json "$KEPT""#,
+        r#"cd "$(dirname "$PAGE")" && "$CORTEX" ingest --again --json page.md"#,
+    ] {
+        assert_eq!(trust(named), "workspace", "{named}");
+    }
+}
+
 /// `cortex confirm` asks the person at the terminal, and is refused where
 /// there is none.
 #[test]

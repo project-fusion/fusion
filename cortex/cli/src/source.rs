@@ -105,6 +105,41 @@ pub fn paragraphs(text: &str) -> Vec<String> {
     found
 }
 
+/// Whether `file` names something the process was handed open, as
+/// `/dev/stdin` and `/dev/fd/3` do, and not a file.
+///
+/// What is open there can be a file, as after `< page.md`, so the name says
+/// it. Each link is followed one step at a time: on Linux `/dev/stdin` leads
+/// through `/proc/self/fd/0` to that file, and the last step would hide it.
+pub fn handed(file: &Path) -> bool {
+    let mut at = file.to_owned();
+    // As many links as Linux follows in one path.
+    for _ in 0..40 {
+        let (Some(name), Ok(folder)) = (
+            at.file_name(),
+            match at.parent() {
+                Some(parent) if parent != Path::new("") => parent.canonicalize(),
+                _ => Path::new(".").canonicalize(),
+            },
+        ) else {
+            return false;
+        };
+        // In any case: macOS opens `/DEV/stdin` too.
+        let place = folder.to_string_lossy().to_ascii_lowercase();
+        if place == "/dev/fd"
+            || (place == "/dev" && name.eq_ignore_ascii_case("stdin"))
+            || (place.starts_with("/proc/") && place.ends_with("/fd"))
+        {
+            return true;
+        }
+        match std::fs::read_link(folder.join(name)) {
+            Ok(next) => at = folder.join(next),
+            Err(_) => return false,
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -87,12 +87,12 @@ spine, not a module.
   writer asks for is ignored.
 - **A session's ceiling is one variable, read in one place.** The command
   cannot tell who wrote a file, so what starts an agent's shell sets
-  `CORTEX_SESSION_TRUST`, and `ceiling::Ceiling` caps every write by it:
-  `ingest`, and `share`, which then asks as `Purpose::Ingest`. It is never a
-  flag or a config field, which a command could raise, and a value that is no
-  level is refused.
+  `CORTEX_SESSION_TRUST`, and `ceiling::Ceiling` caps `ingest` by it, and
+  `share`, which then asks as `Purpose::Ingest`. It is never a flag or a config
+  field, which a command could raise, and a value that is no level is refused.
 - **Only the person raises trust.** `cortex ingest` gives a file `Workspace`
-  and stdin `Untrusted`, a pipe with a file's name included, and `--source` names stdin without raising it.
+  and stdin `Untrusted`, a pipe, `/dev/stdin`, and `/dev/fd` named as files
+  included, and `--source` names stdin without raising it.
   `--trust` above that asks on `/dev/tty` and is refused where there is no
   terminal; `CORTEX_NO_TERMINAL` only refuses, which is how tests run. A store
   from before trust lists its episodes in `unassessed`, and the command gives

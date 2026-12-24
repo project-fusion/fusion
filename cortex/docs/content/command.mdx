@@ -108,11 +108,12 @@ its episodes. The four levels, from the most trusted:
 | `person` | What you typed, and confirmed on the terminal |
 | `workspace` | A file you name, which `ingest` reads itself, whoever wrote it |
 | `tool` | A tool's result that Trace does not mark untrusted |
-| `untrusted` | Text from stdin, a web page, or an MCP server's answer |
+| `untrusted` | Text from stdin or a pipe, a web page, or an MCP server's answer |
 
-A file is `workspace` and stdin is `untrusted`. `--source` names where text
-from stdin came from, and leaves it `untrusted`. `--trust` lowers a note's
-trust, or raises it once you confirm on the terminal:
+A file is `workspace` and stdin is `untrusted`. So is a pipe you name as a file,
+such as `<(command)`, and `/dev/stdin`. `--source` names where text from stdin
+came from, and leaves it `untrusted`. `--trust` lowers a note's trust, or raises
+it once you confirm on the terminal:
 
 ```bash
 echo "I own the 0.12 release notes." | cortex ingest --trust person
@@ -138,9 +139,10 @@ CORTEX_SESSION_TRUST=untrusted claude
 It is the most that `ingest` gives any text in that session, a file included.
 A `--trust` above it asks you on the terminal. `cortex share` then asks to add
 the note as `untrusted`, so its facts are held until a person confirms them. No
-flag or config file sets it, and Cortex records nothing when its value is not
+flag or config file sets it, and `ingest` and `share` refuse a value that is not
 one of the four levels. An agent that runs as you can start a command without
-the variable, so this too is no boundary.
+the variable, or consolidate your notes with a model it chose, so this too is no
+boundary.
 
 A less trusted fact never supersedes a more trusted one. When an untrusted
 page contradicts a fact from your notes, `consolidate` keeps both current:

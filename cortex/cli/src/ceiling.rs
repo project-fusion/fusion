@@ -6,8 +6,11 @@
 //! to set the ceiling: with a flag, or a field in a config file, a command the
 //! agent writes could raise it.
 //!
-//! **Every write asks [`Ceiling::session`] and nothing else.** Going above it
-//! is raising trust, which only the person at the terminal does
+//! **`ingest` and `share` ask [`Ceiling::session`], and nothing else decides.**
+//! The other writes need no ceiling: `confirm` asks the person at the
+//! terminal, the MCP server's `cortex_remember` always asks for untrusted
+//! text, and `consolidate` gives a fact the trust of its notes. Going above
+//! the ceiling is raising trust, which only the person at the terminal does
 //! ([`crate::terminal`]). An agent with the person's own account can still
 //! start a process without the variable, or point `consolidate` at a model of
 //! its own, so this is friction and no boundary, as the terminal is.
