@@ -427,14 +427,15 @@ await writeFile(join(out, 'frame.css'), styles)
 
 /* `preview-root` carries the layout mode, and the example's markup replaces its
    contents. The bootstrap after it loads the stylesheet and the script, each
-   directly or, behind a login, through the page: `preview-bootstrap.ts` says
-   how and why. It runs after the root exists, and the script it inserts holds
-   the document's `load` until it has run, as `defer` did. `</` is escaped so no
-   text in it closes the element early. */
+   directly or through the page: `preview-bootstrap.ts` says how and why. It
+   runs after the root exists. A script that comes through the page does not
+   hold the document's `load`, so `Sandbox.Preview` waits for what it is still
+   fetching. `</` is escaped so no text in it closes the element early. */
 const boot = `(${bootstrap})(${JSON.stringify({
   fonts: faces,
   patience: 15000,
   script: `./frame.js?v=${stamp(script)}`,
+  scriptPatience: 60000,
   styles: `./frame.css?v=${stamp(styles)}`,
 })})`.replaceAll('</', '<\\/')
 /* **Two documents, alike but for one attribute.** `restricted.html` is served
