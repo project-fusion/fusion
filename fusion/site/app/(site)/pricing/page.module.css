@@ -23,12 +23,6 @@
   gap: var(--helix-space-xl);
 }
 
-.sectionHead {
-  display: flex;
-  flex-direction: column;
-  gap: var(--helix-space-sm);
-}
-
 /* ========================================================== hero ========= */
 
 /* **The hero is a heading, a line, and the products, and then the plans.**
@@ -297,6 +291,12 @@
   margin-block-start: clamp(var(--helix-space-2xl), 5vw, 4.5rem);
 }
 
+.compareHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-2xs);
+}
+
 .compareTitle {
   font-size: clamp(var(--helix-text-xl), 2.2vw, var(--helix-text-2xl));
   font-weight: var(--helix-weight-semibold);
@@ -312,7 +312,7 @@
   overflow: clip;
 }
 
-/* Fixed, so every plan takes an equal column whatever its longest value. */
+/* Fixed, so the plans share what the names' column leaves, equally. */
 .table {
   border-collapse: separate;
   border-spacing: 0;
@@ -321,19 +321,9 @@
   table-layout: fixed;
 }
 
-/* The limits' names, then the three priced plans, then the plans sold by
-   conversation, a little wider, so the one row where Agency and Enterprise
-   differ holds one line. */
+/* Wide enough that no limit's name wraps where the table starts, at 60rem. */
 .labelColumn {
-  inline-size: 18%;
-}
-
-.planColumn {
-  inline-size: 18.5%;
-}
-
-.contactColumn {
-  inline-size: 26.5%;
+  inline-size: 31%;
 }
 
 .table :is(th, td) {
@@ -344,8 +334,9 @@
   vertical-align: top;
 }
 
+/* The names start where the first card's text does. */
 .table :is(th, td):first-child {
-  padding-inline-start: var(--helix-space-lg);
+  padding-inline-start: var(--helix-space-xl);
 }
 
 .table tbody tr:last-child :is(th, td) {
@@ -370,47 +361,10 @@
   z-index: var(--helix-layer-raised);
 }
 
-/* Short, since it stays over the rows: the names alone, about 45 pixels. The
-   prices and the actions are the first row under it, and scroll away. */
 .table thead :is(th, td) {
   background-color: var(--helix-color-background);
-  border-block-end-color: transparent;
-  padding-block: var(--helix-space-sm);
-  vertical-align: bottom;
-}
-
-/* The names' row and this one read as one header until the names stick. */
-.table tbody .prices > td {
-  border-block-end-color: var(--helix-color-border);
-  padding-block: 0 var(--helix-space-sm);
-  vertical-align: bottom;
-}
-
-.columnName {
-  display: block;
-  font-size: calc(var(--helix-text-md) * 15 / 14);
   font-weight: var(--helix-weight-semibold);
   letter-spacing: var(--helix-tracking-tight);
-}
-
-.columnPrice {
-  color: var(--helix-color-foreground-muted);
-  display: block;
-  font-size: var(--helix-text-sm);
-  font-weight: var(--helix-weight-regular);
-}
-
-.columnAction {
-  --button-size: var(--helix-size-control-sm);
-
-  margin-block-start: var(--helix-space-xs);
-}
-
-/* The comparison's one line, over the limits' names. */
-.cornerNote {
-  color: var(--helix-color-foreground-muted);
-  font-size: var(--helix-text-sm);
-  text-wrap: balance;
 }
 
 /* The lead column, tinted with the accent its card is ringed with. The header
@@ -427,17 +381,6 @@
 .table thead [data-lead] {
   background: linear-gradient(var(--lead-tint), var(--lead-tint)), var(--helix-color-background);
   box-shadow: inset 0 2px 0 0 var(--helix-color-accent);
-}
-
-.table [data-muted] {
-  color: var(--helix-color-foreground-muted);
-}
-
-/* Agency's and Enterprise's values on one line, where they differ, a step
-   smaller so the row keeps the others' height. */
-.contactValues {
-  font-size: var(--helix-text-sm);
-  white-space: nowrap;
 }
 
 /* ============================================================ phone ====== */
@@ -557,7 +500,9 @@
   padding-block-end: 0;
 }
 
+/* Room for two short words, so a long value wraps and `AI usage` does not. */
 .planLimits dt {
+  min-inline-size: 4.5rem;
   color: color-mix(in oklab, var(--helix-color-foreground) 78%, var(--helix-color-background));
 }
 
@@ -565,6 +510,7 @@
   font-variant-numeric: tabular-nums;
   margin: 0;
   text-align: end;
+  text-wrap: balance;
 }
 
 .planNote {
@@ -585,11 +531,11 @@
 
 /* **On the table's grid**: the name in the limits' column, the terms from the
    Free column, each term's value from the Site column, and the way in from the
-   Agency and Enterprise column. */
+   Team column. */
 .offer {
   align-items: start;
   display: grid;
-  grid-template-columns: 18% minmax(0, 1fr) 26.5%;
+  grid-template-columns: 31% minmax(0, 1fr) 23%;
   padding: var(--helix-space-lg) 0;
   row-gap: var(--helix-space-sm);
   scroll-margin-block-start: var(--helix-size-header);
@@ -598,7 +544,7 @@
 /* The name. The table's first column insets its names by the same step. */
 .offer > :first-child {
   grid-row: 1;
-  padding-inline-start: var(--helix-space-lg);
+  padding-inline-start: var(--helix-space-xl);
 }
 
 .offer + .offer {
@@ -627,7 +573,8 @@
 .term {
   align-items: baseline;
   display: grid;
-  grid-template-columns: 33.33% minmax(0, 1fr);
+  /* Half the two plan columns, less the inset the terms start with. */
+  grid-template-columns: calc(50% - var(--helix-space-md) / 2) minmax(0, 1fr);
 }
 
 @media (width < 40rem) {
@@ -651,6 +598,18 @@
   margin: 0;
 }
 
+/* Below the table's width there are no columns to meet, so the terms take the
+   room the names leave. */
+@media (48rem <= width < 60rem) {
+  .offer {
+    grid-template-columns: 18% minmax(0, 1fr) 26.5%;
+  }
+
+  .term {
+    grid-template-columns: 33.33% minmax(0, 1fr);
+  }
+}
+
 /* ===================================================== questions ========= */
 
 /* A question on the left and its answer on the right on a wide screen, each
@@ -667,7 +626,7 @@
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
   display: grid;
   gap: var(--helix-space-xs) 0;
-  grid-template-columns: 36.5% minmax(0, 1fr);
+  grid-template-columns: 31% minmax(0, 1fr);
   padding-block: var(--helix-space-lg);
 }
 
@@ -677,7 +636,7 @@
   }
 }
 
-/* The answers start where the table's Site column does. */
+/* The answers start where the table's Free column does. */
 .question > helix-text[as="p"] {
   max-inline-size: 72ch;
   padding-inline-start: var(--helix-space-md);
