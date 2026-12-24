@@ -20,6 +20,8 @@ import { styles } from './image-root.css.js'
  * @instead lightbox - Pictures opened large over the page, one at a time.
  * @instead carousel - Several pictures that take turns in one place.
  * @instead avatar - A person's photo, or their initials where there is no photo.
+ * @practice {responsive} Set `loading="eager"` and `fetchpriority="high"` on a page's main image. - An image waits until it is near the screen unless you say otherwise.
+ * @practice Set `placeholder-delay`, such as `300ms`, where images are often cached. - One that arrives sooner never flashes its placeholder.
  * @documentation https://fusion.dev/design/components/image
  *
  * @cssproperty --image-aspect - The aspect ratio of the box, such as `16 / 9`.
