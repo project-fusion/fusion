@@ -8,7 +8,7 @@
 
 use std::{collections::HashMap, fmt::Write as _};
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use fusion_cortex_core::{postgres::Database, Error, Id};
 use fusion_cortex_engram::{
     from_source,
@@ -2034,13 +2034,25 @@ impl Server {
     async fn activity(on: &On<'_>) -> Answered {
         let asked = query(on.request);
         let get = |name: &str| asked.get(name).map(String::as_str);
+        // The database stamps each change, and this server each setting, so
+        // the span ends at the later clock. One that ended before now, as a
+        // later page's does, needs no question.
+        let now = fusion_cortex_engram::now();
+        let ended = get("until")
+            .and_then(|text| DateTime::parse_from_rfc3339(text).ok())
+            .is_some_and(|until| until <= now);
+        let now = if ended {
+            now
+        } else {
+            on.store.latest(now).await.map_err(stored)?
+        };
         let span = crate::activity::Span::of(
             get("since"),
             get("until"),
             get("before"),
             get("kinds"),
             get("most"),
-            fusion_cortex_engram::now(),
+            now,
         )
         .map_err(bad)?;
         let changes = on

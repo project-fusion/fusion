@@ -4172,6 +4172,25 @@ impl Postgres {
         rows.iter().map(change_of).collect()
     }
 
+    /// The later of `at`, this server's clock, and the database's. The
+    /// database stamps the change log, so a read that ends at this server's
+    /// clock misses the newest change wherever the database's is ahead.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn latest(&self, at: DateTime<Utc>) -> Result<DateTime<Utc>> {
+        let mut transaction = self.database.begin().await?;
+        let there: DateTime<Utc> = self
+            .database
+            .scalar("SELECT clock_timestamp()")
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(there.max(at))
+    }
+
     /// The change log from `since` up to `until`, newest first, at most
     /// `most` rows, and only those before `before` where it is given: the
     /// `seq` of the last row of the page before, so a reader pages back
@@ -6308,6 +6327,27 @@ mod tests {
             );
             let settled = store.fact(stated.id).await.unwrap().unwrap();
             assert_eq!(settled.superseded_by, Some(rumor.id));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_read_up_to_now_holds_the_newest_change_where_this_clock_is_behind() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            store
+                .record(&by("alice", "web", "deploys are on Fridays"))
+                .await
+                .unwrap();
+            let behind = crate::now() - chrono::TimeDelta::minutes(5);
+            let since = behind - chrono::TimeDelta::days(1);
+            let missed = store.changes_between(since, behind, None, &[], 10).await;
+            assert_eq!(missed.unwrap().len(), 0, "by this clock it is yet to come");
+            let until = store.latest(behind).await.unwrap();
+            let read = store.changes_between(since, until, None, &[], 10).await;
+            assert_eq!(read.unwrap().len(), 1);
+            let ahead = crate::now() + chrono::TimeDelta::minutes(5);
+            assert_eq!(store.latest(ahead).await.unwrap(), ahead, "the later one");
         })
         .await;
     }
