@@ -32,6 +32,7 @@ import '../../tooltip/index.js'
  * @anatomy base
  * @anatomy start?
  * @anatomy end?
+ * @practice Name the oldest and the newest date in the `start` and `end` slots. - They are the only names the relief draws.
  * @documentation https://fusion.dev/design/components/spatial-heatmap
  *
  * @cssproperty --spatial-heatmap-cell-size - The largest a cell grows, along its edge. The strip is never wider than its box, and draws smaller cells to fit.

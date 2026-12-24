@@ -143,6 +143,7 @@ const TURNS: Record<string, { across: number; up: number }> = {
  * @anatomy base
  * @anatomy start?
  * @anatomy end?
+ * @practice Name the oldest and the newest date in the `start` and `end` slots. - They are the only names the relief draws.
  * @documentation https://fusion.dev/design/components/spatial-heatmap
  *
  * @slot renderer - The renderer's box, which a 3D drawing is made in, over the chart's own.
