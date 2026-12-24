@@ -1,0 +1,21 @@
+<!-- @summary A currency, a percentage, and a compact number, each written with `format-options`, which takes `Intl.NumberFormat` options. -->
+<helix-description-list direction="row">
+  <helix-description-list-item label="Revenue">
+    <helix-sliding-number
+      format-options='{"style":"currency","currency":"USD"}'
+      value="1284.5"
+    ></helix-sliding-number>
+  </helix-description-list-item>
+  <helix-description-list-item label="Growth">
+    <helix-sliding-number
+      format-options='{"style":"percent"}'
+      value="0.12"
+    ></helix-sliding-number>
+  </helix-description-list-item>
+  <helix-description-list-item label="Visitors">
+    <helix-sliding-number
+      format-options='{"notation":"compact"}'
+      value="48200"
+    ></helix-sliding-number>
+  </helix-description-list-item>
+</helix-description-list>
