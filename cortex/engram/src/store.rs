@@ -194,21 +194,28 @@ pub trait Store: Send + Sync {
     async fn current_facts(&self) -> Result<Vec<Fact>>;
 
     /// The current facts in `scope` trusted at least as much as `trust`, at
-    /// most `most`, in the order [`Store::current_facts`] gives them: what a
-    /// pass shows the model of what is known. A store that can answers it
-    /// without reading the rest.
+    /// most `most`: what a pass shows the model of what is known. Where all of
+    /// them fit, they come in the order [`Store::current_facts`] gives them.
+    /// Where they do not, the ones that share the most words with each text of
+    /// `about` come first, and the most confident take the places left. A
+    /// store that can answers it without reading the rest whole.
     ///
     /// # Errors
     ///
     /// [`Error::Storage`] if the backend fails.
-    async fn known(&self, scope: &Scope, trust: Trust, most: usize) -> Result<Vec<Fact>> {
-        Ok(self
-            .current_facts()
-            .await?
-            .into_iter()
-            .filter(|fact| fact.scope == *scope && fact.trust >= trust)
-            .take(most)
-            .collect())
+    async fn known(
+        &self,
+        scope: &Scope,
+        trust: Trust,
+        about: &[&str],
+        most: usize,
+    ) -> Result<Vec<Fact>> {
+        let mut facts = self.current_facts().await?;
+        facts.retain(|fact| fact.scope == *scope && fact.trust >= trust);
+        let contents: Vec<&str> = facts.iter().map(|fact| fact.content.as_str()).collect();
+        let near = crate::nearby::nearby(&contents, about, most);
+        let mut facts: Vec<Option<Fact>> = facts.into_iter().map(Some).collect();
+        Ok(near.into_iter().filter_map(|at| facts[at].take()).collect())
     }
 
     /// Every episode, in the order it was recorded.
@@ -3374,13 +3381,23 @@ pub(crate) mod conformance {
                     .take(most)
                     .map(|fact| fact.id)
                     .collect();
-                let known = store.known(&project, trust, most).await.unwrap();
+                let known = store.known(&project, trust, &[], most).await.unwrap();
                 let known: Vec<Id> = known.iter().map(|fact| fact.id).collect();
                 assert_eq!(known, expected, "{trust:?}, {most}");
             }
         }
-        let shown = store.known(&project, Trust::Untrusted, 1).await.unwrap();
-        assert_eq!(shown[0].content, "High.");
+        for (about, expected) in [
+            (&["Nothing alike."][..], ["High.", "Middle."]),
+            (&["It is low again."][..], ["Low.", "High."]),
+            (&["It is low.", "The middle one."][..], ["Low.", "Middle."]),
+        ] {
+            let shown = store
+                .known(&project, Trust::Untrusted, about, 2)
+                .await
+                .unwrap();
+            let shown: Vec<&str> = shown.iter().map(|fact| fact.content.as_str()).collect();
+            assert_eq!(shown, expected, "{about:?}");
+        }
         store.forget(trace).await.unwrap();
     }
 
