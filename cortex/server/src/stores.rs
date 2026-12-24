@@ -13,9 +13,7 @@ use uuid::Uuid;
 /// together would make.
 const GRANTS: i64 = 0x636f_7274_6578_6163;
 
-/// The author a deleted account's episodes, facts and changes are left
-/// under.
-pub const DELETED_ACCOUNT: &str = "deleted account";
+pub use fusion_cortex_engram::DELETED_ACCOUNT;
 
 /// The organizations' stores in one database, opened once each and kept.
 ///
@@ -443,6 +441,8 @@ async fn relabel_records(held: &Database, author: &str, to: &str) -> Result<()> 
         "UPDATE policy_trusted SET enabled_by = $2 WHERE enabled_by = $1",
         "UPDATE source_grants SET approved_by = $2 WHERE approved_by = $1",
         "UPDATE source_grants SET trusted_by = $2 WHERE trusted_by = $1",
+        // Again: an item raised as this waited for the grant is written now.
+        "UPDATE policy_trusted SET enabled_by = $2 WHERE enabled_by = $1",
         "UPDATE reads SET author = $2 WHERE author = $1",
         "UPDATE contest_rechecks SET author = $2 WHERE author = $1",
         "UPDATE organization_settings SET set_by = $2 WHERE set_by = $1",

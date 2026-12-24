@@ -3647,7 +3647,8 @@ impl Postgres {
     }
 
     /// Whether `old` may be superseded by a fact owned by `owner`: in shared
-    /// mode, only by the same one author.
+    /// mode, only by the same one author, which a deleted account's name is
+    /// not.
     async fn may_supersede(
         &self,
         connection: &mut PgConnection,
@@ -3658,7 +3659,7 @@ impl Postgres {
             return Ok(true);
         }
         let held = self.owner_of_fact(connection, old).await?;
-        Ok(owner.is_some() && held.as_deref() == owner)
+        Ok(owner.is_some_and(|owner| owner != crate::DELETED_ACCOUNT) && held.as_deref() == owner)
     }
 
     /// The same store, writing for the consolidation worker `worker`. In
