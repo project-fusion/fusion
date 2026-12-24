@@ -7,18 +7,13 @@ title: Installation
 
 # Installation
 
-```sh
-npm install @fusion.dev/helix @fusion.dev/helix-styles
-```
-
-`@fusion.dev/helix-styles` holds the tokens the components draw with. If the
-elements are on your page and the tokens are missing, your page shows unstyled
-boxes. There is no fallback theme.
+Start a new project with one command, or add Helix to a project you already
+have.
 
 ## Start a New Project
 
-If you do not have a project yet, the scaffolder writes one with Helix
-installed, the stylesheets imported, and every element registered:
+The scaffolder writes a project with Helix installed, the stylesheets imported,
+and every element registered:
 
 ```sh
 npm create @fusion.dev/helix-app@latest
@@ -43,7 +38,19 @@ Each template starts with the same three pages:
 - a sorted, paged data table
 - a form that a `<form>` reads with `FormData`
 
-The rest of this page adds Helix to a project you already have.
+To use your brand color, set `--helix-seed-brand` on `:root` in the project's
+`app.css`, and every page follows it. [Theming](./theming) has the other
+settings.
+
+## Add Helix to a Project You Have
+
+```sh
+npm install @fusion.dev/helix @fusion.dev/helix-styles
+```
+
+`@fusion.dev/helix-styles` holds the tokens the components draw with. If the
+elements are on your page and the tokens are missing, your page shows unstyled
+boxes. There is no fallback theme.
 
 Install every other Helix package your code imports by name, such as
 `@fusion.dev/helix-core`. npm puts it within reach when another package installs
@@ -79,10 +86,8 @@ shows.
 welcome page, and some of its rules replace Helix's. Delete those rules before
 you start:
 
-- **Vite, `src/style.css` or `src/index.css`.** `color-scheme` on `:root` stops
-  `data-color-mode` and `Theme Toggle` from changing the page's mode.
-  `text-align: center` on `#app` or `#root` centers the text inside every
-  component.
+- **Vite, `src/style.css` or `src/index.css`.** `text-align: center` on `#app` or
+  `#root` centers the text inside every component.
 - **Next.js, `app/globals.css`.** `color` and `background` on `body` follow the
   operating system, so the page keeps its colors when `data-color-mode` changes.
   `font-family` on `body` replaces the Helix font.

@@ -19,7 +19,7 @@ npm run dev
 | File | What it holds |
 |---|---|
 | `src/main.ts` | The import that registers the Helix elements |
-| `src/app.css` | Your own styles, loaded after Helix's |
+| `src/app.css` | Your own styles, loaded after Helix's. Set `--helix-seed-brand` on `:root` here to use your brand color |
 | `public/favicon.svg` | The icon in the browser tab. Replace it with yours |
 
 `src/main.ts` registers every Helix element, so a production build includes
