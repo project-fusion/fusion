@@ -37,8 +37,8 @@ import { property, state } from 'lit/decorators.js'
  * `aria-pressed`. It keeps one name, `label`, whichever way it stands, as a
  * toggle button does, and its icon shows what a press does next.
  *
- * Put it where a reader looks first, such as the page's header. Where the
- * reader asked for reduced motion, nothing moves by itself to begin with.
+ * Where the reader asked for reduced motion, nothing moves by itself to begin
+ * with.
  *
  * @since 0.199.0
  * @status experimental
@@ -49,6 +49,7 @@ import { property, state } from 'lit/decorators.js'
  * @instead video - One video, which has a pause button of its own.
  * @anatomy button
  * @anatomy icon
+ * @practice Put it where a reader looks first, such as the page's header. - One press pauses every Helix component on the page that moves by itself.
  * @documentation https://fusion.dev/design/components/motion-toggle
  *
  * @slot - The button's text, where it shows more than its icon. Defaults to nothing, the icon alone, named by `label`.
