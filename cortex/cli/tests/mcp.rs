@@ -328,3 +328,35 @@ fn a_note_is_asked_for_as_untrusted_text_and_said_to_be_waiting() {
     );
     assert_eq!(requests[0]["via"], "cortex mcp, from Claude Code");
 }
+
+/// The command an agent could run beside the MCP server asks no higher where
+/// its session has a ceiling, and as the person's statement where none is set.
+#[test]
+fn a_note_shared_from_a_session_with_a_ceiling_is_asked_for_as_untrusted_text() {
+    let (base, asked) = service();
+    let home = Home::signed_in(&base);
+    for ceiling in [None, Some("untrusted")] {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cortex"));
+        command
+            .args(["share", "Deploys moved to Mondays."])
+            .current_dir(&home.0)
+            .env("CORTEX_NO_TERMINAL", "1")
+            .env("XDG_CONFIG_HOME", home.0.join("config"))
+            .env("XDG_DATA_HOME", home.0.join("data"));
+        for name in ["CORTEX_CONFIG", "CORTEX_SCOPE", "CORTEX_SESSION_TRUST"] {
+            command.env_remove(name);
+        }
+        if let Some(level) = ceiling {
+            command.env("CORTEX_SESSION_TRUST", level);
+        }
+        let shared = command.output().unwrap();
+        assert!(shared.status.success(), "{shared:?}");
+    }
+    let asked = asked.lock().unwrap();
+    let purposes: Vec<Value> = asked
+        .iter()
+        .filter(|(target, _)| target.starts_with("POST") && target.ends_with("/requests"))
+        .map(|(_, body)| serde_json::from_str::<Value>(body).unwrap()["purpose"].clone())
+        .collect();
+    assert_eq!(purposes, ["share", "ingest"]);
+}
