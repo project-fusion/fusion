@@ -28,6 +28,8 @@ import { styles } from './pin-input-root.css.js'
  * @anatomy label
  * @anatomy cell
  * @anatomy hint?
+ * @practice Set `type="alphanumeric"` for a code with letters. - The default keeps digits alone, and drops a letter typed or pasted.
+ * @practice Set `case="upper"` where your service reads a code in capitals. - Letters are then turned to capitals as they are typed or pasted.
  * @documentation https://fusion.dev/design/components/pin-input
  *
  * @csspart caret - The caret, drawn in the empty box it is in while the field has focus.
