@@ -3,6 +3,10 @@ import { unsafeCSS } from 'lit'
 import { DRAGS_RULE } from '../../helix-element/mark-rules.js'
 import { lockScroll, unlockScroll } from '../../utils/scroll-lock/scroll-lock.js'
 import { DragDismissController } from '../drag-dismiss-controller/drag-dismiss-controller.js'
+import {
+  followKeyboard,
+  type KeyboardRoom,
+} from '../keyboard-lift-controller/keyboard-lift-controller.js'
 import { drawSheet } from './draw-sheet.js'
 
 /**
@@ -152,8 +156,8 @@ export class SheetController implements ReactiveController {
   /** Watches the open sheet's size, which decides whether its rows scroll. */
   private sizes: ResizeObserver | undefined
 
-  /** The visual viewport the open sheet follows, while it does. */
-  private viewport: VisualViewport | undefined
+  /** Stops following the on-screen keyboard, while the open sheet does. */
+  private unfollow: (() => void) | undefined
 
   constructor(
     host: ReactiveControllerHost & HTMLElement,
@@ -260,13 +264,11 @@ export class SheetController implements ReactiveController {
     unlockScroll(this.host)
   }
 
-  /** Follows the visual viewport while the sheet is open, and takes the lift off after. */
+  /** Follows the on-screen keyboard while the sheet is open, and takes the lift off after. */
   private followViewport(up: boolean): void {
-    const view = typeof window === 'undefined' ? undefined : (window.visualViewport ?? undefined)
-    if (!(up && view)) {
-      this.viewport?.removeEventListener('resize', this.lift)
-      this.viewport?.removeEventListener('scroll', this.lift)
-      this.viewport = undefined
+    if (!up) {
+      this.unfollow?.()
+      this.unfollow = undefined
       for (const [element, name] of [
         [this.options.surface(), '--sheet-keyboard-inset'],
         [this.options.surface(), '--sheet-available-block-size'],
@@ -277,30 +279,23 @@ export class SheetController implements ReactiveController {
       }
       return
     }
-    if (this.viewport !== view) {
-      view.addEventListener('resize', this.lift)
-      view.addEventListener('scroll', this.lift)
-      this.viewport = view
-    }
-    this.lift()
+    /* Measured again on each update, since an anchor may have moved. */
+    this.unfollow?.()
+    this.unfollow = followKeyboard(this.lift)
   }
 
   /**
    * Writes how far the on-screen keyboard covers the window, the room left
-   * for the sheet, and where the backdrop starts. The visual viewport's
-   * bottom, in the page's own coordinates, is the keyboard's top.
+   * for the sheet, and where the backdrop starts.
    */
-  private readonly lift = (): void => {
-    const view = this.viewport
+  private readonly lift = ({ bottom, inset, shift, top }: KeyboardRoom): void => {
     const surface = this.options.surface()
-    if (!(view && surface)) {
+    if (!surface) {
       return
     }
-    const bottom = view.offsetTop + view.height
-    const inset = Math.max(0, Math.round(window.innerHeight - bottom))
-    const anchor = this.options.anchor?.()?.getBoundingClientRect().bottom
-    const top = anchor ?? view.offsetTop
-    const room = Math.max(0, Math.round(bottom - top))
+    const box = this.options.anchor?.()?.getBoundingClientRect()
+    const anchor = box && box.bottom + shift
+    const room = Math.max(0, Math.round(bottom - (anchor ?? top)))
     surface.style.setProperty('--sheet-keyboard-inset', `${inset}px`)
     surface.style.setProperty('--sheet-available-block-size', `${room}px`)
     const backdrop = this.backdrop

@@ -110,6 +110,12 @@ export {
   type IndicatorOptions,
 } from './controllers/indicator-controller/indicator-controller.js'
 export {
+  followKeyboard,
+  KeyboardLiftController,
+  type KeyboardLiftOptions,
+  type KeyboardRoom,
+} from './controllers/keyboard-lift-controller/keyboard-lift-controller.js'
+export {
   type FocusItemOptions,
   focusItemOf,
   KeyboardNavigationController,
