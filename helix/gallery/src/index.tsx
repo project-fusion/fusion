@@ -130,6 +130,7 @@ import { tabsArt } from './art/tabs'
 import { tagArt } from './art/tag'
 import { terminalArt } from './art/terminal'
 import { textArt } from './art/text'
+import { textDiffArt } from './art/text-diff'
 import { textareaArt } from './art/textarea'
 import { themeToggleArt } from './art/theme-toggle'
 import { tiltArt } from './art/tilt'
@@ -322,6 +323,7 @@ const art: Record<string, ReactNode> = {
   tag: tagArt,
   terminal: terminalArt,
   text: textArt,
+  'text-diff': textDiffArt,
   textarea: textareaArt,
   'theme-toggle': themeToggleArt,
   tilt: tiltArt,

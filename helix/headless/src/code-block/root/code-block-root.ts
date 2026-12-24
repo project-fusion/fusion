@@ -160,6 +160,7 @@ const nameOf = (block: Element): string => {
  * @instead code - A name from code inside a sentence.
  * @instead code-input - A short piece of code you type into a form.
  * @instead code-editor - A file of code you edit, in a code editor you connect.
+ * @instead text-diff - A sentence before and after an edit.
  * @anatomy label
  * @anatomy copy
  * @anatomy block
