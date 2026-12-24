@@ -12,13 +12,18 @@ includes:
 
 - one Folio site, at its free address on fusionsites.app;
 - one editor;
-- up to 50 pages, and 1 GB of photos and files;
-- 10 GB of visits a month. Past that, visitors cannot open your site until the
-  1st of the next month;
-- up to $0.20 of AI usage a day, and at most $3 a month.
+- up to 50 pages, and 1 GB of photos and files. One file is 20 MB at most;
+- 10 GB of bandwidth a month. Large photos and videos use it fastest. Past
+  10 GB, visitors cannot open your site until the 1st of the next month;
+- up to $0.20 of AI usage a day, at most $3 a month, shared by the workspaces
+  you create and the people in them.
 
-All free accounts also share a daily limit on AI usage. When it is reached, free
-AI usage starts again at midnight UTC, which is 6:00 PM Central in winter.
+Used in full every day, the free AI usage lasts 15 days. Once you have used $3,
+it starts again on the 1st of the next month.
+
+All free accounts share a daily limit, and accounts in their first week share a
+smaller one. On a busy day, free AI usage can run out before you use yours. It
+starts again at midnight UTC, which is 6:00 PM Central in winter.
 
 The Site and Team plans are not open yet. [Pricing](/pricing) lists what each
 one includes.
