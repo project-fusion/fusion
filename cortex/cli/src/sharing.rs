@@ -405,8 +405,8 @@ fn approve_at(place: &Place, id: Uuid) -> String {
 ///
 /// # Errors
 ///
-/// [`Failure`] where the service refuses, as where the organization pinned
-/// no embedding model.
+/// [`Failure`] where the service refuses, as where the organization has no
+/// AI usage left to embed the question.
 pub async fn nearest(
     shared: &Shared,
     question: &str,
