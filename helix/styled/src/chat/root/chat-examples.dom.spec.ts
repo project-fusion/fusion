@@ -60,7 +60,7 @@ const composer = (): Updatable => document.querySelector('helix-chat-composer') 
    the composer's the moment `input` arrives, and a press sends them and the
    page appends its turn before `click()` returns, so the composer's own update
    is all there is left. Six frames a step on top of it bought nothing, and a
-   busy run could not always find them inside the two seconds a test gets. */
+   busy run could not always find them inside the two seconds a test then had. */
 describe('the preview example', () => {
   run('sending a message puts it in the conversation as the reader wrote it', async () => {
     await example(preview)

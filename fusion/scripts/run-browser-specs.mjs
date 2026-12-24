@@ -278,7 +278,7 @@ const byFamily = await pool(families, {
      the specs did not.** Two examples point an image at
      `https://example.invalid/missing.png` and their specs wait for the `error`
      it produces, so what decided the result was how fast this runner's resolver
-     refused a name, raced against the harness's own 2000ms: `avatar > the
+     refused a name, raced against the harness's own limit, then 2000ms: `avatar > the
      events example` timed out on 13 Sep 2026 in a run that had touched neither
      family, having passed on the five before it. Refused at the context, the
      `error` arrives at once and says the same thing everywhere, and the
@@ -325,7 +325,7 @@ const byFamily = await pool(families, {
       /* A wall clock on this side, because the one inside the page cannot always
          fire.
        *
-         Every test is already raced against a 2000ms `setTimeout` in the harness,
+         Every test is already raced against a 5000ms `setTimeout` in the harness,
          and that is enough for a test that merely waits too long. It is no use
          against one that pegs the main thread: a timer cannot run when nothing
          yields, so the page never comes back, `page.evaluate` never settles, and
