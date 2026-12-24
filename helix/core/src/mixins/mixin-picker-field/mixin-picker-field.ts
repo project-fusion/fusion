@@ -65,6 +65,12 @@ export declare class MixinPickerFieldInterface {
    */
   protected get display(): string
 
+  /**
+   * Whether the panel floats over the page, as it does unless a family says
+   * otherwise. Color Input's `inline` puts it in the page, under the field.
+   */
+  protected get floats(): boolean
+
   /** Puts the caret in the field, as clicking its label does. */
   focus(options?: FocusOptions): void
 
@@ -249,7 +255,7 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
       offset: () => 8,
       onDismiss: () => this.requestOpen(false),
       onPlace: (_placement, room) => this.placed(room),
-      open: () => this.open,
+      open: () => this.open && this.floats,
       placement: 'bottom-start',
       surface: () => this.partNamed('surface'),
     })
@@ -274,6 +280,22 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
     protected placed(_room: number | undefined): void {
       // A seam: Date Input shows one month where two do not fit.
     }
+
+    /**
+     * Whether the panel floats over the page.
+     *
+     * **In the page, it is a part of the form and not a dialog over it.** So it
+     * stays open when focus or a press goes elsewhere, Tab goes through it to
+     * what comes next, and nothing places it. Escape inside it still closes it
+     * and hands focus back. The family's template leaves `popover` off the
+     * surface while this is false.
+     */
+    protected get floats(): boolean {
+      return true
+    }
+
+    /** Whether the panel floated at the last update, so its position is taken back once. */
+    private floated = false
 
     /**
      * What the label points at and focus lands on.
@@ -385,7 +407,7 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
         return
       }
       const fromText = event.composedPath()[0] === this.control
-      if (event.key === 'Tab' && this.open && fromText) {
+      if (event.key === 'Tab' && this.open && fromText && this.floats) {
         this.requestOpen(false)
         return
       }
@@ -436,7 +458,9 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
         return
       }
       if (event.key === 'Tab') {
-        containTab(event, surface)
+        if (this.floats) {
+          containTab(event, surface)
+        }
         return
       }
       event.stopPropagation()
@@ -476,7 +500,7 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
      */
     private readonly handleFocusOut = (event: FocusEvent): void => {
       const to = event.relatedTarget
-      if (!this.open || !(to instanceof Node)) {
+      if (!this.open || !this.floats || !(to instanceof Node)) {
         return
       }
       if (this.contains(to) || this.renderRoot?.contains?.(to)) {
@@ -621,10 +645,19 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
 
     protected override updated(changed: PropertyValues): void {
       super.updated(changed)
+      if (this.floated && !this.floats) {
+        this.panel.release()
+      }
+      this.floated = this.floats
       /* After the panel is shown, which the controller does on this update. */
       if (changed.has('open')) {
         if (this.open && this.fromTrigger) {
           this.partNamed('picker')?.focus({ preventScroll: true })
+          /* The whole control rather than the panel: where the two do not fit
+             the window together, `nearest` keeps the field at the top in view. */
+          if (!this.floats) {
+            this.scrollIntoView({ block: 'nearest' })
+          }
         }
         this.fromTrigger = false
         if (!this.open) {

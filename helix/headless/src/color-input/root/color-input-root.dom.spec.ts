@@ -400,3 +400,131 @@ describe('where Escape hands focus back', () => {
     expect(host.shadowRoot?.activeElement).toBe(control(host))
   })
 })
+
+describe('input color, with the picker in the page', () => {
+  const key = async (from: Element, name: string, init: KeyboardEventInit = {}): Promise<Event> => {
+    const event = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      key: name,
+      ...init,
+    })
+    from.dispatchEvent(event)
+    return event
+  }
+  const press = async (host: InputColor): Promise<void> => {
+    ;(part(host, 'trigger') as HTMLElement).click()
+    await host.updateComplete
+  }
+
+  test('the panel is a group in the page, and the trigger promises no dialog', async () => {
+    const host = await field('inline')
+    const surface = part(host, 'surface') as HTMLElement
+    const trigger = part(host, 'trigger') as HTMLElement
+    expect(surface.getAttribute('role')).toBe('group')
+    expect(surface.getAttribute('aria-label')).toBe('Choose a color')
+    expect(surface.hasAttribute('popover')).toBe(false)
+    expect(surface.hidden).toBe(true)
+    expect(trigger.hasAttribute('aria-haspopup')).toBe(false)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    await press(host)
+    expect(surface.hidden).toBe(false)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    await press(host)
+    expect(surface.hidden).toBe(true)
+  })
+
+  test('opening it moves focus into the picker and scrolls the field into view with it', async () => {
+    const host = await field('inline')
+    const asked: unknown[] = []
+    host.scrollIntoView = (options) => {
+      asked.push(options)
+    }
+    await press(host)
+    expect(host.shadowRoot?.activeElement).toBe(part(host, 'picker'))
+    expect(asked).toEqual([{ block: 'nearest' }])
+  })
+
+  test('opened from the page, it moves neither focus nor the page', async () => {
+    const host = await field('inline')
+    let scrolled = false
+    host.scrollIntoView = () => {
+      scrolled = true
+    }
+    host.open = true
+    await host.updateComplete
+    expect(host.shadowRoot?.activeElement ?? null).toBeNull()
+    expect(scrolled).toBe(false)
+  })
+
+  test('Escape closes it, returns focus to the trigger, and goes no further', async () => {
+    const host = await field('inline')
+    let heard = 0
+    const hear = (): void => {
+      heard += 1
+    }
+    document.addEventListener('keydown', hear)
+    await press(host)
+    const event = await key(part(host, 'picker') as Element, 'Escape')
+    await host.updateComplete
+    document.removeEventListener('keydown', hear)
+    expect(host.open).toBe(false)
+    expect(event.defaultPrevented).toBe(true)
+    expect(heard).toBe(0)
+    expect(host.shadowRoot?.activeElement).toBe(part(host, 'trigger'))
+  })
+
+  test('it stays open when the reader presses or tabs elsewhere', async () => {
+    const host = await field('inline')
+    await press(host)
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    host.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+    await key(control(host), 'Tab')
+    await host.updateComplete
+    outside.remove()
+    expect(host.open).toBe(true)
+  })
+
+  test('the hint and the message stay beside the field, and the message is said once', async () => {
+    const host = await field('inline default-open feedback="Pick a darker color."')
+    const surface = part(host, 'surface') as HTMLElement
+    const feedback = part(host, 'feedback') as HTMLElement
+    expect(
+      feedback.compareDocumentPosition(surface) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect((part(host, 'picker') as HTMLElement & { feedback: string }).feedback).toBe('')
+  })
+
+  test('it can be switched while open, either way', async () => {
+    const host = (await field('default-open')) as InputColor & { inline: boolean }
+    const surface = part(host, 'surface') as HTMLElement
+    surface.style.setProperty('translate', '10px 20px')
+    host.inline = true
+    await host.updateComplete
+    expect(host.open).toBe(true)
+    expect(surface.hidden).toBe(false)
+    expect(surface.style.getPropertyValue('translate')).toBe('')
+    host.inline = false
+    await host.updateComplete
+    expect(host.open).toBe(true)
+    expect(surface.getAttribute('popover')).toBe('manual')
+    expect(surface.getAttribute('role')).toBe('dialog')
+  })
+
+  test('the eyedropper leaves it open, since it covers nothing', async () => {
+    const host = await field('inline default-open')
+    part(host, 'picker')?.dispatchEvent(new Event('helix-sample-start'))
+    await host.updateComplete
+    expect(host.open).toBe(true)
+  })
+
+  test('`no-eyedropper` reaches the picker, floating or not', async () => {
+    const host = await field('no-eyedropper')
+    expect((part(host, 'picker') as HTMLElement & { noEyedropper: boolean }).noEyedropper).toBe(
+      true,
+    )
+  })
+})

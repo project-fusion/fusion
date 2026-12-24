@@ -367,9 +367,19 @@ export class PopoverController implements ReactiveController {
     this.freeHints()
     this.dismisser.deactivate()
     this.floating.stop()
-    if (surface) {
+    /* A surface that stopped being a popover while it was shown has already
+       left the top layer, and `hidePopover` throws on it. */
+    if (surface?.hasAttribute('popover')) {
       hidePopover(surface)
     }
+  }
+
+  /**
+   * Takes back the position this wrote, for a surface that was placed and now
+   * sits in the page. See `FloatingController.release`.
+   */
+  release(): void {
+    this.floating.release()
   }
 
   /** Whichever of the two the surface is not already doing. */

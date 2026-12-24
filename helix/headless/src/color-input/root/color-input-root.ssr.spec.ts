@@ -69,4 +69,16 @@ describe('color input server output', () => {
     expect(forwards).toContain('eyedropper-live: picker-eyedropper-live')
     expect(forwards).toContain('format-live: picker-format-live')
   })
+
+  test('with `inline`, the panel is sent as a group in the page, open or closed', () => {
+    const closed = ssr(html`<helix-headless-color-input inline></helix-headless-color-input>`)
+    expect(partTag(closed, 'surface')).toContain('role="group"')
+    expect(partTag(closed, 'surface')).not.toContain('popover')
+    expect(partTag(closed, 'surface')).toContain('hidden')
+    expect(partTag(closed, 'trigger')).not.toContain('aria-haspopup')
+    const open = ssr(
+      html`<helix-headless-color-input inline default-open></helix-headless-color-input>`,
+    )
+    expect(partTag(open, 'surface')).not.toContain('hidden')
+  })
 })
