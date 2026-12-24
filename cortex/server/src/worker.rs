@@ -199,8 +199,10 @@ const AWAY_WAIT: Duration = Duration::from_secs(60);
 /// The wait after a ledger that did not answer at `now`, and when it ends:
 /// [`AWAY_WAIT`] at first, then twice the wait `before` once that has passed,
 /// up to [`FAILED_WAIT`]. Items that come while others wait are given the same
-/// wait, so many in one short outage do not wait long.
+/// wait, so many in one short outage do not wait long, and a wait that ended
+/// over [`FAILED_WAIT`] ago belongs to an outage before.
 fn longer(before: Option<(Duration, Instant)>, now: Instant) -> (Duration, Instant) {
+    let before = before.filter(|(_, ends)| now < *ends + FAILED_WAIT);
     let wait = match before {
         None => AWAY_WAIT,
         Some((wait, ends)) if now < ends => wait,
@@ -1246,5 +1248,7 @@ mod tests {
             kept = longer(Some(kept), kept.1);
             assert_eq!(kept.0, Duration::from_secs(seconds));
         }
+        let later = kept.1 + FAILED_WAIT;
+        assert_eq!(longer(Some(kept), later).0, AWAY_WAIT, "a later outage");
     }
 }

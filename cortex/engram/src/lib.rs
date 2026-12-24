@@ -67,6 +67,11 @@ use serde::{Deserialize, Serialize};
 /// `source:<name>`, such as `source:fusion-work`.
 pub const SOURCE_AUTHOR: &str = "source:";
 
+/// The author a deleted account's episodes, facts, and changes are left
+/// under. Every deleted account has this one name, so it stands for no one
+/// person: a fact under it contests another and never replaces it.
+pub const DELETED_ACCOUNT: &str = "deleted account";
+
 /// Whether `author` is a source, which writes quoted material: its facts
 /// contest another's fact and never replace it, a newer one replaces one of
 /// its own only where both rest on one principal's items, and a person's yes

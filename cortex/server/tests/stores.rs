@@ -412,6 +412,37 @@ async fn a_deleted_account_is_named_nowhere_in_what_it_read_approved_or_set() {
     stores.remove(organization).await.unwrap();
 }
 
+/// Two deleted accounts share one name, and one's fact never replaces the
+/// other's: a person decides between them.
+#[tokio::test]
+async fn a_deleted_accounts_fact_contests_and_never_replaces() {
+    let database = lazy();
+    if !superuser(&database).await {
+        return;
+    }
+    let stores = Stores::new(database);
+    let organization = Uuid::now_v7();
+    stores.provision(organization).await.unwrap();
+    let store = stores.store(organization).await.unwrap();
+    let hers = said("We ship on Fridays.", "account:alice");
+    let his = said("We ship on Mondays.", "account:bob");
+    for episode in [&hers, &his] {
+        store.record(episode).await.unwrap();
+    }
+    let friday = Fact::new("We ship on Fridays.", vec![hers.id], 0.9).within(Scope::Organization);
+    store.assert_fact(&friday, None).await.unwrap();
+    // Both are deleted before his note is read.
+    stores.relabel(organization, "alice").await.unwrap();
+    stores.relabel(organization, "bob").await.unwrap();
+    let monday = Fact::new("We ship on Mondays.", vec![his.id], 0.9).within(Scope::Organization);
+    store.assert_fact(&monday, Some(friday.id)).await.unwrap();
+    let first = store.fact(friday.id).await.unwrap().unwrap();
+    let second = store.fact(monday.id).await.unwrap().unwrap();
+    stores.remove(organization).await.unwrap();
+    assert_eq!(first.superseded_by, None, "hers stands");
+    assert_eq!(second.contests, Some(friday.id), "and his contests it");
+}
+
 #[tokio::test]
 async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
     let database = lazy();
