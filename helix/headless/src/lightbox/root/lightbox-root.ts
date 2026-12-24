@@ -1,6 +1,7 @@
 import {
   auditName,
   CommandController,
+  closeDialog,
   coversPress,
   customElement,
   DelayController,
@@ -8,6 +9,7 @@ import {
   deepContains,
   drawDismiss,
   drawDismissGlyph,
+  endExit,
   FocusScopeController,
   FullscreenController,
   formatWords,
@@ -884,6 +886,7 @@ export class HelixHeadlessLightbox extends MixinControllerActive(
         'lightbox',
         () => this.label !== '',
       )
+      endExit(dialog)
       dialog.showModal()
       /* A toast showing before it stays on top. See `keepAbove`. */
       raiseAbove()
@@ -895,7 +898,7 @@ export class HelixHeadlessLightbox extends MixinControllerActive(
          with `idle-delay` set shows nothing until the reader moves. */
       this.idle.stir()
     } else if (!this.open && dialog.open) {
-      dialog.close()
+      closeDialog(dialog)
     }
   }
 

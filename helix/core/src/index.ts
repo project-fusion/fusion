@@ -893,6 +893,7 @@ export {
   snapshotOf,
 } from './utils/state/state.js'
 export { stopPress } from './utils/stop-press/stop-press.js'
+export { closeDialog, endExit } from './utils/surface-exit/surface-exit.js'
 export {
   edgeOffset,
   FLING,

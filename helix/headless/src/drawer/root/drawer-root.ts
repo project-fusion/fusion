@@ -4,12 +4,14 @@ import {
   autofocusTarget,
   BackdropPress,
   CommandController,
+  closeDialog,
   customElement,
   DRAGS_RULE,
   DragDismissController,
   drawDismiss,
   drawDismissGlyph,
   edgeOffset,
+  endExit,
   FocusScopeController,
   focusAs,
   focusableElements,
@@ -463,7 +465,7 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
     this.markSnap()
     const panel = this.panel
     if (panel?.open) {
-      panel.close()
+      closeDialog(panel)
     }
   }
 
@@ -820,6 +822,7 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
       )
       /* Before anything moves it, while the opener still holds focus. */
       const focusing = openingFocus()
+      endExit(panel)
       if (this.modal) {
         panel.showModal()
         /* A toast showing before it stays on top. See `keepAbove`. */
@@ -860,7 +863,7 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
       /* At the smallest snap point, once the panel has a size to measure. */
       this.restAt(parseSnapPoints(this.snapPoints)[0] ?? 1)
     } else if (!this.open && panel.open && !this.drags.dragging) {
-      panel.close()
+      closeDialog(panel)
     }
   }
 

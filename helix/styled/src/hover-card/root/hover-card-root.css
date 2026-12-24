@@ -82,7 +82,7 @@
 
 /* **It opens on Popover's timing**, `fast` on `emphasized`, where it took
    `normal` on `decelerate` and was the slow one among the panels (round 17). */
-[part~="surface"]:popover-open {
+[part~="surface"]:popover-open:not(:where([data-leaving])) {
   transition:
     opacity var(--helix-duration-fast) var(--helix-easing-standard),
     transform var(--helix-duration-fast) var(--helix-easing-decelerate),
@@ -104,7 +104,7 @@
    base layer leaves alone. */
 @media (prefers-reduced-motion: reduce) {
   [part~="surface"],
-  [part~="surface"]:popover-open,
+  [part~="surface"]:popover-open:not(:where([data-leaving])),
   [part~="surface"][data-placed] {
     transform: none;
     transition:

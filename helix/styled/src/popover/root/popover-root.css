@@ -103,10 +103,8 @@
   opacity: 0;
   transform: translateY(var(--_travel));
   scale: var(--_popover-from);
-  /* **WebKit closes it at once.** It has no `overlay` transition, so the
-     element leaves the top layer the moment it closes and the exit never
-     draws. Left as WebKit's limit, decided December 9, 2026: no script holds
-     the close open. */
+  /* WebKit has no `overlay` transition, so there core's `surface-exit` keeps the
+     closing surface in the top layer until these have run. */
   transition:
     opacity var(--helix-duration-fast) var(--helix-easing-accelerate),
     scale var(--helix-duration-fast) var(--helix-easing-accelerate),
@@ -117,7 +115,7 @@
 
 /* The small overshoot is an arrival's; leaving, a panel accelerates away as
    Dialog's note gives. It overshot on the way out too, swelling as it went. */
-[part="surface"]:popover-open {
+[part="surface"]:popover-open:not(:where([data-leaving])) {
   transition:
     opacity var(--helix-duration-fast) var(--helix-easing-standard),
     scale var(--helix-duration-fast) var(--helix-easing-decelerate),
@@ -162,7 +160,7 @@
    `duration-fade` is left alone, so the panel fades over 120ms in place. */
 @media (prefers-reduced-motion: reduce) {
   [part="surface"],
-  [part="surface"]:popover-open,
+  [part="surface"]:popover-open:not(:where([data-leaving])),
   [part="surface"][data-placed] {
     scale: 1;
     transform: none;
@@ -265,11 +263,10 @@
   background-color: var(--popover-background-color, var(--helix-material-translucent-strong));
 }
 
-/* Where `overlay` cannot be transitioned, as in WebKit, a closing surface
-   leaves the top layer at once while `display` holds it for the fade, and a
-   fixed surface out of the top layer is placed against the nearest ancestor
-   with a filter or a transform: on a frosted page, somewhere else entirely.
-   There it closes at once instead, and still fades in. */
+/* Where `overlay` cannot be transitioned, as in WebKit, the script decides when
+   a closing surface goes, so `display` does not hold it past that: out of the
+   top layer, a fixed surface is placed against the nearest ancestor with a
+   filter or a transform. */
 @supports not (overlay: auto) {
   [part="surface"] {
     transition-behavior: normal;

@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { endExit, hidePopover } from '../../utils/surface-exit/surface-exit.js'
 import { DismissController } from '../dismiss-controller/dismiss-controller.js'
 import { FloatingController, type Placement } from '../floating-controller/floating-controller.js'
 
@@ -329,6 +330,7 @@ export class PopoverController implements ReactiveController {
           'PopoverController: the surface needs a `popover` attribute to reach the top layer',
         )
       }
+      endExit(surface)
       surface.showPopover()
     }
     if (this.places) {
@@ -365,7 +367,9 @@ export class PopoverController implements ReactiveController {
     this.freeHints()
     this.dismisser.deactivate()
     this.floating.stop()
-    surface?.hidePopover?.()
+    if (surface) {
+      hidePopover(surface)
+    }
   }
 
   /** Whichever of the two the surface is not already doing. */
