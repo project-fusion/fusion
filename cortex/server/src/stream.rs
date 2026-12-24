@@ -292,8 +292,10 @@ async fn listening(
                 // Listening may reconnect without saying so, losing what was
                 // notified meanwhile: every kept answer ends. A channel is
                 // asked for once in a process, so this is rare.
-                notifier.wake_all();
+                // Noted first, so a read that finds the channel not yet
+                // listened on is always woken after it.
                 notifier.listened(channel);
+                notifier.wake_all();
             }
             note = listener.try_recv() => {
                 let weak = notifier.clone();

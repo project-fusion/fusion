@@ -827,7 +827,11 @@ impl Server {
         let found = key
             .as_deref()
             .and_then(|key| self.kept()?.get(organization, key, refreshed.is_none()));
-        if let Some(kept) = found {
+        if let Some((kept, (wake, unsure))) = found {
+            // A refresh that let the organization go may find that a reader
+            // put the answer back while it waited: with no task started
+            // here, none would follow the organization's next change.
+            self.refresh_on_change(organization, wake, unsure);
             return Ok(from_memory(kept));
         }
         let writes = route.writes(request.method());
@@ -967,7 +971,7 @@ impl Server {
         let Some(kept) = self.kept().filter(|_| whole) else {
             return Ok(answer);
         };
-        let wake = under.wake.clone();
+        let (wake, unsure) = (under.wake.clone(), under.unsure);
         kept.keep(
             organization,
             key,
@@ -980,22 +984,27 @@ impl Server {
             self.notifier().unsure(),
         );
         kept.noted(organization, key, recipe);
-        self.refresh_on_change(organization, wake);
+        self.refresh_on_change(organization, wake, unsure);
         Ok(answer)
     }
 
     /// Follows `organization`'s changes on `wake`, in a task of its own
     /// where none does yet, and after each reads again the answers asked
-    /// for lately: [`crate::kept`] says how. Only a service that was
+    /// for lately: [`crate::kept`] says how. `unsure` is the listener's count
+    /// of doubts as the read that got `wake` began. Only a service that was
     /// started with [`Server::refreshes`] refreshes.
-    fn refresh_on_change(&self, organization: Uuid, wake: tokio::sync::watch::Receiver<u64>) {
+    fn refresh_on_change(
+        &self,
+        organization: Uuid,
+        wake: tokio::sync::watch::Receiver<u64>,
+        unsure: u64,
+    ) {
         let (Some(me), Some(kept)) = (self.me(), self.kept()) else {
             return;
         };
         if !kept.follow(organization) {
             return;
         }
-        let unsure = self.notifier().unsure();
         tokio::spawn(refreshing(me, organization, wake, unsure));
     }
 
@@ -2766,8 +2775,9 @@ impl Drop for Following {
 /// then lets the organization go, for the next answer kept to start another.
 /// Where the listener may have changed channels (`unsure` moved), it lets go
 /// first and reads last, so what it reads starts the task that follows the
-/// channel as it is now. A change during a refresh is read once more after
-/// it.
+/// channel as it is now. Where `unsure` moved during the read that started
+/// this task, `wake` may have been taken after its last change, so it waits
+/// for none. A change during a refresh is read once more after it.
 async fn refreshing(
     me: std::sync::Weak<Server>,
     organization: Uuid,
@@ -2779,7 +2789,13 @@ async fn refreshing(
         organization,
         left: false,
     };
-    while wake.changed().await.is_ok() {
+    loop {
+        let doubted = me
+            .upgrade()
+            .is_none_or(|server| server.notifier().unsure() != unsure);
+        if !doubted && wake.changed().await.is_err() {
+            return;
+        }
         tokio::time::sleep(crate::kept::SETTLE).await;
         wake.borrow_and_update();
         let Some(server) = me.upgrade() else { return };

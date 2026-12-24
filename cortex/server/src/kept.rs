@@ -40,7 +40,8 @@
 //! reads afresh: a refresh only puts back what a change ended, and never
 //! serves what was there before. Where the channel's name may have changed,
 //! the task lets the organization go before it reads, and the first answer
-//! kept starts another on the channel as it is now.
+//! kept, or found kept by a reader meanwhile, starts another on the channel
+//! as it is now.
 //!
 //! **Nothing is kept longer than [`FRESH`]**, so a notification lost while
 //! the listening connection reconnects, or one sent before this instance
@@ -79,6 +80,7 @@ pub const LARGEST: usize = 8 * 1024 * 1024;
 struct Answer {
     wake: watch::Receiver<u64>,
     seen: u64,
+    unsure: u64,
     at: Instant,
     status: StatusCode,
     headers: HeaderMap,
@@ -91,6 +93,10 @@ pub(crate) struct Kept {
     pub headers: HeaderMap,
     pub body: Bytes,
 }
+
+/// What an answer's changes are followed on: the wake of the channel it was
+/// read under, and the listener's count of doubts as that read began.
+pub(crate) type Follow = (watch::Receiver<u64>, u64);
 
 /// The answers kept, and each organization's count of writes.
 #[derive(Default)]
@@ -154,8 +160,9 @@ pub(crate) struct Under {
 
 impl Answers {
     /// The answer kept for `organization` at `key`, while no change has
-    /// landed since it was read and it is younger than [`FRESH`].
-    pub(crate) fn get(&self, organization: Uuid, key: &str, asked: bool) -> Option<Kept> {
+    /// landed since it was read and it is younger than [`FRESH`], and what
+    /// its changes are followed on.
+    pub(crate) fn get(&self, organization: Uuid, key: &str, asked: bool) -> Option<(Kept, Follow)> {
         let mut answers = self
             .held
             .lock()
@@ -174,11 +181,14 @@ impl Answers {
                     recipe.asked_at = Instant::now();
                 }
             }
-            return Some(Kept {
-                status: answer.status,
-                headers: answer.headers.clone(),
-                body: answer.body.clone(),
-            });
+            return Some((
+                Kept {
+                    status: answer.status,
+                    headers: answer.headers.clone(),
+                    body: answer.body.clone(),
+                },
+                (answer.wake.clone(), answer.unsure),
+            ));
         }
         answers.remove(&wanted);
         None
@@ -248,6 +258,7 @@ impl Answers {
             Answer {
                 wake,
                 seen,
+                unsure,
                 at: Instant::now(),
                 status: answer.status,
                 headers: answer.headers,
