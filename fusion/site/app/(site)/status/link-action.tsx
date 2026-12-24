@@ -69,9 +69,15 @@ export function LinkAction({
         </helix-text>
         <div className={styles.form}>
           {words === ask ? (
-            <button data-button="solid" onClick={press} type="button">
+            <helix-button
+              emphasis="solid"
+              onClick={press}
+              pending={pending}
+              pending-label="Sending"
+              type="button"
+            >
               {button}
-            </button>
+            </helix-button>
           ) : (
             words.action
           )}
