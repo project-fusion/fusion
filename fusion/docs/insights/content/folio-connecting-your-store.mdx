@@ -39,7 +39,7 @@ Your site's cart uses a second key.
 1. In Shopify admin, add the **Headless** channel, and copy its **Public
    access token**.
 2. In Folio's **Settings**, open **Shopify Store Key** again.
-3. Paste the token in **Storefront access token**, then choose **Save**.
+3. Paste the token in **Public access token**, then choose **Save**.
 
 Folio never shows a key again after you save it. The field then says **Set.
 Type a new one to replace it.**
