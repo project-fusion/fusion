@@ -29,6 +29,6 @@ helix-headless-motion-toggle::part(icon) {
   display: inline-flex;
 }
 
-helix-headless-motion-toggle::part(button)[aria-pressed="true"] {
+helix-headless-motion-toggle:state(paused)::part(button) {
   background-color: var(--_gray-line);
 }
