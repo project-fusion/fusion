@@ -27,5 +27,20 @@ if (hasLayout()) {
       expect(fraction(trailing.height)).toBeLessThan(0.02)
       expect(fraction(controls.top - top)).toBeLessThan(0.02)
     })
+
+    /* On touch the time and the controls are two columns, which shared the row
+       and left the time in its middle. Read as the style, since a spec cannot
+       turn a mouse into a finger. */
+    test('gathers the time and the controls at the far edge where they drop under the words', async () => {
+      const box = await mount(
+        '<div style="inline-size: 240px"><helix-notification dismissible>Maya replied</helix-notification></div>',
+      )
+      const row = box.querySelector('helix-notification') as Notification
+      await row.updateComplete
+      const trailing = part(row, 'trailing') as HTMLElement
+      expect(getComputedStyle(trailing).justifyContent).toBe('end')
+      box.style.inlineSize = '400px'
+      expect(getComputedStyle(trailing).justifyContent).toBe('normal')
+    })
   })
 }
