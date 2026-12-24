@@ -32,6 +32,10 @@ the same way.
 ```
 
 `[data-color-mode="light"]` and `[data-color-mode="dark"]` set `color-scheme`.
+On `<html>`, the attribute wins over a `color-scheme` your own stylesheet sets on
+`:root`. A `background` or `color` your stylesheet sets on `body` stays as you
+wrote it, so write it with `light-dark()` or a Helix token.
+
 Because `color-scheme` inherits, **the attribute works on any element**:
 
 ```html

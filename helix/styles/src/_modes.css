@@ -425,6 +425,20 @@ helix-tooltip[material="clear"]::part(arrow),
   color-scheme: dark;
 }
 
+/* **On the root, the attribute outweighs a stylesheet that loads later.** The
+   stylesheet `npm create vite` writes sets `color-scheme: light dark` on
+   `:root`, at the weight of the rules above, and it is imported after
+   `helix.css`. The attribute is the mode somebody chose, so it wins there. It
+   holds `color-scheme` alone: a color the page sets on its own `body` stays the
+   page's, in both modes. */
+:root[data-color-mode="light"] {
+  color-scheme: light;
+}
+
+:root[data-color-mode="dark"] {
+  color-scheme: dark;
+}
+
 /* **The pointer decides how small a field's text may be.** iOS Safari zooms
    into a focused input, textarea or select whose text is under 16px, and the
    page stays zoomed after the field loses focus. A coarse pointer raises the
