@@ -188,6 +188,7 @@ const around = (frame: Frame, points: readonly { x: number; y: number }[]): Fram
  * @anatomy grid
  * @anatomy bar
  * @anatomy tick
+ * @practice {stacked} Set `stacked` where the series are parts of one total. - Each category is then one column, and no series stands behind another.
  * @documentation https://fusion.dev/design/components/spatial-bar-chart
  *
  * @slot - The renderer's box, which the 3D drawing is made in.
