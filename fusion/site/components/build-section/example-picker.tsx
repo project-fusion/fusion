@@ -1,9 +1,23 @@
 'use client'
 
 import Link from 'next/link'
-import { Children, type ReactNode, useId, useRef, useState } from 'react'
+import {
+  Children,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { band } from '@/components/band/band'
 import styles from './build-section.module.css'
+
+/**
+ * How long the mouse rests on an example before its picture shows, in
+ * milliseconds, so crossing the list on the way elsewhere changes nothing.
+ */
+const REST = 80
 
 /** One example in the list: its name, what it shows, and the way on to what it is made with. */
 export interface Example {
@@ -20,6 +34,10 @@ export interface Example {
  *
  * **Every picture keeps its place in the page**, the unchosen ones hidden, so
  * the card is one height whichever is chosen.
+ *
+ * **A mouse chooses as it rests on an example**, and the choice stays when it
+ * leaves, so it can go on to the picture and press what is there. A finger and
+ * the keyboard choose by a press.
  */
 export function ExamplePicker({
   children,
@@ -33,9 +51,21 @@ export function ExamplePicker({
   const [chosen, setChosen] = useState(0)
   const list = useRef<HTMLUListElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined)
   const id = useId()
 
+  useEffect(() => () => clearTimeout(resting.current), [])
+
+  /* The page never scrolls to a picture for a mouse that only passes. */
+  const rest = (event: PointerEvent, at: number): void => {
+    clearTimeout(resting.current)
+    if (event.pointerType === 'mouse') {
+      resting.current = setTimeout(() => setChosen(at), REST)
+    }
+  }
+
   const choose = (at: number): void => {
+    clearTimeout(resting.current)
     setChosen(at)
     /* **On a phone the picture stands under the list**, often below the
        screen, where a press changed nothing in view. Beside the list it is
@@ -65,6 +95,8 @@ export function ExamplePicker({
               className={styles.choice}
               data-chosen={at === chosen ? '' : undefined}
               key={example.title}
+              onPointerEnter={(event) => rest(event, at)}
+              onPointerLeave={() => clearTimeout(resting.current)}
             >
               <button
                 aria-controls={`${id}-picture-${at}`}

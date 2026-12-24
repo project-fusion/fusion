@@ -13,22 +13,22 @@ export const BUILD = {
   title: 'Build Your Product on Helix and Cortex',
 } as const
 
-/** The three examples, in the order they are listed. */
+/** The three examples, in the order they are listed. Each `body` fits one line, on a phone too. */
 export const EXAMPLES = [
   {
-    body: 'Put your locations, routes, and live positions on a map in your product.',
+    body: 'Locations, routes, and live positions.',
     href: '/maps',
     link: 'Explore Maps',
     title: 'A Map of Your Places',
   },
   {
-    body: 'Show who leads each team in a radial chart. Press a person to see what they are responsible for.',
+    body: 'Who leads each team, and what they own.',
     href: '/design/graph',
     link: 'Explore Graph',
     title: 'A Leadership Chart',
   },
   {
-    body: 'Show what your AI systems remember, where each fact came from, and who can read it.',
+    body: 'What your AI knows, and who can read it.',
     href: '/cortex',
     link: 'Explore Cortex',
     title: 'A Memory and Security Chart',

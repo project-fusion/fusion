@@ -32,15 +32,15 @@
   - paragraph: Helix draws the interface. Cortex keeps what your AI systems know and where they learned it.
   - list:
     - listitem:
-      - button "A Map of Your Places" [pressed]: A Map of Your Places Put your locations, routes, and live positions on a map in your product.
+      - button "A Map of Your Places" [pressed]: A Map of Your Places Locations, routes, and live positions.
       - link "Explore Maps":
         - /url: /maps
     - listitem:
-      - button "A Leadership Chart": A Leadership Chart Show who leads each team in a radial chart. Press a person to see what they are responsible for.
+      - button "A Leadership Chart": A Leadership Chart Who leads each team, and what they own.
       - link "Explore Graph":
         - /url: /design/graph
     - listitem:
-      - button "A Memory and Security Chart": A Memory and Security Chart Show what your AI systems remember, where each fact came from, and who can read it.
+      - button "A Memory and Security Chart": A Memory and Security Chart What your AI knows, and who can read it.
       - link "Explore Cortex":
         - /url: /cortex
   - group "A Map of Your Places"
