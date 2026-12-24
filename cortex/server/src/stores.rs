@@ -436,9 +436,11 @@ impl Stores {
 async fn relabel_records(held: &Database, author: &str, to: &str) -> Result<()> {
     let failed = |error: sqlx::Error| Error::Storage(error.to_string());
     let mut transaction = held.begin().await?;
-    // A source's grant before its requests, in the order approving one locks
-    // them, so the two never wait on each other.
+    // What a source's trust raised, then its grant, then its requests: the
+    // order raising, forgetting, and approving lock them in, so none of them
+    // and this wait on each other.
     for sql in [
+        "UPDATE policy_trusted SET enabled_by = $2 WHERE enabled_by = $1",
         "UPDATE source_grants SET approved_by = $2 WHERE approved_by = $1",
         "UPDATE source_grants SET trusted_by = $2 WHERE trusted_by = $1",
         "UPDATE reads SET author = $2 WHERE author = $1",
@@ -448,7 +450,6 @@ async fn relabel_records(held: &Database, author: &str, to: &str) -> Result<()> 
              state = CASE WHEN state = 'open' THEN 'expired' ELSE state END
          WHERE asked_by = $1",
         "UPDATE source_requests SET decided_by = $2 WHERE decided_by = $1",
-        "UPDATE policy_trusted SET enabled_by = $2 WHERE enabled_by = $1",
         "UPDATE source_items SET principal = $2 WHERE principal = $1",
         "UPDATE source_items SET replaced_principal = $2 WHERE replaced_principal = $1",
     ] {
