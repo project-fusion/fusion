@@ -58,6 +58,7 @@
   color: var(--status-mark-color, var(--_status-mark));
   display: inline-flex;
   flex: none;
+  justify-content: center;
   margin-inline-end: var(--status-gap, calc(var(--helix-space-2xs) * 1.5));
   position: relative;
 }
@@ -100,13 +101,13 @@ slot[name="icon"]::slotted(*) {
 
 /* **Running: a ring leaves the dot and fades.** The dot stays as it is, since a
    dot that fades is under 3:1 for part of every beat. Unseen at rest, so
-   without its movement there is no ring. */
+   without its movement there is no ring.
+
+   No insets: the mark's own alignment centers it, over a dot or an icon. */
 [part="ring"] {
   animation: status-ring var(--status-running-duration, calc(var(--helix-duration-turn) * 2))
     var(--helix-easing-decelerate) infinite;
   border: var(--helix-border-thin) solid currentcolor;
-  inset-block-start: calc(50% - var(--_status-size) / 2);
-  inset-inline-start: calc(50% - var(--_status-size) / 2);
   opacity: 0;
   pointer-events: none;
   position: absolute;
