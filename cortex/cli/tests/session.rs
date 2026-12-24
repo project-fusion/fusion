@@ -30,7 +30,7 @@ const WEEK: [(&str, &str); 5] = [
 ];
 
 /// The variables a command reads, which a test sets or leaves out itself.
-const SETTINGS: [&str; 14] = [
+const SETTINGS: [&str; 15] = [
     "CORTEX_BASE",
     "CORTEX_CONFIG",
     "CORTEX_EMBED_BASE",
@@ -43,6 +43,7 @@ const SETTINGS: [&str; 14] = [
     "CORTEX_READ",
     "CORTEX_SCOPE",
     "CORTEX_SCRIPT",
+    "CORTEX_SESSION_TRUST",
     "CORTEX_STORE",
     "CORTEX_OLLAMA_MODEL",
 ];
@@ -579,6 +580,89 @@ fn only_the_person_at_a_terminal_raises_trust() {
         Some(3),
         "a file raised to person asks too"
     );
+}
+
+/// An agent's session says the most its notes are trusted, once, where its
+/// shell starts, and nothing on a command line goes above that: not a file it
+/// wrote, a flag, a name, a config file, or the same note again.
+#[test]
+fn nothing_an_agent_s_session_records_goes_above_its_ceiling() {
+    let scratch = Scratch::new("ceiling");
+    let person = Run::scripted(&scratch.store());
+    let mut agent = person.clone();
+    agent
+        .env
+        .push(("CORTEX_SESSION_TRUST", "untrusted".to_owned()));
+    let page = scratch.0.join("page.md");
+    std::fs::write(&page, "Deploys happen on Fridays.\n").unwrap();
+    let page = page.to_str().unwrap();
+    let trust = |report: &Value| report["episodes"][0]["trust"].clone();
+
+    assert_eq!(trust(&agent.json(&["ingest", page])), "untrusted");
+    for more in [&["--again"][..], &["--again", "--whole"]] {
+        let args = [&["ingest", page], more].concat();
+        assert_eq!(trust(&agent.json(&args)), "untrusted", "{more:?}");
+    }
+    let config = scratch.0.join("config.json");
+    std::fs::write(&config, r#"{"scope": "project:checkout"}"#).unwrap();
+    let config = config.to_str().unwrap();
+    let elsewhere = agent.json(&["ingest", page, "--config", config]);
+    assert_eq!(trust(&elsewhere), "untrusted");
+    for wanted in ["person", "workspace", "tool"] {
+        let raised = agent.cortex(&["ingest", page, "--again", "--trust", wanted]);
+        assert_eq!(raised.status.code(), Some(3), "--trust {wanted}");
+        let said = String::from_utf8_lossy(&raised.stderr);
+        assert!(said.contains("needs a terminal"), "{said}");
+    }
+
+    let mut between = person.clone();
+    between
+        .env
+        .push(("CORTEX_SESSION_TRUST", "tool".to_owned()));
+    let capped = between.json(&["ingest", "notes/monday.md"]);
+    assert_eq!(trust(&capped), "tool");
+    let piped = ingest_stdin(&between, &["--json"], "Lunch is at noon.\n");
+    let piped: Value = serde_json::from_slice(&piped.stdout).unwrap();
+    assert_eq!(trust(&piped), "untrusted", "a ceiling never raises");
+
+    // The person's own shell has no ceiling, and vouches for the same file.
+    assert_eq!(trust(&person.json(&["ingest", page])), "workspace");
+}
+
+/// A ceiling that names no level stops every write before anything is
+/// recorded or sent, so a mistake in it never reads as no ceiling.
+#[test]
+fn a_ceiling_that_is_no_level_records_nothing() {
+    let scratch = Scratch::new("no-level");
+    let person = Run::scripted(&scratch.store());
+    for value in ["", "none", "Untrusted"] {
+        let mut agent = person.clone();
+        agent.env.push(("CORTEX_SESSION_TRUST", value.to_owned()));
+        for args in [
+            &["ingest", "notes/monday.md"][..],
+            &["ingest", "--shared", "notes/monday.md"],
+            &["share", "Deploys are on Fridays."],
+        ] {
+            let refused = agent.cortex(args);
+            assert_eq!(refused.status.code(), Some(3), "{value:?} {args:?}");
+            let said = String::from_utf8_lossy(&refused.stderr);
+            assert!(said.contains("is not a trust level"), "{args:?} {said}");
+        }
+    }
+    let first = person.json(&["ingest", "notes/monday.md"]);
+    assert_eq!(first["repeated"], 0, "nothing was recorded before");
+}
+
+/// Stdin under a file's name is still stdin.
+#[cfg(unix)]
+#[test]
+fn a_pipe_with_a_file_s_name_is_untrusted() {
+    let scratch = Scratch::new("pipe");
+    let run = Run::scripted(&scratch.store());
+    let piped = ingest_stdin(&run, &["/dev/stdin", "--json"], "Deploys are on Fridays.\n");
+    assert!(piped.status.success(), "{piped:?}");
+    let piped: Value = serde_json::from_slice(&piped.stdout).unwrap();
+    assert_eq!(piped["episodes"][0]["trust"], "untrusted");
 }
 
 /// `cortex confirm` asks the person at the terminal, and is refused where

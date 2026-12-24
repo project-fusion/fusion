@@ -253,7 +253,9 @@ rules keep a less trusted source from moving it:
 
 **Text a model writes takes the lowest trust its session had read.**
 `Trust::after` computes it from the nodes before the text in Trace: a session
-that read one untrusted page writes untrusted text from then on.
+that read one untrusted page writes untrusted text from then on. The `cortex`
+command does not see what a session read, so
+[`CORTEX_SESSION_TRUST`](/cortex/docs/command) says how far to trust it.
 
 **The consolidation pass reads each trust level apart, the most trusted
 first.** The model says which episodes a fact rests on, and the model is not
