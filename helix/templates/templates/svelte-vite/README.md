@@ -23,6 +23,10 @@ npm run dev
 | `src/app.css` | Your own styles, loaded after Helix's |
 | `public/favicon.svg` | The icon in the browser tab. Replace it with yours |
 
+`src/main.ts` registers every Helix element, so a production build includes
+them all. Before you publish, import only the families you use there, such as
+`@fusion.dev/helix/button`.
+
 The three pages in `src` are examples. Change or delete them.
 
 - [Components](https://fusion.dev/design/components)

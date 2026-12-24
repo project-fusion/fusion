@@ -2,8 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 /* Every layer in one import: the tokens, the reset, the utility layer, and the
-   `:not(:defined)` rules that keep a tag from arriving unstyled. It reaches its
-   pieces by bare specifier, so a bundler resolves it and a `<link>` cannot. */
+   `:not(:defined)` rules that keep a tag from arriving unstyled. */
 import '@fusion.dev/helix-styles/helix.css'
 /* A custom element registers as a side effect of being imported, so this line is
    what makes every Helix tag in the app real. Import the whole library while you
