@@ -20,7 +20,7 @@ export function Example() {
       <helix-card separation="outlined">Refunds</helix-card>
       <helix-card separation="outlined">Orders</helix-card>
       <helix-card separation="outlined">Invoices</helix-card>
-      <helix-card separation="outlined">Customers</helix-card>
+      <helix-card separation="outlined">Clients</helix-card>
     </helix-grid>
   )
 }

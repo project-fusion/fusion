@@ -6,7 +6,7 @@ export function Example() {
     >
       <helix-carousel
         label="Folders"
-        per-view="3"
+        per-view="2"
       >
         <helix-card separation="outlined">Reports</helix-card>
         <helix-card separation="outlined">Invoices</helix-card>
@@ -17,8 +17,8 @@ export function Example() {
 
       <helix-carousel
         label="Shared folders"
-        per-view="3"
-        slides-per-move="3"
+        per-view="2"
+        slides-per-move="2"
       >
         <helix-card separation="outlined">Reports</helix-card>
         <helix-card separation="outlined">Invoices</helix-card>

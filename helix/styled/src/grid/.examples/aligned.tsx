@@ -2,8 +2,8 @@ export function Example() {
   return (
     <helix-grid
       align-items="center"
-      columns={3}
       gap="md"
+      min="10rem"
     >
       <helix-card>
         <helix-text
