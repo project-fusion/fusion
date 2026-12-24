@@ -25,6 +25,11 @@ const VIEWS = [
 
 type View = (typeof VIEWS)[number]['name']
 
+/* Whole dollars, as the attribute's own JSON. The types ask for the object,
+   which React writes into neither the served page nor the attribute. */
+const DOLLARS =
+  '{"currency":"USD","maximumFractionDigits":0,"style":"currency"}' as unknown as Intl.NumberFormatOptions
+
 /**
  * Five mouths on one head, sad to pleased.
  */
@@ -232,28 +237,29 @@ export function Showcase(): React.ReactElement {
             separation="outlined"
           >
             <helix-flex direction="column" gap="md">
-              <helix-select default-value="dark" label="Color mode" name="mode">
+              <helix-select default-value="standard" label="Delivery" name="delivery">
                 <helix-icon name="caret-down" slot="indicator"></helix-icon>
-                <helix-option value="system">System</helix-option>
-                <helix-option value="light">Light</helix-option>
-                <helix-option value="dark">Dark</helix-option>
+                <helix-option value="pickup">Pickup</helix-option>
+                <helix-option value="standard">Standard</helix-option>
+                <helix-option value="express">Express</helix-option>
               </helix-select>
               <helix-number-input
                 default-value="8"
-                label="Octaves"
+                label="Quantity"
                 min={1}
                 scrub
               ></helix-number-input>
               <helix-slider
                 default-value="35,65"
-                label="Bloom"
+                format-options={DOLLARS}
+                label="Price range"
                 max={100}
                 min={0}
                 range
                 show-value
               ></helix-slider>
-              <helix-switch default-checked label="Reduced motion"></helix-switch>
-              <helix-checkbox default-checked label="Ship with the audit"></helix-checkbox>
+              <helix-switch default-checked label="Gift wrap"></helix-switch>
+              <helix-checkbox default-checked label="Email me a receipt"></helix-checkbox>
             </helix-flex>
           </helix-card>
 
@@ -276,7 +282,7 @@ export function Showcase(): React.ReactElement {
                 </helix-badge>
                 <helix-loader></helix-loader>
               </helix-flex>
-              <helix-progress label="Contrast pass" value={72}></helix-progress>
+              <helix-progress label="Packing the order" value={72}></helix-progress>
             </helix-flex>
           </helix-card>
 
@@ -297,7 +303,7 @@ export function Showcase(): React.ReactElement {
                 placeholder="•"
                 type="alphanumeric"
               ></helix-pin-input>
-              <helix-rating default-value="4" label="Documentation"></helix-rating>
+              <helix-rating default-value="4" label="Product quality"></helix-rating>
             </helix-flex>
           </helix-card>
 
@@ -557,15 +563,15 @@ export function Showcase(): React.ReactElement {
 
           <helix-card class="showcaseCard" data-card-edge separation="outlined">
             <helix-flex direction="column" gap="sm">
-              <helix-text scale="body-strong">Load over a week</helix-text>
+              <helix-text scale="body-strong">Visits over a week</helix-text>
               <table data-hidden-visually id="showcase-load">
-                <caption>Requests a minute over a week</caption>
+                <caption>Visits an hour over a week</caption>
                 <thead>
                   <tr>
                     <th scope="col">Slot</th>
                     <th scope="col">Hour</th>
                     <th scope="col">Day</th>
-                    <th scope="col">Requests a minute</th>
+                    <th scope="col">Visits an hour</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -585,7 +591,7 @@ export function Showcase(): React.ReactElement {
                 class={styles.showcaseSpatial}
                 contours
                 for="showcase-load"
-                label="Requests a minute over a week"
+                label="Visits an hour over a week"
               ></helix-spatial-surface-chart>
             </helix-flex>
           </helix-card>
