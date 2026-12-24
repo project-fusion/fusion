@@ -5,7 +5,9 @@
 //! its entries with it, whichever program wrote it. The view `search_source`
 //! says in SQL what [`super::entries`] says in Rust, and the conformance
 //! suite holds the two to each other. A trace's title is the one entry with
-//! no node, kept by [`title`], and goes when the trace's last node does.
+//! no node, kept by [`title`], and goes when the trace's last node does. A
+//! message whose first saying is deleted is indexed again by [`said_again`],
+//! where a node left in its trace says it too.
 //!
 //! **The text is indexed as trigrams**, every run of three characters,
 //! folded to one case. Measured October 16, 2026, on 1,000 seeded sessions
@@ -158,6 +160,26 @@ const BACKFILL: &str = "
     ORDER BY node, place;
 ";
 
+/// Each message one node says and its trace's index does not hold. It is asked
+/// a node at a time, as the trigger asks: asked for a whole trace, `SQLite`
+/// finds the nodes by their kind, and reads every trace in the file.
+const SAID_AGAIN: &str = "
+    INSERT INTO search_entries (trace, node, kind, at, text)
+    SELECT trace, node, kind, at, text FROM (
+        SELECT trace, node, kind, at, place,
+            substr(replace(replace(text, char(2), ' '), char(3), ' '), 1, {cap}) AS text
+        FROM search_source
+        WHERE node = ? AND kind = 'message'
+            AND trim(text, ' ' || char(9) || char(10) || char(13)) <> ''
+    ) AS said
+    WHERE NOT EXISTS (
+        SELECT 1 FROM search_entries AS held
+        WHERE held.trace = said.trace AND held.kind = 'message' AND held.text = said.text
+    )
+    GROUP BY text
+    ORDER BY min(place);
+";
+
 fn storage(error: impl std::fmt::Display) -> Error {
     Error::Storage(error.to_string())
 }
@@ -208,6 +230,41 @@ pub(crate) async fn migrate(pool: &SqlitePool) -> std::result::Result<(), sqlx::
         let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
             .execute(pool)
             .await;
+    }
+    Ok(())
+}
+
+/// The traces in which one of `nodes` is where a message was first said, read
+/// before they are deleted.
+pub(crate) async fn saying(
+    connection: &mut sqlx::SqliteConnection,
+    nodes: &[String],
+) -> Result<Vec<String>> {
+    sqlx::query_scalar(
+        "SELECT DISTINCT trace FROM search_entries
+         WHERE kind = 'message' AND node IN (SELECT value FROM json_each(?))",
+    )
+    .bind(serde_json::to_string(nodes).map_err(storage)?)
+    .fetch_all(connection)
+    .await
+    .map_err(storage)
+}
+
+/// Indexes each message `trace` still says and the index no longer holds, in
+/// the transaction that deleted the node it was first said in.
+pub(crate) async fn said_again(connection: &mut sqlx::SqliteConnection, trace: &str) -> Result<()> {
+    let nodes: Vec<String> = sqlx::query_scalar("SELECT id FROM nodes WHERE trace = ? ORDER BY id")
+        .bind(trace)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(storage)?;
+    let sql = capped(SAID_AGAIN);
+    for node in &nodes {
+        sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .bind(node)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage)?;
     }
     Ok(())
 }
