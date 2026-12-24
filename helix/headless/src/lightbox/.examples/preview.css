@@ -103,8 +103,9 @@ helix-headless-lightbox-item::part(item) {
   min-block-size: 0;
 }
 
-/* The flex above outranks the UA's [hidden], so the items not shown say so. */
-helix-headless-lightbox-item::part(item)[hidden] {
+/* The flex above outranks the browser's own rule for [hidden], so the items
+   not shown say so. By state: no attribute can follow ::part(). */
+helix-headless-lightbox-item:not(:state(current))::part(item) {
   display: none;
 }
 
