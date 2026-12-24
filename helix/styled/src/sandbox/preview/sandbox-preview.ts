@@ -522,6 +522,9 @@ export class HelixSandboxPreview extends HelixElement {
   /** How many files the frame has asked for that are still being fetched. */
   private relaying = 0
 
+  /** Whether the frame's document loaded while a file for it was still on its way. */
+  private loadedEarly = false
+
   /**
    * Fetches a file the frame asked for and sends it back to the window that
    * asked, or says it could not.
@@ -549,6 +552,9 @@ export class HelixSandboxPreview extends HelixElement {
       reply(fetched ? { ...fetched, ok: true } : { ok: false })
     } finally {
       this.relaying -= 1
+      if (this.relaying === 0 && this.loadedEarly) {
+        this.handleFrameLoad()
+      }
     }
   }
 
@@ -656,10 +662,25 @@ export class HelixSandboxPreview extends HelixElement {
    * either arriving is enough.
    */
   private readonly handleFrameLoad = (): void => {
+    this.loadedEarly = false
     this.dictation.cancel()
     this.ready = true
     this.toggleState('loading', false)
     this.send()
+  }
+
+  /**
+   * The frame's `load`, held while this element still fetches a file for it.
+   * A script that comes through the page does not hold the document's `load`,
+   * so taken at its word the frame was sent an example that nothing in it
+   * could draw yet, and was shown blank a second later.
+   */
+  private readonly handleLoadEvent = (): void => {
+    if (this.relaying > 0) {
+      this.loadedEarly = true
+      return
+    }
+    this.handleFrameLoad()
   }
 
   /**
@@ -994,6 +1015,7 @@ frame.onload = () => {
    */
   private unready(): void {
     this.dictation.cancel()
+    this.loadedEarly = false
     this.ready = false
     this.sentSource = undefined
     this.failedSource = undefined
@@ -1097,7 +1119,7 @@ frame.onload = () => {
       part="frame"
       allow=${this.grants}
       sandbox=${SANDBOX}
-      @load=${this.handleFrameLoad}
+      @load=${this.handleLoadEvent}
       src=${this.src || nothing}
       srcdoc=${this.src === '' ? defaultFrame(this.map) : nothing}
       title=${this.label || this.fallbackLabel}

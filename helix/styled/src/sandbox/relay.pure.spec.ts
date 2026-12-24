@@ -121,6 +121,16 @@ describe('relayFetch', () => {
     expect(new Uint8Array(fetched?.body as ArrayBuffer)).toEqual(new Uint8Array([1, 2, 3]))
   })
 
+  test('frames that ask together share one download, and each gets a body of its own', async () => {
+    const seen = serve(new Uint8Array([1, 2, 3]), { 'content-type': 'font/woff2' })
+    const [one, two] = await Promise.all([relayFetch(url, 'bytes'), relayFetch(url, 'bytes')])
+    expect(seen).toHaveLength(1)
+    expect(one?.body).not.toBe(two?.body as ArrayBuffer)
+    expect(two?.body).toEqual(one?.body as ArrayBuffer)
+    await relayFetch(url, 'bytes')
+    expect(seen).toHaveLength(2)
+  })
+
   test('refuses a document, data, a failed answer, and a redirect', async () => {
     serve('<html>Log in</html>', { 'content-type': 'text/html' })
     expect(await relayFetch(url, 'text')).toBeUndefined()

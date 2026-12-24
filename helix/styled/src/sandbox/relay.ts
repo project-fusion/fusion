@@ -123,6 +123,34 @@ export const relayAddress = (
   return prefixes.some((prefix) => url.pathname.startsWith(prefix)) ? url : undefined
 }
 
+/** A file on its way, by its address, so frames that ask together share one download. */
+const arriving = new Map<string, Promise<{ bytes: ArrayBuffer; contentType: string } | undefined>>()
+
+/** Fetches `url` where it is a file to pass on, as `relayFetch` says. */
+const download = async (
+  url: URL,
+): Promise<{ bytes: ArrayBuffer; contentType: string } | undefined> => {
+  try {
+    const response = await fetch(url, {
+      cache: 'default',
+      credentials: 'same-origin',
+      method: 'GET',
+      mode: 'same-origin',
+      redirect: 'error',
+      referrerPolicy: 'same-origin',
+    })
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
+    const claimed = Number(response.headers.get('content-length') ?? '0')
+    if (!response.ok || !KINDS.test(contentType) || claimed > RELAY_LIMIT) {
+      return undefined
+    }
+    const bytes = await response.arrayBuffer()
+    return bytes.byteLength > RELAY_LIMIT ? undefined : { bytes, contentType }
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Fetches a file the frame asked for, from an address `relayAddress` allowed,
  * and returns it, or undefined where it is not one to pass on.
@@ -132,35 +160,28 @@ export const relayAddress = (
  * passed on only for a script, a stylesheet, a font, a model, or an image, and
  * only under `RELAY_LIMIT`, counted on what arrived as well as on what the
  * headers claimed.
+ *
+ * **Frames that ask for one file together share one download.** The browser's
+ * cache answers a request only once a file has arrived, so six previews on a
+ * page fetched the same script six times.
  */
 export const relayFetch = async (
   url: URL,
   as: PreviewFetch['as'],
 ): Promise<Pick<PreviewFetched, 'body' | 'contentType'> | undefined> => {
-  let response: Response
-  try {
-    response = await fetch(url, {
-      cache: 'default',
-      credentials: 'same-origin',
-      method: 'GET',
-      mode: 'same-origin',
-      redirect: 'error',
-      referrerPolicy: 'same-origin',
-    })
-  } catch {
-    return undefined
+  const address = url.href
+  let coming = arriving.get(address)
+  if (!coming) {
+    coming = download(url).finally(() => arriving.delete(address))
+    arriving.set(address, coming)
   }
-  const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
-  const claimed = Number(response.headers.get('content-length') ?? '0')
-  if (!response.ok || !KINDS.test(contentType) || claimed > RELAY_LIMIT) {
-    return undefined
-  }
-  const bytes = await response.arrayBuffer()
-  if (bytes.byteLength > RELAY_LIMIT) {
+  const file = await coming
+  if (!file) {
     return undefined
   }
   return {
-    body: as === 'text' ? new TextDecoder().decode(bytes) : bytes,
-    contentType,
+    /* A copy for each frame, since a buffer sent to one is gone from here. */
+    body: as === 'text' ? new TextDecoder().decode(file.bytes) : file.bytes.slice(0),
+    contentType: file.contentType,
   }
 }
