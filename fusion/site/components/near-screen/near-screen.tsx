@@ -1,7 +1,7 @@
 'use client'
 
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
-import { whenPreviewsDrawn } from '@/components/helix-elements/previews-drawn'
+import { HELD, whenPreviewsDrawn } from '@/components/helix-elements/previews-drawn'
 import { whenIdle } from '@/components/helix-elements/when-idle'
 import { savesData } from '@/utils/save-data/save-data'
 
@@ -71,6 +71,6 @@ export function NearScreen({ children, className, style }: Props) {
   return near ? (
     children
   ) : (
-    <span aria-hidden="true" className={className} ref={space} style={style} />
+    <span aria-hidden="true" className={className} ref={space} style={style} {...{ [HELD]: '' }} />
   )
 }
