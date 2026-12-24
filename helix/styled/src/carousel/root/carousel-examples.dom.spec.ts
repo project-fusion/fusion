@@ -29,7 +29,7 @@ type Carousel = Updatable & { index: number }
    task it lands in and the example's listener writes its row then too, so what
    is left is the carousel's own update, the one that sends the track. Waiting
    frames on top measured nothing and cost six a press, which a busy run could
-   not always find inside the two seconds a test gets. */
+   not always find inside the two seconds a test then had. */
 describe('the events example', () => {
   run('moving to the next slide and back makes each current', async () => {
     await example(events)

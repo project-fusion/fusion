@@ -26,7 +26,7 @@ const run = hasLayout() ? test : (): void => {}
    activation in the task it lands in: every event it sends, and every listener
    the example keeps, has run before `click()` returns. What is left is the
    box's own update. The six frames once waited on top of it bought nothing, and
-   a busy run could not always find them inside the two seconds a test gets. */
+   a busy run could not always find them inside the two seconds a test then had. */
 describe('the events example', () => {
   run('ticking it proposes the state, then announces it, then commits it', async () => {
     await example(events)

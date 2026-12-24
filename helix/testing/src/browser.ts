@@ -29,10 +29,18 @@
  *
  * A runner with no timeout does not report a hanging test, it becomes one: the
  * run never finishes and there is nothing on screen saying which test is the
- * reason. `bun test` has its own; this is the same idea at the size a component
- * spec should need.
+ * reason. This is the limit `bun test` has, for the same specs.
+ *
+ * **It ends a test that hangs, and does not judge a slow one.** It was 2000, and
+ * a spec that waits three times for `idle`, 18 frames, takes 300ms at sixty
+ * frames a second. WebKit on a two-core runner draws a frame in over 100ms at
+ * times, and on December 23, 2026 the Data Table editing example was failed at
+ * 2000 and ended 47ms later with nothing wrong.
  */
-const TIMEOUT = 2000
+const TIMEOUT = 5000
+
+/** How long a test that ran out of time is given to stop before the next starts. */
+const STOPPING = 2000
 
 /** How one test came out. */
 export interface SpecResult {
@@ -670,14 +678,14 @@ const clock = {
 
 /**
  * Waits for a test, and where it runs out of time says what the page was doing,
- * then waits as long again for the test to stop.
+ * then waits up to `STOPPING` for the test to stop.
  *
  * **A test that is out of time is still running.** It resumed inside the next
  * one, on the next one's markup, and failed it too: a Combobox spec on December 9,
  * 2026 read a choice the spec before it had made. So the next starts once this
  * one has ended, or has shown it is not going to.
  *
- * **Three readings, since two seconds has three explanations.** A late timer is
+ * **Three readings, since a test out of time has three explanations.** A late timer is
  * a page whose script was blocked. A late frame is a browser that had stopped
  * drawing, which every wait for a frame waits out. Neither is a test waiting
  * for something that did not happen. They are taken only here, so a test that
@@ -700,10 +708,11 @@ const timed = async (body: () => unknown, limit: number): Promise<void> => {
     return
   }
   const out = clock.now()
+  const stopping = Math.min(limit, STOPPING)
   const since = (at: number | undefined): string =>
-    at === undefined ? `not within ${limit}ms` : `${Math.round(at - out)}ms later`
+    at === undefined ? `not within ${stopping}ms` : `${Math.round(at - out)}ms later`
   const giveUp = new Promise<undefined>((done) => {
-    clock.timer(() => done(undefined), limit)
+    clock.timer(() => done(undefined), stopping)
   })
   const frame = new Promise<number>((done) => {
     clock.frame?.(() => done(clock.now()))
@@ -1242,7 +1251,7 @@ export const settled = async (element: Element | null): Promise<void> => {
  * workers, a page in the run went 400 to 1600ms without one while the aura
  * specs in another page drew their shader, the timer won, and both checkbox
  * mark specs read a transition that had not been switched on yet. A frame that
- * never comes is still bounded, by the harness's own two seconds, and named as
+ * never comes is still bounded, by the harness's own limit, and named as
  * a timeout rather than as a missing transition.
  */
 export const readyToMove = async (element: Element | null): Promise<void> => {
