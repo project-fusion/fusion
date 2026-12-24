@@ -911,6 +911,7 @@ pub(crate) mod conformance {
         pages_count_every_trace(store).await;
         a_title_is_found_until_its_trace_is_gone(store).await;
         a_deleted_node_takes_its_entries(store).await;
+        a_message_said_again_is_found_after_its_first_saying_is_deleted(store).await;
         an_output_is_read_to_its_cap(store).await;
     }
 
@@ -1237,6 +1238,36 @@ pub(crate) mod conformance {
         assert!(renamed.is_empty());
         assert_eq!(shelf, vec![(named, vec![Kind::Title])]);
         assert!(forgotten.is_empty());
+    }
+
+    async fn a_message_said_again_is_found_after_its_first_saying_is_deleted(store: &dyn Store) {
+        let (session, read) = (Id::new(), Id::new());
+        let source = task("Read the ledger");
+        let first = Node {
+            derived_from: vec![source.id],
+            ..context(&["count the pangolins", "and only once here"])
+        };
+        let second = context(&["count the pangolins", "then the otters"]);
+        let third = context(&["count the pangolins", "then the otters"]);
+        store.append(read, &source).await.unwrap();
+        for node in [&first, &second, &third] {
+            store.append(session, node).await.unwrap();
+        }
+
+        // The first saying goes with what it read in another trace.
+        store.forget(read).await.unwrap();
+        let again = store.find(&within("pangolins", &[session])).await.unwrap();
+        let otters = store.find(&within("otters", &[session])).await.unwrap();
+        let once = kinds(store, &within("\"only once\"", &[session])).await;
+        store.forget(session).await.unwrap();
+        let gone = kinds(store, &within("pangolins", &[session])).await;
+
+        assert_eq!(again.found.len(), 1, "a node left still says it");
+        assert_eq!(again.found[0].count, 1, "where it is now first said");
+        assert_eq!(again.found[0].hits[0].node, Some(second.id));
+        assert_eq!(otters.found[0].count, 1, "one held already is not doubled");
+        assert!(once.is_empty(), "what only the deleted node said is gone");
+        assert!(gone.is_empty());
     }
 
     async fn a_deleted_node_takes_its_entries(store: &dyn Store) {

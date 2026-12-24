@@ -591,15 +591,22 @@ mod sqlite {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage)?;
-            let mut removed = Vec::with_capacity(rows.len());
-            for row in &rows {
-                let doomed: String = row.try_get("id").map_err(storage)?;
+            let doomed: Vec<String> = rows
+                .iter()
+                .map(|row| row.try_get("id").map_err(storage))
+                .collect::<Result<_>>()?;
+            let saying = crate::search::sqlite::saying(&mut transaction, &doomed).await?;
+            let mut removed = Vec::with_capacity(doomed.len());
+            for id in &doomed {
                 sqlx::query("DELETE FROM nodes WHERE id = ?")
-                    .bind(&doomed)
+                    .bind(id)
                     .execute(&mut *transaction)
                     .await
                     .map_err(storage)?;
-                removed.push(parse(&doomed)?);
+                removed.push(parse(id)?);
+            }
+            for trace in &saying {
+                crate::search::sqlite::said_again(&mut transaction, trace).await?;
             }
             // Edges from survivors to what was removed go too, as they do in
             // `Graph::delete_cascade`. A survivor cannot derive from a removed

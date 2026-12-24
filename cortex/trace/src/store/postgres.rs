@@ -1,6 +1,6 @@
 //! Traces in Postgres.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -43,6 +43,20 @@ const NODES: &str = "
 /// The schema, a step at a time. A released step is never edited, and a
 /// change is a new step at the end.
 const STEPS: &[&str] = &[NODES, crate::search::postgres::SCHEMA];
+
+/// The ids a delete reaches, as a common table expression named `doomed`: those
+/// bound first, every node of the trace bound second, and all that derive
+/// from them.
+macro_rules! doomed {
+    () => {
+        "WITH RECURSIVE doomed (id) AS (
+             (SELECT unnest($1::uuid[])
+              UNION SELECT id FROM nodes WHERE trace = $2::uuid)
+             UNION
+             SELECT edges.child FROM edges JOIN doomed ON edges.parent = doomed.id
+         )"
+    };
+}
 
 /// The name the schema's version is recorded under.
 const COMPONENT: &str = "trace";
@@ -139,40 +153,58 @@ impl Postgres {
 
     /// Deletes the nodes `ids` names, and every node of `trace` where one is
     /// named, with every node derived from them in any trace, though the node
-    /// itself is gone already, in one
-    /// transaction. A trace is read under the lock its appends take, so none
-    /// lands between the read and the delete.
+    /// itself is gone already, in one transaction. Each trace is read under
+    /// the lock its appends take, so none lands between the read and the
+    /// delete, and the locks are taken in one order, so two deletes that reach
+    /// the same traces wait for each other in turn.
     async fn remove(&self, ids: &[uuid::Uuid], trace: Option<Id>) -> Result<Vec<Id>> {
         let database = &self.database;
         let mut transaction = database.begin().await?;
-        if let Some(trace) = trace {
+        let reached: Vec<uuid::Uuid> = database
+            .scalar(concat!(
+                doomed!(),
+                " SELECT DISTINCT nodes.trace FROM nodes JOIN doomed ON nodes.id = doomed.id"
+            ))
+            .bind(ids)
+            .bind(trace.map(|trace| trace.0))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let mut reached: Vec<Id> = reached.into_iter().map(Id).chain(trace).collect();
+        reached.sort_by_key(|trace| lock(*trace));
+        reached.dedup();
+        for trace in reached {
             hold(database, &mut transaction, trace).await?;
         }
-        // A node's entries go with it by their foreign key.
+        // A node's entries go with it by their foreign key, once the statement
+        // is done, so it still reads whether a message was first said there.
         let rows = database
-            .query(
-                "WITH RECURSIVE doomed (id) AS (
-                     (SELECT unnest($1::uuid[])
-                      UNION SELECT id FROM nodes WHERE trace = $2::uuid)
-                     UNION
-                     SELECT edges.child FROM edges JOIN doomed ON edges.parent = doomed.id
-                 )
-                 DELETE FROM nodes USING doomed WHERE nodes.id = doomed.id
-                 RETURNING nodes.id, nodes.trace",
-            )
+            .query(concat!(
+                doomed!(),
+                " DELETE FROM nodes USING doomed WHERE nodes.id = doomed.id
+                 RETURNING nodes.id, nodes.trace, EXISTS (
+                     SELECT 1 FROM search_entries AS entry
+                     WHERE entry.node = nodes.id AND entry.kind = 'message'
+                 ) AS said"
+            ))
             .bind(ids)
             .bind(trace.map(|trace| trace.0))
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
         let mut removed = Vec::with_capacity(rows.len());
+        let mut saying = HashSet::new();
         let mut traces = Vec::new();
         for row in &rows {
             removed.push(Id(row.try_get("id").map_err(storage_error)?));
-            traces.push(
-                row.try_get::<uuid::Uuid, _>("trace")
-                    .map_err(storage_error)?,
-            );
+            let trace: uuid::Uuid = row.try_get("trace").map_err(storage_error)?;
+            if row.try_get("said").map_err(storage_error)? {
+                saying.insert(trace);
+            }
+            traces.push(trace);
+        }
+        for trace in saying {
+            crate::search::postgres::said_again(database, &mut transaction, Id(trace)).await?;
         }
         // Edges from survivors to what was removed go too, as they do in
         // `Graph::delete_cascade`, and a trace's title goes with its last

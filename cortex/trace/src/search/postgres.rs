@@ -21,7 +21,8 @@
 //! from [`super::entries`], so this store has no second statement of what an
 //! entry is to keep in step. A node's entries go with it by a foreign key, and
 //! a trace's title goes when its last node does, in
-//! [`crate::store::Postgres`]'s cascade.
+//! [`crate::store::Postgres`]'s cascade, which also has [`said_again`] index a
+//! message whose first saying it deleted, where the trace still says it.
 
 use std::collections::{HashMap, HashSet};
 
@@ -191,6 +192,47 @@ pub(crate) async fn index(
             &entry.text,
         )
         .await?;
+    }
+    Ok(())
+}
+
+/// Indexes each message `trace` still says and the index no longer holds, in
+/// the transaction that deleted the node it was first said in, under the lock
+/// the trace's appends take.
+pub(crate) async fn said_again(
+    database: &Database,
+    transaction: &mut sqlx::PgConnection,
+    trace: Id,
+) -> Result<()> {
+    let rows = database
+        .query(
+            "SELECT id, created_at, detail FROM nodes
+             WHERE trace = $1 AND kind IN ('context', 'task') ORDER BY id",
+        )
+        .bind(trace.0)
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(storage)?;
+    let mut said = HashSet::new();
+    for row in &rows {
+        let node = Id(row.try_get("id").map_err(storage)?);
+        let at: DateTime<Utc> = row.try_get("created_at").map_err(storage)?;
+        let detail: String = row.try_get("detail").map_err(storage)?;
+        let detail = serde_json::from_str(&detail).map_err(storage)?;
+        for entry in super::entries(&detail) {
+            if entry.kind == Kind::Message && said.insert(entry.text.clone()) {
+                write(
+                    database,
+                    &mut *transaction,
+                    trace,
+                    Some(node),
+                    at,
+                    entry.kind,
+                    &entry.text,
+                )
+                .await?;
+            }
+        }
     }
     Ok(())
 }
