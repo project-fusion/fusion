@@ -1006,7 +1006,7 @@ describe('the relay', () => {
       )
       await new Promise((resolve) => setTimeout(resolve, 10))
     }
-    return { answers, ask, fetched, target }
+    return { answers, ask, fetched, frame, host, target }
   }
 
   test('fetches a file under a named prefix and sends its body back to the frame', async () => {
@@ -1037,6 +1037,18 @@ describe('the relay', () => {
     await ask('/sandbox/frame.js')
     expect(fetched).toEqual([])
     expect(answers.map((answer) => answer.ok)).toEqual([false])
+  })
+
+  test('a frame that loads before its script has come is still loading until it has', async () => {
+    const { answers, ask, frame, host } = await harness(
+      'src="/sandbox/frame.html" relay="/sandbox/"',
+    )
+    const asked = ask('./frame.js')
+    frame.dispatchEvent(new Event('load'))
+    expect(hasState(host, 'loading')).toBe(true)
+    await asked
+    expect(answers.map((answer) => answer.ok)).toEqual([true])
+    expect(hasState(host, 'loading')).toBe(false)
   })
 
   test('answers only its own frame, and only while the frame’s origin is opaque', async () => {

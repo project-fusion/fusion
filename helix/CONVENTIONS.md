@@ -2814,9 +2814,11 @@ security boundary and everything about it follows from that.
   cookie such as a Vercel preview's is never on it, and `frame.js` came back as
   the login page: measured on a preview, the script failed in a sandboxed frame
   and loaded in an ordinary one, and both loaded on the public site. The
-  frame's bootstrap loads each file directly and, where that fails, asks
-  `Sandbox.Preview` with `helix-preview-fetch`; the element fetches it with the
-  page's cookies when `relay` names its prefix. Three locks keep that from
+  frame's bootstrap asks `Sandbox.Preview` for its script first, with
+  `helix-preview-fetch`, since Chrome keeps no cache for an opaque origin and
+  each frame downloaded its own copy. It loads every other file directly and
+  asks where that fails. The element fetches the file with the page's cookies
+  when `relay` names its prefix. Three locks keep that from
   becoming a way in. The page fetches only a `GET` on its own origin, under the
   named prefixes, in plain characters, following no redirect, and passes on
   only scripts, stylesheets, fonts, models and images, so an untrusted example
