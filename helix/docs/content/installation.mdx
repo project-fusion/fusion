@@ -31,6 +31,9 @@ both:
 npm create @fusion.dev/helix-app@latest my-app -- --template react-vite
 ```
 
+The templates are `react-vite`, `react-nextjs`, `vue-vite`, `svelte-vite`,
+`solid-vite`, and `angular`.
+
 npm takes the `--` before an option as its own. pnpm, Yarn, and Bun do not need
 it.
 
@@ -41,6 +44,10 @@ Each template starts with the same three pages:
 - a form that a `<form>` reads with `FormData`
 
 The rest of this page adds Helix to a project you already have.
+
+Install every other Helix package your code imports by name, such as
+`@fusion.dev/helix-core`. npm puts it within reach when another package installs
+it, and pnpm does not.
 
 ## Import the Stylesheets
 

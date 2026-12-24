@@ -23,7 +23,9 @@ different tools read different ones.
 
 `vue-tsc` checks the value of each prop a Helix tag declares. By default, it
 does not report a prop name that the tag does not declare, so a misspelled prop
-compiles. To report one, turn on `checkUnknownProps` in `tsconfig.json`:
+compiles. To report one, turn on `checkUnknownProps` in the `tsconfig` file that
+includes your source. In a project `npm create vite` made, that is
+`tsconfig.app.json`, and the setting does nothing in `tsconfig.json`:
 
 ```json
 {
