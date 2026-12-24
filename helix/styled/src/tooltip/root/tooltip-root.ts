@@ -20,11 +20,12 @@ import { styles } from './tooltip-root.css.js'
  * @groups charts
  * @aliases Hint, Popup label
  * @use A short text that names an icon-only control or adds a detail to it.
- * @instead popover - Anything you click, type in, or select.
+ * @instead popover - Anything you click, type in, or select, and an explanation with a link in it.
  * @anatomy surface
  * @anatomy arrow?
  * @practice {described} Place the tooltip beside its trigger, name the trigger in `for`, and name the tooltip in the trigger's aria-describedby. - The trigger is then described in the server's HTML and at rest, in every browser, before anyone points at it or focuses it.
- * @practice Write what people need before they act on the page itself, and an extra detail in `content`. - The bubble shows only on hover and on focus, and hides at the press.
+ * @practice Write what people need before they act on the page itself, and an extra detail in `content`. - By default the bubble shows only on hover and on focus, and hides at the press.
+ * @practice {click} Set `show-on="click"` where the trigger does nothing but explain, such as an info mark. - A touch screen has no hover, so without it a tap shows nothing.
  * @documentation https://fusion.dev/design/components/tooltip
  *
  * @cssproperty --tooltip-arrow-size - The size of the arrow on the bubble's edge.
