@@ -187,7 +187,7 @@ export const QUESTIONS = [
     name: 'Do I Need a Card to Start?',
   },
   {
-    body: 'Someone who changes a site. Viewers and clients are free on every plan, and a client can approve changes.',
+    body: 'Anyone who can change a site, and that includes owners and admins. Viewers and clients are free on every plan, and a client can approve changes.',
     name: 'Who Counts as an Editor?',
   },
   {
