@@ -373,6 +373,13 @@ slot[name="icon"]::slotted(*) {
   }
 }
 
+/* **Still while the page's motion is paused**, since the loop starts by itself
+   and outlasts five seconds. `none` and not a held frame, which could leave
+   the mark swollen or off its place. */
+:host(:state(paused)[attention]) [part="indicator"]:not([data-blank]) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :host([attention="pulse"]) [part="indicator"]:not([data-blank]),
   :host([attention="bounce"]) [part="indicator"]:not([data-blank]) {
