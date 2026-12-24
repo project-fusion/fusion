@@ -128,7 +128,7 @@ const keyOf = (item: HelixHeadlessLightboxItem, index: number): string =>
  * @anatomy item
  * @anatomy description
  * @practice {preview} Set `controls`, or compose the chrome in the `header` and `footer` slots with buttons that send `--previous`, `--next`, and `--close`. - Without either, the viewer has no control a pointer presses to move or to close.
- * @practice Set `max-zoom`, such as 3, where a reader needs the detail of a picture. - Without it, the shown item stays at its own size.
+ * @practice {zoom} Set `max-zoom`, such as 3, where a reader needs the detail of a picture. - Without it, the shown item stays at its own size.
  * @documentation https://fusion.dev/design/components/lightbox
  *
  * @slot - The items, which are `<helix-headless-lightbox-item>` elements.
