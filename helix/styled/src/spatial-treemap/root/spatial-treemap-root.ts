@@ -29,6 +29,7 @@ import '../../tooltip/index.js'
  * @anatomy grid
  * @anatomy block
  * @anatomy tick
+ * @practice {without-heights} Leave out the second numeric column where size is the only measure. - The blocks then stand as one thin slab, so none hides another.
  * @documentation https://fusion.dev/design/components/spatial-treemap
  *
  * @cssproperty --spatial-treemap-block-size - How tall the plot is. By default, as tall as it is wide and 26em at most.
