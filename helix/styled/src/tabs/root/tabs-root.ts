@@ -151,7 +151,7 @@ export class HelixTabs extends HelixHeadlessTabs {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed)
-    this.renderRoot.addEventListener('slotchange', this.watchRoom)
+    this.renderRoot.addEventListener('slotchange', () => this.watchRoom())
     this.watchRoom()
   }
 
@@ -160,7 +160,7 @@ export class HelixTabs extends HelixHeadlessTabs {
    * last one. Every tab, because a tab renamed before the last one moves it
    * and changes neither its size nor the strip's.
    */
-  private readonly watchRoom = (): void => {
+  private watchRoom(): void {
     const strip = this.partNamed('tabs')
     if (!strip || typeof ResizeObserver === 'undefined') {
       return
