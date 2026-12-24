@@ -1,0 +1,114 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --_gray-surface: light-dark(#fafafa, #18181b);
+  --_gray-subtle: light-dark(#f0f0f1, #232326);
+  --_gray-edge: light-dark(#e6e6e8, #313136);
+  --_gray-fill: light-dark(#e2e2e5, #2f2f33);
+  --_gray-line: light-dark(#c9c9ce, #45454b);
+  --_gray-mark: light-dark(#8e8e96, #86868f);
+  --_gray-muted: light-dark(#63636b, #a1a1aa);
+  --_gray-strong: light-dark(#2a2a2e, #e9e9ec);
+  --_radius-control: 0.25rem;
+  --_radius-surface: 0.5rem;
+  --_radius-panel: 0.75rem;
+}
+
+.stack {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.stack p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+helix-headless-button::part(button) {
+  align-items: center;
+  background-color: var(--_gray-strong);
+  block-size: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--_radius-control);
+  box-sizing: border-box;
+  color: var(--_gray-surface);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  gap: 0.5rem;
+  justify-content: center;
+  line-height: 1.2;
+  padding-inline: 1rem;
+  white-space: nowrap;
+}
+
+helix-headless-drawer::part(panel) {
+  background-color: var(--_gray-surface);
+  block-size: 24rem;
+  border: 0;
+  border-block-start: 1px solid var(--_gray-edge);
+  border-start-end-radius: var(--_radius-panel);
+  border-start-start-radius: var(--_radius-panel);
+  box-sizing: border-box;
+  color: var(--_gray-strong);
+  flex-direction: column;
+  inline-size: 100%;
+  margin-block: auto 0;
+  max-block-size: calc(100dvh - 2rem);
+  max-inline-size: none;
+  padding: 1.5rem;
+  /* Where the sheet rests, half open and then whole, as a distance down. */
+  transform: translate(var(--drawer-swipe-x, 0), var(--drawer-swipe-y, 0));
+}
+
+helix-headless-drawer::part(panel):modal {
+  display: flex;
+}
+
+helix-headless-drawer::part(panel)::backdrop {
+  background-color: rgb(0 0 0 / 0.4);
+}
+
+helix-headless-drawer::part(header) {
+  flex: none;
+}
+
+helix-headless-drawer > [slot="header"] {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin-block-end: 1rem;
+}
+
+helix-headless-drawer::part(content) {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+helix-headless-button::part(button):focus-visible {
+  outline: 2px solid var(--_gray-mark);
+  outline-offset: 2px;
+}
+
+/* How long a sheet you let go of takes to come to rest. */
+helix-headless-drawer {
+  --drawer-release-duration: 300ms;
+  --drawer-release-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+helix-headless-drawer:state(dragging)::part(panel) {
+  user-select: none;
+}
+
+/* The scrim fades as the sheet is dragged away. */
+helix-headless-drawer:state(dragging)::part(panel)::backdrop {
+  opacity: calc(1 - var(--drawer-drag-progress, 0));
+}
