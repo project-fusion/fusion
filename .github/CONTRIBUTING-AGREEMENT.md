@@ -60,5 +60,5 @@ treat it as third-party code, as described above, and name it.
 ## Questions
 
 Ask questions about this agreement in
-[Discussions](https://github.com/project-fusion/fusion/discussions) before you
+[Discussions](https://github.com/orgs/project-fusion/discussions) before you
 open the pull request.

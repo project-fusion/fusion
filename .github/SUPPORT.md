@@ -1,6 +1,6 @@
 # Support
 
-**Questions go to [Discussions](https://github.com/project-fusion/fusion/discussions).**
+**Questions go to [Discussions](https://github.com/orgs/project-fusion/discussions).**
 Issues are for a defect or a proposal, and a question filed as either tends to
 sit waiting for a reproduction that was never the point.
 

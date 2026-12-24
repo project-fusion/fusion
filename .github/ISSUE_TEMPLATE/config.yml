@@ -4,7 +4,7 @@ contact_links:
       Questions belong here rather than in an issue, which is for a defect or a
       proposal.
     name: Ask a question
-    url: https://github.com/project-fusion/fusion/discussions
+    url: https://github.com/orgs/project-fusion/discussions
   - about:
       Do not open an issue for a vulnerability. An issue is world readable the
       moment it is filed.
