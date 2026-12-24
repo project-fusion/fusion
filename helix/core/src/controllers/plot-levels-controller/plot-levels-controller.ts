@@ -89,6 +89,15 @@ export class PlotLevelsController implements ReactiveController {
   constructor(host: PlotLevelsHost) {
     this.host = host
     host.addController(this)
+    /* **The render after a render is this controller's design**: a number's
+       width is read once the numbers are drawn, and the scale is drawn again
+       with the count that fits. Lit's development build warns of an update
+       asked for after one completed, on every chart with a scale, so the
+       warning is turned off for the class, as `VirtualizeController` turns it
+       off for its host. */
+    ;(host.constructor as { disableWarning?: (kind: string) => void }).disableWarning?.(
+      'change-in-update',
+    )
   }
 
   /** How many levels the plot has room for, or five before it is measured. */
