@@ -199,7 +199,7 @@
   - text: "Zoom out and the world is drawn as a globe. It turns into the flat map as you zoom in. Pass globe: false for a flat map at every zoom."
   - code: mapLibreStyle(colors)
   - paragraph: Parts
-  - heading "Six Parts, From Elements to Tiles" [level=2]
+  - heading "Six Parts, from Elements to Tiles" [level=2]
   - paragraph: MapLibre or Leaflet draws the map itself.
   - list:
     - listitem:
@@ -227,7 +227,7 @@
       - paragraph: Tiles
       - text: Map tiles from OpenStreetMap, built by OpenFreeMap and served by Fusion at tiles.fusion.dev, with no API key or per-view cost. Active
   - paragraph: Install
-  - heading "Install With One Command" [level=2]
+  - heading "Install with One Command" [level=2]
   - paragraph: Helix, the map connector, and MapLibre.
   - text: Install
   - button "Copy code, Install"
