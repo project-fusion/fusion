@@ -39,7 +39,7 @@ import { styles } from './pane-bar-root.css.js'
  * @anatomy end
  * @practice Give the sidebar's bar and the pane's bar the same height. - The top of the window then reads as one line across both.
  * @practice Put a pane's controls in `end`, and its title or trail in the default slot. - The title can shrink to an ellipsis, and the controls stay whole.
- * @practice Give a title that can be cut short its whole text in a `Tooltip` or a `title`. - An ellipsis hides the end of the name from a reader who needs it.
+ * @practice {long-title} Give a title that can be cut short its whole text in a `Tooltip` or a `title`. - An ellipsis hides the end of the name from a reader who needs it.
  * @documentation https://fusion.dev/design/components/pane-bar
  *
  * @slot - What the pane shows: a title, a trail, or a way back. It ends in an ellipsis where there is no room.
