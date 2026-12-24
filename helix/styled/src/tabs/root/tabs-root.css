@@ -406,6 +406,10 @@ slot[name="scroll-end-icon"]::slotted(*) {
 }
 
 :host([orientation="vertical"]) [part="tabs"] {
+  /* Every tab in a column ends where the column does, so the last one keeps the
+     same boxes as the rest. */
+  --_tabs-last-room: 100vmax;
+
   align-content: start;
   background-position: right;
   background-repeat: repeat-y;
