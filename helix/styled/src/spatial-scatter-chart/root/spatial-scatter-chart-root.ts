@@ -29,6 +29,8 @@ import '../../tooltip/index.js'
  * @anatomy point
  * @anatomy tick
  * @anatomy axis-name
+ * @practice Put the measures read across, up, and in depth in the first three numeric columns, in that order. - The chart takes them by their place in the table.
+ * @practice {with-drop-lines} Set `drop-lines` where a point's place across and in depth matters. - Each line ends on the floor's grid, where both are read.
  * @documentation https://fusion.dev/design/components/spatial-scatter-chart
  *
  * @cssproperty --spatial-scatter-chart-block-size - How tall the plot is. By default, as tall as it is wide and 26em at most.
