@@ -137,7 +137,7 @@ const GRAY: ColorBytesAlpha = [128, 128, 128, 1]
  * @since 0.8.0
  * @status stable
  * @category feedback
- * @aliases Thinking, Agent, Status
+ * @aliases Thinking, Agent
  * @use What an agent is doing, such as connecting, thinking, listening, or working.
  * @instead loader - Work of unknown length with no agent behind it.
  * @instead shimmer-text - The step an agent is on, named in words.

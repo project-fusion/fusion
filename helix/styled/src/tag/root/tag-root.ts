@@ -20,9 +20,10 @@ import { styles } from './tag-root.css.js'
  * @status stable
  * @category markers
  * @aliases Chip, Pill, Label
- * @use A word that classifies content, such as a status or a topic.
+ * @use A word that classifies content, such as a topic or a plan.
  * @instead badge - A count pinned to another element.
  * @instead button - A word that performs an action.
+ * @instead status - The state of one thing, such as published or failed.
  * @anatomy label
  * @practice {group} Remove a dismissed tag in your listener. - The tag does not remove itself, because your code owns the list it is in.
  * @practice {whole-label} Set `flex: none` on a tag that must keep its whole label. - In a narrow row a tag gives way and ends in an ellipsis, even beside text that could wrap.

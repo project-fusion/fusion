@@ -123,6 +123,7 @@ import { splitterArt } from './art/splitter'
 import { spotlightArt } from './art/spotlight'
 import { stageArt } from './art/stage'
 import { statArt } from './art/stat'
+import { statusArt } from './art/status'
 import { stepsArt } from './art/steps'
 import { strandsArt } from './art/strands'
 import { switchArt } from './art/switch'
@@ -318,6 +319,7 @@ const art: Record<string, ReactNode> = {
   spotlight: spotlightArt,
   stage: stageArt,
   stat: statArt,
+  status: statusArt,
   steps: stepsArt,
   strands: strandsArt,
   switch: switchArt,
