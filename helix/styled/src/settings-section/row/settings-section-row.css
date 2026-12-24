@@ -1,0 +1,89 @@
+/* The words, then the control at the end of the line. **Wrapping decides when
+   the control drops under the words**, by the room the two need, so a switch
+   stays at the end on a phone where a wide select moves under its name. */
+:host {
+  display: block;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+[part="row"] {
+  align-items: center;
+  column-gap: var(--helix-space-lg);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: var(--helix-space-xs);
+}
+
+/* A hairline between two rows, as far from the row under it as the section's
+   own gap sets it from the row above. By type, so a slotted heading or
+   description before the first row draws no line over it. */
+:host(:not(:first-of-type)) [part="row"] {
+  border-block-start: var(--helix-border-thin) solid
+    var(--settings-section-border-color, var(--helix-color-border));
+  padding-block-start: var(--settings-section-body-gap, var(--helix-space-md));
+}
+
+/* The words keep a readable width before the control moves under them. */
+[part="text"] {
+  flex: 1 1 var(--settings-section-row-text-inline-size, 13rem);
+  min-inline-size: 0;
+}
+
+[part="label"] {
+  color: var(--helix-color-foreground);
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-control);
+  font-weight: var(--helix-weight-medium);
+  line-height: var(--helix-leading-normal);
+  overflow-wrap: anywhere;
+}
+
+[part="description"] {
+  color: var(--helix-color-foreground-muted);
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-sm);
+  line-height: var(--helix-leading-normal);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[part="control"] {
+  align-items: center;
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--helix-space-xs);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* **Stacked, the control takes the whole width under the words.** */
+:host([stacked]) [part="row"] {
+  align-items: stretch;
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+:host([stacked]) [part="text"] {
+  flex: none;
+}
+
+:host([stacked]) [part="control"] {
+  display: block;
+}
+
+/* Printed, the hairline keeps its line in ink. */
+@media print {
+  [part="row"] {
+    border-block-start-color: currentColor;
+  }
+}
+
+@media (forced-colors: active) {
+  [part="row"] {
+    border-block-start-color: CanvasText;
+  }
+}
