@@ -17,6 +17,13 @@ import { html, nothing, type PropertyValues, type ReactiveElement, type Template
 import { property, state } from 'lit/decorators.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import type { ColumnType } from '../column-type.js'
+import type {
+  ColumnSummaryContext,
+  ColumnSummaryName,
+  ColumnSummaryReader,
+} from './column-summary.js'
+
+export type { ColumnSummaryContext, ColumnSummaryName, ColumnSummaryReader }
 
 /** What a column's `editor` is given to draw a field for an edited cell. */
 export interface CellEditorContext {
@@ -58,6 +65,8 @@ export type ColumnMenuDrawer = (
    from `edge.ts`, which registers nothing. */
 export { edgeOf } from '../edge.js'
 
+const SUMMARIES: readonly ColumnSummaryName[] = ['average', 'count', 'max', 'min', 'sum']
+
 /**
  * @summary One column of a table: its heading, its width, and the field it reads from each row.
  *
@@ -81,6 +90,7 @@ export { edgeOf } from '../edge.js'
  * - `sortable` lets people sort by the column.
  * - `text-align` sets which edge the values line up against.
  * - `cell` takes a function for anything `field` alone cannot express.
+ * - `summary` adds the column up, in a `DataTable`.
  *
  * The same element works in both `Table` and `DataTable`. It is identified by a
  * flag, so the two roots share nothing else.
@@ -355,6 +365,27 @@ export class HelixHeadlessTableColumn extends HelixElement {
    */
   @property({ reflect: true, type: Boolean })
   sortable = false
+
+  /**
+   * What the column says about many rows at once, in a `DataTable`: `sum`,
+   * `average`, `min`, `max`, or `count`, which is how many rows hold a value.
+   *
+   * It is drawn under the column in a row after the last one, and in the band
+   * of each group. It reads the value the column sorts by, so a cell that shows
+   * "2.4 MB" adds up its bytes.
+   *
+   * Set a function for a sum of your own, or to write one as the cells do. It
+   * is given each of the five, the `rows`, and the `group`'s key, and returns
+   * anything a Lit template can render, or nothing to draw nothing there:
+   *
+   * ```js
+   * column.summary = ({ sum }) => money(sum)
+   * ```
+   *
+   * A `Table` ignores it, since its cells are markup you wrote.
+   */
+  @property()
+  summary?: ColumnSummaryName | ColumnSummaryReader
 
   /**
    * Which edge the values line up against.
@@ -633,6 +664,15 @@ export class HelixHeadlessTableColumn extends HelixElement {
     return compared === undefined ? valueAt(row, this.field) : compared
   }
 
+  /** @internal What `summary` says about the rows a table hands it, read by that table. */
+  summarize(context: ColumnSummaryContext): unknown {
+    const { summary } = this
+    if (typeof summary === 'function') {
+      return summary(context)
+    }
+    return summary && SUMMARIES.includes(summary) ? context[summary] : undefined
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed)
     /* **`aria-sort` is not decoration.** A `columnheader` a reader can reorder
@@ -768,6 +808,7 @@ export class HelixHeadlessTableColumn extends HelixElement {
     if (
       changed.has('menu') ||
       changed.has('minTableWidth') ||
+      changed.has('summary') ||
       changed.has('textAlign') ||
       changed.has('verticalAlign') ||
       changed.has('width')

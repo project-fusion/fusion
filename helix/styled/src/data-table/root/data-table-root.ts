@@ -134,6 +134,7 @@ import '../../select/index.js'
  * color only, because it fills the color in a border shorthand, and a full border value
  * makes the rule invalid. It is drawn on the cells, because the row is `display: contents`.
  * @cssproperty --data-table-selected-background-color - The fill across a selected row.
+ * @cssproperty --data-table-summary-background-color - The fill behind the summary row while `windowed` or grouped, and behind its cells in a pinned column. It is opaque, because rows scroll under it. The page's background by default.
  * @cssproperty --data-table-text - The font size of headings and cells.
  * @cssproperty --data-table-toggle-color - The color of the mark that opens and closes a row of a tree grid.
  * @cssproperty --data-table-toggle-gap - The space between the mark that opens a row of a tree grid and the row's name, also kept by a row with no children.
