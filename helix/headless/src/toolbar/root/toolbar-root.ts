@@ -93,6 +93,7 @@ import { property } from 'lit/decorators.js'
  * @instead selection-bar - Actions on the rows selected in a Data Table, with how many are selected.
  * @instead button-group - A few related buttons joined into one control, such as a split button.
  * @instead menu - Commands that open from one trigger.
+ * @practice Set `scrollable` where the toolbar has to stay on one line. - Its controls wrap otherwise.
  * @documentation https://fusion.dev/design/components/toolbar
  *
  * @slot - The toolbar's controls.
