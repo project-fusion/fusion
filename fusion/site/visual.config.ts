@@ -130,7 +130,9 @@ export default defineConfig({
      2026, in CI and locally, while the same frame drew for a reader who
      scrolled to it. The legend under it is still pictured. The pictures in
      the choosing table above it are frames of the same kind, so they are
-     masked for the same reason. */
+     masked for the same reason. Each is held as an empty box of the same size
+     until it is near the screen, and which of the two a picture finds is a
+     matter of timing, so the held box is masked too. */
   mask: [
     '[data-site-footer] helix-tag',
     '[data-site-measure]',
@@ -139,6 +141,7 @@ export default defineConfig({
     '[data-site-near-map]',
     '[data-site-anatomy]',
     '[data-site-picture]',
+    '[data-preview-held]',
   ],
   retake:
     'Comment `/retake` and the pages on the pull request, such as `/retake site/home`, or dispatch the `Visual baselines` workflow on your branch with the suite `site` to retake every one, and review the commit it makes on the branch.',
