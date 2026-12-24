@@ -173,7 +173,7 @@ export const LIMITS: LimitRow[] = [
 
 /** The line under the comparison's heading. */
 export const COMPARE_NOTE =
-  'Prices are monthly. Nonprofits and camps get a discount on every paid plan.'
+  'Prices are monthly. Editors include owners and admins, and viewers and clients are free. Nonprofits and camps get a discount on every paid plan.'
 
 /** Every plan's name, in the table's column order. */
 export const COLUMNS = [

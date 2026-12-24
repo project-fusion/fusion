@@ -58,6 +58,10 @@ To add Folio later:
 2. Under your workspace, open **Products**, then choose **Add** in
    Folio's row.
 
+The Free plan has one editor, and owners and admins count. If your workspace has
+more than one owner or admin, choose **Open Members**, and make the others
+members first.
+
 Once it is ready, Folio appears in the bar on the left.
 
 ## Make Your First Page

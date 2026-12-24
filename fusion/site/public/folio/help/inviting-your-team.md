@@ -18,6 +18,9 @@ Owners and admins invite people.
    you pick another.
 5. Choose **Send**.
 
+A role that can edit cannot be chosen
+[when your plan's editors are taken](#when-your-plan-s-editors-are-taken).
+
 We email the invitation. To join, the person signs in with the email you
 invited, then chooses the button with your workspace's name under **Join Your
 Team**.
@@ -34,7 +37,14 @@ invitation, only the link in the newest email works.
 | Admin | Invite people, change roles between admin and member, remove members, and add products |
 | Member | Work in the products their roles allow, and leave the workspace |
 
-A workspace always keeps one owner.
+A workspace always keeps one owner. To hand yours over on the Free plan:
+
+1. Under **Members and Invitations**, open the menu in the person's row, and
+   choose **Make Owner**.
+2. Choose **Hand Over**.
+
+They become the owner, and you become a member who can see drafts and comment.
+Only an owner can make you an owner again.
 
 ## Folio Roles
 
@@ -68,6 +78,25 @@ approver does.
 
 ## Who Counts Toward a Plan
 
-Each plan has a number of editors, and the Free plan has one. Viewers and
-clients do not count toward it, so a director who only approves changes can
-join as a client. [Plans and Billing](/folio/help/plans-and-billing) has more.
+Each plan has a number of editors, and the Free plan has one. Owners and
+admins count, because they can change a site, and so do Folio admins, Folio
+editors, and open invitations for any of these roles. On the Free plan, the
+owner is the one editor.
+
+Viewers and clients are free, and viewers can comment. A director who only
+approves changes can join as a client.
+
+Nobody who is an editor already loses the role. An invitation you already sent
+works while your plan still has room for its role.
+[Plans and Billing](/folio/help/plans-and-billing) has more.
+
+### When Your Plan's Editors Are Taken
+
+- **You invite someone, or change a role:** the roles that can edit cannot be
+  chosen. Viewers and clients are still free.
+- **Someone accepts an invitation to edit:** they are told that the plan's
+  editors are taken, and to ask you for an invitation as a viewer. Send them a
+  new one with **Folio viewer**.
+- **You add Folio:** if your workspace has more owners and admins than your plan
+  has editors, Folio is not added. Choose **Open Members**, make the others
+  members, then add Folio.
