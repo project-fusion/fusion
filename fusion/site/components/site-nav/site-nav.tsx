@@ -424,8 +424,9 @@ export function SiteNav({
                 <div className={`${styles.columns} ${styles.linkMenu}`}>
                   <LinkGroups menu={section} pathname={pathname} />
                   {/* The trigger is marked by what its panel marks, and no link
-                      in it is a page the menu only covers. */}
-                  {isCovered(section, pathname) && <span aria-current="page" hidden />}
+                      in it is a page the menu only covers. Always here, because
+                      the bar hears the attribute go and not the element. */}
+                  <span aria-current={isCovered(section, pathname) ? 'page' : undefined} hidden />
                 </div>
               </helix-megamenu>
             ) : (
