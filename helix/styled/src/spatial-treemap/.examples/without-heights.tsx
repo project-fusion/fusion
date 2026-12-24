@@ -5,7 +5,7 @@ export function Example() {
         data-hidden-visually
         id="services"
       >
-        <caption>Requests and response time by service</caption>
+        <caption>Requests by service</caption>
         <thead>
           <tr>
             <th scope="col">Service</th>
@@ -94,7 +94,7 @@ export function Example() {
       <helix-spatial-treemap
         for="services"
         group-by="Team"
-        label="Requests and response time by service"
+        label="Requests by service"
       ></helix-spatial-treemap>
     </>
   )
