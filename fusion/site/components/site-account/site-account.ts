@@ -29,7 +29,7 @@ export const PRESENCE = `${APP}/auth/presence`
 /** The account's ways into the app, in the order the menu lists them. */
 export const ACCOUNT_LINKS = [
   { href: APP, label: 'Open the App' },
-  { href: `${APP}/?view=settings`, label: 'Account Settings' },
+  { href: `${APP}/?view=account`, label: 'Your Account' },
   { href: `${APP}/?view=settings&section=plan`, label: 'Billing' },
   /* The app's own page, whose button posts the sign-out: the app refuses a sign-out posted from any other page. */
   { href: `${APP}/auth/sign-out`, label: 'Sign Out' },
