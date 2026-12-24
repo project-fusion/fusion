@@ -47,6 +47,7 @@ import { styles } from './megamenu-root.css.js'
  *   so the panel has a shadow by default, because it sits over content you cannot predict.
  * @cssproperty --megamenu-size - The maximum width of the panel.
  * @cssproperty --megamenu-trigger-color - The trigger's text color at rest.
+ * @cssproperty --megamenu-trigger-current-color - The trigger's text color while the page you are on is in its section.
  * @cssproperty --megamenu-trigger-font-size - The size of the trigger's text.
  * @cssproperty --megamenu-trigger-font-weight - The weight of the trigger's text.
  * @cssproperty --megamenu-trigger-hover-color - The trigger's text color under the pointer.
