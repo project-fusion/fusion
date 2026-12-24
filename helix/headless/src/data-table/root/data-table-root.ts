@@ -5,6 +5,7 @@ import {
   arranged,
   assignSlot,
   auditChildren,
+  auditColumns,
   auditServed,
   commaList,
   composing,
@@ -5534,6 +5535,12 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   override connectedCallback(): void {
     super.connectedCallback()
     auditChildren(this, 'table-column', 'table', 'the table draws no columns')
+    const column = this.localName.replace(/data-table$/, 'table-column')
+    auditColumns(
+      this,
+      column,
+      () => this.tableColumns.length === 0 && this.querySelector(column) === null,
+    )
     this.addEventListener('click', this.handleHeadClick)
     this.addEventListener('click', this.handleRowClick)
     this.addEventListener('click', this.handleRowLink)

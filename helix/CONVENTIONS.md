@@ -386,7 +386,7 @@ first draw was tried and measured: Bun inlined it, Select's styled entry grew by
 the second chunk. So a page using `items` or `source` imports Option as a page
 writing options does, and the audit below reports the draw.
 
-**A missing child is reported once, in development.** A container calls
+**A missing child is reported once, in every build.** A container calls
 core's `auditChildren` with the child's tag and entry; once the page has
 loaded and painted, a child of that tag that is still undefined is reported as
 `unregistered-part`, once for each container and child tag, naming the line to
@@ -395,7 +395,11 @@ for `QUIET` milliseconds, so an app that imports each family with `import()`
 is not told its children are missing while their chunks are in flight.
 `auditEntry`, which reports a property whose entry was never imported, such as
 Menu's `filterable` without `menu/filter`, waits the same way. Listbox calls `auditChildren` with `drawn` when `items` is set, which reports the tag
-without one in the light DOM. It is a development-only audit, `#audit-children`, as `missing-name` is.
+without one in the light DOM. Core imports it as `#audit-children`: a production
+build asks once, five seconds after the container connects, so a page that
+imports Helix from a CDN is told too, and carries none of the waiting.
+`auditEntry` and `auditColumns`, which reports a Data Table holding no columns,
+are in development only, as `missing-name` is.
 Filter Input reports a Filter Menu written without `filter-input/menu` through
 `auditChildren` too, which is the first rule's case: a part with an entry of its own.
 

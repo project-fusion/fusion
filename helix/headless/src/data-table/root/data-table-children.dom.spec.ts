@@ -17,7 +17,11 @@ type Report = { kind: string; message: string }
  * What the runtime log heard while `markup` mounted and the page painted,
  * waiting for `expected` reports where a report is expected.
  */
-const told = async (markup: string, expected = 0): Promise<Report[]> => {
+const told = async (
+  markup: string,
+  expected = 0,
+  kind = 'unregistered-part',
+): Promise<Report[]> => {
   const key = Symbol.for('fusion.dev/helix/runtime-log')
   const log = (globalThis as Record<symbol, unknown>)[key]
   /* The log keeps its first events and no more, and a run of every spec fills it. */
@@ -29,9 +33,7 @@ const told = async (markup: string, expected = 0): Promise<Report[]> => {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   const heard = (): Report[] => {
     const after = (globalThis as Record<symbol, unknown>)[key]
-    return ((Array.isArray(after) ? after : []) as Report[]).filter(
-      (one) => one.kind === 'unregistered-part',
-    )
+    return ((Array.isArray(after) ? after : []) as Report[]).filter((one) => one.kind === kind)
   }
   /* The audit reports once the page has gone quiet for `QUIET` milliseconds.
      A page still loading, as the browser spec runner's is while it fetches
@@ -77,4 +79,14 @@ describe('a data table whose columns were never imported', () => {
     const host = document.body.firstElementChild as HTMLElement & { tableColumns: unknown[] }
     expect(host.tableColumns).toHaveLength(2)
   })
+  test('and with none written, says that it draws nothing', async () => {
+    const heard = await told(
+      '<helix-headless-data-table label="Files"></helix-headless-data-table>',
+      1,
+      'missing-columns',
+    )
+    expect(heard.map((one) => one.message)).toEqual([
+      '<helix-headless-data-table> holds no columns, so it draws nothing. Write a <helix-headless-table-column> inside it for each field of `rows`.',
+    ])
+  }, 15_000)
 })

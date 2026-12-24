@@ -51,6 +51,8 @@ export type RuntimeKind =
   | 'mixed-turns'
   /** An Image has no `alt`, so a screen reader announces its file name. */
   | 'missing-alt'
+  /** A Data Table holds no columns, so it draws nothing. Development builds only. */
+  | 'missing-columns'
   /** The three.js driver could not load its layout, so the notes stay where they started. */
   | 'missing-layout'
   /**
