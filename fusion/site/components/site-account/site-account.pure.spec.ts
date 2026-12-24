@@ -56,7 +56,7 @@ describe('the links', () => {
     }
     expect(ACCOUNT_LINKS.map((link) => link.label)).toEqual([
       'Open the App',
-      'Account Settings',
+      'Your Account',
       'Billing',
       'Sign Out',
     ])
