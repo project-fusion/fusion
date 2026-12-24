@@ -1,0 +1,99 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --_gray-surface: light-dark(#fafafa, #18181b);
+  --_gray-subtle: light-dark(#f0f0f1, #232326);
+  --_gray-edge: light-dark(#e6e6e8, #313136);
+  --_gray-fill: light-dark(#e2e2e5, #2f2f33);
+  --_gray-line: light-dark(#c9c9ce, #45454b);
+  --_gray-mark: light-dark(#8e8e96, #86868f);
+  --_gray-muted: light-dark(#63636b, #a1a1aa);
+  --_gray-strong: light-dark(#2a2a2e, #e9e9ec);
+  --_radius-control: 0.25rem;
+  --_radius-surface: 0.5rem;
+  --_radius-panel: 0.75rem;
+}
+
+helix-headless-button {
+  display: inline-flex;
+}
+
+helix-headless-button::part(button) {
+  align-items: center;
+  appearance: none;
+  background-color: var(--_gray-subtle);
+  block-size: 2.5rem;
+  border: 1px solid var(--_gray-edge);
+  border-radius: var(--_radius-control);
+  box-sizing: border-box;
+  color: var(--_gray-strong);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  gap: 0.5rem;
+  justify-content: center;
+  line-height: 1.2;
+  padding: 0 1rem;
+  white-space: nowrap;
+}
+
+helix-headless-button::part(button):hover {
+  background-color: var(--_gray-fill);
+}
+
+helix-headless-button::part(button):focus-visible {
+  outline: 2px solid var(--_gray-mark);
+  outline-offset: 2px;
+}
+
+helix-headless-popover::part(surface) {
+  background-color: var(--_gray-surface);
+  border: 1px solid var(--_gray-edge);
+  border-radius: var(--_radius-control);
+  box-shadow: 0 12px 32px light-dark(rgb(0 0 0 / 0.09), rgb(0 0 0 / 0.14));
+  box-sizing: border-box;
+  color: var(--_gray-strong);
+  inline-size: 20rem;
+  inset: auto;
+  margin: 0;
+  max-inline-size: calc(100vw - 1.5rem);
+  /* The browser scrolls a popover, which cuts the arrow off at the edge. */
+  overflow: visible;
+  padding: 1rem;
+}
+
+helix-headless-popover p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* A square turned on its corner. The popover places it on the panel's edge,
+   over the trigger, and names the side in a second part. */
+helix-headless-popover::part(arrow) {
+  background-color: var(--_gray-surface);
+  block-size: 0.5rem;
+  border: 0 solid var(--_gray-edge);
+  inline-size: 0.5rem;
+  position: absolute;
+  rotate: 45deg;
+}
+
+/* An edge on the two sides that face out. */
+helix-headless-popover::part(arrow-bottom) {
+  border-width: 1px 0 0 1px;
+}
+
+helix-headless-popover::part(arrow-top) {
+  border-width: 0 1px 1px 0;
+}
+
+helix-headless-popover::part(arrow-right) {
+  border-width: 0 0 1px 1px;
+}
+
+helix-headless-popover::part(arrow-left) {
+  border-width: 1px 1px 0 0;
+}
