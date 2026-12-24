@@ -75,34 +75,32 @@
 /* The two actions sit together at the far end, so the tabs stay a group and what
    can be done to the file is plainly not one of them. */
 .docsPreviewActions {
+  /* One glyph size for the four. At this density a Helix button draws 12, and
+     the link beside them 16. */
+  --copy-button-icon-size: var(--icon-size);
+  --icon-size: 1rem;
+
   align-items: center;
   display: flex;
   gap: inherit;
   margin-inline-start: auto;
 }
 
-/* An anchor that is an icon button. **This belongs in `helix/styles` rather than
-   here.** A `data-icon-button` beside `data-button` is one decision for two
-   surfaces, which is the pattern the base layer already uses; this is that
-   decision made in one consumer because the page needed it today. */
+/* The link to the sandbox, in the box and ink of the icon buttons beside it: a
+   Helix button is never an anchor. */
 .docsPreviewOpen {
   aspect-ratio: 1;
-  border: none;
-  cursor: pointer;
-  background-color: transparent;
   border-radius: var(--helix-radii-sm);
   color: var(--helix-color-foreground-muted);
   display: inline-grid;
-  /* The same token the icon button beside it reads, so `data-density` moves both
-     together rather than shrinking one and leaving the other. */
+  /* The token the icon buttons read, so `data-density` moves all four. */
   inline-size: var(--helix-size-control);
-  padding: var(--helix-space-none);
   place-items: center;
   text-decoration: none;
 }
 
 .docsPreviewOpen:hover {
-  background-color: var(--helix-color-surface-raised);
+  background-color: var(--helix-color-hover);
   color: var(--helix-color-foreground);
 }
 

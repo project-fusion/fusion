@@ -106,34 +106,14 @@
 /* The control the bar drops on a narrow screen, as a row under the sections, in
    quiet ink until it is pointed at. */
 .navExtra {
-  all: unset;
-  /* The rows' text on the drawer's edge, as the sections' is: the lit box
-     reaches past it. */
-  margin-inline: calc(var(--helix-space-sm) * -1);
-  align-items: center;
-  block-size: var(--helix-size-control);
-  border-radius: var(--helix-radii-sm);
-  box-sizing: border-box;
-  color: var(--helix-color-foreground-muted);
-  cursor: pointer;
-  display: flex;
-  gap: var(--helix-space-sm);
-  padding-inline: var(--helix-space-sm);
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  --button-foreground-color: var(--helix-color-foreground-muted);
+
+  justify-self: start;
 }
 
 .navExtra:hover,
-.navExtra:focus-visible {
-  background-color: var(--helix-color-surface-raised);
-  color: var(--helix-color-foreground);
-}
-
-/* The target's height on a touch screen. The rows are stacked 4px apart, so a
-   box past a row would take the press from the row beside it. */
-@media (pointer: coarse) {
-  .navExtra {
-    block-size: max(var(--helix-size-control), var(--helix-size-target));
-  }
+.navExtra:focus-within {
+  --button-foreground-color: var(--helix-color-foreground);
 }
 
 /* ------------------------------------------------------------ the band ---- */
