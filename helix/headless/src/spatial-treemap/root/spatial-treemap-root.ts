@@ -124,6 +124,7 @@ const SERIES = 24
  * @anatomy grid
  * @anatomy block
  * @anatomy tick
+ * @practice {without-heights} Leave out the second numeric column where size is the only measure. - The blocks then stand as one thin slab, so none hides another.
  * @documentation https://fusion.dev/design/components/spatial-treemap
  *
  * @slot - The renderer's box, which the 3D drawing is made in.
