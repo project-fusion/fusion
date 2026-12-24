@@ -1,4 +1,4 @@
-import { customElement, reducedMotion } from '@fusion.dev/helix-core'
+import { customElement, motionPaused, onMotionChange, reducedMotion } from '@fusion.dev/helix-core'
 import { HelixHeadlessBadge } from '@fusion.dev/helix-headless/badge'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
@@ -36,6 +36,8 @@ import { styles } from './badge-root.css.js'
  * @cssproperty --badge-offset - Pulls the mark in from the corner, along both axes.
  * @cssproperty --badge-radius - How far the indicator's corners are rounded.
  * @cssproperty --badge-ring-color - The color of the ring between the indicator and what is behind it.
+ *
+ * @cssstate paused - The page's motion is paused, so `attention` holds still.
  */
 @customElement('helix-badge')
 export class HelixBadge extends HelixHeadlessBadge {
@@ -45,7 +47,8 @@ export class HelixBadge extends HelixHeadlessBadge {
    *
    * Absent is still, which is right for almost every count: a mark that moves
    * is a mark that interrupts. Still for a reader who asked the system for
-   * less motion, and while the mark is going away.
+   * less motion, while the page's motion is paused, and while the mark is going
+   * away.
    */
   @property({ reflect: true })
   attention?: 'bounce' | 'pulse'
@@ -101,6 +104,21 @@ export class HelixBadge extends HelixHeadlessBadge {
   tone?: 'accent' | 'danger' | 'info' | 'neutral' | 'primary' | 'success' | 'warning'
 
   static override styles: CSSResultGroup = styles
+
+  /** What stops hearing the page's pause, while connected. */
+  private stopHearing: (() => void) | undefined
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    this.toggleState('paused', motionPaused())
+    this.stopHearing ??= onMotionChange((paused) => this.toggleState('paused', paused))
+  }
+
+  override disconnectedCallback(): void {
+    this.stopHearing?.()
+    this.stopHearing = undefined
+    super.disconnectedCallback()
+  }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed)
