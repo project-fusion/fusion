@@ -1051,6 +1051,22 @@ describe('the relay', () => {
     expect(hasState(host, 'loading')).toBe(false)
   })
 
+  test('a frame that asks for its script after it loads stays blank until the script has come', async () => {
+    const { ask, frame, host } = await harness('src="/sandbox/frame.html" relay="/sandbox/"')
+    let arrive = (_: Response) => {}
+    globalThis.fetch = (() =>
+      new Promise((resolve) => {
+        arrive = resolve
+      })) as unknown as typeof fetch
+    frame.dispatchEvent(new Event('load'))
+    await ask('./frame.js')
+    await new Promise((resolve) => setTimeout(resolve, 1300))
+    expect(hasState(host, 'blank')).toBe(true)
+    arrive(new Response('1', { headers: { 'content-type': 'text/javascript' } }))
+    await new Promise((resolve) => setTimeout(resolve, 1300))
+    expect(hasState(host, 'blank')).toBe(false)
+  }, 6000)
+
   test('answers only its own frame, and only while the frame’s origin is opaque', async () => {
     const { answers, ask, fetched, target } = await harness(
       'src="/sandbox/frame.html" relay="/sandbox/"',

@@ -547,12 +547,15 @@ export class HelixSandboxPreview extends HelixElement {
       return
     }
     this.relaying += 1
+    if (this.blank) {
+      this.patience.cancel()
+    }
     try {
       const fetched = await relayFetch(url, request.as)
       reply(fetched ? { ...fetched, ok: true } : { ok: false })
     } finally {
       this.relaying -= 1
-      if (this.relaying === 0 && this.loadedEarly) {
+      if (this.relaying === 0 && (this.loadedEarly || (this.ready && this.blank))) {
         this.handleFrameLoad()
       }
     }
@@ -855,7 +858,8 @@ export class HelixSandboxPreview extends HelixElement {
     }
     this.frame?.contentWindow?.postMessage(this.message, HelixSandboxPreview.target)
     this.sentSource = this.sending
-    if (this.blank) {
+    /* A frame that is still waiting for a file cannot draw yet. */
+    if (this.blank && this.relaying === 0) {
       this.patience.start(PAINT_PATIENCE, () => this.drawn())
     }
   }
