@@ -17,11 +17,11 @@
 - link "Sign In":
   - /url: https://app.fusion.dev
 - main:
-  - heading "The Foundation for Building Software With AI Agents" [level=1]
+  - heading "The Foundation for Building Software with AI Agents" [level=1]
   - paragraph: Ship faster because the system does the checking.
   - link "Open Fusion Helix":
     - /url: /helix
-  - link "Work With Us":
+  - link "Work with Us":
     - /url: /company/services
   - code: bun add @fusion.dev/helix
   - button "Copy the install command"
@@ -47,7 +47,7 @@
   - heading "Every Agent Writes a Different Screen" [level=2]
   - paragraph: Helix gives every agent the same components and checks what each one writes.
   - paragraph: Theming
-  - paragraph: Set Your Brand With One Color
+  - paragraph: Set Your Brand with One Color
   - paragraph: Components
   - paragraph: Use One System in Every Framework
   - paragraph: Checks
@@ -72,7 +72,7 @@
   - text: Outline the Helix elements
   - status
   - text: Helix
-  - heading "Use the Behavior With Your Own Design" [level=3]
+  - heading "Use the Behavior with Your Own Design" [level=3]
   - text: The headless tier holds structure, state, and form behavior. You write the styling.
   - link "Read About the Tiers":
     - /url: /design/docs/tiers
@@ -384,7 +384,7 @@
     - /url: /insights/helix-ships-as-one-open-tier
     - text: Design Decision
     - heading "Helix Ships as One Open Tier" [level=3]
-  - heading "Work With Us" [level=2]
+  - heading "Work with Us" [level=2]
   - paragraph: Tell us what you need built. If we are not the right team for it, we will tell you.
   - link "Start a Conversation":
     - /url: /contact
