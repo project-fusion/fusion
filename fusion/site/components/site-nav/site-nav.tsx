@@ -236,10 +236,10 @@ export function SiteMenu({
             bar carries the wordmark and one way in. The source on GitHub is
             under Developers. */}
         {onPreferences && (
-          <button className={styles.navExtra} onClick={onPreferences} type="button">
-            <helix-icon name="gear"></helix-icon>
+          <helix-button bleed class={styles.navExtra} emphasis="ghost" onClick={onPreferences}>
+            <helix-icon name="gear" slot="start"></helix-icon>
             Preferences
-          </button>
+          </helix-button>
         )}
       </div>
       {/* **The two actions, pinned under the list**, so they are on the

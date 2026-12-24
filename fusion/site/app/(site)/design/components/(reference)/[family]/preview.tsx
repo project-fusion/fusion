@@ -333,43 +333,38 @@ export function ComponentPreview({
              *               and come back round.
              */}
             <helix-tooltip content={LAYOUT_LABEL[layout]}>
-              <button
-                aria-label={LAYOUT_LABEL[layout]}
-                className={sheet.docsPreviewOpen}
+              <helix-icon-button
+                label={LAYOUT_LABEL[layout]}
                 onClick={() =>
                   setLayout(
                     LAYOUTS[(LAYOUTS.indexOf(layout) + 1) % LAYOUTS.length] as PreviewLayout,
                   )
                 }
-                type="button"
               >
                 <helix-icon name={LAYOUT_ICON[layout]}></helix-icon>
-              </button>
+              </helix-icon-button>
             </helix-tooltip>
             {/* Cycles the four materials, showing the one in force, for the
                 layout control's reasons. */}
             <helix-tooltip content={MATERIAL_LABEL[material]}>
-              <button
-                aria-label={MATERIAL_LABEL[material]}
-                className={sheet.docsPreviewOpen}
+              <helix-icon-button
+                label={MATERIAL_LABEL[material]}
                 onClick={() => {
                   const values = PREVIEW_MATERIALS.map((option) => option.value)
                   setMaterial(
                     values[(values.indexOf(material) + 1) % values.length] as PreviewMaterial,
                   )
                 }}
-                type="button"
               >
                 <helix-icon name={MATERIAL_ICON[material]}></helix-icon>
-              </button>
+              </helix-icon-button>
             </helix-tooltip>
             {/* The way out to the real thing. An anchor rather than a button,
                 because it goes somewhere: middle click and open-in-new-tab are
                 free, and a button would have had to reimplement both badly. */}
             {/* No `data-button`: that helper draws a button's fill and border, and
                 beside a copy button that is transparent at rest the pair read as
-                two different kinds of control. This is an icon button's box, and
-                the tooltip is what the copy button already has. */}
+                two different kinds of control. This is an icon button's box. */}
             <helix-tooltip content="Open in the sandbox">
               <a
                 aria-label="Open in the sandbox"
