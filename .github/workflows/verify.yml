@@ -303,6 +303,7 @@ jobs:
         with:
           cache-directories: ${{ matrix.directories }}
           prefix-key: ${{ matrix.prefix }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: ${{ matrix.cache }}
       - name: Restore what a run that stopped short compiled
         if: steps.lookup.outputs.cache-hit != 'true' && steps.cargo.outputs.cache-hit != 'true'
@@ -887,10 +888,18 @@ jobs:
             fusion/plugins/tool-example/target-unruly
             fusion/plugins/tracker-example/target
           prefix-key: v1-rust-1.98
+          # **Only `main` saves**, here, in `clippy`, `cli` and `seed-cargo`, and
+          # in `.github/actions/helix`.
+          # An entry a pull request saves is visible to that pull request
+          # alone, and it can evict one of `main`'s from the 10 GB they share.
+          # A push saves as well as a manual run, since this workflow has no
+          # nightly one.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: example-plugin-rust
       # **What a run that stopped short had compiled, on top.** `rust-cache`
-      # saves only when the job passes, so a cold compile that ran out of time
-      # kept nothing, the next run started as cold, and no run could ever pass:
+      # saves only on `main` and only when the job passes, so a cold compile
+      # that ran out of time kept nothing, the next run started as cold, and no
+      # run could ever pass:
       # runs 38687403932 and 38693000639 compiled for 17 and 20 minutes and
       # stopped. Saving on failure into `rust-cache`'s own entry would not
       # help, because that entry is named for the lockfile, an entry whose name
@@ -898,8 +907,9 @@ jobs:
       # compile what the first left out. So a run that fails or is stopped
       # saves its target directory under a name of its own, the next run lays
       # the newest one over what `rust-cache` restored, and each run starts
-      # where the last stopped until one passes and `rust-cache` saves the
-      # whole. On an exact hit there is nothing to add, and this is skipped.
+      # where the last stopped until one passes. On `main`, `rust-cache` then
+      # saves the whole. On an exact hit there is nothing to add, and this is
+      # skipped.
       - name: Restore what a run that stopped short compiled
         if: steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -998,6 +1008,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           prefix-key: v0-rust-1.98
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: clippy
       # The progress entry, for the reason `rust` gives. A lint stops cargo
       # scheduling, so a failed run here is as partial as one that ran out of
@@ -1104,6 +1115,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           prefix-key: v1-rust-1.98
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: cli
       # The progress entry, for the reason `rust` gives. It matters after the
       # compile as much as during it: runs 38697333389 and 38701221932 each
