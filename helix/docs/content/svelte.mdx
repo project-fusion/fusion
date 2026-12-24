@@ -43,8 +43,15 @@ Read the value from `event.currentTarget`, which is typed as the element.
 Svelte passes objects and arrays as properties on its own:
 
 ```svelte
-<helix-data-table label="People" rows={people}></helix-data-table>
+<helix-data-table label="People" rows={people}>
+  <helix-table-column field="name">Name</helix-table-column>
+  <helix-table-column field="team">Team</helix-table-column>
+</helix-data-table>
 ```
+
+The table draws the columns you write inside it, and draws nothing without them.
+Import `@fusion.dev/helix/data-table` for the table and
+`@fusion.dev/helix/table` for its columns.
 
 Svelte's own attributes are typed on every Helix tag as well, so `onclick`,
 `class`, and a `style` string check as they do on a `div`.
