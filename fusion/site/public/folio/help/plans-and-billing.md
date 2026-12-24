@@ -14,7 +14,8 @@ includes:
 - one editor, counting owners and admins. Viewers and clients are free;
 - up to 50 pages, and 1 GB of photos and files. One file is 20 MB at most;
 - 10 GB of bandwidth a month. Large photos and videos use it fastest. Past
-  10 GB, visitors cannot open your site until the 1st of the next month;
+  10 GB, your site stays open for 7 more days, or until it has served 30 GB.
+  After that, visitors cannot open it until the 1st of the next month;
 - up to $0.20 of AI usage a day, at most $3 a month, shared by the workspaces
   you create and the people in them.
 

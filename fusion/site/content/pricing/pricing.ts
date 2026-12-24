@@ -195,7 +195,7 @@ export const QUESTIONS = [
     name: 'How Does AI Usage Work?',
   },
   {
-    body: 'Past its monthly bandwidth, a site shows a temporarily unavailable page until the 1st, and the studio keeps working. Past its pages or media, a site takes no more until you change plans.',
+    body: 'Past its monthly bandwidth, a site on the Free plan stays open for 7 more days, or until it has served 30\u00a0GB. On a paid plan it closes at its limit. A closed site shows a temporarily unavailable page until the 1st, and the studio keeps working. Past its pages or media, a site takes no more until you change plans.',
     name: 'What Happens at a Limit?',
   },
   {
