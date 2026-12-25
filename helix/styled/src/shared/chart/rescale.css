@@ -25,11 +25,11 @@
    levels a new scale adds still fade in, and the rules it drops fade out. A
    number it drops goes at once, since its new place may hold another.
 
+   `*=` reads `tick`, and the `x-tick` and `y-tick` of `ScatterChart`.
+
    Reduced motion, through `motion.css`, puts every level in its new place at
    once. */
-[part~="tick"],
-[part~="x-tick"],
-[part~="y-tick"] {
+[part*="tick"] {
   transition:
     inset-block-start
     var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal)))
@@ -47,9 +47,7 @@
 
 /* `hidden` on the headless tier, where nothing fades it, and drawn here while
    it fades. */
-[part~="tick-leaving"],
-[part~="x-tick-leaving"],
-[part~="y-tick-leaving"] {
+[part*="tick-leaving"] {
   display: block;
   opacity: 0;
   transition-delay: 0s;
@@ -64,9 +62,7 @@
 }
 
 @starting-style {
-  [part~="tick"],
-  [part~="x-tick"],
-  [part~="y-tick"] {
+  [part*="tick"] {
     opacity: 0;
   }
 }
