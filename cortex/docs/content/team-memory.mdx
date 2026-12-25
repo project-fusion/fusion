@@ -173,10 +173,12 @@ cortex logout
 
 `logout` forgets the sign-in and deletes the copies of team facts that
 `ask --shared` kept in your traces on this machine. Team memory itself does not
-change. `logout` also asks the platform to end the session. Where the platform
-does not let an app do that, `logout` says so and makes the sign-in kept on this
-machine useless: seconds later, the platform refuses to renew it, and a copy of it
-stops working within about an hour. Where it can do neither, it says that too.
+change.
+
+`logout` also asks the platform to end the session. A platform that does not let
+an app do that is made to stop renewing the sign-in, which takes about 10 seconds.
+Any copy of the sign-in then stops working within about an hour. If the platform
+does not confirm this, `logout` says that a copy may still work.
 
 If copies of team facts are in a store that cannot be reached, `logout` names the
 store, and running it again tries once more.
