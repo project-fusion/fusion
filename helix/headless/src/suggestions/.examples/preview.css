@@ -1,0 +1,185 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --_gray-surface: light-dark(#fafafa, #18181b);
+  --_gray-subtle: light-dark(#f0f0f1, #232326);
+  --_gray-edge: light-dark(#e6e6e8, #313136);
+  --_gray-fill: light-dark(#e2e2e5, #2f2f33);
+  --_gray-line: light-dark(#c9c9ce, #45454b);
+  --_gray-mark: light-dark(#8e8e96, #86868f);
+  --_gray-muted: light-dark(#63636b, #a1a1aa);
+  --_gray-strong: light-dark(#2a2a2e, #e9e9ec);
+  --_radius-control: 0.25rem;
+  --_radius-surface: 0.5rem;
+}
+
+/* Room for the list, which opens over the box. */
+.message {
+  padding-block-start: 10rem;
+}
+
+/* The list, as wide as the box it opens over. */
+helix-headless-suggestions::part(surface) {
+  background-color: var(--_gray-surface);
+  border: 1px solid var(--_gray-edge);
+  border-radius: var(--_radius-surface);
+  box-shadow: 0 12px 32px light-dark(rgb(0 0 0 / 0.09), rgb(0 0 0 / 0.14));
+  box-sizing: border-box;
+  color: var(--_gray-strong);
+  inline-size: var(--floating-anchor-inline-size, 100%);
+  inset: auto;
+  margin: 0;
+  max-block-size: var(--floating-available-block-size, none);
+  overflow: hidden;
+  padding: 0;
+}
+
+helix-headless-suggestions::part(listbox) {
+  display: block;
+}
+
+helix-headless-suggestions::part(listbox-items) {
+  display: flex;
+  flex-direction: column;
+  max-block-size: 14rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+}
+
+helix-headless-suggestions::part(listbox-loading),
+helix-headless-suggestions::part(listbox-error) {
+  color: var(--_gray-muted);
+  font-size: 0.8125rem;
+  padding: 0.25rem 0.5rem;
+}
+
+/* The live regions are heard and not seen. */
+helix-headless-suggestions::part(live),
+helix-headless-suggestions::part(listbox-live) {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
+helix-headless-option::part(item) {
+  align-items: center;
+  border-radius: var(--_radius-control);
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  min-block-size: 2rem;
+  padding: 0.25rem 0.5rem;
+  user-select: none;
+}
+
+/* The name, then the team beside it. */
+helix-headless-option::part(text) {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+helix-headless-option::part(label) {
+  color: var(--_gray-strong);
+}
+
+helix-headless-option::part(description) {
+  color: var(--_gray-muted);
+  font-size: 0.75rem;
+}
+
+helix-headless-option::part(item-active) {
+  background-color: var(--_gray-fill);
+}
+
+::highlight(helix-filter-match) {
+  background-color: var(--_gray-line);
+}
+
+helix-headless-chat-composer {
+  display: block;
+}
+
+helix-headless-chat-composer::part(composer) {
+  background-color: var(--_gray-surface);
+  border: 1px solid var(--_gray-edge);
+  border-radius: var(--_radius-surface);
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem;
+}
+
+helix-headless-chat-composer::part(composer):focus-within {
+  outline: 2px solid var(--_gray-mark);
+  outline-offset: 0;
+}
+
+helix-headless-chat-composer::part(field) {
+  background-color: transparent;
+  border: 0;
+  color: var(--_gray-strong);
+  field-sizing: content;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  max-block-size: 12rem;
+  padding: 0.25rem calc(0.25rem - 1px);
+  resize: none;
+}
+
+helix-headless-chat-composer::part(field):focus-visible {
+  outline: none;
+}
+
+helix-headless-chat-composer::part(tools) {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+  justify-content: flex-end;
+}
+
+helix-headless-chat-composer::part(start) {
+  margin-inline-end: auto;
+}
+
+helix-headless-chat-composer::part(send) {
+  align-items: center;
+  background-color: transparent;
+  block-size: 1.75rem;
+  border: 0;
+  border-radius: var(--_radius-control);
+  color: var(--_gray-muted);
+  cursor: pointer;
+  display: inline-flex;
+  inline-size: 1.75rem;
+  justify-content: center;
+  padding: 0;
+}
+
+helix-headless-chat-composer::part(send):hover {
+  background-color: var(--_gray-subtle);
+  color: var(--_gray-strong);
+}
+
+helix-headless-chat-composer::part(send):disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+helix-headless-chat-composer::part(mark) {
+  block-size: 1rem;
+  flex: none;
+  inline-size: 1rem;
+}
+
+helix-headless-chat-composer::part(send):focus-visible {
+  outline: 2px solid var(--_gray-mark);
+  outline-offset: 2px;
+}
