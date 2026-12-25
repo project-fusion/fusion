@@ -42,7 +42,7 @@ describe('menu server output', () => {
     // the served markup whatever the row does with it.
     const markup = ssr(html`<helix-headless-menu-item value="copy"></helix-headless-menu-item>`)
     expect(partTag(markup, 'item')).toContain('role="menuitem"')
-    expect(rendered(markup, 'helix-headless-menu-item')).toContain('<slot></slot>')
+    expect(rendered(markup, 'helix-headless-menu-item')).toContain('<slot dir="auto"></slot>')
   })
 
   test('a row claims no submenu on the server, because it cannot see its children', () => {

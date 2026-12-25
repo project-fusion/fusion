@@ -7,6 +7,7 @@ import { styles as fieldStackedStyles } from '../../shared/field/field-stacked.c
 import { styles as floatingEntranceStyles } from '../../shared/floating/entrance.css.js'
 import { styles as floatingPanelStyles } from '../../shared/floating/panel.css.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
+import { styles as wordsStyles } from '../../shared/words/words.css.js'
 import { styles } from './select-root.css.js'
 /* The list the panel draws. Without it, a consumer importing
    `@fusion.dev/helix/select` alone gets a select whose panel never upgrades.
@@ -68,6 +69,7 @@ export class HelixSelect extends HelixHeadlessSelect {
     fieldStackedStyles,
     floatingPanelStyles,
     floatingEntranceStyles,
+    wordsStyles,
     styles,
   ]
 
