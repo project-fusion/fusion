@@ -1,0 +1,78 @@
+<!-- @summary Typing after an @ and choosing a person, each with its own events. -->
+<helix-flex
+  direction="column"
+  gap="md"
+>
+  <helix-chat-composer
+    id="mentions-message"
+    label="Message"
+    placeholder="Type @ and a name"
+  ></helix-chat-composer>
+  <helix-suggestions
+    for="mentions-message"
+    id="mentions"
+    label="People"
+  >
+    <helix-option value="@DanaReyes">Dana Reyes</helix-option>
+    <helix-option value="@DanielCho">Daniel Cho</helix-option>
+    <helix-option value="@MiraPatel">Mira Patel</helix-option>
+  </helix-suggestions>
+
+  <helix-list
+    divided
+    id="log"
+    label="Events"
+  >
+    <helix-list-item>
+      No events yet
+    </helix-list-item>
+  </helix-list>
+</helix-flex>
+
+<script type="module">
+  const mentions = document.getElementById('mentions')
+  const log = document.getElementById('log')
+  let empty = true
+
+  // The log keeps the last eight events.
+  const KEEP = 8
+
+  const say = (name, carried) => {
+    if (empty) {
+      log.replaceChildren()
+      empty = false
+    }
+    const row = document.createElement('helix-list-item')
+    row.textContent = name
+    const under = document.createElement('span')
+    under.slot = 'description'
+    under.textContent = carried
+    row.append(under)
+    log.append(row)
+    while (log.children.length > KEEP) {
+      log.firstElementChild.remove()
+    }
+  }
+
+  mentions.addEventListener('helix-before-filter', (event) => {
+    say('helix-before-filter', `About to filter by "${event.detail.value}"`)
+  })
+  mentions.addEventListener('helix-filter', (event) => {
+    say('helix-filter', `Filtered by "${event.detail.value}"`)
+  })
+  mentions.addEventListener('helix-before-open', () => {
+    say('helix-before-open', 'About to open')
+  })
+  mentions.addEventListener('helix-before-close', () => {
+    say('helix-before-close', 'About to close')
+  })
+  mentions.addEventListener('toggle', (event) => {
+    say('toggle', `Changed from ${event.oldState} to ${event.newState}`)
+  })
+  mentions.addEventListener('helix-before-select', (event) => {
+    say('helix-before-select', `About to write "${event.detail.value}"`)
+  })
+  mentions.addEventListener('helix-select', (event) => {
+    say('helix-select', `Wrote "${event.detail.value}"`)
+  })
+</script>

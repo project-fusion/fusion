@@ -1,0 +1,6 @@
+/* Room for the list, which opens over the box. */
+.message {
+  align-items: end;
+  display: grid;
+  min-block-size: 25rem;
+}

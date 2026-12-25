@@ -29,6 +29,7 @@ const FLOATING = [
   'helix-menu',
   'helix-popover',
   'helix-select',
+  'helix-suggestions',
   'helix-time-input',
   'helix-tooltip',
 ]
