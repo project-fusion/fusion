@@ -1,0 +1,84 @@
+/* The panel is `shared/floating`'s, as Menu's, Select's and Combobox's are, and
+   the rows are Option's: 32 pixels, and 44 on a touch screen. This sheet says
+   what is particular to a list over a text field: its width and where it
+   scrolls. */
+:host {
+  display: contents;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* **As wide as the field**, from the controller, because the panel is placed
+   `fixed` and `100%` would be the window. Never wider than the screen, less the
+   margin Select's panel holds, and never taller than the room over the field. */
+[part="surface"] {
+  --_floating-border-color: var(--suggestions-border-color, var(--helix-color-border-floating));
+  --_floating-border-width: var(--suggestions-border-width, var(--helix-border-floating));
+  --_floating-shadow: var(--suggestions-shadow, var(--helix-shadow-floating));
+
+  box-sizing: border-box;
+  inline-size: var(--suggestions-panel-size, var(--floating-anchor-inline-size, 100%));
+  max-block-size: var(--floating-available-block-size, none);
+  max-inline-size: calc(100vw - var(--helix-space-xs) * 2);
+  overflow: hidden;
+  padding: var(--helix-space-none);
+}
+
+/* **A column, so the list is what gives up height** where the room over the
+   field is shorter than the list: the footer stays in sight and the highlighted
+   row scrolls into what is left. Only while open: a `display` here would show
+   a closed panel. */
+[part="surface"]:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+
+/* **`15rem` at most, a step over Select's 14**, so a list that goes on is cut
+   through a row at each height a row has, 32, 42 with a caption, and 44 on a
+   touch screen. At 14 the fifth row of 44 ended a pixel or two past the edge, and
+   the list read as whole. */
+[part="listbox"] {
+  --listbox-background-color: transparent;
+  --listbox-border: none;
+  --listbox-max-block-size: var(--suggestions-max-block-size, 15rem);
+
+  flex: 0 1 auto;
+  min-block-size: 0;
+}
+
+/* The inset Select's and Menu's panels hold above the first row and below the
+   last. */
+[part="listbox"]::part(items) {
+  overscroll-behavior: contain;
+  padding-block: var(--helix-space-xs);
+}
+
+/* The line under the list, as Command draws its own. */
+[part="footer"] {
+  border-block-start: var(--helix-border-separator) solid var(--helix-color-border);
+  color: var(--helix-color-foreground-muted);
+  flex: 0 0 auto;
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-xs);
+  padding-block: var(--helix-space-xs);
+  padding-inline: var(--helix-space-field);
+}
+
+[part="footer"][hidden] {
+  display: none;
+}
+
+/* What the `error` slot holds, such as a button that tries again, sits a step
+   after the list's error words, as in Combobox. */
+slot[name="error"]::slotted(*) {
+  margin-inline-start: var(--helix-space-sm);
+}
+
+/* Print: a list of what could be typed next is not on paper. */
+@media print {
+  [part="surface"] {
+    display: none;
+  }
+}

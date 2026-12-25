@@ -131,6 +131,7 @@ export const FAMILIES: Record<string, () => Promise<unknown>> = {
   stat: () => import('@fusion.dev/helix/stat'),
   steps: () => import('@fusion.dev/helix/steps'),
   strands: () => import('@fusion.dev/helix/strands'),
+  suggestions: () => import('@fusion.dev/helix/suggestions'),
   switch: () => import('@fusion.dev/helix/switch'),
   table: () => import('@fusion.dev/helix/table'),
   'table-export': () => import('@fusion.dev/helix/table-export'),

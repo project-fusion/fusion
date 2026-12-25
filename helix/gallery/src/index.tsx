@@ -126,6 +126,7 @@ import { statArt } from './art/stat'
 import { statusArt } from './art/status'
 import { stepsArt } from './art/steps'
 import { strandsArt } from './art/strands'
+import { suggestionsArt } from './art/suggestions'
 import { switchArt } from './art/switch'
 import { tableArt } from './art/table'
 import { tableExportArt } from './art/table-export'
@@ -322,6 +323,7 @@ const art: Record<string, ReactNode> = {
   status: statusArt,
   steps: stepsArt,
   strands: strandsArt,
+  suggestions: suggestionsArt,
   switch: switchArt,
   table: tableArt,
   'table-export': tableExportArt,
