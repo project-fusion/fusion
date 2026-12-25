@@ -408,9 +408,9 @@ pub struct Left {
     pub forgotten: bool,
     /// Whether the platform ended the session too.
     pub ended: bool,
-    /// Whether the platform kept the session and no longer renews the sign-in
-    /// that was kept here. Where neither this nor `ended` is so, a copy of
-    /// that sign-in may still renew the session.
+    /// Whether the platform was seen to refuse to renew the sign-in that was
+    /// kept here. Where neither this nor `ended` is so, a copy of that
+    /// sign-in may still work.
     pub spent: bool,
     /// How many trace nodes held copies of shared facts this sign-in
     /// placed, or were built on them, and were deleted from the store this
@@ -626,7 +626,7 @@ pub async fn set_up(
     let chosen = match chosen {
         Ok(chosen) => chosen,
         Err(failure) => {
-            end(credentials(&place, tokens)).await;
+            end(&credentials(&place, tokens)).await;
             return Err(failure);
         }
     };
@@ -811,7 +811,7 @@ fn credentials(place: &Place, tokens: Tokens) -> Credentials {
 async fn keep(place: &Place, tokens: Tokens, data: &Path) -> Outcome<()> {
     let mut kept = credentials(place, tokens);
     if let Err(error) = Shared::exchange(&place.service, &kept.access, place.organization).await {
-        end(kept).await;
+        end(&kept).await;
         return Err(refused_by_service(&error));
     }
     let lock = lock(data).await?;
@@ -834,7 +834,7 @@ async fn keep(place: &Place, tokens: Tokens, data: &Path) -> Outcome<()> {
     // is ended once the new one is kept, and outside the lock, which other
     // commands wait on.
     if let Some(old) = old.filter(|old| old.refresh != kept.refresh) {
-        end(old).await;
+        end(&old).await;
     }
     Ok(())
 }
@@ -971,15 +971,25 @@ async fn refresh(kept: Credentials, data: &Path) -> Outcome<Credentials> {
     Ok(fresh)
 }
 
+/// How long the platform still renews a refresh token that was used, and a
+/// second more: Supabase's reuse interval, 10 seconds unless set.
+const GRACE: Duration = if cfg!(test) {
+    Duration::from_millis(10)
+} else {
+    Duration::from_secs(11)
+};
+
 /// What became of a sign-in's session at its platform.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Ending {
     /// The platform ended it.
     Ended,
-    /// The platform keeps it open, and refuses to renew the tokens this
-    /// computer kept.
+    /// The platform refused to renew it.
     Spent,
-    /// The platform keeps it open, and a copy of those tokens may renew it.
+    /// It was renewed past the sign-in kept here, which the platform refuses
+    /// once [`GRACE`] has passed. [`spent`] sees that it does.
+    Behind,
+    /// It may still be renewed.
     Open,
 }
 
@@ -987,28 +997,26 @@ enum Ending {
 /// token has ended, since the platform takes only a live one.
 ///
 /// **Supabase lets no app end its own session** (its Auth service from
-/// November 3, 2026, seen on v2.199.0): `/logout` answers an app's token with
-/// a 403, and no other route takes one. So the session is renewed twice and
-/// what comes back is thrown away. The refresh token kept here is then two
-/// behind the newest, and Supabase refuses it once its reuse interval has
-/// passed, 10 seconds unless set. One behind would not do: Supabase takes
-/// that for an answer the app never received, and renews it. Two things stay
-/// possible: a copy used within that interval, and a copy renewed before the
-/// sign-out, keep the session going until the person disconnects the app.
-async fn end(mut kept: Credentials) -> Ending {
+/// v2.198.0, seen on v2.199.0): `/logout` answers an app's token with a 403,
+/// and nothing that does take one ends the session. So the session is renewed
+/// twice and what comes back is thrown away, which leaves the refresh token
+/// kept here two behind the newest. One behind would not do: Supabase takes
+/// that for an answer the app never received, and renews it.
+async fn end(kept: &Credentials) -> Ending {
     if !private(&kept.issuer) {
         return Ending::Open;
     }
+    let mut newest = kept.clone();
     let mut renewed = 0;
-    if kept.expires_at - Utc::now() <= MARGIN {
-        if !renew(&mut kept).await {
-            return Ending::Open;
+    if newest.expires_at - Utc::now() <= MARGIN {
+        if let Some(ending) = renew(&mut newest).await {
+            return ending;
         }
         renewed += 1;
     }
     let ended = client()
         .post(format!("{}/logout?scope=local", written(&kept.issuer)))
-        .bearer_auth(&kept.access)
+        .bearer_auth(&newest.access)
         .send()
         .await
         .is_ok_and(|response| response.status().is_success());
@@ -1016,48 +1024,68 @@ async fn end(mut kept: Credentials) -> Ending {
         return Ending::Ended;
     }
     while renewed < 2 {
-        if !renew(&mut kept).await {
-            return Ending::Open;
+        if let Some(ending) = renew(&mut newest).await {
+            return ending;
         }
         renewed += 1;
     }
-    Ending::Spent
+    Ending::Behind
 }
 
-/// Renews `kept` at its platform, in memory alone. Whether it did.
-async fn renew(kept: &mut Credentials) -> bool {
+/// Presents `kept`'s refresh token once more, [`GRACE`] after [`end`] renewed
+/// past it. Supabase takes that for a stolen token and ends what it can: the
+/// whole session, or with its older refresh tokens every one of the session's
+/// that is still good, so a copy renewed before the sign-out ends too. Those
+/// older ones still renew for a few seconds after.
+///
+/// **The token presented is the one kept here, never the newest**, which the
+/// platform would renew. An answer that renews it says the session is open.
+async fn spent(mut kept: Credentials) -> Ending {
+    tokio::time::sleep(GRACE).await;
+    renew(&mut kept).await.unwrap_or(Ending::Open)
+}
+
+/// Renews `kept` at its platform, in memory alone, or what became of the
+/// session where it was not renewed.
+async fn renew(kept: &mut Credentials) -> Option<Ending> {
     let form = refreshing(kept);
     let form: Vec<(&str, &str)> = form
         .iter()
         .map(|(name, value)| (*name, value.as_str()))
         .collect();
-    let Ok(tokens) = grant(&kept.issuer, &form).await else {
-        return false;
-    };
-    kept.access = tokens.access;
-    kept.expires_at = tokens.expires_at;
-    kept.refresh = tokens.refresh;
-    true
+    match ask(&kept.issuer, &form).await {
+        Ok(tokens) => {
+            kept.access = tokens.access;
+            kept.expires_at = tokens.expires_at;
+            kept.refresh = tokens.refresh;
+            None
+        }
+        Err(Unanswered { spent: true, .. }) => Some(Ending::Spent),
+        Err(_) => Some(Ending::Open),
+    }
 }
 
-/// Forgets the kept sign-in, whatever state its file is in, and asks the
-/// platform to end its session.
+/// A sign-in this computer no longer holds, whose session may live on.
+pub struct Forgotten {
+    was: bool,
+    kept: Option<Credentials>,
+}
+
+/// Forgets the kept sign-in, whatever state its file is in. Its session is
+/// ended after, by [`Forgotten::end`], so that stopping that wait leaves
+/// nobody signed in here.
 ///
 /// # Errors
 ///
 /// [`Failure`] where the credentials file cannot be removed.
-pub async fn logout(data: &Path) -> Outcome<Left> {
+pub async fn forget(data: &Path) -> Outcome<Forgotten> {
     // Signing out goes ahead without the lock where it cannot be had: a
     // sign-in is forgotten whatever else holds it.
     let _lock = lock(data).await.ok();
     let path = credentials_path(data);
-    let forgotten = path.exists();
+    let was = path.exists();
     let kept = read_loose(data);
-    let ended = match kept {
-        Some(kept) => end(kept).await,
-        None => Ending::Open,
-    };
-    if forgotten {
+    if was {
         fs::remove_file(&path).map_err(|error| cannot(&path, &error))?;
     }
     // What a write that stopped midway left.
@@ -1072,13 +1100,31 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
     }
     // The list stays: a sign-in goes from it only once every store it
     // copied into is cleaned, which the command that signs out does next.
-    Ok(Left {
-        forgotten,
-        ended: ended == Ending::Ended,
-        spent: ended == Ending::Spent,
-        copies_forgotten: 0,
-        owed: Vec::new(),
-    })
+    Ok(Forgotten { was, kept })
+}
+
+impl Forgotten {
+    /// Asks the platform to end the session, calling `waits` before the
+    /// seconds it takes to see that it did.
+    pub async fn end(self, waits: impl FnOnce()) -> Left {
+        let ending = match self.kept {
+            Some(kept) => match end(&kept).await {
+                Ending::Behind => {
+                    waits();
+                    spent(kept).await
+                }
+                ending => ending,
+            },
+            None => Ending::Open,
+        };
+        Left {
+            forgotten: self.was,
+            ended: ending == Ending::Ended,
+            spent: ending == Ending::Spent,
+            copies_forgotten: 0,
+            owed: Vec::new(),
+        }
+    }
 }
 
 fn not_signed_in() -> Failure {
@@ -1340,10 +1386,41 @@ struct Tokens {
     refresh: String,
 }
 
-/// The platform's token endpoint's answer to `form`.
 const REFUSED: &str = "the platform refused the sign-in";
 
+/// What the platform calls a refresh token it no longer renews: Supabase's
+/// own codes, and OAuth's.
+const SPENT: [&str; 5] = [
+    "refresh_token_already_used",
+    "refresh_token_not_found",
+    "session_expired",
+    "session_not_found",
+    "invalid_grant",
+];
+
+/// Why the token endpoint gave no tokens.
+struct Unanswered {
+    failure: Failure,
+    /// Whether it said that the refresh token is no longer renewed, which a
+    /// platform that is down, busy, or refuses for another reason does not.
+    spent: bool,
+}
+
+impl From<Failure> for Unanswered {
+    fn from(failure: Failure) -> Self {
+        Self {
+            failure,
+            spent: false,
+        }
+    }
+}
+
+/// The platform's token endpoint's answer to `form`.
 async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
+    ask(issuer, form).await.map_err(|why| why.failure)
+}
+
+async fn ask(issuer: &str, form: &[(&str, &str)]) -> Result<Tokens, Unanswered> {
     let response = client()
         .post(format!("{}/oauth/token", written(issuer)))
         .header("content-type", "application/x-www-form-urlencoded")
@@ -1365,7 +1442,8 @@ async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
         return Err(Failure::input(
             "the platform did not answer the sign-in",
             format!("it answered {}: try again in a minute", status.as_u16()),
-        ));
+        )
+        .into());
     }
     if !status.is_success() {
         let said = body["error_description"]
@@ -1373,10 +1451,18 @@ async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
             .or_else(|| body["error"].as_str())
             .or_else(|| body["msg"].as_str())
             .unwrap_or("nothing");
-        return Err(Failure::input(
-            REFUSED,
-            format!("it answered {} and {}", status.as_u16(), short(said)),
-        ));
+        let spent = status.as_u16() == 400
+            && ["error_code", "code", "error"]
+                .iter()
+                .filter_map(|name| body[name].as_str())
+                .any(|code| SPENT.contains(&code));
+        return Err(Unanswered {
+            failure: Failure::input(
+                REFUSED,
+                format!("it answered {} and {}", status.as_u16(), short(said)),
+            ),
+            spent,
+        });
     }
     let text = |name: &str| {
         body[name]
@@ -1582,14 +1668,18 @@ mod tests {
     async fn platform(
         lasts: i64,
     ) -> (String, Arc<AtomicUsize>, Arc<std::sync::Mutex<Vec<String>>>) {
-        platform_with(lasts, |_, _| false).await
+        platform_with(lasts, |_, _| None).await
     }
 
-    /// [`platform`], answering 403 to each request, by its turn and its text,
-    /// that `refuses` names.
+    /// The status and error code for a request, by its turn and its text, or
+    /// none to answer it.
+    type Refuses = fn(usize, &str) -> Option<(u16, &'static str)>;
+
+    /// [`platform`], answering a request with the status and error code that
+    /// `refuses` gives for its turn and its text.
     async fn platform_with(
         lasts: i64,
-        refuses: fn(usize, &str) -> bool,
+        refuses: Refuses,
     ) -> (String, Arc<AtomicUsize>, Arc<std::sync::Mutex<Vec<String>>>) {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -1628,14 +1718,18 @@ mod tests {
                 seen.lock().unwrap().push(text.clone());
                 // Slow enough that a second refresher waits on the lock.
                 tokio::time::sleep(Duration::from_millis(100)).await;
-                let answer = serde_json::json!({
+                let mut answer = serde_json::json!({
                     "access_token": format!("access-{turn}"),
                     "refresh_token": format!("refresh-{turn}"),
                     "expires_in": lasts,
                     "token": "service",
                 })
                 .to_string();
-                let status = if refuses(turn, &text) { 403 } else { 200 };
+                let mut status = 200;
+                if let Some((refused, code)) = refuses(turn, &text) {
+                    status = refused;
+                    answer = serde_json::json!({ "error_code": code }).to_string();
+                }
                 let response = format!(
                     "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{answer}",
                     answer.len()
@@ -2316,36 +2410,96 @@ mod tests {
             .collect()
     }
 
+    /// Signs out whole, as the command does.
+    async fn logout(data: &Path) -> Outcome<Left> {
+        Ok(forget(data).await?.end(|| ()).await)
+    }
+
+    const USED: Option<(u16, &str)> = Some((400, "refresh_token_already_used"));
+    const NO_APP: Option<(u16, &str)> = Some((403, "no_authorization"));
+
+    /// What signing out says, and the refresh tokens it renewed, where the
+    /// access token lasts `minutes` more.
+    async fn left_by(minutes: i64, refuses: Refuses) -> (Left, Vec<String>) {
+        let (issuer, _, seen) = platform_with(3600, refuses).await;
+        let data = scratch();
+        let ends = Utc::now() + chrono::TimeDelta::minutes(minutes);
+        write(&data, &kept(&place(&issuer), ends)).unwrap();
+        let left = logout(&data).await.unwrap();
+        assert!(left.forgotten && read(&data).unwrap().is_none());
+        fs::remove_dir_all(&data).unwrap();
+        let renewed = renewals(&seen.lock().unwrap());
+        (left, renewed)
+    }
+
     #[tokio::test]
     async fn a_session_no_app_may_end_is_renewed_past_the_sign_in_kept_here() {
-        let no_logout = |_: usize, request: &str| request.starts_with("POST /auth/v1/logout");
-        for (minutes, expected) in [(30, ["old", "1"]), (-120, ["old", "0"])] {
-            let (issuer, _, seen) = platform_with(3600, no_logout).await;
-            let data = scratch();
-            let ends = Utc::now() + chrono::TimeDelta::minutes(minutes);
-            write(&data, &kept(&place(&issuer), ends)).unwrap();
-            let left = logout(&data).await.unwrap();
-            assert!(left.forgotten && !left.ended && left.spent);
-            assert_eq!(renewals(&seen.lock().unwrap()), expected, "twice, in a row");
-            assert!(read(&data).unwrap().is_none(), "and none of it is kept");
-            fs::remove_dir_all(&data).unwrap();
+        // The kept token is presented again last, and refused.
+        for (minutes, expected) in [(30, ["old", "1", "old"]), (-120, ["old", "0", "old"])] {
+            let (left, renewed) = left_by(minutes, |turn, request| {
+                if request.starts_with("POST /auth/v1/logout") {
+                    NO_APP
+                } else if turn == 3 {
+                    USED
+                } else {
+                    None
+                }
+            })
+            .await;
+            assert!(!left.ended && left.spent);
+            assert_eq!(renewed, expected);
         }
     }
 
     #[tokio::test]
+    async fn a_sign_in_the_platform_already_refuses_is_not_said_to_work() {
+        let first = |turn: usize, _: &str| if turn == 0 { NO_APP } else { USED };
+        let (left, renewed) = left_by(30, first).await;
+        assert!(!left.ended && left.spent);
+        assert_eq!(renewed, ["old"], "and it is asked no more");
+        let second = |turn: usize, _: &str| match turn {
+            0 => NO_APP,
+            1 => None,
+            _ => USED,
+        };
+        assert!(left_by(30, second).await.0.spent);
+    }
+
+    #[tokio::test]
     async fn a_session_that_may_still_be_renewed_is_said_to_be_open() {
-        // `/logout` is refused, then the first renewal, or the second.
-        let first = |turn: usize, _: &str| turn <= 1;
-        let second = |turn: usize, _: &str| turn != 1;
-        for refuses in [first as fn(usize, &str) -> bool, second] {
-            let (issuer, _, _) = platform_with(3600, refuses).await;
-            let data = scratch();
-            let ends = Utc::now() + chrono::TimeDelta::minutes(30);
-            write(&data, &kept(&place(&issuer), ends)).unwrap();
-            let left = logout(&data).await.unwrap();
-            assert!(left.forgotten && !left.ended && !left.spent);
-            fs::remove_dir_all(&data).unwrap();
+        // Renewed to the last, or not answered at each of the three.
+        let renewed = |turn: usize, _: &str| if turn == 0 { NO_APP } else { None };
+        let down = |turn: usize, _: &str| match turn {
+            0 => NO_APP,
+            _ => Some((503, "unexpected_failure")),
+        };
+        let busy = |turn: usize, _: &str| match turn {
+            0 => NO_APP,
+            1 => None,
+            _ => Some((429, "over_request_rate_limit")),
+        };
+        let another_reason = |turn: usize, _: &str| match turn {
+            0 => NO_APP,
+            1 | 2 => None,
+            _ => Some((400, "validation_failed")),
+        };
+        let cases: [Refuses; 4] = [renewed, down, busy, another_reason];
+        for refuses in cases {
+            let (left, _) = left_by(30, refuses).await;
+            assert!(!left.ended && !left.spent);
         }
+    }
+
+    #[tokio::test]
+    async fn the_sign_in_is_forgotten_before_the_platform_is_asked() {
+        let (issuer, asked, _) = platform(3600).await;
+        let data = scratch();
+        write(&data, &kept(&place(&issuer), Utc::now())).unwrap();
+        let forgotten = forget(&data).await.unwrap();
+        assert!(!credentials_path(&data).exists());
+        assert_eq!(asked.load(Ordering::SeqCst), 0);
+        assert!(forgotten.end(|| ()).await.ended);
+        fs::remove_dir_all(&data).unwrap();
     }
 
     #[tokio::test]

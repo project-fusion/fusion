@@ -1045,11 +1045,20 @@ fn choose(listed: &[fusion_cortex_engram::shared::Membership]) -> Outcome<usize>
 
 async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
     let data = data()?;
-    let mut left = login::logout(&data).await?;
+    let forgotten = login::forget(&data).await?;
     // A computer signed out of the organization keeps none of the words its
     // sign-ins copied, in every store they copied into; a store it cannot
-    // reach stays owed, and the next sign-out tries it again.
-    let cleaned = sharing::clean_owed(&data, &settings.store, &sharing::Opened).await;
+    // reach stays owed, and the next sign-out tries it again. That runs while
+    // the platform ends the session, which may take some seconds.
+    let waits = || {
+        if !json {
+            eprintln!("Ending the session. This takes about 10 seconds.");
+        }
+    };
+    let (mut left, cleaned) = tokio::join!(
+        forgotten.end(waits),
+        sharing::clean_owed(&data, &settings.store, &sharing::Opened)
+    );
     left.copies_forgotten = cleaned.forgotten;
     left.owed = cleaned
         .owed
@@ -1070,10 +1079,10 @@ async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
             (false, ..) => "There was no sign-in to forget.",
             (true, true, _) => "Signed out here and at the platform.",
             (true, false, true) => {
-                "Signed out here. The platform could not end the session, but it will soon refuse to renew the sign-in that was kept here. A copy of it stops working within about an hour."
+                "Signed out here. The platform no longer renews this sign-in, so any copy of it stops working within about an hour."
             }
             (true, false, false) => {
-                "Signed out here. The platform could not end the session, so a copy of the sign-in kept here would still work."
+                "Signed out here. The platform did not end the session, so a copy of this sign-in may still work."
             }
         };
         if left.copies_forgotten > 0 {
