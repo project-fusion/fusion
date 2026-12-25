@@ -1,9 +1,4 @@
-const accents = [
-  { color: '#3366ff', name: 'Blue' },
-  { color: '#22a35a', name: 'Green' },
-  { color: '#f97316', name: 'Orange' },
-  { color: '#8b5cf6', name: 'Purple' },
-]
+const accents = ['Blue', 'Green', 'Orange', 'Purple']
 
 export function Example() {
   return (
@@ -12,16 +7,15 @@ export function Example() {
       label="Accent"
       orientation="horizontal"
     >
-      {accents.map(({ color, name }) => (
+      {accents.map((name) => (
         <helix-radio
           chip
           key={name}
           value={name.toLowerCase()}
         >
           <i
-            className="swatch"
+            className={`swatch ${name.toLowerCase()}`}
             slot="icon"
-            style={{ background: color }}
           />
           {name}
         </helix-radio>

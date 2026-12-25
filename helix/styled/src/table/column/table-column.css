@@ -427,7 +427,7 @@
   background-color: var(--table-column-pinned-background-color, var(--helix-color-background));
   position: sticky;
   /* Over the other headings as well where they stick over the rows. */
-  z-index: calc(var(--_table-heading-layer, 0) + 1);
+  z-index: calc(var(--_table-heading-layer, var(--helix-layer-base)) + 1);
 }
 
 :host(:state(pinned-start)) [part="column"] {
