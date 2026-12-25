@@ -62,6 +62,11 @@ export class HelixHeadlessStatus extends HelixElement {
   @property({ reflect: true })
   tone?: 'accent' | 'danger' | 'info' | 'neutral' | 'primary' | 'success' | 'warning'
 
+  /** The mark: the slotted icon, or a dot where there is none, behind a seam a tier can move. */
+  protected renderMark(): TemplateResult {
+    return html`<slot name="icon"><span part="dot"></span></slot>`
+  }
+
   protected override render(): TemplateResult {
     /* **`label` decides, and not whether a word is slotted**: a server cannot
        see the children, and Icon draws the same line. */
@@ -71,8 +76,7 @@ export class HelixHeadlessStatus extends HelixElement {
         role=${named ? 'img' : nothing}
         aria-label=${named ? this.label : nothing}
         aria-hidden=${named ? nothing : 'true'}
-        >${this.running ? html`<span part="ring"></span>` : nothing}<slot name="icon"
-          ><span part="dot"></span></slot></span
+        >${this.running ? html`<span part="ring"></span>` : nothing}${this.renderMark()}</span
       ><span part="label"><slot></slot></span>`
   }
 }
