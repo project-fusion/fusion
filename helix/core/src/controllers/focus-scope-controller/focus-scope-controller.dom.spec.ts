@@ -97,6 +97,62 @@ describe('a focus scope', () => {
   })
 })
 
+/** A component whose stops are in its shadow root, and which does not delegate focus. */
+const component = (...names: string[]): HTMLElement => {
+  const host = document.createElement('div')
+  host.attachShadow({ mode: 'open' }).innerHTML = names
+    .map((name) => `<button id="${name}">${name}</button>`)
+    .join('')
+  return host
+}
+
+/** The deepest element with focus, by name. */
+const focused = (): string | undefined => {
+  const active = document.activeElement
+  return (active?.shadowRoot?.activeElement ?? active)?.id
+}
+
+describe('a containing scope with a component at an end', () => {
+  test('lets Shift+Tab go back into a component before the first plain control', () => {
+    const { host, surface, tab } = setup({ contain: true })
+    surface.prepend(component('day', 'month'))
+    ;(host.querySelector('#a') as HTMLElement).focus()
+    expect(tab(true).defaultPrevented).toBe(false)
+  })
+
+  test('and wraps from the last control to the first stop inside it, and back', () => {
+    const { host, surface, tab } = setup({ contain: true })
+    surface.prepend(component('day', 'month'))
+    ;(host.querySelector('#b') as HTMLElement).focus()
+    expect(tab().defaultPrevented).toBe(true)
+    expect(focused()).toBe('day')
+    expect(tab(true).defaultPrevented).toBe(true)
+    expect(focused()).toBe('b')
+  })
+
+  test('lets Tab go through every stop of a component at the end before it wraps', () => {
+    const { surface, tab } = setup({ contain: true })
+    const last = component('hour', 'minute')
+    surface.append(last)
+    const inside = last.shadowRoot as ShadowRoot
+    ;(inside.querySelector('#hour') as HTMLElement).focus()
+    expect(tab().defaultPrevented).toBe(false)
+    ;(inside.querySelector('#minute') as HTMLElement).focus()
+    expect(tab().defaultPrevented).toBe(true)
+    expect(focused()).toBe('a')
+  })
+
+  test('and goes from a control inside a stop back to that stop', () => {
+    const { host, surface, tab } = setup({ contain: true })
+    surface.insertAdjacentHTML(
+      'afterbegin',
+      '<div id="row" tabindex="0"><a id="in" href="#">In</a></div>',
+    )
+    ;(host.querySelector('#in') as HTMLElement).focus()
+    expect(tab(true).defaultPrevented).toBe(false)
+  })
+})
+
 describe('the controls among some elements', () => {
   test('are the elements themselves and what is inside them, in order', () => {
     const box = document.createElement('div')

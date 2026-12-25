@@ -4,6 +4,7 @@ import {
   deepContains,
   focusableElements,
 } from '../../utils/focusable-elements/focusable-elements.js'
+import { tabStops } from '../../utils/tab-stops/tab-stops.js'
 
 export interface FocusScopeOptions {
   /**
@@ -117,25 +118,33 @@ export class FocusScopeController implements ReactiveController {
     return true
   }
 
-  /** `Tab` at either end wraps to the other, while the scope is containing. */
+  /**
+   * `Tab` at either end wraps to the other, while the scope is containing.
+   *
+   * The ends are read through shadow roots, as `tabStops` walks them: most
+   * fields keep their stops in one and delegate no focus, so a query on the
+   * page finds none of them.
+   */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Tab' || event.defaultPrevented || !this.options.contain?.()) {
       return
     }
-    const controls = this.controls
+    const surface = this.options.surface()
+    const stops = surface ? tabStops(surface).filter((one) => one !== surface) : []
     const active = deepActiveElement()
-    const first = controls[0]
-    const last = controls[controls.length - 1]
+    const first = stops[0]
+    const last = stops.at(-1)
     if (!first || !last) {
       event.preventDefault()
-      this.options.surface()?.focus({ preventScroll: true })
+      surface?.focus({ preventScroll: true })
       return
     }
-    const at = (control: HTMLElement): boolean => active !== null && deepContains(control, active)
-    if (event.shiftKey && (at(first) || active === this.options.surface())) {
+    /* The innermost, since a stop such as a row can hold others. */
+    const current = stops.filter((one) => deepContains(one, active)).at(-1)
+    if (event.shiftKey && (current === first || active === surface)) {
       event.preventDefault()
       last.focus()
-    } else if (!event.shiftKey && at(last)) {
+    } else if (!event.shiftKey && current === last) {
       event.preventDefault()
       first.focus()
     }

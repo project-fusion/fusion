@@ -36,4 +36,26 @@ describe('tabStops', () => {
       'on',
     ])
   })
+
+  test('stops at an editable region, whose tabIndex the browser gives as -1', () => {
+    document.body.innerHTML = `<div id="root">
+      <div id="words" contenteditable="true">Words</div>
+      <div contenteditable="false">Fixed</div>
+      <div contenteditable="true" tabindex="-1">Out of the order</div>
+    </div>`
+    expect(tabStops(document.getElementById('root') as Element).map((one) => one.id)).toEqual([
+      'words',
+    ])
+  })
+
+  test('passes over a component whose host is out of the order', () => {
+    document.body.innerHTML =
+      '<div id="root"><button id="on">On</button><div id="host"></div></div>'
+    const host = document.getElementById('host') as HTMLElement
+    host.attachShadow({ mode: 'open' }).innerHTML = '<button id="inner">Inner</button>'
+    const ids = () => tabStops(document.getElementById('root') as Element).map((one) => one.id)
+    expect(ids()).toEqual(['on', 'inner'])
+    host.tabIndex = -1
+    expect(ids()).toEqual(['on'])
+  })
 })
