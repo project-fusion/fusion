@@ -7,6 +7,7 @@ import {
   internalsOf,
   type LinkModifiers,
   slotFilled,
+  WordsDirectionController,
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
@@ -86,6 +87,9 @@ export { isOption, optionsAmong } from '../among.js'
  */
 @customElement('helix-headless-option')
 export class HelixHeadlessOption extends HelixElement {
+  /** Keeps `dir="auto"` off a slot another slot is passed into, which crashes Chrome 160. */
+  protected readonly wordsDirection = new WordsDirectionController(this)
+
   /**
    * @internal Whether this is the option the keyboard is on.
    *
@@ -533,12 +537,13 @@ export class HelixHeadlessOption extends HelixElement {
       ></slot>
       <slot name="start"></slot>
       <span part="text">
-        <span part="label"><slot>${this.label}</slot></span>
+        <span part="label"><slot dir="auto">${this.label}</slot></span>
         ${
           this.description
-            ? html`<span part="description"><slot name="description">${this.description}</slot></span>`
+            ? html`<span part="description"><slot name="description" dir="auto">${this.description}</slot></span>`
             : html`<slot
                 name="description"
+                dir="auto"
                 @slotchange=${() => {
                   this.readDescription()
                   this.requestUpdate()
