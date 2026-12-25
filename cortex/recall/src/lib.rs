@@ -901,7 +901,9 @@ pub struct Stemmed;
 /// with a floor of 0.3. Counting every stem found 12, 8, 0, and 0 of 12
 /// answers. Counting at most 10 found 12, 10, 10, and 10, with 0.1, 0.1,
 /// 0.6, and 1.6 other facts a question. At most 8 found no more, with more
-/// other facts, and at most 12 found 9 from 15 words on.
+/// other facts, and at most 12 found 9 from 15 words on. A larger memory
+/// gives a long question more other facts: two stems in common place a fact
+/// of three.
 pub const COUNTED: usize = 10;
 
 impl Scorer for Stemmed {

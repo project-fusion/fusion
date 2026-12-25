@@ -28,7 +28,7 @@ use serde::Serialize;
 use crate::{
     context::DATA_NOTE,
     settings::{scope_text, Settings},
-    sharing::{self, QUESTION},
+    sharing,
 };
 
 /// What `cortex recall` asks.
@@ -199,9 +199,7 @@ pub async fn recall(
     quarantine: bool,
 ) -> Outcome<Report> {
     let scopes = scopes(read);
-    // The service takes a question of at most this many characters; the
-    // start of a longer one finds the same facts.
-    let asked: String = question.chars().take(QUESTION).collect();
+    let asked = sharing::sought(question);
     let recall = shared
         .recall(&asked, &scopes, most)
         .await
