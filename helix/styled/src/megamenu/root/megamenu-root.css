@@ -381,7 +381,8 @@
       overlay var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete;
   }
 
-  :host(:is(:state(to-end), :state(to-start))) [part="surface"]:is(:not(:popover-open), [data-leaving]) {
+  :host(:is(:state(to-end), :state(to-start)))
+    [part="surface"]:is(:not(:popover-open), [data-leaving]) {
     clip-path: inset(
       0 calc(var(--helix-space-xl) * -1) calc(var(--helix-space-xl) * -1)
         calc(var(--helix-space-xl) * -1)
@@ -409,15 +410,19 @@
     }
   }
 
-  :host([layout="band"]:is(:state(to-end), :state(to-start))) [part="surface"]:is(:not(:popover-open), [data-leaving]),
-  :host(:state(narrow):is(:state(to-end), :state(to-start))) [part="surface"]:is(:not(:popover-open), [data-leaving]) {
+  :host([layout="band"]:is(:state(to-end), :state(to-start)))
+    [part="surface"]:is(:not(:popover-open), [data-leaving]),
+  :host(:state(narrow):is(:state(to-end), :state(to-start)))
+    [part="surface"]:is(:not(:popover-open), [data-leaving]) {
     clip-path: inset(0 0 calc(var(--helix-space-xl) * -1) 0);
     transform: none;
   }
 
   @starting-style {
-    :host([layout="band"]:is(:state(from-end), :state(from-start))) [part="surface"]:popover-open:not(:where([data-leaving])),
-    :host(:state(narrow):is(:state(from-end), :state(from-start))) [part="surface"]:popover-open:not(:where([data-leaving])) {
+    :host([layout="band"]:is(:state(from-end), :state(from-start)))
+      [part="surface"]:popover-open:not(:where([data-leaving])),
+    :host(:state(narrow):is(:state(from-end), :state(from-start)))
+      [part="surface"]:popover-open:not(:where([data-leaving])) {
       transform: none;
     }
   }
