@@ -298,7 +298,7 @@ mod tests {
             [3, 6]
         );
         assert_eq!(
-            lines("a.ts", &format!("/** — {rule} */")),
+            lines("a.ts", &format!("/** \u{2014} {rule} */")),
             Vec::<usize>::new()
         );
     }
