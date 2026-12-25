@@ -32,6 +32,10 @@
 //! they learn from copying one is that their own stylesheet does not work. A
 //! reader copies what is in front of them, so a fenced HTML sample teaches the
 //! habit exactly as well as an example does.
+//!
+//! **A style rule a browser drops is refused wherever a reader can copy it**:
+//! in the examples of every tier, and in the folders `outside` names. What is
+//! dropped, and why, is in [`after_part`](super::after_part).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -41,7 +45,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::Value;
 
-use crate::component::{walk_outside, Context, Finding, Report};
+use crate::component::text::line_of;
+use crate::component::{after_part, walk_outside, Context, Finding, Report};
 
 /// Attributes any element may carry, so no component declares them.
 ///
@@ -238,6 +243,7 @@ pub fn run(context: &Context) -> Report {
     }
 
     fenced(context, &mut findings);
+    dropped(context, &mut findings);
 
     Report {
         checked,
@@ -382,6 +388,45 @@ fn asks(
                     });
                 }
             }
+        }
+    }
+}
+
+/// Every rule written from outside that a browser drops for what follows its
+/// `::part()`. A spec is left out, since one may write such a rule on purpose.
+fn dropped(context: &Context, findings: &mut Vec<Finding>) {
+    let mut files = Vec::new();
+    for tier in context.settings.roots(&context.root) {
+        for family in families(&tier) {
+            let Ok(entries) = fs::read_dir(tier.join(family).join(".examples")) else {
+                continue;
+            };
+            files.extend(entries.flatten().map(|one| one.path()));
+        }
+    }
+    for outside in &context.settings.outside {
+        walk_outside(&context.root.join(outside), &mut files);
+    }
+    files.retain(|one| !one.to_string_lossy().ends_with(".spec.ts"));
+    files.sort();
+    files.dedup();
+    for file in files {
+        let Ok(text) = fs::read_to_string(&file) else {
+            continue;
+        };
+        if !text.contains("::part(") {
+            continue;
+        }
+        let css = after_part::css_in(&file, &text);
+        for one in after_part::dropped(&css) {
+            findings.push(Finding {
+                detail: "Only a state or a pseudo-element can follow `::part()`. A browser drops \
+                         the whole rule, and every other selector in its list. Ask the element \
+                         before the part, as in `:state(open)::part(panel)`."
+                    .to_owned(),
+                file: format!("{}:{}", context.relative(&file), line_of(&css, one.at)),
+                message: format!("`{}` follows a part with {}", one.written, one.kind),
+            });
         }
     }
 }
