@@ -203,10 +203,11 @@ cortex measure replay --set items.json --runs 3
   configured model.
 - **`--held`** counts facts a person has not confirmed yet, as a member of the
   team sees them. A contested fact is never given.
-- **`--locally overlap/2`** or **`--locally overlap/3`** reads every fact
+- **`--locally overlap/2`** or **`--locally overlap/4`** reads every fact
   once and ranks each question on your machine, by the share of the fact's
   words the question holds (`overlap/2`) or by stems and both shares
-  (`overlap/3`, the service's word ranking). Two rankings are then measured
+  (`overlap/4`, the service's word ranking, which counts a question as at most 10
+  words). Two rankings are then measured
   on the same facts. A fact on either side of an open contest counts as
   contested.
 

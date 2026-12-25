@@ -76,7 +76,7 @@ pub const FLOOR_BY_WORDS: f32 = 0.1;
 /// The least score a fact of shared memory needs where the service ranked by
 /// words. Its score weighs the question's words as well as the fact's, so it
 /// is on another scale than [`FLOOR_BY_WORDS`] and the cosine of a ranking by
-/// meaning.
+/// meaning. Measured with [`fusion_cortex_recall::COUNTED`].
 pub const FLOOR_SHARED_BY_WORDS: f32 = 0.3;
 
 /// The least score a fact of shared memory needs where the service ranked by
@@ -2936,6 +2936,109 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(asked.facts.len(), placed, "{floor:?}, {shared_floor:?}");
+        }
+    }
+
+    /// The made-up facts and questions of `tests/sets/words.json`.
+    #[derive(serde::Deserialize)]
+    struct Set {
+        facts: Vec<String>,
+        questions: Vec<Posed>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Posed {
+        length: usize,
+        question: String,
+        answer: Option<String>,
+    }
+
+    /// The nearest 8 facts of `set`, as a service that counts at most
+    /// `counted` of a question's stems ranks them by words.
+    fn ranked(set: &Set, question: &str, counted: usize) -> fusion_cortex_engram::shared::Recall {
+        let asked = fusion_cortex_recall::stems(question);
+        let mut facts: Vec<fusion_cortex_engram::shared::Recalled> = set
+            .facts
+            .iter()
+            .filter_map(|content| {
+                let said = fusion_cortex_recall::stems(content);
+                let both = u16::try_from(said.intersection(&asked).count()).unwrap();
+                let all = u16::try_from(said.len() + asked.len().min(counted)).unwrap();
+                (both > 0).then(|| fusion_cortex_engram::shared::Recalled {
+                    fact: serde_json::from_value(serde_json::json!({
+                        "id": Id::new(),
+                        "content": content,
+                        "scope": Scope::Organization,
+                        "trust": Trust::Person,
+                        "confidence": 0.9,
+                        "held": false,
+                        "contests": null,
+                    }))
+                    .unwrap(),
+                    score: (2.0 * f32::from(both) / f32::from(all)).min(1.0),
+                    status: "current".to_owned(),
+                    contested_with: vec![],
+                    cites: vec![],
+                })
+            })
+            .collect();
+        facts.sort_by(|a, b| b.score.total_cmp(&a.score));
+        facts.truncate(8);
+        fusion_cortex_engram::shared::Recall {
+            ranking: "words".to_owned(),
+            facts,
+        }
+    }
+
+    #[tokio::test]
+    async fn ask_places_the_answer_to_a_long_question_ranked_by_words() {
+        let set: Set = serde_json::from_str(include_str!("../tests/sets/words.json")).unwrap();
+        let memory = Memory {
+            engram: Box::new(InMemory::new()),
+            trace: Box::new(fusion_cortex_trace::store::InMemory::new()),
+        };
+        let script: Script =
+            serde_json::from_str(r#"{"replies":[{"when":[],"reply":"It is."}]}"#).unwrap();
+        let provider = script.provider("scripted");
+        // A service from before the cap, and one with it.
+        for counted in [usize::MAX, fusion_cortex_recall::COUNTED] {
+            for (length, answered) in [(5, 12), (15, 10), (30, 10), (60, 10)] {
+                let (mut placed, mut others) = (0, 0);
+                for one in set.questions.iter().filter(|one| one.length == length) {
+                    let found = crate::sharing::near(
+                        &one.question,
+                        &[Scope::Organization],
+                        ranked(&set, &one.question, counted),
+                    );
+                    let asked = memory
+                        .ask(
+                            &one.question,
+                            &provider,
+                            None,
+                            &super::Asking {
+                                read: &[Scope::Personal],
+                                most: 8,
+                                floor: None,
+                                quarantine: false,
+                                shared: &found.facts,
+                                shared_floor: Some(found.floor),
+                                approvals: None,
+                                copier: None,
+                            },
+                        )
+                        .await
+                        .unwrap();
+                    let answers = asked
+                        .facts
+                        .iter()
+                        .filter(|fact| Some(&fact.content) == one.answer.as_ref())
+                        .count();
+                    placed += answers;
+                    others += asked.facts.len() - answers;
+                }
+                assert_eq!(placed, answered, "of 12 at {length} words, {counted}");
+                assert!(others <= 24, "{others} others at {length} words");
+            }
         }
     }
 

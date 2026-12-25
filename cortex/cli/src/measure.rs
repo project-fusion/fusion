@@ -72,7 +72,7 @@ pub enum What {
 
         /// Rank on this machine, over every fact the organization holds, with
         /// this word ranking (`overlap/2`, the share of the fact's words, or
-        /// `overlap/3`, stems and both shares), in place of asking the
+        /// `overlap/4`, stems and both shares), in place of asking the
         /// service: so two rankings are measured on one set of facts before
         /// the service changes.
         #[arg(long, value_name = "RANKING")]
@@ -973,11 +973,11 @@ pub async fn run_recall(
     let scorer: Option<&dyn fusion_cortex_recall::Scorer> = match locally {
         None => None,
         Some("overlap/2") => Some(&fusion_cortex_recall::Overlap),
-        Some("overlap/3") => Some(&fusion_cortex_recall::Stemmed),
+        Some("overlap/4") => Some(&fusion_cortex_recall::Stemmed),
         Some(_) => {
             return Err(Failure::input(
                 "no such ranking",
-                "rank locally by overlap/2 or overlap/3",
+                "rank locally by overlap/2 or overlap/4",
             ))
         }
     };

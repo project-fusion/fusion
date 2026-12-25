@@ -2696,7 +2696,7 @@ fn citable(url: &str) -> Option<String> {
 }
 
 /// The most words of a question a recall by words looks for.
-const WORDS: usize = 32;
+const WORDS: usize = 64;
 
 /// `question`'s vector, or `None` where the embedding model does not answer,
 /// for the caller to rank by words.
@@ -2742,8 +2742,8 @@ async fn by_words(
 ) -> Result<Vec<(Fact, f32)>, Refusal> {
     // At most this many words are looked for: a question is short, and
     // each word is one more branch of the index's search.
-    // The question's first ones, so asking again finds the same facts.
-    let words = fusion_cortex_recall::first_stems(question, WORDS);
+    // A longer one gives its first and last, always the same ones.
+    let words = fusion_cortex_recall::sought_stems(question, WORDS);
     // More than are wanted, since the index ranks by its own measure.
     let candidates = (most * 5).clamp(50, 250);
     let facts = on

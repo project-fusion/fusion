@@ -847,28 +847,37 @@ pub fn stems(text: &str) -> std::collections::HashSet<String> {
     each_word(text).map(|word| stem(&word)).collect()
 }
 
-/// The first `most` of a text's [`stems`], each once and in the text's
-/// order, so the same text always gives the same ones.
+/// At most `most` of a text's [`stems`], each once and in the text's order,
+/// so the same text always gives the same ones. Of a longer text, half are
+/// its first and half its last: a question typed around a pasted text comes
+/// before it or after it.
 ///
 /// ```
-/// let first = fusion_cortex_recall::first_stems("Deploys and deploys of the site", 2);
-/// assert_eq!(first, ["deplo", "site"]);
+/// let text = "Deploys and deploys of the site stall in Dublin";
+/// let sought = fusion_cortex_recall::sought_stems(text, 2);
+/// assert_eq!(sought, ["deplo", "dublin"]);
 /// ```
 #[must_use]
-pub fn first_stems(text: &str, most: usize) -> Vec<String> {
+pub fn sought_stems(text: &str, most: usize) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
-    each_word(text)
+    let mut all: Vec<String> = each_word(text)
         .map(|word| stem(&word))
         .filter(|stem| seen.insert(stem.clone()))
-        .take(most)
-        .collect()
+        .collect();
+    if all.len() > most {
+        let last = most / 2;
+        all.drain(most - last..all.len() - last);
+    }
+    all
 }
 
 /// Scores a fact by how well its words and the question's meet: the
 /// harmonic mean of the share of the fact's stems the question holds and
 /// the share of the question's stems the fact holds (the Dice coefficient,
 /// twice the stems they share over both counts), each word cut to its
-/// [`stem`]. A long fact that answers every word of a short question scores
+/// [`stem`]. **A question counts as at most [`COUNTED`] stems**, so what a
+/// person types around a question does not push the fact that answers it
+/// down to nothing. A long fact that answers every word of a short question scores
 /// above a short fact that shares only a few of them, which the share of
 /// the fact's words alone ([`Overlap`]) ranked the other way.
 ///
@@ -884,10 +893,21 @@ pub fn first_stems(text: &str, most: usize) -> Vec<String> {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stemmed;
 
+/// The most stems a question counts as in a [`Stemmed`] score, which is from
+/// zero to one.
+///
+/// Measured December 24, 2026, on 72 made-up questions of about 5, 15, 30,
+/// and 60 different words over 40 facts (`cortex/cli/tests/sets/words.json`),
+/// with a floor of 0.3. Counting every stem found 12, 8, 0, and 0 of 12
+/// answers. Counting at most 10 found 12, 10, 10, and 10, with 0.1, 0.1,
+/// 0.6, and 1.6 other facts a question. At most 8 found no more, with more
+/// other facts, and at most 12 found 9 from 15 words on.
+pub const COUNTED: usize = 10;
+
 impl Scorer for Stemmed {
     #[allow(clippy::unnecessary_literal_bound)]
     fn id(&self) -> &str {
-        "overlap/3"
+        "overlap/4"
     }
 
     fn score(&self, query: &str, fact: &Fact) -> f32 {
@@ -903,13 +923,9 @@ impl Scorer for Stemmed {
         let (shared, said, asked) = (
             said.intersection(&asked).count() as f32,
             said.len() as f32,
-            asked.len() as f32,
+            asked.len().min(COUNTED) as f32,
         );
-        if shared == 0.0 {
-            return 0.0;
-        }
-        let (of_fact, of_question) = (shared / said, shared / asked);
-        2.0 * of_fact * of_question / (of_fact + of_question)
+        (2.0 * shared / (said + asked)).min(1.0)
     }
 }
 
@@ -1941,15 +1957,38 @@ mod tests {
     }
 
     #[test]
-    fn the_first_stems_are_the_texts_first_and_each_once() {
+    fn the_stems_sought_are_each_once_and_from_both_ends_of_a_long_text() {
         let text = "Deploys stall. The deploy of Hartley stalls on Fridays.";
-        assert_eq!(first_stems(text, 3), ["deplo", "stall", "hartle"]);
         assert_eq!(
-            first_stems(text, 32)
+            sought_stems(text, 32),
+            ["deplo", "stall", "hartle", "frida"]
+        );
+        assert_eq!(sought_stems(text, 3), ["deplo", "stall", "frida"]);
+        assert_eq!(
+            sought_stems(text, 32)
                 .into_iter()
                 .collect::<std::collections::HashSet<_>>(),
             stems(text)
         );
+    }
+
+    #[test]
+    fn what_is_typed_around_a_question_costs_its_answer_no_score_past_the_cap() {
+        let answer = Fact::new("Firmware releases go out on Tuesdays.", vec![], 0.9);
+        let around = |words: usize| {
+            (0..words).fold("When do firmware releases go out?".to_owned(), |text, n| {
+                format!("{text} filler{n}x")
+            })
+        };
+        let long = Stemmed.score(&around(COUNTED), &answer);
+        assert!(long > 0.0 && long < Stemmed.score("firmware releases", &answer));
+        assert_eq!(
+            long.to_bits(),
+            Stemmed.score(&around(200), &answer).to_bits()
+        );
+        let same = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";
+        let said = Fact::new(same, vec![], 0.9);
+        assert!(Stemmed.score(same, &said) <= 1.0, "a score is at most one");
     }
 
     #[test]
