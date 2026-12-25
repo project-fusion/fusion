@@ -73,6 +73,24 @@ pub const FLOOR_WITH_VECTORS: f32 = 0.3;
 /// word with the question scores zero and is left out.
 pub const FLOOR_BY_WORDS: f32 = 0.1;
 
+/// The least score a fact of shared memory needs where the service ranked by
+/// words. Its score weighs the question's words as well as the fact's, so it
+/// is on another scale than [`FLOOR_BY_WORDS`] and the cosine of a ranking by
+/// meaning.
+pub const FLOOR_SHARED_BY_WORDS: f32 = 0.3;
+
+/// The least score a fact of shared memory needs where the service ranked by
+/// `ranking`. The service can rank one question by meaning and the next by
+/// words, so each answer's own ranking decides.
+#[must_use]
+pub fn shared_floor(ranking: &str) -> f32 {
+    if ranking == "words" {
+        FLOOR_SHARED_BY_WORDS
+    } else {
+        FLOOR_WITH_VECTORS
+    }
+}
+
 fn storage(what: &str, error: &fusion_cortex_core::Error) -> Failure {
     Failure::input(what.to_owned(), error.to_string())
 }
@@ -296,6 +314,9 @@ pub struct Asking<'a> {
     /// The facts the organization's shared memory found near the question,
     /// placed beside this computer's.
     pub shared: &'a [Found],
+    /// The least score a fact of `shared` needs where `floor` names none, by
+    /// [`shared_floor`], or [`FLOOR_WITH_VECTORS`].
+    pub shared_floor: Option<f32>,
     /// The page a person confirms a shared fact on, where there is one: a
     /// fact's page is `facts/<id>` under it.
     pub approvals: Option<&'a str>,
@@ -1427,10 +1448,13 @@ impl Memory {
         mine: &HashSet<Id>,
         age: &dyn Fn(&Fact) -> f32,
     ) -> Outcome<(Vec<(&'a Fact, f32)>, HashMap<Id, String>, Vec<Withheld>)> {
-        // Shared facts are scored by similarity alone, so they meet the floor
-        // a vector meets, whatever this computer's facts are scored by.
+        // Shared facts are scored by the service, so they meet the floor of
+        // its ranking, whatever this computer's facts are scored by.
         let selection = Selection {
-            floor: asking.floor.unwrap_or(FLOOR_WITH_VECTORS),
+            floor: asking
+                .floor
+                .or(asking.shared_floor)
+                .unwrap_or(FLOOR_WITH_VECTORS),
             ..selection
         };
         let (mut origins, mut held) = self.withheld(&local, withheld).await?;
@@ -2809,6 +2833,7 @@ mod tests {
                     floor: None,
                     quarantine: false,
                     shared: &shared,
+                    shared_floor: None,
                     approvals: Some("https://app.example.com/memory/"),
                     copier: None,
                 },
@@ -2874,6 +2899,46 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_shared_fact_meets_the_floor_of_the_services_ranking() {
+        let memory = Memory {
+            engram: Box::new(InMemory::new()),
+            trace: Box::new(fusion_cortex_trace::store::InMemory::new()),
+        };
+        let mut shared = shared_facts(2);
+        shared[0].similarity = 0.45;
+        shared[1].similarity = 0.25;
+        let script: Script =
+            serde_json::from_str(r#"{"replies":[{"when":[],"reply":"It is."}]}"#).unwrap();
+        let provider = script.provider("scripted");
+        for (floor, shared_floor, placed) in [
+            (None, None, 1),
+            (None, Some(0.5), 0),
+            (None, Some(0.2), 2),
+            (Some(0.4), Some(0.2), 1),
+        ] {
+            let asked = memory
+                .ask(
+                    "Tell me about the site.",
+                    &provider,
+                    None,
+                    &super::Asking {
+                        read: &[Scope::Personal],
+                        most: 10,
+                        floor,
+                        quarantine: false,
+                        shared: &shared,
+                        shared_floor,
+                        approvals: None,
+                        copier: None,
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(asked.facts.len(), placed, "{floor:?}, {shared_floor:?}");
+        }
+    }
+
     /// An organization's service that no longer holds `forgotten`, and the
     /// batches it was asked about.
     struct Service {
@@ -2923,6 +2988,7 @@ mod tests {
             floor: Some(0.0),
             quarantine: false,
             shared,
+            shared_floor: None,
             approvals: None,
             copier,
         };
@@ -3144,6 +3210,7 @@ mod tests {
                     floor: None,
                     quarantine: false,
                     shared: &[],
+                    shared_floor: None,
                     approvals: None,
                     copier: None,
                 },
@@ -3162,6 +3229,7 @@ mod tests {
                         floor: None,
                         quarantine: false,
                         shared: &[],
+                        shared_floor: None,
                         approvals: None,
                         copier: None,
                     },
@@ -3225,6 +3293,7 @@ mod tests {
             floor: Some(0.0),
             quarantine,
             shared: &[],
+            shared_floor: None,
             approvals: None,
             copier: None,
         }
@@ -3613,6 +3682,7 @@ mod tests {
                     floor: None,
                     quarantine: false,
                     shared: &[],
+                    shared_floor: None,
                     approvals: None,
                     copier: None,
                 },

@@ -261,6 +261,16 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
             );
             assert!(reads[2].3.is_empty());
 
+            // Only so many words are looked for: the question's first ones,
+            // so a long question finds the same facts each time.
+            let long = (0..40).fold("Fridays".to_owned(), |long, word| {
+                format!("{long} filler{word}x")
+            });
+            for _ in 0..20 {
+                let found = alice.recall(&long, &[], 5).await.unwrap();
+                assert_eq!(found.facts.len(), 1, "its first word is looked for");
+            }
+
             assert!(bob.forget(episode).await.is_err(), "not bob's to forget");
             let gone = alice.forget(episode).await.unwrap();
             assert!(gone.contains(&episode));

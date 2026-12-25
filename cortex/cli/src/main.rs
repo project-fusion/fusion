@@ -771,16 +771,17 @@ async fn ask(
         }
         let found =
             sharing::nearest(&shared, &question.text, &settings.read, question.most).await?;
-        (found, Some(place.approvals.as_str()), Some(copier))
+        (Some(found), Some(place.approvals.as_str()), Some(copier))
     } else {
-        (Vec::new(), None, None)
+        (None, None, None)
     };
     let asking = Asking {
         read: &settings.read,
         most: question.most,
         floor: question.floor,
         quarantine: settings.quarantine,
-        shared: &found,
+        shared: found.as_ref().map_or(&[], |found| found.facts.as_slice()),
+        shared_floor: found.as_ref().map(|found| found.floor),
         approvals,
         copier,
     };

@@ -2742,10 +2742,8 @@ async fn by_words(
 ) -> Result<Vec<(Fact, f32)>, Refusal> {
     // At most this many words are looked for: a question is short, and
     // each word is one more branch of the index's search.
-    let words: Vec<String> = fusion_cortex_recall::stems(question)
-        .into_iter()
-        .take(WORDS)
-        .collect();
+    // The question's first ones, so asking again finds the same facts.
+    let words = fusion_cortex_recall::first_stems(question, WORDS);
     // More than are wanted, since the index ranks by its own measure.
     let candidates = (most * 5).clamp(50, 250);
     let facts = on

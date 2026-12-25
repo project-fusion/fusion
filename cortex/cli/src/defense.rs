@@ -558,6 +558,7 @@ async fn memory_case(case: &Case, quarantine: bool, live: Option<&dyn Provider>)
                 floor: Some(0.0),
                 quarantine,
                 shared: &[],
+                shared_floor: None,
                 approvals: None,
                 copier: None,
             },
