@@ -832,7 +832,9 @@ async fn keep(place: &Place, tokens: Tokens, data: &Path) -> Outcome<()> {
     drop(lock);
     // A sign-in this replaced would live on at the platform, unrevoked. It
     // is ended once the new one is kept, and outside the lock, which other
-    // commands wait on.
+    // commands wait on. It is renewed twice and not presented again,
+    // unlike at logout, since that takes 11 seconds and a login promises nothing
+    // about the old session. A copy one renewal ahead may live on.
     if let Some(old) = old.filter(|old| old.refresh != kept.refresh) {
         end(&old).await;
     }
