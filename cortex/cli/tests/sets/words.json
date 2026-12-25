@@ -1,0 +1,478 @@
+{
+ "facts": [
+  "Frames are powder coated in Leeds.",
+  "Refunds over 500 dollars need Priya's approval.",
+  "The Heron battery is rated for 80 kilometers.",
+  "Firmware releases go out on Tuesdays.",
+  "The frame warranty lasts ten years and passes to a second owner who registers the serial number.",
+  "Tires come from Kenda, with Schwalbe as the backup when a shipment is over two weeks late.",
+  "Dealer invoices are due in 45 days, and an order over 20,000 dollars pays a third in advance.",
+  "New mechanics shadow Oskar for their first month before they build alone.",
+  "Bikes can be returned within 30 days if they were ridden less than 50 kilometers.",
+  "Every frame design must survive 100,000 load cycles on the test rig before production.",
+  "Product photos are shot by Studio Amsel in Cologne, and we own the full rights to them.",
+  "The web shop fails over to the Dublin region when Frankfurt is down for five minutes.",
+  "The Heron weighs 19 kilograms.",
+  "The Kestrel is our lightest touring model.",
+  "Priya leads finance.",
+  "Oskar runs the workshop.",
+  "The Leeds plant employs 60 people.",
+  "Customer support answers email within one working day.",
+  "Dealers get a 25 percent margin.",
+  "The web shop runs in Frankfurt.",
+  "Orders over 1,000 dollars ship free inside the European Union.",
+  "The company was founded in 2009 by Marta Lindqvist after she won a design prize for a folding bicycle.",
+  "Beta firmware goes to 200 volunteer riders one week before everyone else, and a crash report from any of them stops the release.",
+  "Spare batteries ship separately from bikes because couriers treat lithium cells as dangerous goods, and each box needs a label and a phone number.",
+  "The winter sale starts on the second Monday of January and never includes cargo bikes, because their margin is too small to discount.",
+  "Serial numbers are stamped under the bottom bracket and start with the year the frame was welded.",
+  "The dealer contract charges a penalty of one percent a week for bikes delivered late, up to ten percent of the order.",
+  "The assembly line stops for two weeks in August, and orders placed then ship in September.",
+  "Warranty claims need photos of the damage, the serial number, and the receipt, and an inspection takes five working days.",
+  "The Taipei trade show is the largest event of our year, and the booth is booked until 2028.",
+  "Marketing approves every newspaper and magazine request before pictures leave the company.",
+  "Coupons cannot be combined, and a refund returns the price paid after the coupon.",
+  "Chargers are sold with a European plug by default.",
+  "A child seat fits every model except the Kestrel.",
+  "Temporary workers sign in at the south gate and wear safety shoes from the locker room.",
+  "Paint samples are kept in the Leeds showroom, where customers can compare eighteen standard colors with the custom ones.",
+  "The status page is updated by the person on call within ten minutes of an alert.",
+  "Jonas and Ines share the on-call week.",
+  "The founder reviews any discount above 15 percent for a new dealer.",
+  "Insurance covers damage in transit up to 3,000 dollars a bike when the packaging was scanned and photographed."
+ ],
+ "questions": [
+  {
+   "id": "paint-1",
+   "length": 5,
+   "question": "Where are the frames powder coated?",
+   "answer": "Frames are powder coated in Leeds."
+  },
+  {
+   "id": "paint-2",
+   "length": 15,
+   "question": "Where are the frames powder coated? A customer in Norway wants a custom green one and asks how long the finish takes to cure and ship.",
+   "answer": "Frames are powder coated in Leeds."
+  },
+  {
+   "id": "paint-3",
+   "length": 30,
+   "question": "Where are the frames powder coated? A customer in Norway wants a custom green one and asks how long the finish takes to cure and ship. She rides through salted winter roads, so she worries about rust near the bottom bracket, and her last bicycle from another maker began to flake before its second spring.",
+   "answer": "Frames are powder coated in Leeds."
+  },
+  {
+   "id": "paint-4",
+   "length": 60,
+   "question": "Where are the frames powder coated? A customer in Norway wants a custom green one and asks how long the finish takes to cure and ship. She rides through salted winter roads, so she worries about rust near the bottom bracket, and her last bicycle from another maker began to flake before its second spring. I promised an answer by tomorrow morning. She also attached photographs of the chipped tubes, a receipt from the shop in Bergen, and a long list of colors she likes, from moss to bottle green. If somebody there could look at the pictures and tell us whether a thicker layer helps, I would write back with that advice and a rough price.",
+   "answer": "Frames are powder coated in Leeds."
+  },
+  {
+   "id": "refund-1",
+   "length": 5,
+   "question": "Whose approval do refunds over 500 dollars need?",
+   "answer": "Refunds over 500 dollars need Priya's approval."
+  },
+  {
+   "id": "refund-2",
+   "length": 15,
+   "question": "Whose approval do refunds over 500 dollars need? Tomas returned a cargo bike yesterday with a bent fork, and the warehouse already scanned the box.",
+   "answer": "Refunds over 500 dollars need Priya's approval."
+  },
+  {
+   "id": "refund-3",
+   "length": 30,
+   "question": "Whose approval do refunds over 500 dollars need? Tomas returned a cargo bike yesterday with a bent fork, and the warehouse already scanned the box. He paid by card in September, used a holiday coupon, and says the courier dropped it. Support told him on the phone that he would see his money back this week.",
+   "answer": "Refunds over 500 dollars need Priya's approval."
+  },
+  {
+   "id": "refund-4",
+   "length": 60,
+   "question": "Whose approval do refunds over 500 dollars need? Tomas returned a cargo bike yesterday with a bent fork, and the warehouse already scanned the box. He paid by card in September, used a holiday coupon, and says the courier dropped it. Support told him on the phone that he would see his money back this week. The carrier's claim form is still open and wants serial numbers, weight, and photos of the packaging. Accounting closes the month on Thursday, so I would like this settled first. Please tell me who signs, whether the coupon comes off the total, and what I should say to Tomas if the insurer refuses to pay for damage in transit.",
+   "answer": "Refunds over 500 dollars need Priya's approval."
+  },
+  {
+   "id": "battery-1",
+   "length": 5,
+   "question": "How far is the Heron battery rated?",
+   "answer": "The Heron battery is rated for 80 kilometers."
+  },
+  {
+   "id": "battery-2",
+   "length": 15,
+   "question": "How far is the Heron battery rated? A commuter with a hilly 30 kilometer route each way wonders whether one charge covers both trips in cold weather.",
+   "answer": "The Heron battery is rated for 80 kilometers."
+  },
+  {
+   "id": "battery-3",
+   "length": 30,
+   "question": "How far is the Heron battery rated? A commuter with a hilly 30 kilometer route each way wonders whether one charge covers both trips in cold weather. He weighs about 95 kilograms, carries a laptop and a child seat, and uses the strongest assist level whenever he climbs the ridge beside the reservoir.",
+   "answer": "The Heron battery is rated for 80 kilometers."
+  },
+  {
+   "id": "battery-4",
+   "length": 60,
+   "question": "How far is the Heron battery rated? A commuter with a hilly 30 kilometer route each way wonders whether one charge covers both trips in cold weather. He weighs about 95 kilograms, carries a laptop and a child seat, and uses the strongest assist level whenever he climbs the ridge beside the reservoir. His office has no outlet near the bicycle racks and the building manager will not allow chargers indoors after a fire scare last winter. He asked us to compare a spare pack, a faster charger at home, and a lighter model. I want to give an honest estimate, say what headwind and frost take away, and let him decide before the spring sale ends.",
+   "answer": "The Heron battery is rated for 80 kilometers."
+  },
+  {
+   "id": "release-1",
+   "length": 5,
+   "question": "When do firmware releases go out?",
+   "answer": "Firmware releases go out on Tuesdays."
+  },
+  {
+   "id": "release-2",
+   "length": 15,
+   "question": "When do firmware releases go out? The display team fixed the speed sensor bug last night and wants riders to have it before the weekend race.",
+   "answer": "Firmware releases go out on Tuesdays."
+  },
+  {
+   "id": "release-3",
+   "length": 30,
+   "question": "When do firmware releases go out? The display team fixed the speed sensor bug last night and wants riders to have it before the weekend race. Two dealers reported the wrong reading on hills, one sent a video, and the forum thread has forty replies already, a few of them quite angry about it.",
+   "answer": "Firmware releases go out on Tuesdays."
+  },
+  {
+   "id": "release-4",
+   "length": 60,
+   "question": "When do firmware releases go out? The display team fixed the speed sensor bug last night and wants riders to have it before the weekend race. Two dealers reported the wrong reading on hills, one sent a video, and the forum thread has forty replies already, a few of them quite angry about it. Our beta group tried the build for three days with no crash, though one phone lost its Bluetooth pairing until it restarted. I drafted notes for the app store, a short email for shops, and a reply to pin in the thread. What I need is the date to put in all three, and the person who presses the button on it.",
+   "answer": "Firmware releases go out on Tuesdays."
+  },
+  {
+   "id": "warranty-1",
+   "length": 5,
+   "question": "Does the warranty pass to a second owner?",
+   "answer": "The frame warranty lasts ten years and passes to a second owner who registers the serial number."
+  },
+  {
+   "id": "warranty-2",
+   "length": 15,
+   "question": "Does the warranty pass to a second owner? Someone bought a used Kestrel at a flea market and found a hairline crack near the seat tube.",
+   "answer": "The frame warranty lasts ten years and passes to a second owner who registers the serial number."
+  },
+  {
+   "id": "warranty-3",
+   "length": 30,
+   "question": "Does the warranty pass to a second owner? Someone bought a used Kestrel at a flea market and found a hairline crack near the seat tube. The seller left no papers, only an old invoice from 2021 with a coffee stain over the address, and the shop beside the market refused to inspect it.",
+   "answer": "The frame warranty lasts ten years and passes to a second owner who registers the serial number."
+  },
+  {
+   "id": "warranty-4",
+   "length": 60,
+   "question": "Does the warranty pass to a second owner? Someone bought a used Kestrel at a flea market and found a hairline crack near the seat tube. The seller left no papers, only an old invoice from 2021 with a coffee stain over the address, and the shop beside the market refused to inspect it. They sent close pictures, a video of the creaking noise, and a polite letter that asks for a repair or a discount on a new bicycle. I have not replied. Tell me which steps they must take, what proof we accept, how long an inspection takes, and whether riding it meanwhile is dangerous, since they use it to bring two kids to school daily.",
+   "answer": "The frame warranty lasts ten years and passes to a second owner who registers the serial number."
+  },
+  {
+   "id": "supplier-1",
+   "length": 5,
+   "question": "Who is our backup tire supplier?",
+   "answer": "Tires come from Kenda, with Schwalbe as the backup when a shipment is over two weeks late."
+  },
+  {
+   "id": "supplier-2",
+   "length": 15,
+   "question": "Who is our backup tire supplier? The container that left Taiwan in October is stuck at Rotterdam, and the assembly line runs dry on Monday.",
+   "answer": "Tires come from Kenda, with Schwalbe as the backup when a shipment is over two weeks late."
+  },
+  {
+   "id": "supplier-3",
+   "length": 30,
+   "question": "Who is our backup tire supplier? The container that left Taiwan in October is stuck at Rotterdam, and the assembly line runs dry on Monday. Customs asked for a new certificate of origin, the forwarder answers one email per day, and storage at the port costs us 300 euros for each day it sits.",
+   "answer": "Tires come from Kenda, with Schwalbe as the backup when a shipment is over two weeks late."
+  },
+  {
+   "id": "supplier-4",
+   "length": 60,
+   "question": "Who is our backup tire supplier? The container that left Taiwan in October is stuck at Rotterdam, and the assembly line runs dry on Monday. Customs asked for a new certificate of origin, the forwarder answers one email per day, and storage at the port costs us 300 euros for each day it sits. We have 140 wheels waiting, eleven dealer orders promised before Christmas, and four temporary workers with nothing to mount. Marketing already announced the winter bundle. Give me the name to call, the size we usually order, and any rule on when we may switch, so that I can phone this afternoon and stop the penalty clause in the dealer contract from starting.",
+   "answer": "Tires come from Kenda, with Schwalbe as the backup when a shipment is over two weeks late."
+  },
+  {
+   "id": "invoices-1",
+   "length": 5,
+   "question": "How many days until dealer invoices are due?",
+   "answer": "Dealer invoices are due in 45 days, and an order over 20,000 dollars pays a third in advance."
+  },
+  {
+   "id": "invoices-2",
+   "length": 15,
+   "question": "How many days until dealer invoices are due? Velo Lyon wants to open an account with a first order of twelve touring models and some spare parts.",
+   "answer": "Dealer invoices are due in 45 days, and an order over 20,000 dollars pays a third in advance."
+  },
+  {
+   "id": "invoices-3",
+   "length": 30,
+   "question": "How many days until dealer invoices are due? Velo Lyon wants to open an account with a first order of twelve touring models and some spare parts. They run three stores along the Rhone, their owner used to race with our founder, and they ask for softer terms because the season there starts late.",
+   "answer": "Dealer invoices are due in 45 days, and an order over 20,000 dollars pays a third in advance."
+  },
+  {
+   "id": "invoices-4",
+   "length": 60,
+   "question": "How many days until dealer invoices are due? Velo Lyon wants to open an account with a first order of twelve touring models and some spare parts. They run three stores along the Rhone, their owner used to race with our founder, and they ask for softer terms because the season there starts late. Their credit report came back average, with one unpaid lease in 2023 that they blame on a flooded basement. Sales would love a flagship in France before summer. Write down what we normally offer, what a large first purchase changes, and who could grant an exception, because their buyer visits on Wednesday and expects a contract on the table when lunch is finished.",
+   "answer": "Dealer invoices are due in 45 days, and an order over 20,000 dollars pays a third in advance."
+  },
+  {
+   "id": "hiring-1",
+   "length": 5,
+   "question": "Who do new mechanics shadow at first?",
+   "answer": "New mechanics shadow Oskar for their first month before they build alone."
+  },
+  {
+   "id": "hiring-2",
+   "length": 15,
+   "question": "Who do new mechanics shadow at first? Lena starts on January 11 after six years at a repair cafe, and her manager is away that week.",
+   "answer": "New mechanics shadow Oskar for their first month before they build alone."
+  },
+  {
+   "id": "hiring-3",
+   "length": 30,
+   "question": "Who do new mechanics shadow at first? Lena starts on January 11 after six years at a repair cafe, and her manager is away that week. She already owns her tools, asked about parking and lunch, and hopes to learn wheel truing because the cafe never let her near an expensive rim.",
+   "answer": "New mechanics shadow Oskar for their first month before they build alone."
+  },
+  {
+   "id": "hiring-4",
+   "length": 60,
+   "question": "Who do new mechanics shadow at first? Lena starts on January 11 after six years at a repair cafe, and her manager is away that week. She already owns her tools, asked about parking and lunch, and hopes to learn wheel truing because the cafe never let her near an expensive rim. I am writing her welcome letter now and would like it to describe the opening weeks clearly: who meets her at the gate, where she stands, what she may touch, and when somebody checks her work. She sounded nervous on the phone, so a friendly plan with names would help. Also mention the safety shoes, the locker key, and the birthday cake tradition.",
+   "answer": "New mechanics shadow Oskar for their first month before they build alone."
+  },
+  {
+   "id": "returns-1",
+   "length": 5,
+   "question": "Within how many days can bikes be returned?",
+   "answer": "Bikes can be returned within 30 days if they were ridden less than 50 kilometers."
+  },
+  {
+   "id": "returns-2",
+   "length": 15,
+   "question": "Within how many days can bikes be returned? A father bought a mountain model for his daughter, and she grew out of it over one summer.",
+   "answer": "Bikes can be returned within 30 days if they were ridden less than 50 kilometers."
+  },
+  {
+   "id": "returns-3",
+   "length": 30,
+   "question": "Within how many days can bikes be returned? A father bought a mountain model for his daughter, and she grew out of it over one summer. He kept the box, the manual, and both reflectors, and he says she only rode around the block, though the tires look quite worn in the photo.",
+   "answer": "Bikes can be returned within 30 days if they were ridden less than 50 kilometers."
+  },
+  {
+   "id": "returns-4",
+   "length": 60,
+   "question": "Within how many days can bikes be returned? A father bought a mountain model for his daughter, and she grew out of it over one summer. He kept the box, the manual, and both reflectors, and he says she only rode around the block, though the tires look quite worn in the photo. He first wrote in August, nobody answered, and he wrote again today with our support address in capital letters. I feel we owe him something for the silence. Explain what the policy says, whether the date of his first message counts, and what else we might offer, like a trade toward a larger size, so he leaves happy and tells his cycling club.",
+   "answer": "Bikes can be returned within 30 days if they were ridden less than 50 kilometers."
+  },
+  {
+   "id": "testing-1",
+   "length": 5,
+   "question": "How many load cycles must a frame design survive?",
+   "answer": "Every frame design must survive 100,000 load cycles on the test rig before production."
+  },
+  {
+   "id": "testing-2",
+   "length": 15,
+   "question": "How many load cycles must a frame design survive? The new step-through prototype cracked last night, and the engineers argue over whether the weld or the tube failed.",
+   "answer": "Every frame design must survive 100,000 load cycles on the test rig before production."
+  },
+  {
+   "id": "testing-3",
+   "length": 30,
+   "question": "How many load cycles must a frame design survive? The new step-through prototype cracked last night, and the engineers argue over whether the weld or the tube failed. Ines measured the gap with a feeler gauge, Marco thinks the jig was loose, and the lab camera stopped recording an hour earlier because its disk was full.",
+   "answer": "Every frame design must survive 100,000 load cycles on the test rig before production."
+  },
+  {
+   "id": "testing-4",
+   "length": 60,
+   "question": "How many load cycles must a frame design survive? The new step-through prototype cracked last night, and the engineers argue over whether the weld or the tube failed. Ines measured the gap with a feeler gauge, Marco thinks the jig was loose, and the lab camera stopped recording an hour earlier because its disk was full. The trade show in Taipei opens in five weeks and the brochure with this bicycle is already printed. Management asked me for a plain summary: what the requirement is, how far we got, and what a second attempt costs in time. Please keep the blame out of it, and suggest if we could show a painted dummy at the booth while the real one is repeated.",
+   "answer": "Every frame design must survive 100,000 load cycles on the test rig before production."
+  },
+  {
+   "id": "photos-1",
+   "length": 5,
+   "question": "Who shoots our product photos?",
+   "answer": "Product photos are shot by Studio Amsel in Cologne, and we own the full rights to them."
+  },
+  {
+   "id": "photos-2",
+   "length": 15,
+   "question": "Who shoots our product photos? A cycling magazine wants four pictures of the Heron for its March cover and asks about credit.",
+   "answer": "Product photos are shot by Studio Amsel in Cologne, and we own the full rights to them."
+  },
+  {
+   "id": "photos-3",
+   "length": 30,
+   "question": "Who shoots our product photos? A cycling magazine wants four pictures of the Heron for its March cover and asks about credit. Their editor needs large files by Friday, prefers a gray background, and would like one with a rider in the rain, which I do not think exists yet.",
+   "answer": "Product photos are shot by Studio Amsel in Cologne, and we own the full rights to them."
+  },
+  {
+   "id": "photos-4",
+   "length": 60,
+   "question": "Who shoots our product photos? A cycling magazine wants four pictures of the Heron for its March cover and asks about credit. Their editor needs large files by Friday, prefers a gray background, and would like one with a rider in the rain, which I do not think exists yet. Last year a newspaper cropped our picture badly and printed the wrong name under it, and the founder was upset for weeks. So before I send anything, tell me who made these, whether we need permission, how the caption should read, and where the originals are stored. If a rain picture must be arranged, I also need a contact and a guess at the fee.",
+   "answer": "Product photos are shot by Studio Amsel in Cologne, and we own the full rights to them."
+  },
+  {
+   "id": "outage-1",
+   "length": 5,
+   "question": "Which region does the web shop fail over to?",
+   "answer": "The web shop fails over to the Dublin region when Frankfurt is down for five minutes."
+  },
+  {
+   "id": "outage-2",
+   "length": 15,
+   "question": "Which region does the web shop fail over to? Checkout was slow all morning, customers saw a blank page twice, and the phones have not stopped since nine.",
+   "answer": "The web shop fails over to the Dublin region when Frankfurt is down for five minutes."
+  },
+  {
+   "id": "outage-3",
+   "length": 30,
+   "question": "Which region does the web shop fail over to? Checkout was slow all morning, customers saw a blank page twice, and the phones have not stopped since nine. The status page of our host stays green, yet two monitors turned red at 09:14, and a colleague in Vienna cannot open the site from any network she tried.",
+   "answer": "The web shop fails over to the Dublin region when Frankfurt is down for five minutes."
+  },
+  {
+   "id": "outage-4",
+   "length": 60,
+   "question": "Which region does the web shop fail over to? Checkout was slow all morning, customers saw a blank page twice, and the phones have not stopped since nine. The status page of our host stays green, yet two monitors turned red at 09:14, and a colleague in Vienna cannot open the site from any network she tried. I am covering for Jonas, who is on a plane to Lisbon, and I have never handled one of these. Walk me through what happens by itself and what a person must do, how I can tell that traffic moved, and whether orders placed during the gap are lost. Then help me write three calm sentences for the banner and social accounts.",
+   "answer": "The web shop fails over to the Dublin region when Frankfurt is down for five minutes."
+  },
+  {
+   "id": "parking-1",
+   "length": 5,
+   "question": "Is there visitor parking on Sundays?",
+   "answer": null
+  },
+  {
+   "id": "parking-2",
+   "length": 15,
+   "question": "Is there visitor parking on Sundays? My uncle drives a camper van and wants to see the factory while he passes through town with his dog.",
+   "answer": null
+  },
+  {
+   "id": "parking-3",
+   "length": 30,
+   "question": "Is there visitor parking on Sundays? My uncle drives a camper van and wants to see the factory while he passes through town with his dog. He is seventy, walks slowly, and gets confused by apps that ask for a plate number, so a simple gate with a friendly human would suit him far better.",
+   "answer": null
+  },
+  {
+   "id": "parking-4",
+   "length": 60,
+   "question": "Is there visitor parking on Sundays? My uncle drives a camper van and wants to see the factory while he passes through town with his dog. He is seventy, walks slowly, and gets confused by apps that ask for a plate number, so a simple gate with a friendly human would suit him far better. He used to repair clocks and loves machines of any type. We thought of bringing sandwiches and staying about two hours, maybe with my cousin who studies design in Prague. If Sunday is impossible, name another quiet moment, tell us which entrance is easiest, and say whether the animal can come inside or must wait in the vehicle with an open window.",
+   "answer": null
+  },
+  {
+   "id": "music-1",
+   "length": 5,
+   "question": "Which song plays in the television advert?",
+   "answer": null
+  },
+  {
+   "id": "music-2",
+   "length": 15,
+   "question": "Which song plays in the television advert? My neighbor hums it constantly and nobody at our dinner could name the singer or the album.",
+   "answer": null
+  },
+  {
+   "id": "music-3",
+   "length": 30,
+   "question": "Which song plays in the television advert? My neighbor hums it constantly and nobody at our dinner could name the singer or the album. It has a slow piano, a woman's voice, and something like a whistle near the end, and the advert shows children racing down a dune toward the sea.",
+   "answer": null
+  },
+  {
+   "id": "music-4",
+   "length": 60,
+   "question": "Which song plays in the television advert? My neighbor hums it constantly and nobody at our dinner could name the singer or the album. It has a slow piano, a woman's voice, and something like a whistle near the end, and the advert shows children racing down a dune toward the sea. We tried three recognition apps, a radio forum, and an old friend who owns a record store, all useless. My wife believes it was written specially for the campaign, and I bet her a pizza that it is a cover of some seventies tune. Settle our bet, please, and point me to a place that sells it, vinyl if possible, since her anniversary gift is still missing.",
+   "answer": null
+  },
+  {
+   "id": "canteen-1",
+   "length": 5,
+   "question": "What does the canteen cook on Thursdays?",
+   "answer": null
+  },
+  {
+   "id": "canteen-2",
+   "length": 15,
+   "question": "What does the canteen cook on Thursdays? A delegation of eight visitors arrives then, and two of them are vegan while one cannot eat nuts.",
+   "answer": null
+  },
+  {
+   "id": "canteen-3",
+   "length": 30,
+   "question": "What does the canteen cook on Thursdays? A delegation of eight visitors arrives then, and two of them are vegan while one cannot eat nuts. Last spring a guest had only bread and an apple, which was embarrassing, and the head of their group still jokes about it at every meeting we attend.",
+   "answer": null
+  },
+  {
+   "id": "canteen-4",
+   "length": 60,
+   "question": "What does the canteen cook on Thursdays? A delegation of eight visitors arrives then, and two of them are vegan while one cannot eat nuts. Last spring a guest had only bread and an apple, which was embarrassing, and the head of their group still jokes about it at every meeting we attend. I could book the Italian place across the river, but it is noisy, the tables are tiny, and walking there in January wind is no pleasure. Alternatively a caterer might bring soup and salad to the glass room. Compare those choices for me, mention what the kitchen needs to know and how early, and draft a cheerful note that asks our guests about allergies.",
+   "answer": null
+  },
+  {
+   "id": "patent-1",
+   "length": 5,
+   "question": "Did anyone patent the folding pedal?",
+   "answer": null
+  },
+  {
+   "id": "patent-2",
+   "length": 15,
+   "question": "Did anyone patent the folding pedal? A student from Delft emailed a sketch that looks similar and asks whether she may publish her thesis.",
+   "answer": null
+  },
+  {
+   "id": "patent-3",
+   "length": 30,
+   "question": "Did anyone patent the folding pedal? A student from Delft emailed a sketch that looks similar and asks whether she may publish her thesis. Her drawing uses a magnet and a spring steel clip, she built one from printed plastic, and her professor insists on a written statement from us before June.",
+   "answer": null
+  },
+  {
+   "id": "patent-4",
+   "length": 60,
+   "question": "Did anyone patent the folding pedal? A student from Delft emailed a sketch that looks similar and asks whether she may publish her thesis. Her drawing uses a magnet and a spring steel clip, she built one from printed plastic, and her professor insists on a written statement from us before June. I like her attitude and would hate to scare a young inventor with lawyers. On the other side, the founder is protective about ideas and once spent a year in court over a bell. Find out what we registered, in which countries, and until when, then help me phrase a kind reply that encourages her, promises nothing, and proposes a coffee in Utrecht.",
+   "answer": null
+  },
+  {
+   "id": "weather-1",
+   "length": 5,
+   "question": "Will it snow during the summer picnic?",
+   "answer": null
+  },
+  {
+   "id": "weather-2",
+   "length": 15,
+   "question": "Will it snow during the summer picnic? Karin insists on renting heaters after the freak storm that ruined the tent two years ago.",
+   "answer": null
+  },
+  {
+   "id": "weather-3",
+   "length": 30,
+   "question": "Will it snow during the summer picnic? Karin insists on renting heaters after the freak storm that ruined the tent two years ago. She already collected quotes, one of them outrageous, and she wants a decision before her vacation begins, because the rental firm keeps nothing in stock past that point.",
+   "answer": null
+  },
+  {
+   "id": "weather-4",
+   "length": 60,
+   "question": "Will it snow during the summer picnic? Karin insists on renting heaters after the freak storm that ruined the tent two years ago. She already collected quotes, one of them outrageous, and she wants a decision before her vacation begins, because the rental firm keeps nothing in stock past that point. I find the idea silly, but forty relatives with toddlers and grandparents would complain loudly if they froze. Perhaps blankets and hot chocolate are enough. Look at how such days usually turn out there, estimate the risk in simple language, and list what we could borrow for free, so that I can answer Karin with facts and still keep the budget under control.",
+   "answer": null
+  },
+  {
+   "id": "tax-1",
+   "length": 5,
+   "question": "Which tax office handles our Lisbon branch?",
+   "answer": null
+  },
+  {
+   "id": "tax-2",
+   "length": 15,
+   "question": "Which tax office handles our Lisbon branch? A letter in Portuguese came with a stamp I cannot read and a deadline printed in red.",
+   "answer": null
+  },
+  {
+   "id": "tax-3",
+   "length": 30,
+   "question": "Which tax office handles our Lisbon branch? A letter in Portuguese came with a stamp I cannot read and a deadline printed in red. The translator is ill, the online portal rejects my login, and the notary who set up the branch has retired to an island with no telephone, or so his son claims.",
+   "answer": null
+  },
+  {
+   "id": "tax-4",
+   "length": 60,
+   "question": "Which tax office handles our Lisbon branch? A letter in Portuguese came with a stamp I cannot read and a deadline printed in red. The translator is ill, the online portal rejects my login, and the notary who set up the branch has retired to an island with no telephone, or so his son claims. It mentions a sum of 1,870 euros, a paragraph number, and the word for penalty, which I recognized from a film. Before anyone panics, decode what it probably demands, whom I should visit, and which papers to carry. A template for a polite extension request in both languages would calm me down, as would knowing if a mistake here can become expensive.",
+   "answer": null
+  }
+ ]
+}

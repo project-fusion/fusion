@@ -97,7 +97,8 @@ pub struct Recalled {
     pub fact: SharedFact,
     /// By meaning, the cosine similarity; by words, the harmonic mean of
     /// the share of the fact's stems the question holds and the share of
-    /// the question's the fact holds (Recall's `Stemmed`).
+    /// the question's the fact holds, a long question counted as a short one
+    /// (Recall's `Stemmed`).
     pub score: f32,
     /// `current`; `contested`, in an open contest; or `unchecked`, not yet
     /// checked for a contest. An agent uses only a current fact.

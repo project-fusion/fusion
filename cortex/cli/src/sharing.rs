@@ -9,10 +9,10 @@ use std::fmt::Write as _;
 
 use fusion_cortex_core::{storage::Location, Error};
 use fusion_cortex_engram::{
-    shared::{Purpose, Recalled, Shared, Waiting},
+    shared::{Purpose, Recall, Recalled, Shared, Waiting},
     Fact, Scope,
 };
-use fusion_cortex_recall::Found;
+use fusion_cortex_recall::{Found, Scorer as _, Stemmed};
 use fusion_rules::error::{Failure, Outcome};
 use serde::Serialize;
 use uuid::Uuid;
@@ -433,7 +433,18 @@ pub async fn nearest(
         .recall(&question, &scopes, most)
         .await
         .map_err(|error| refused("cannot read shared memory", &error))?;
-    Ok(Nearest {
+    Ok(near(&question, &scopes, found))
+}
+
+/// What `found`, the service's answer to `question`, gives Recall to place.
+///
+/// A ranking by words is scored again here, by this version's [`Stemmed`]: a
+/// service from before a question counted as at most
+/// [`fusion_cortex_recall::COUNTED`] stems scores every fact near nothing for
+/// a long question.
+pub(crate) fn near(question: &str, scopes: &[Scope], found: Recall) -> Nearest {
+    let by_words = found.ranking == "words";
+    Nearest {
         floor: crate::memory::shared_floor(&found.ranking),
         facts: found
             .facts
@@ -441,8 +452,14 @@ pub async fn nearest(
             // A fact outside the scopes asked for is not this reader's to place.
             .filter(|recalled| scopes.contains(&recalled.fact.scope))
             .map(placeable)
+            .map(|mut found| {
+                if by_words {
+                    found.similarity = Stemmed.score(question, &found.fact);
+                }
+                found
+            })
             .collect(),
-    })
+    }
 }
 
 /// A fact the service recalled, as Recall decides whether to place it.
@@ -730,6 +747,40 @@ mod tests {
     use fusion_cortex_engram::Trust;
 
     use super::*;
+
+    #[test]
+    fn a_ranking_by_meaning_keeps_the_services_scores() {
+        let recalled = |ranking: &str| Recall {
+            ranking: ranking.to_owned(),
+            facts: vec![Recalled {
+                fact: serde_json::from_value(serde_json::json!({
+                    "id": Uuid::now_v7(),
+                    "content": "The site deploys on Fridays.",
+                    "scope": Scope::Organization,
+                    "trust": Trust::Person,
+                    "confidence": 0.9,
+                    "held": false,
+                    "contests": null,
+                }))
+                .unwrap(),
+                score: 0.42,
+                status: "current".to_owned(),
+                contested_with: vec![],
+                cites: vec![],
+            }],
+        };
+        let scored = |ranking| {
+            near(
+                "When does the site deploy?",
+                &[Scope::Organization],
+                recalled(ranking),
+            )
+            .facts[0]
+                .similarity
+        };
+        assert_eq!(scored("meaning").to_bits(), 0.42_f32.to_bits());
+        assert!(scored("words") > 0.42, "scored again by its words");
+    }
 
     #[test]
     fn what_a_service_says_is_printed_on_one_line_and_drives_no_terminal() {
