@@ -752,6 +752,7 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
     // Typing is editing, whatever the focus did. The field has to hold the value
     // while it is being changed, or a keystroke lands in a rendering.
     this.editing = true
+    this.typing = true
     const typed = (event.target as HTMLInputElement).value
     if (this.mode === 'multiple') {
       this.draft = typed

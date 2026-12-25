@@ -93,6 +93,12 @@ export declare class MixinPickerFieldInterface {
   protected readonly panel: PopoverController
 
   /**
+   * Whether the panel may slide over the field, where neither side of it holds
+   * the whole picker. Yes, unless a family's picker scrolls.
+   */
+  protected coversField(): boolean
+
+  /**
    * Told the panel has been placed, and how wide the window leaves it room to
    * be, in pixels.
    *
@@ -234,8 +240,8 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
          it scrolled inside itself: on a 390 by 664 phone, Date Input's month
          was held to 306 of its 386 above the field, with its last week out of
          sight. Covering the field keeps the month whole, as a phone's own date
-         picker does. */
-      cover: true,
+         picker does. A family whose picker scrolls says it does not. */
+      cover: () => this.coversField(),
       /* Wider than the four every other panel here takes. Those sit against a
          control the same width as themselves and read as an extension of it; this
          one is a picker of its own size hanging off a field, so the gap is what
@@ -247,6 +253,17 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
       placement: 'bottom-start',
       surface: () => this.partNamed('surface'),
     })
+
+    /**
+     * Whether the panel may slide over the field, where neither side of it
+     * holds the whole picker.
+     *
+     * Yes, for a picker of a fixed shape. A family whose picker scrolls says
+     * no, and its panel is held to the room beside the field.
+     */
+    protected coversField(): boolean {
+      return true
+    }
 
     /**
      * Told the panel has been placed, and how wide the window leaves it room to

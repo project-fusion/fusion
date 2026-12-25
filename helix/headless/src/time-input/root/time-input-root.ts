@@ -365,11 +365,13 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
   picker?: 'list' | 'wheels'
 
   /**
-   * Placeholder text shown before a time is entered.
+   * The text the field shows before a time is entered. `{example}` is a time
+   * written as the field writes one, `2:30 PM` in `en-US` and `14:30` in
+   * `de-DE`, and two of them in `range`.
    */
   @words
   @property()
-  placeholder = 'HH:mm'
+  placeholder = '{example}'
 
   /**
    * The message shown when a range holds more than two times.
@@ -421,7 +423,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
    * moved to the nearest time on offer. See Time Picker's `show-now`. Its words
    * are `now-label`.
    */
-  @property({ attribute: 'show-now', type: Boolean })
+  @property({ attribute: 'show-now', reflect: true, type: Boolean })
   showNow = false
 
   /**
@@ -505,6 +507,23 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
     return this.timeStyle === 'iso' || !this.isTime(at)
       ? at
       : writeClock(at, clockLocale(this.language, this.hourCycle), this.seconds)
+  }
+
+  /** A time as the field writes one, which it also reads back. */
+  private get example(): string {
+    return this.written(this.seconds ? '14:30:15' : '14:30')
+  }
+
+  /** The text of the empty field, with the example in it. */
+  private get prompt(): string {
+    return formatWords(this, 'placeholder', {
+      example:
+        this.mode === 'range'
+          ? ['09:00', '17:00']
+              .map((one) => this.written(this.seconds ? `${one}:00` : one))
+              .join(' – ')
+          : this.example,
+    })
   }
 
   /** What the field shows: the value while it is being edited, a reading when not. */
@@ -617,6 +636,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
     // Typing is editing, whatever the focus did. The field has to hold the value
     // while it is being changed, or a keystroke lands in a rendering.
     this.editing = true
+    this.typing = true
     const typed = (event.target as HTMLInputElement).value
     if (this.mode === 'multiple') {
       this.draft = typed
@@ -713,7 +733,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
       return (
         this.badInputMessage ||
         formatWords(this, 'unreadableMessage', {
-          example: this.written(this.seconds ? '14:30:15' : '14:30'),
+          example: this.example,
           mode: this.mode ?? 'single',
           shape: this.seconds ? 'HH:mm:ss' : 'HH:mm',
         })
@@ -770,8 +790,33 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
   unreadableMessage =
     '{mode, select, single {Enter a time such as {example}.} other {Enter times such as {example}, separated by commas.}}'
 
+  /**
+   * The list stays clear of the field, since it scrolls in whatever room is
+   * beside it. Over the field it hid what the reader typed, on a phone held on
+   * its side. The wheels are a fixed shape and may cover it, as a calendar may.
+   */
+  protected override coversField(): boolean {
+    return this.picker === 'wheels'
+  }
+
+  /** How tall the picker was when it last brought its answer into view. */
+  private revealedAt = 0
+
+  /** Brings the answer back into view where the room made the list shorter or taller. */
+  protected override placed(room: number | undefined): void {
+    super.placed(room)
+    const picker = this.partNamed<HTMLElement & { reveal?: () => void }>('picker')
+    if (picker && picker.offsetHeight !== this.revealedAt) {
+      this.revealedAt = picker.offsetHeight
+      picker.reveal?.()
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed)
+    if (!this.open) {
+      this.revealedAt = 0
+    }
     /* After the mixin has shown the panel, not before. A set of wheels centers
        each on its own answer and cannot do it against a box of zero height,
        which is what everything in a `popover` measures until something shows
@@ -915,7 +960,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
       .value=${this.display}
       name=${this.name || nothing}
       placeholder=${
-        this.mode === 'multiple' && this.held.length > 0 ? nothing : this.placeholder || nothing
+        this.mode === 'multiple' && this.held.length > 0 ? nothing : this.prompt || nothing
       }
       role="combobox"
       aria-controls="surface"

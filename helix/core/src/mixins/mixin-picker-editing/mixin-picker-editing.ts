@@ -3,6 +3,7 @@ import type { HelixFormElement } from '../../helix-form-element/helix-form-eleme
 import { composing } from '../../utils/composing/composing.js'
 import type { MixinControllerOpenInterface } from '../mixin-controller-open/mixin-controller-open.js'
 import type { MixinControllerValueInterface } from '../mixin-controller-value/mixin-controller-value.js'
+import type { MixinFieldInterface } from '../mixin-field/mixin-field.js'
 import type { MixinPickerFieldInterface } from '../mixin-picker-field/mixin-picker-field.js'
 
 // biome-ignore lint/suspicious/noExplicitAny: mixin constructors are variadic by nature
@@ -12,6 +13,7 @@ type Constructor<T> = new (...args: any[]) => T
 type EditingBase = HelixFormElement &
   MixinControllerOpenInterface &
   MixinControllerValueInterface &
+  MixinFieldInterface &
   MixinPickerFieldInterface
 
 /**
@@ -32,6 +34,12 @@ export declare class MixinPickerEditingInterface {
    * Whether the caret is in the field, which is when it holds the value.
    */
   protected editing: boolean
+
+  /**
+   * Whether the reader has typed since the field last took an answer, which is
+   * while it says nothing of what is wrong. A family sets it on each `input`.
+   */
+  protected typing: boolean
 
   /** The caret has left, so the field renders again. */
   protected readonly handleBlur: () => void
@@ -124,10 +132,33 @@ export const MixinPickerEditing = <T extends Constructor<EditingBase>>(Base: T) 
     @state()
     protected draft = ''
 
+    /**
+     * Whether the reader has typed since the field last took an answer.
+     *
+     * **A date or a time is wrong until its last character**, so a field that
+     * had been answered once turned red at the first key of a new answer:
+     * `2:30 PM` was refused all the way through, and taken as the reader left
+     * it. The message waits for the `change` that ends the typing, for the
+     * caret to leave, or for a submit.
+     */
+    @state()
+    protected typing = false
+
+    protected override midEdit(): boolean {
+      return this.typing
+    }
+
+    private readonly handleSettled = (event: Event): void => {
+      if (event.type === 'change' || !this.checkingValidity) {
+        this.typing = false
+      }
+    }
+
     /** Empties the text still being typed along with the value. */
     override formResetCallback(): void {
       super.formResetCallback()
       this.draft = ''
+      this.typing = false
     }
 
     /**
@@ -159,6 +190,7 @@ export const MixinPickerEditing = <T extends Constructor<EditingBase>>(Base: T) 
     /** The caret has left, so the field renders again. */
     protected readonly handleBlur = (): void => {
       this.editing = false
+      this.typing = false
     }
 
     /**
@@ -225,6 +257,8 @@ export const MixinPickerEditing = <T extends Constructor<EditingBase>>(Base: T) 
       this.addEventListener('pointercancel', this.handlePress)
       this.addEventListener('click', this.handlePress)
       this.addEventListener('keydown', this.handleEditKey)
+      this.addEventListener('change', this.handleSettled)
+      this.addEventListener('invalid', this.handleSettled)
     }
 
     override disconnectedCallback(): void {
@@ -233,6 +267,8 @@ export const MixinPickerEditing = <T extends Constructor<EditingBase>>(Base: T) 
       this.removeEventListener('pointercancel', this.handlePress)
       this.removeEventListener('click', this.handlePress)
       this.removeEventListener('keydown', this.handleEditKey)
+      this.removeEventListener('change', this.handleSettled)
+      this.removeEventListener('invalid', this.handleSettled)
     }
 
     /**

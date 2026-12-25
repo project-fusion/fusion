@@ -186,22 +186,63 @@ slot[name="end"]::slotted(*) {
 [part="picker"] {
   --time-picker-list-background-color: transparent;
   --time-picker-list-border-width: 0;
+  /* As many rows as the room beside the field holds, and never less than one. */
+  --time-picker-list-block-size: max(
+    var(--_time-one),
+    min(var(--_time-list), var(--floating-available-block-size, 100vb) - var(--_time-frame))
+  );
 }
 
 [part="surface"] {
   --_floating-border-color: var(--time-input-border-color, var(--helix-color-border-floating));
   --_floating-border-width: var(--time-input-border-width, var(--helix-border-floating));
   --_floating-shadow: var(--time-input-shadow, var(--helix-shadow-floating));
+  /* The list's own seven rows, or the page's hook, read here because the
+     picker inside writes that hook. */
+  --_time-list: var(--time-picker-list-block-size, calc(var(--helix-size-control-tight) * 7));
+  /* One row, as tall as Option draws it. */
+  --_time-one: var(--helix-size-control-tight);
+  /* What the panel takes around the list. */
+  --_time-frame: calc(
+    var(--helix-space-2xs) +
+    var(--_time-end, var(--helix-space-2xs)) +
+    2 *
+    var(--helix-border-floating) +
+    var(--_time-now, 0px)
+  );
 
   inline-size: var(--floating-anchor-inline-size, 100%);
   min-inline-size: max-content;
-  /*
- *  Block padding only.
- */
-  overflow: hidden;
-  padding-block: var(--helix-space-2xs);
+  /* The list scrolls and this does not, unless a page's own header or footer
+     leaves the list no room. */
+  max-block-size: max(
+    var(--_time-one) +
+    var(--_time-frame),
+    var(--floating-available-block-size, 100vb)
+  );
+  overflow: hidden auto;
+  /* Block padding only. */
+  padding-block: var(--helix-space-2xs) var(--_time-end, var(--helix-space-2xs));
   padding-inline: var(--helix-space-none);
   position: absolute;
+}
+
+@media (pointer: coarse) {
+  [part="surface"] {
+    --_time-one: max(var(--helix-size-control-tight), var(--helix-size-target));
+  }
+}
+
+/* The button for the current time stands under the list, a row and its gap. What
+   a finger can press around it reaches past the row on a touch screen, so the
+   panel ends below that, and does not scroll by the difference. */
+:host([show-now]) {
+  --_time-end: max(
+    var(--helix-space-2xs),
+    (var(--helix-size-target) - var(--helix-size-control-tight)) /
+    2
+  );
+  --_time-now: calc(var(--helix-size-control-tight) + var(--helix-space-xs));
 }
 
 /* What a page puts above or below the times stands apart from them by the

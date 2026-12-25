@@ -46,7 +46,7 @@ export interface PopoverOptions {
   crossOffset?: number | (() => number)
 
   /** Whether the surface may cover its anchor to stay whole in the window. See `FloatingController`. */
-  cover?: boolean
+  cover?: boolean | (() => boolean)
 
   /** How close to the window's edges the surface may come, in pixels. See `FloatingController`. */
   padding?: number | (() => number | undefined)

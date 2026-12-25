@@ -103,6 +103,12 @@ export declare class MixinFieldInterface {
   required: boolean
 
   /**
+   * Whether the reader is partway through changing the value, when what the
+   * field would say of it is not shown yet.
+   */
+  protected midEdit(): boolean
+
+  /**
    * Re-reads the platform's verdict, for a control that has just reported one.
    *
    * Call it straight after `setValidity`. Nothing else can: validity changes
@@ -439,6 +445,17 @@ export const MixinField = <T extends Constructor<HelixElement>>(Base: T) => {
     }
 
     /**
+     * Whether the reader is partway through changing the value, when what the
+     * field would say of it is not shown yet. The value is still invalid to
+     * the form, and a page's own `feedback` still shows.
+     *
+     * Never, unless a family's text is no answer until it is whole.
+     */
+    protected midEdit(): boolean {
+      return false
+    }
+
+    /**
      * @internal The message actually shown: the consumer's, or the platform's,
      * or none. Wiring a field does to itself, read by its own template. A
      * consumer sets `feedback` and reads validity from the platform.
@@ -453,6 +470,7 @@ export const MixinField = <T extends Constructor<HelixElement>>(Base: T) => {
       if (
         !this.validates ||
         !this.touched ||
+        this.midEdit() ||
         isDisabled === true ||
         internalsOf(this).validity.valid
       ) {
