@@ -54,7 +54,8 @@ helix-headless-suggestions::part(listbox-error) {
   padding: 0.25rem 0.5rem;
 }
 
-/* The live regions are heard and not seen. */
+/* The list's name and the live regions are heard and not seen. */
+helix-headless-suggestions::part(listbox-label),
 helix-headless-suggestions::part(live),
 helix-headless-suggestions::part(listbox-live) {
   block-size: 1px;
