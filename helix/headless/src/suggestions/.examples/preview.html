@@ -1,0 +1,36 @@
+<!-- @summary A message box with its list of people open over it, after an @ is typed. -->
+<!-- @min 300 -->
+
+<link
+  href="styles.css"
+  rel="stylesheet"
+/>
+
+<div class="message">
+  <helix-headless-chat-composer
+    id="suggestions-message"
+    label="Message"
+    value="Can you review this, @"
+  ></helix-headless-chat-composer>
+  <helix-headless-suggestions
+    for="suggestions-message"
+    label="People"
+    open
+  >
+    <helix-headless-option
+      description="Design"
+      value="@DanaReyes"
+      >Dana Reyes</helix-headless-option
+    >
+    <helix-headless-option
+      description="Engineering"
+      value="@DanielCho"
+      >Daniel Cho</helix-headless-option
+    >
+    <helix-headless-option
+      description="Support"
+      value="@MiraPatel"
+      >Mira Patel</helix-headless-option
+    >
+  </helix-headless-suggestions>
+</div>
