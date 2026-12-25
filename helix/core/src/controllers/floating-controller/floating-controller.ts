@@ -126,8 +126,10 @@ export interface FloatingOptions {
    * list can scroll and stay usable in whatever room it gets, and a month
    * held to the room above a field on a short phone lost its last week. On,
    * it is held to the window instead, and covers the field it came from.
+   *
+   * A function where it can change, read at each placement.
    */
-  cover?: boolean
+  cover?: boolean | (() => boolean)
 
   /**
    * How close to the window's edges the floating element may come, in
@@ -429,6 +431,8 @@ export class FloatingController implements ReactiveController {
       const inside = this.options.within?.()
       middleware.push(shift({ padding: margin, ...(inside ? { boundary: inside } : {}) }))
     }
+    const cover =
+      typeof this.options.cover === 'function' ? this.options.cover() : this.options.cover
     if (this.options.resize !== false) {
       middleware.push(
         size({
@@ -449,7 +453,7 @@ export class FloatingController implements ReactiveController {
                cover its anchor and is taller than the side it landed on. The
                slide after this pass moves it on screen. */
             const whole =
-              this.options.cover && elements.floating.scrollHeight > availableHeight
+              cover && elements.floating.scrollHeight > availableHeight
                 ? window.innerHeight - margin * 2
                 : availableHeight
             elements.floating.style.setProperty(
@@ -472,7 +476,7 @@ export class FloatingController implements ReactiveController {
         }),
       )
     }
-    if (this.options.cover) {
+    if (cover) {
       /* Along the side's own axis, which `shift` above leaves alone, so an
          element taller than either side slides over its anchor until all of
          it is in the window. One that fits its side does not move. */

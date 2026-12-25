@@ -103,7 +103,7 @@ helix-headless-time-input::part(picker-list-label) {
 helix-headless-time-input::part(picker-list-items) {
   display: flex;
   flex-direction: column;
-  max-block-size: 14rem;
+  max-block-size: min(14rem, var(--floating-available-block-size, 100vb) - 0.625rem);
   overflow-y: auto;
 }
 

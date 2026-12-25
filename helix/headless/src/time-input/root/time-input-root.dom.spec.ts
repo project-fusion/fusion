@@ -47,6 +47,12 @@ const type = async (host: InputTime, text: string): Promise<void> => {
   await host.updateComplete
 }
 
+/** The message waits one update more than the text it answers. */
+const settled = async (host: InputTime): Promise<void> => {
+  await host.updateComplete
+  await host.updateComplete
+}
+
 describe('input time', () => {
   test('the list is the real helix-headless-time-picker, not a second one written here', async () => {
     expect(part(await field(), 'picker')?.tagName.toLowerCase()).toBe('helix-headless-time-picker')
@@ -680,5 +686,91 @@ describe('the picker of a closed time input', () => {
     ;(part(host, 'trigger') as HTMLButtonElement).click()
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(host.shadowRoot?.activeElement === part(host, 'picker')).toBe(true)
+  })
+})
+
+describe('a time input says nothing of a time still being typed', () => {
+  /* Measured before this, by hand on a phone: a field that had held 9:00 was
+     red from the first key of `2:30 PM` to the last, and took it on leaving. */
+  const pick = async (host: InputTime): Promise<void> => {
+    host.dispatchEvent(new Event('change', { bubbles: true }))
+    await host.updateComplete
+  }
+
+  test('nor of the wrong time it held before, until the reader leaves it', async () => {
+    const host = await field('locale="en-US" default-value="09:00"')
+    await pick(host)
+    await type(host, 'teatime')
+    expect(hasState(host, 'invalid')).toBe(false)
+    expect(part(host, 'feedback')).toBeNull()
+    expect(internals(host).validity.badInput).toBe(true)
+
+    control(host).dispatchEvent(new Event('change'))
+    await settled(host)
+    expect(part(host, 'feedback')?.textContent?.trim()).toBe(
+      `Enter a time such as ${control(host).placeholder}.`,
+    )
+    expect(control(host).getAttribute('aria-invalid')).toBe('true')
+
+    await type(host, '2:3')
+    await settled(host)
+    expect(part(host, 'feedback')).toBeNull()
+    expect(control(host).getAttribute('aria-invalid')).not.toBe('true')
+
+    control(host).dispatchEvent(new Event('blur'))
+    await settled(host)
+    expect(hasState(host, 'invalid')).toBe(true)
+  })
+
+  test('and a submit asks at once, where a script that only checks does not', async () => {
+    const host = await field('locale="en-US"')
+    await type(host, 'teatime')
+    ;(host as InputTime & { checkValidity(): boolean }).checkValidity()
+    await settled(host)
+    expect(part(host, 'feedback')).toBeNull()
+    host.dispatchEvent(new Event('invalid', { cancelable: true }))
+    await settled(host)
+    expect(part(host, 'feedback')).not.toBeNull()
+  })
+
+  test('while a message of the page still shows', async () => {
+    const host = await field('feedback="Taken."')
+    await type(host, '2')
+    expect(part(host, 'feedback')?.textContent?.trim()).toBe('Taken.')
+  })
+})
+
+describe('an empty time input shows a time as you would type one', () => {
+  /* `Intl` may write a narrow space before the half of the day. */
+  const shown = async (attrs: string): Promise<string> =>
+    control(await field(attrs)).placeholder.replace(/\s/g, ' ')
+
+  test('in the clock, the parts, and the number of times the field takes', async () => {
+    expect(await shown('locale="en-US"')).toBe('2:30 PM')
+    expect(await shown('locale="de-DE"')).toBe('14:30')
+    expect(await shown('locale="en-US" hour-cycle="h23"')).toBe('14:30')
+    expect(await shown('locale="en-US" time-style="iso"')).toBe('14:30')
+    expect(await shown('locale="en-US" seconds')).toBe('2:30:15 PM')
+    expect(await shown('locale="en-US" mode="range"')).toBe('9:00 AM – 5:00 PM')
+    expect(await shown('locale="en-US" mode="multiple"')).toBe('2:30 PM')
+  })
+
+  test('which the field reads back', async () => {
+    for (const [attrs, value] of [
+      ['', '14:30'],
+      ['mode="range"', '09:00,17:00'],
+    ] as const) {
+      const host = await field(`locale="en-US" ${attrs}`)
+      await type(host, control(host).placeholder)
+      control(host).dispatchEvent(new Event('change'))
+      await settled(host)
+      expect(host.value).toBe(value)
+    }
+  })
+
+  test('unless you write your own, with or without the example', async () => {
+    expect(await shown('placeholder="hh:mm"')).toBe('hh:mm')
+    expect(await shown('locale="en-US" placeholder="e.g. {example}"')).toBe('e.g. 2:30 PM')
+    expect(await shown('placeholder=""')).toBe('')
   })
 })
