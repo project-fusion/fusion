@@ -724,11 +724,15 @@ const COMMON: &[&str] = &[
 /// ```
 #[must_use]
 pub fn words(text: &str) -> std::collections::HashSet<String> {
+    each_word(text).collect()
+}
+
+/// Each word of `text` that [`words`] counts, in the text's order.
+fn each_word(text: &str) -> impl Iterator<Item = String> + '_ {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|word| word.chars().count() >= 3)
         .map(str::to_lowercase)
         .filter(|word| !COMMON.contains(&word.as_str()))
-        .collect()
 }
 
 impl Scorer for Overlap {
@@ -840,7 +844,24 @@ pub fn stem(word: &str) -> String {
 /// The stems of a text's words, as [`words`] finds them.
 #[must_use]
 pub fn stems(text: &str) -> std::collections::HashSet<String> {
-    words(text).iter().map(|word| stem(word)).collect()
+    each_word(text).map(|word| stem(&word)).collect()
+}
+
+/// The first `most` of a text's [`stems`], each once and in the text's
+/// order, so the same text always gives the same ones.
+///
+/// ```
+/// let first = fusion_cortex_recall::first_stems("Deploys and deploys of the site", 2);
+/// assert_eq!(first, ["deplo", "site"]);
+/// ```
+#[must_use]
+pub fn first_stems(text: &str, most: usize) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    each_word(text)
+        .map(|word| stem(&word))
+        .filter(|stem| seen.insert(stem.clone()))
+        .take(most)
+        .collect()
 }
 
 /// Scores a fact by how well its words and the question's meet: the
@@ -1917,6 +1938,18 @@ mod tests {
         assert!(Overlap.score(query, &unrelated) < f32::EPSILON);
         assert!(Overlap.score(query, &related) > 0.0);
         assert_eq!(Overlap.id(), "overlap/2");
+    }
+
+    #[test]
+    fn the_first_stems_are_the_texts_first_and_each_once() {
+        let text = "Deploys stall. The deploy of Hartley stalls on Fridays.";
+        assert_eq!(first_stems(text, 3), ["deplo", "stall", "hartle"]);
+        assert_eq!(
+            first_stems(text, 32)
+                .into_iter()
+                .collect::<std::collections::HashSet<_>>(),
+            stems(text)
+        );
     }
 
     #[test]

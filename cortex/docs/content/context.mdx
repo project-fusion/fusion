@@ -194,7 +194,8 @@ cortex measure replay --set items.json --runs 3
   the phrases its answer holds. A question with no answer is one memory should
   not know, and scores when no fact is given. It reports what was answered,
   cited, and found only among facts left out, and the same measures at score
-  floors from 0.1 to 0.5.
+  floors from 0.1 to 0.5. Where the service ranked some questions by meaning
+  and some by words, the report says how many of each and measures no floor.
 - **`replay`** gives the configured model each item's brief twice, without and
   with the facts recall finds for it, and has the model judge each plan
   against the item's rule with no memory in view. It runs no tool, so it

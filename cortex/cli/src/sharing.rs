@@ -400,6 +400,13 @@ fn approve_at(place: &Place, id: Uuid) -> String {
     format!("{}/requests/{id}", place.approvals.trim_end_matches('/'))
 }
 
+/// What the organization's shared memory found near a question.
+pub struct Nearest {
+    pub facts: Vec<Found>,
+    /// The least score one of them needs, for how the service ranked them.
+    pub floor: f32,
+}
+
 /// The facts the organization's shared memory finds nearest `question`, at
 /// most `most`, in its scope and the projects `read` names, for Recall.
 ///
@@ -412,7 +419,7 @@ pub async fn nearest(
     question: &str,
     read: &[Scope],
     most: usize,
-) -> Outcome<Vec<Found>> {
+) -> Outcome<Nearest> {
     let mut scopes = vec![Scope::Organization];
     scopes.extend(
         read.iter()
@@ -426,13 +433,16 @@ pub async fn nearest(
         .recall(&question, &scopes, most)
         .await
         .map_err(|error| refused("cannot read shared memory", &error))?;
-    Ok(found
-        .facts
-        .into_iter()
-        // A fact outside the scopes asked for is not this reader's to place.
-        .filter(|recalled| scopes.contains(&recalled.fact.scope))
-        .map(placeable)
-        .collect())
+    Ok(Nearest {
+        floor: crate::memory::shared_floor(&found.ranking),
+        facts: found
+            .facts
+            .into_iter()
+            // A fact outside the scopes asked for is not this reader's to place.
+            .filter(|recalled| scopes.contains(&recalled.fact.scope))
+            .map(placeable)
+            .collect(),
+    })
 }
 
 /// A fact the service recalled, as Recall decides whether to place it.

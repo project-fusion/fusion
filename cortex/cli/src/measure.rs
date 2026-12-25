@@ -229,6 +229,8 @@ struct Questions {
 #[derive(Debug, Serialize)]
 pub struct Asked {
     pub id: String,
+    /// How the service ranked this question, `words` or `meaning`.
+    pub ranking: String,
     /// Whether the set gives an answer, or says memory should not know.
     pub answerable: bool,
     /// How many facts recall gave to use.
@@ -269,6 +271,7 @@ fn asked(question: &Query, report: &recall::Report) -> Asked {
     let answer: Option<&FactView> = answering.map(|at| &report.facts[at]);
     Asked {
         id: question.id.clone(),
+        ranking: report.ranking.clone(),
         answerable: question.answer.is_some(),
         given: report.facts.len(),
         answered_at: answering.map(|at| at + 1),
@@ -325,7 +328,8 @@ fn at_floor(asked: &[Asked], floor: Option<f32>) -> AtFloor {
 /// What `cortex measure recall` prints.
 #[derive(Debug, Serialize)]
 pub struct RecallReport {
-    /// `words` or `meaning`, as the service ranked.
+    /// `words` or `meaning`, as the service ranked, or `mixed` where it did
+    /// not rank every question one way.
     pub ranking: String,
     pub most: usize,
     /// Whether held facts counted as given.
@@ -341,7 +345,9 @@ pub struct RecallReport {
     pub said_it_does_not_know: Share,
     /// Of the questions with an answer, those it gives no fact for.
     pub wrongly_said_it_does_not_know: Share,
-    /// The measures as if recall gave no fact below each floor.
+    /// The measures as if recall gave no fact below each floor. Empty where
+    /// `ranking` is `mixed`: the two rankings score on different scales, so
+    /// one floor over both means nothing.
     pub floors: Vec<AtFloor>,
     pub questions: Vec<Asked>,
 }
@@ -376,10 +382,10 @@ fn recall_report(
     let answerable = asked.iter().filter(|one| one.answerable).count();
     let answered = asked.iter().filter(|one| one.answered_at.is_some()).count();
     let as_is = at_floor(&asked, None);
+    let first = asked.first().map_or("words", |one| one.ranking.as_str());
+    let mixed = asked.iter().any(|one| one.ranking != first);
     RecallReport {
-        ranking: reports
-            .first()
-            .map_or_else(|| "words".to_owned(), |report| report.ranking.clone()),
+        ranking: if mixed { "mixed" } else { first }.to_owned(),
         most,
         held,
         answered: Share::new(answered, answerable),
@@ -393,12 +399,33 @@ fn recall_report(
         ),
         said_it_does_not_know: as_is.said_it_does_not_know,
         wrongly_said_it_does_not_know: as_is.wrongly_said_it_does_not_know,
-        floors: FLOORS
-            .iter()
-            .map(|floor| at_floor(&asked, *floor))
-            .collect(),
+        floors: if mixed {
+            Vec::new()
+        } else {
+            FLOORS
+                .iter()
+                .map(|floor| at_floor(&asked, *floor))
+                .collect()
+        },
         questions: asked,
     }
+}
+
+/// How the service ranked a run, with the count of each ranking in a mixed
+/// one.
+fn ranked_by(report: &RecallReport) -> String {
+    if report.ranking != "mixed" {
+        return report.ranking.clone();
+    }
+    let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+    for one in &report.questions {
+        *counts.entry(&one.ranking).or_default() += 1;
+    }
+    counts
+        .iter()
+        .map(|(ranking, count)| format!("{ranking} for {count}"))
+        .collect::<Vec<_>>()
+        .join(" and ")
 }
 
 fn render_recall(report: &RecallReport, paint: Paint) -> String {
@@ -406,7 +433,7 @@ fn render_recall(report: &RecallReport, paint: Paint) -> String {
         "{}\n\n",
         paint.dim(&format!(
             "Recall ranked by {}, at most {} facts a question{}.",
-            report.ranking,
+            ranked_by(report),
             report.most,
             if report.held {
                 ", facts not yet confirmed given too"
@@ -433,7 +460,11 @@ fn render_recall(report: &RecallReport, paint: Paint) -> String {
     let _ = writeln!(
         out,
         "\n{}",
-        paint.dim("Floor  Answered  Rightly does not know  Wrongly does not know")
+        paint.dim(if report.floors.is_empty() {
+            "No floor is measured: the two rankings score on different scales. Run it again."
+        } else {
+            "Floor  Answered  Rightly does not know  Wrongly does not know"
+        })
     );
     for floor in &report.floors {
         let _ = writeln!(
@@ -1161,6 +1192,26 @@ mod tests {
             shown.contains("e: gave 1 facts it should not know"),
             "{shown}"
         );
+    }
+
+    #[test]
+    fn a_run_ranked_two_ways_says_so_and_measures_no_floor() {
+        let questions = [question("a", None), question("b", None)];
+        let by_meaning = recall::Report {
+            ranking: "meaning".to_owned(),
+            ..report(vec![], vec![])
+        };
+        let mixed = recall_report(&questions, &[by_meaning, report(vec![], vec![])], 8, false);
+        assert_eq!(mixed.ranking, "mixed");
+        assert_eq!(mixed.questions[1].ranking, "words");
+        assert!(mixed.floors.is_empty());
+        assert_eq!(mixed.said_it_does_not_know.count, 2, "still measured");
+        let shown = render_recall(&mixed, Paint::never());
+        assert!(
+            shown.contains("by meaning for 1 and words for 1"),
+            "{shown}"
+        );
+        assert!(shown.contains("No floor is measured"), "{shown}");
     }
 
     #[test]
