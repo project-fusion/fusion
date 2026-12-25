@@ -72,6 +72,16 @@
   flex: var(--_option-packed, 1) 1 auto;
   flex-direction: column;
   min-inline-size: 0;
+  /* The page's own start, handed to the slots inside as a side, whichever way
+     their words run. */
+  text-align: match-parent;
+}
+
+/* Chromium 159 knows the value by its prefixed name alone. */
+@supports not (text-align: match-parent) {
+  [part="text"] {
+    text-align: -webkit-match-parent;
+  }
 }
 
 /* The caption, quieter than the words above it and on one line for the reason
@@ -80,6 +90,7 @@
    one row twice its neighbors. A caption slotted into `description` is drawn
    the same way. */
 [part="description"],
+slot[name="description"],
 slot[name="description"]::slotted(*) {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-xs);
@@ -96,6 +107,25 @@ slot[name="description"]::slotted(*) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* **The words are cut inside their slot, in their own direction**, as Filter
+   Chip's are. Each slot takes its direction from its first letter, `dir="auto"`
+   in the template, so in a right-to-left page `/compact` keeps its slash in
+   front, and a Latin caption keeps its start and ends in the ellipsis. Aligned
+   to the page's start, so the rows still line up. On the slot and not the part
+   around it, because a part holding a slot takes the host's direction. */
+[part="label"] > slot,
+slot[name="description"] {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A block, or the line around a slotted caption makes its row taller. */
+slot[name="description"]::slotted(*) {
+  display: block;
 }
 
 /* An option with an image is a tile: the image takes a line of its own across

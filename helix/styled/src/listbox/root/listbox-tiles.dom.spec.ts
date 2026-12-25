@@ -114,7 +114,9 @@ describe('an option with an image', () => {
     const option = host.querySelector('helix-option') as Element
     await settle(option as unknown as Updatable)
     const words = label(option) as HTMLElement
-    expect(words.scrollWidth).toBeGreaterThan(words.clientWidth)
+    /* The slot is what cuts the words, in their own direction. */
+    const cut = words.querySelector('slot') as HTMLElement
+    expect(cut.scrollWidth).toBeGreaterThan(cut.clientWidth)
     expect(rect(words).height).toBeLessThan(
       2 * Number.parseFloat(getComputedStyle(words).fontSize) + 1,
     )

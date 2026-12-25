@@ -11,7 +11,7 @@ describe('option server output', () => {
     const markup = ssr(html`<helix-headless-option value="ross"></helix-headless-option>`)
     expect(hasPart(markup, 'item')).toBe(true)
     expect(rendered(markup, 'helix-headless-option')).toMatch(
-      /<span part="label"><slot>(<!--lit-part-->)?(<!--\/lit-part-->)?<\/slot><\/span>/,
+      /<span part="label"><slot dir="auto">(<!--lit-part-->)?(<!--\/lit-part-->)?<\/slot><\/span>/,
     )
   })
 
@@ -20,7 +20,7 @@ describe('option server output', () => {
       html`<helix-headless-option value="sar" label="Search and rescue"></helix-headless-option>`,
     )
     expect(rendered(markup, 'helix-headless-option')).toContain(
-      '<slot><!--lit-part-->Search and rescue<!--/lit-part--></slot>',
+      '<slot dir="auto"><!--lit-part-->Search and rescue<!--/lit-part--></slot>',
     )
   })
 
