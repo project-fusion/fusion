@@ -1,0 +1,17 @@
+/* **Words in their own direction, at the page's start.** A part or a slot with
+   `dir="auto"` takes its direction from its first letter, so in a right-to-left
+   page `/compact` keeps its slash in front and long Latin words keep their
+   start. Its alignment comes from the box around it, so those words stay in
+   line with the rows beside them. `[dir]` and not `[dir="auto"]`, because core's
+   `WordsDirectionController` writes the direction on some slots itself. Compose
+   with the family's own sheet. */
+[dir] {
+  text-align: match-parent;
+}
+
+/* Chromium 159 knows the value by its prefixed name alone. */
+@supports not (text-align: match-parent) {
+  [dir] {
+    text-align: -webkit-match-parent;
+  }
+}

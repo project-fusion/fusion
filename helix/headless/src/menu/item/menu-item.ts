@@ -18,6 +18,7 @@ import {
   PopoverController,
   requestChange,
   slotFilled,
+  WordsDirectionController,
 } from '@fusion.dev/helix-core'
 import { caretRight, check } from '@fusion.dev/helix-icons'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
@@ -118,6 +119,9 @@ import '../../kbd/index.js'
 @customElement('helix-headless-menu-item')
 export class HelixHeadlessMenuItem extends HelixElement {
   protected static override markRules = [MIRROR_RULE]
+
+  /** Keeps `dir="auto"` off a slot another slot is passed into, which crashes Chrome 160. */
+  protected readonly wordsDirection = new WordsDirectionController(this)
 
   /**
    * Whether the row is one of a set of choices.
@@ -484,6 +488,7 @@ export class HelixHeadlessMenuItem extends HelixElement {
     return html`<slot
       id="description"
       name="description"
+      dir="auto"
       aria-hidden="true"
       ?data-empty=${!this.description}
       @slotchange=${this.readDescription}
@@ -855,7 +860,7 @@ export class HelixHeadlessMenuItem extends HelixElement {
     const inside = html`<span part="start" ?data-empty=${!this.start}
           ><slot name="start" @slotchange=${this.readStart}></slot
         ></span>
-        <slot></slot>
+        <slot dir="auto"></slot>
         ${this.renderDescription()}
         ${this.renderEnd()}
         ${this.renderMark(submenu)}`

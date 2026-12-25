@@ -2,6 +2,7 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessOption } from '@fusion.dev/helix-headless/option/root'
 import type { CSSResultGroup } from 'lit'
 import { styles as rowStyles } from '../../shared/row/row.css.js'
+import { styles as wordsStyles } from '../../shared/words/words.css.js'
 import { styles } from './option-root.css.js'
 
 /**
@@ -36,7 +37,7 @@ import { styles } from './option-root.css.js'
  */
 @customElement('helix-option')
 export class HelixOption extends HelixHeadlessOption {
-  static override styles: CSSResultGroup = [rowStyles, styles]
+  static override styles: CSSResultGroup = [rowStyles, wordsStyles, styles]
 }
 
 declare global {
