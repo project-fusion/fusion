@@ -47,3 +47,9 @@ page. If you no longer have the old words, write to
 you published, and we will look for them. We cannot promise to find them.
 
 Before you publish, **Undo** takes back an edit in your draft.
+
+## Disconnect an Agent
+
+Signing out does not disconnect an agent. To disconnect one, open **Settings**,
+then **Your Account**. Under **Connected Agents**, choose **Disconnect**. It
+loses access on every computer within half an hour. What it wrote stays.
