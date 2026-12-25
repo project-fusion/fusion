@@ -14,6 +14,7 @@ import {
   HelixSelectEvent,
   handedLocale,
   MixinControllerOpen,
+  markRegion,
   onApple,
   PopoverController,
   reflectElements,
@@ -104,12 +105,14 @@ const controlOf = (element: HTMLElement | null): TextControl | null =>
  * @instead combobox - A field whose whole answer is one option.
  * @instead command - Commands you find by typing, from anywhere on the page.
  * @anatomy listbox
+ * @anatomy footer?
  * @practice Import Option beside Suggestions. - An option belongs to the Option family, which Suggestions does not register.
  * @practice Set `trigger-at` for commands, so they count only at the start of the text. - A command begins the message, so a slash later in the text is only a slash.
  * @documentation https://fusion.dev/design/components/suggestions
  *
  * @slot - The options, and any groups of them.
  * @slot error - Content shown after `error-text` while it is set, such as a button that tries again.
+ * @slot footer - Content under the list, such as the key that writes the highlighted option.
  * @slot loading - What the list shows while its options load, for content richer than `loading-text`.
  *
  * @event {HelixBeforeCloseEvent} helix-before-close - Fired before the list closes, and cancelable.
@@ -120,6 +123,7 @@ const controlOf = (element: HTMLElement | null): TextControl | null =>
  * @event {HelixSelectEvent} helix-select - Fired after an option's `value` is written in the field.
  * @event {ToggleEvent} toggle - Sent when the list opens or closes, with `newState` and `oldState`.
  *
+ * @csspart footer - The row under the list. It is hidden while the `footer` slot is empty.
  * @csspart listbox - The list, a Listbox.
  * @csspart listbox-empty - Shown when the list has no options, or typing has hidden every one.
  * @csspart listbox-error - The text shown while `error-text` is set, followed by the `error` slot.
@@ -584,6 +588,11 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
     this.choose((event as HelixBeforeChangeEvent).detail.value)
   }
 
+  /** Hides the row under the list while nothing is in it. */
+  private readonly markFooter = (): void => {
+    markRegion(this.renderRoot, 'footer', ['footer'])
+  }
+
   /** A press on the list leaves focus, and a phone's keyboard, in the field. */
   private readonly handleMouseDown = (event: Event): void => {
     event.preventDefault()
@@ -697,6 +706,7 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed)
+    this.markFooter()
     /* Once the list has drawn the filter, which hides the options it leaves out. */
     void (this.listbox?.updateComplete ?? Promise.resolve()).then(() => this.settle())
   }
@@ -736,6 +746,7 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
   protected override render(): TemplateResult {
     return html`<div part="surface" popover="manual" ?hidden=${!this.open} @mousedown=${this.handleMouseDown}>
         ${this.renderListbox()}
+        <div part="footer" hidden><slot name="footer" @slotchange=${this.markFooter}></slot></div>
       </div>
       ${drawStatus(this.status)}`
   }

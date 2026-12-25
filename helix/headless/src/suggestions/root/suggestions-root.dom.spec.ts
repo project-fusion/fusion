@@ -318,6 +318,15 @@ describe('choosing', () => {
   })
 })
 
+test('the row under the list shows while something is in it', async () => {
+  const { list } = await message()
+  expect((part(list, 'footer') as HTMLElement).hidden).toBe(true)
+  list.insertAdjacentHTML('beforeend', '<span slot="footer">Tab completes the name</span>')
+  list.requestUpdate()
+  await settle()
+  expect((part(list, 'footer') as HTMLElement).hidden).toBe(false)
+})
+
 describe('options from a server', () => {
   test('a refused filter leaves the options to the page, and loading holds the list open', async () => {
     const { control, list, sent } = await message('', '')
