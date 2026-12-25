@@ -1,3 +1,12 @@
+/** An editable region with no `tabindex`, a stop whose `tabIndex` browsers give as -1. */
+const EDITABLE = '[contenteditable]:not([contenteditable="false"], [tabindex])'
+
+/** Whether Tab stops at the element, by its own kind and `tabindex`. */
+const isStop = (element: HTMLElement): boolean =>
+  element.matches(EDITABLE) ||
+  /* A link in editable text is text. */
+  (element.tabIndex >= 0 && !(element.localName === 'a' && element.isContentEditable))
+
 /**
  * Every element in `root` that Tab stops at, in the order Tab reaches them,
  * through shadow roots and slots.
@@ -10,7 +19,8 @@
  * passed through to what it delegates to, and anything `hidden`, `inert`,
  * disabled or without a box is left out.
  *
- * `MixinPickerField` keeps Tab inside a picker's panel with it, reading the
+ * `FocusScopeController` keeps Tab inside a dialog with it, and
+ * `MixinPickerField` inside a picker's panel with it, reading the
  * first and last of these as the ends of the dialog.
  */
 export const tabStops = (root: Element): HTMLElement[] => {
@@ -20,8 +30,13 @@ export const tabStops = (root: Element): HTMLElement[] => {
     if (element.hidden || element.inert) {
       return
     }
+    /* Tab passes over all of a component whose host is out of the order, as a
+       grid's controls are until their cell is entered. */
+    if (element.shadowRoot && element.hasAttribute('tabindex') && element.tabIndex < 0) {
+      return
+    }
     if (
-      element.tabIndex >= 0 &&
+      isStop(element) &&
       !element.shadowRoot?.delegatesFocus &&
       !(element as HTMLButtonElement).disabled &&
       element.getClientRects().length > 0
