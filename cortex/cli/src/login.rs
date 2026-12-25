@@ -992,7 +992,9 @@ enum Ending {
 /// what comes back is thrown away. The refresh token kept here is then two
 /// behind the newest, and Supabase refuses it once its reuse interval has
 /// passed, 10 seconds unless set. One behind would not do: Supabase takes
-/// that for an answer the app never received, and renews it.
+/// that for an answer the app never received, and renews it. Two things stay
+/// possible: a copy used within that interval, and a copy renewed before the
+/// sign-out, keep the session going until the person disconnects the app.
 async fn end(mut kept: Credentials) -> Ending {
     if !private(&kept.issuer) {
         return Ending::Open;

@@ -1070,7 +1070,7 @@ async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
             (false, ..) => "There was no sign-in to forget.",
             (true, true, _) => "Signed out here and at the platform.",
             (true, false, true) => {
-                "Signed out here. The platform could not end the session, but the sign-in kept here can no longer be renewed. It stops working within about an hour."
+                "Signed out here. The platform could not end the session, but it will soon refuse to renew the sign-in that was kept here. A copy of it stops working within about an hour."
             }
             (true, false, false) => {
                 "Signed out here. The platform could not end the session, so a copy of the sign-in kept here would still work."
