@@ -1232,6 +1232,43 @@ fn examples() {
     );
 }
 
+/// Read in every tier and not only in the last, since the headless examples are
+/// where a rule on a part is most often written.
+#[test]
+fn examples_with_a_rule_browsers_drop() {
+    plant_in(
+        "examples-dropped",
+        "examples",
+        &[
+            ("helix.json", PAIR),
+            (
+                "packages/base/src/button/index.ts",
+                "export * from './button.js';\n",
+            ),
+            (
+                "packages/base/src/button/.examples/preview.css",
+                "base-button::part(button):hover {\n  color: red;\n}\n",
+            ),
+            (
+                "packages/styled/src/button/index.ts",
+                "export * from './button.js';\n",
+            ),
+            (
+                "packages/styled/src/button/.examples/preview.html",
+                "<!-- @summary A button. -->\n<p>A button.</p>\n",
+            ),
+        ],
+        |tree| {
+            tree.write(
+                "packages/base/src/button/.examples/preview.css",
+                "base-button::part(button):hover,\nbase-button::part(button)[aria-pressed='true'] {\n  color: red;\n}\n",
+            );
+        },
+        "follows a part with an attribute",
+        "packages/base/src/button/.examples/preview.css:2",
+    );
+}
+
 /// A log is read from its foot, so a run that failed ends with every rule that
 /// did, by name and place, however far apart their findings are printed.
 #[test]

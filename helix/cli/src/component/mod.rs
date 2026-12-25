@@ -35,6 +35,7 @@
 //! coverage here is a superset: 85 reflected properties against the script's
 //! 80, the extra five clean.
 
+pub mod after_part;
 pub mod aliases;
 pub mod applied;
 pub mod attribute_names;
