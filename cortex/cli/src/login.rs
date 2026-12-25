@@ -406,9 +406,12 @@ pub struct Signed {
 pub struct Left {
     /// Whether there was a sign-in to forget.
     pub forgotten: bool,
-    /// Whether the platform ended the session too. Where it did not, the
-    /// refresh token lives on there until it is revoked.
+    /// Whether the platform ended the session too.
     pub ended: bool,
+    /// Whether the platform kept the session and no longer renews the sign-in
+    /// that was kept here. Where neither this nor `ended` is so, a copy of
+    /// that sign-in may still renew the session.
+    pub spent: bool,
     /// How many trace nodes held copies of shared facts this sign-in
     /// placed, or were built on them, and were deleted from the store this
     /// command opened.
@@ -968,32 +971,71 @@ async fn refresh(kept: Credentials, data: &Path) -> Outcome<Credentials> {
     Ok(fresh)
 }
 
+/// What became of a sign-in's session at its platform.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Ending {
+    /// The platform ended it.
+    Ended,
+    /// The platform keeps it open, and refuses to renew the tokens this
+    /// computer kept.
+    Spent,
+    /// The platform keeps it open, and a copy of those tokens may renew it.
+    Open,
+}
+
 /// Ends `kept`'s session at its platform, refreshing first where its access
-/// token has ended, since the platform takes only a live one. Whether it
-/// ended.
-async fn end(kept: Credentials) -> bool {
+/// token has ended, since the platform takes only a live one.
+///
+/// **Supabase lets no app end its own session** (its Auth service from
+/// November 3, 2026, seen on v2.199.0): `/logout` answers an app's token with
+/// a 403, and no other route takes one. So the session is renewed twice and
+/// what comes back is thrown away. The refresh token kept here is then two
+/// behind the newest, and Supabase refuses it once its reuse interval has
+/// passed, 10 seconds unless set. One behind would not do: Supabase takes
+/// that for an answer the app never received, and renews it.
+async fn end(mut kept: Credentials) -> Ending {
     if !private(&kept.issuer) {
-        return false;
+        return Ending::Open;
     }
-    let access = if kept.expires_at - Utc::now() > MARGIN {
-        kept.access.clone()
-    } else {
-        let form = refreshing(&kept);
-        let form: Vec<(&str, &str)> = form
-            .iter()
-            .map(|(name, value)| (*name, value.as_str()))
-            .collect();
-        match grant(&kept.issuer, &form).await {
-            Ok(tokens) => tokens.access,
-            Err(_) => return false,
+    let mut renewed = 0;
+    if kept.expires_at - Utc::now() <= MARGIN {
+        if !renew(&mut kept).await {
+            return Ending::Open;
         }
-    };
-    client()
+        renewed += 1;
+    }
+    let ended = client()
         .post(format!("{}/logout?scope=local", written(&kept.issuer)))
-        .bearer_auth(&access)
+        .bearer_auth(&kept.access)
         .send()
         .await
-        .is_ok_and(|response| response.status().is_success())
+        .is_ok_and(|response| response.status().is_success());
+    if ended {
+        return Ending::Ended;
+    }
+    while renewed < 2 {
+        if !renew(&mut kept).await {
+            return Ending::Open;
+        }
+        renewed += 1;
+    }
+    Ending::Spent
+}
+
+/// Renews `kept` at its platform, in memory alone. Whether it did.
+async fn renew(kept: &mut Credentials) -> bool {
+    let form = refreshing(kept);
+    let form: Vec<(&str, &str)> = form
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let Ok(tokens) = grant(&kept.issuer, &form).await else {
+        return false;
+    };
+    kept.access = tokens.access;
+    kept.expires_at = tokens.expires_at;
+    kept.refresh = tokens.refresh;
+    true
 }
 
 /// Forgets the kept sign-in, whatever state its file is in, and asks the
@@ -1011,7 +1053,7 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
     let kept = read_loose(data);
     let ended = match kept {
         Some(kept) => end(kept).await,
-        None => false,
+        None => Ending::Open,
     };
     if forgotten {
         fs::remove_file(&path).map_err(|error| cannot(&path, &error))?;
@@ -1030,7 +1072,8 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
     // copied into is cleaned, which the command that signs out does next.
     Ok(Left {
         forgotten,
-        ended,
+        ended: ended == Ending::Ended,
+        spent: ended == Ending::Spent,
         copies_forgotten: 0,
         owed: Vec::new(),
     })
@@ -1537,6 +1580,15 @@ mod tests {
     async fn platform(
         lasts: i64,
     ) -> (String, Arc<AtomicUsize>, Arc<std::sync::Mutex<Vec<String>>>) {
+        platform_with(lasts, |_, _| false).await
+    }
+
+    /// [`platform`], answering 403 to each request, by its turn and its text,
+    /// that `refuses` names.
+    async fn platform_with(
+        lasts: i64,
+        refuses: fn(usize, &str) -> bool,
+    ) -> (String, Arc<AtomicUsize>, Arc<std::sync::Mutex<Vec<String>>>) {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let count = Arc::new(AtomicUsize::new(0));
@@ -1581,8 +1633,9 @@ mod tests {
                     "token": "service",
                 })
                 .to_string();
+                let status = if refuses(turn, &text) { 403 } else { 200 };
                 let response = format!(
-                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{answer}",
+                    "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{answer}",
                     answer.len()
                 );
                 stream.write_all(response.as_bytes()).await.unwrap();
@@ -2250,6 +2303,49 @@ mod tests {
         fs::remove_dir_all(&data).unwrap();
     }
 
+    /// The refresh tokens `seen` renewed, in order.
+    fn renewals(seen: &[String]) -> Vec<String> {
+        seen.iter()
+            .filter(|request| request.contains("/oauth/token"))
+            .map(|request| {
+                let (_, rest) = request.split_once("refresh_token=refresh-").unwrap();
+                rest.split('&').next().unwrap().to_owned()
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn a_session_no_app_may_end_is_renewed_past_the_sign_in_kept_here() {
+        let no_logout = |_: usize, request: &str| request.starts_with("POST /auth/v1/logout");
+        for (minutes, expected) in [(30, ["old", "1"]), (-120, ["old", "0"])] {
+            let (issuer, _, seen) = platform_with(3600, no_logout).await;
+            let data = scratch();
+            let ends = Utc::now() + chrono::TimeDelta::minutes(minutes);
+            write(&data, &kept(&place(&issuer), ends)).unwrap();
+            let left = logout(&data).await.unwrap();
+            assert!(left.forgotten && !left.ended && left.spent);
+            assert_eq!(renewals(&seen.lock().unwrap()), expected, "twice, in a row");
+            assert!(read(&data).unwrap().is_none(), "and none of it is kept");
+            fs::remove_dir_all(&data).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_session_that_may_still_be_renewed_is_said_to_be_open() {
+        // `/logout` is refused, then the first renewal, or the second.
+        let first = |turn: usize, _: &str| turn <= 1;
+        let second = |turn: usize, _: &str| turn != 1;
+        for refuses in [first as fn(usize, &str) -> bool, second] {
+            let (issuer, _, _) = platform_with(3600, refuses).await;
+            let data = scratch();
+            let ends = Utc::now() + chrono::TimeDelta::minutes(30);
+            write(&data, &kept(&place(&issuer), ends)).unwrap();
+            let left = logout(&data).await.unwrap();
+            assert!(left.forgotten && !left.ended && !left.spent);
+            fs::remove_dir_all(&data).unwrap();
+        }
+    }
+
     #[tokio::test]
     async fn logging_out_clears_a_file_that_is_refused() {
         let data = scratch();
@@ -2258,7 +2354,7 @@ mod tests {
         fs::write(folder(&data).join("credentials.1234.tmp"), "half").unwrap();
         assert!(read(&data).is_err());
         let left = logout(&data).await.unwrap();
-        assert!(left.forgotten && !left.ended);
+        assert!(left.forgotten && !left.ended && !left.spent);
         assert!(!credentials_path(&data).exists());
         assert!(
             !folder(&data).join("credentials.1234.tmp").exists(),

@@ -1066,11 +1066,14 @@ async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
         );
     }
     emit(&left, json, |left| {
-        let line = match (left.forgotten, left.ended) {
-            (false, _) => "There was no sign-in to forget.",
-            (true, true) => "Signed out here and at the platform.",
-            (true, false) => {
-                "Signed out here. The platform did not end its session, which lasts until it is revoked."
+        let line = match (left.forgotten, left.ended, left.spent) {
+            (false, ..) => "There was no sign-in to forget.",
+            (true, true, _) => "Signed out here and at the platform.",
+            (true, false, true) => {
+                "Signed out here. The platform could not end the session, but the sign-in kept here can no longer be renewed. It stops working within about an hour."
+            }
+            (true, false, false) => {
+                "Signed out here. The platform could not end the session, so a copy of the sign-in kept here would still work."
             }
         };
         if left.copies_forgotten > 0 {
