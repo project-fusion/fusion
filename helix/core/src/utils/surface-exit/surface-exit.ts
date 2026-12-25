@@ -1,7 +1,7 @@
 import { reducedMotion } from '../page-motion/page-motion.js'
 import { raiseAbove } from '../scroll-lock/scroll-lock.js'
 
-/**
+/*
  * The way out of a surface in the top layer, where the browser cannot keep it
  * there.
  *
