@@ -236,6 +236,23 @@ pub const OPEN: usize = 20;
 /// The longest question the service searches by, in characters.
 pub const QUESTION: usize = 2000;
 
+/// `question` as the service is asked it, at most [`QUESTION`] characters. Of
+/// a longer one, half are its first and half its last: what a person asks
+/// about a pasted text comes before it or after it.
+pub fn sought(question: &str) -> String {
+    let characters: Vec<char> = question.chars().collect();
+    if characters.len() <= QUESTION {
+        return question.to_owned();
+    }
+    let half = QUESTION / 2;
+    let (first, last) = (
+        &characters[..half],
+        &characters[characters.len() - (half - 1)..],
+    );
+    // The space keeps the two halves' words apart.
+    first.iter().chain(&[' ']).chain(last).collect()
+}
+
 /// What `share` and `ingest --shared` report.
 #[derive(Debug, Serialize)]
 pub struct Requested {
@@ -426,9 +443,7 @@ pub async fn nearest(
             .filter(|scope| matches!(scope, Scope::Project(_)))
             .cloned(),
     );
-    // The service takes a question of at most this many characters; the
-    // start of a longer one finds the same facts.
-    let question: String = question.chars().take(QUESTION).collect();
+    let question = sought(question);
     let found = shared
         .recall(&question, &scopes, most)
         .await
@@ -441,7 +456,9 @@ pub async fn nearest(
 /// A ranking by words is scored again here, by this version's [`Stemmed`]: a
 /// service from before a question counted as at most
 /// [`fusion_cortex_recall::COUNTED`] stems scores every fact near nothing for
-/// a long question.
+/// a long question. Such a service also chose which facts to send by its own
+/// score, which favors long facts for a long question, and one it left out
+/// stays out.
 pub(crate) fn near(question: &str, scopes: &[Scope], found: Recall) -> Nearest {
     let by_words = found.ranking == "words";
     Nearest {
@@ -953,6 +970,26 @@ mod tests {
         });
         let shared = Shared::new(format!("http://127.0.0.1:{port}"), Uuid::nil(), "token").unwrap();
         (shared, seen)
+    }
+
+    #[tokio::test]
+    async fn a_question_on_either_side_of_a_long_paste_reaches_the_service() {
+        let pasted = "a pasted log line with é in it ".repeat(100);
+        assert_eq!(sought("Who signs?"), "Who signs?");
+        for long in [
+            format!("Who signs? {pasted}"),
+            format!("{pasted} Who signs?"),
+        ] {
+            assert_eq!(sought(&long).chars().count(), QUESTION);
+            let (shared, seen) = service(vec![], None).await;
+            nearest(&shared, &long, &[], 8).await.unwrap();
+            crate::recall::recall(&shared, &long, &[], 8, false)
+                .await
+                .unwrap();
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 2, "`ask` and `recall` each asked");
+            assert!(seen.iter().all(|request| request.contains("Who signs?")));
+        }
     }
 
     fn place() -> Place {

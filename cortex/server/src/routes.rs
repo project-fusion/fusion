@@ -2734,6 +2734,10 @@ async fn embedded(
 /// question's the fact holds. The word index finds the facts holding a word
 /// that starts with one of the question's stems, and [`Stemmed`] ranks them,
 /// so a question with no word Recall counts finds nothing.
+///
+/// **Only the newest facts holding one of the words are ranked**, at most
+/// `MATCHED` in the store. More words match more facts, so for a long
+/// question in a large memory an old fact drops out sooner.
 async fn by_words(
     on: &On<'_>,
     question: &str,
