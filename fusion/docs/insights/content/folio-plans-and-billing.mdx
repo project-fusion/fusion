@@ -1,14 +1,14 @@
 ---
 description: What your workspace's Free plan includes, and who manages its billing.
-kicker: Folio Help
-path: /folio/help/plans-and-billing
+kicker: Folio Docs
+path: /folio/docs/plans-and-billing
 title: Plans and Billing
 ---
 
 ## Your Plan Today
 
-Every new workspace is on the Free plan. We do not ask for a card. The plan
-includes:
+Every new workspace is on the Free plan. We do not ask for a credit card. The
+plan includes:
 
 - one Folio site, at its free address on fusionsites.app;
 - one editor, counting owners and admins. Viewers and clients are free;
@@ -44,5 +44,5 @@ A billing manager, such as your bookkeeper, sees what the workspace spends
 without editing anything. An owner adds one.
 
 1. Invite the person as a member, as
-   [Inviting Your Team](/folio/help/inviting-your-team) says.
+   [Inviting Your Team](/folio/docs/inviting-your-team) says.
 2. In **Plan and Usage**, choose them under **Billing Managers**, then choose **Add**.

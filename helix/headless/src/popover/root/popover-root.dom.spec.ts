@@ -448,14 +448,17 @@ describe('a plain trigger', () => {
 
   test('is not warned about', async () => {
     const log = (globalThis as Record<symbol, unknown>)[Symbol.for('fusion.dev/helix/runtime-log')]
-    const before = Array.isArray(log) ? log.length : 0
+    /* The log keeps its first events and no more, and a run of every spec fills it. */
+    if (Array.isArray(log)) {
+      log.length = 0
+    }
     const host = await plain()
     host.show()
     await host.updateComplete
     const after = (globalThis as Record<symbol, unknown>)[
       Symbol.for('fusion.dev/helix/runtime-log')
     ]
-    const told = (Array.isArray(after) ? after.slice(before) : []) as { kind: string }[]
+    const told = (Array.isArray(after) ? after : []) as { kind: string }[]
     expect(told.filter((one) => one.kind === 'untold-trigger')).toEqual([])
   })
 })

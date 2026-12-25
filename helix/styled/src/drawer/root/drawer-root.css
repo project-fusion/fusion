@@ -269,8 +269,9 @@
 :host([placement="bottom"]) [part="panel"] {
   border-end-start-radius: var(--helix-radii-none);
   border-end-end-radius: var(--helix-radii-none);
-  block-size: min(var(--_drawer-size), 100%);
-  inset-block-end: 0;
+  /* Above the on-screen keyboard, and no taller than the room over it. */
+  block-size: min(var(--_drawer-size), var(--sheet-available-block-size, 100%));
+  inset-block-end: var(--sheet-keyboard-inset, 0px);
   inset-inline: 0;
   padding-block-end: calc(
     var(--drawer-padding, var(--_drawer-inset)) +
@@ -461,6 +462,8 @@
   margin-inline: calc(var(--helix-size-focus-reach) * -1);
   overflow-y: auto;
   padding-inline: var(--helix-size-focus-reach);
+  /* A field scrolled to keeps its focus ring clear of the edge. */
+  scroll-padding-block: var(--helix-size-focus-reach);
 }
 
 [part="content"] > slot::slotted(*) {

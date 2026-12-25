@@ -1,10 +1,15 @@
 import '@fusion.dev/helix-testing/dom/register'
-import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount, part, registerDom, type Updatable } from '@fusion.dev/helix-testing/dom'
+import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import { pauseMotion } from '@fusion.dev/helix-core'
+import { hasState, mount, part, registerDom, type Updatable } from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+})
+
+afterEach(() => {
+  pauseMotion(false)
 })
 
 /* The stylesheet the element adopts, as text. happy-dom resolves no cascade,
@@ -115,6 +120,30 @@ describe('badge', () => {
     expect(sheet()).toContain('@keyframes badge-pulse')
     expect(sheet()).toContain('@keyframes badge-bounce')
     expect(sheet()).toMatch(/prefers-reduced-motion: reduce[^}]*\{[^}]*animation: none/)
+  })
+
+  /* The attention kept moving on a page whose reader had paused its motion:
+     the sheet stopped it for reduced motion alone. */
+  test('attention holds still while the page has paused its motion', async () => {
+    const badge = await mount(
+      '<helix-badge attention="pulse" value="3"><span>x</span></helix-badge>',
+    )
+    expect(hasState(badge as HTMLElement, 'paused')).toBe(false)
+    pauseMotion()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(hasState(badge as HTMLElement, 'paused')).toBe(true)
+    pauseMotion(false)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(hasState(badge as HTMLElement, 'paused')).toBe(false)
+
+    pauseMotion()
+    const late = await mount(
+      '<helix-badge attention="bounce" value="3"><span>x</span></helix-badge>',
+    )
+    expect(hasState(late as HTMLElement, 'paused')).toBe(true)
+    expect(rule(':host(:state(paused)[attention]) [part="indicator"]:not([data-blank])')).toContain(
+      'animation: none',
+    )
   })
 
   test('the hooks the docs name are what the sheet reads', () => {

@@ -172,7 +172,15 @@ describe('two navigations with one name', () => {
     console.warn = (message: string) => warnings.push(message)
     try {
       document.body.innerHTML = markup
-      await new Promise((done) => setTimeout(done, 50))
+      /* **Drawn first, and then a task.** The check runs a task after the first
+         render. A 50ms wait set here began before the render, and in WebKit on a
+         slow runner it ended first, with no warning yet. */
+      await Promise.all(
+        [...document.body.children].map(
+          (one) => (one as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete,
+        ),
+      )
+      await new Promise((done) => setTimeout(done))
     } finally {
       console.warn = original
     }

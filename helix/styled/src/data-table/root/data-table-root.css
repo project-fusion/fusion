@@ -188,6 +188,25 @@
   [part~="cell"] > * {
     text-box-edge: text;
   }
+
+  /* **A tag stands on the middle of the capitals, as the row does.**
+     `vertical-align: middle` puts it on the middle of the lowercase, 1.16
+     pixels low in Fusion Sans at 13 (December 23, 2026). Raised by half the
+     difference and not by a margin, so the row keeps its height. The others
+     here align the same way, so they stay level with a tag beside them. A
+     `Kbd` stands on the capitals by itself. */
+  [part~="cell"] > :is(helix-badge, helix-loader, helix-sparkline, helix-tag) {
+    inset-block-start: calc((1ex - 1cap) / 2);
+    position: relative;
+  }
+
+  /* Not in a `start` cell, where a tag already meets the rule over its row and
+     a pixel higher it covers it. */
+  @container style(--data-table-cell-block-align: start) {
+    [part~="cell"] > :is(helix-badge, helix-loader, helix-sparkline, helix-tag) {
+      inset-block-start: auto;
+    }
+  }
 }
 
 /* **A value longer than its column ends in an ellipsis, on one line**, so the

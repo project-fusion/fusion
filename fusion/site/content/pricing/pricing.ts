@@ -129,10 +129,9 @@ export const CONTACT_PLANS: ContactPlan[] = TABLE.contactUs.map((plan) => ({
 export interface LimitRow {
   name: string
   values: string[]
+  /** What a phone's card says where the table's value leaves something out. */
+  card?: string[]
 }
-
-/** What a plan sold by conversation holds, in the table's cells. */
-export const SET_FOR_YOU = 'Set for you'
 
 /** A feature a plan does not have. */
 const NONE = 'No'
@@ -140,51 +139,46 @@ const NONE = 'No'
 /** A feature the table gives a plan, and Folio does not have yet. */
 const LATER = 'Coming later'
 
-const row = (name: string, priced: (plan: Plan) => string, contact: string[]): LimitRow => ({
+const row = (name: string, value: (plan: Plan) => string): LimitRow => ({
   name,
-  values: [...TABLE.plans.map(priced), ...contact],
+  values: TABLE.plans.map(value),
 })
 
+/** AI usage as the table says it, by the month alone, so each plan is one line. */
+const monthlyUsage = (plan: Plan) => {
+  const ai: Usage = plan.ai
+  return ai.monthlyMostMicros === undefined
+    ? usage(plan)
+    : `Up to ${dollars(ai.monthlyMostMicros)} a month`
+}
+
+/** Every limit of the priced plans. Agency's and Enterprise's are agreed with each. */
 export const LIMITS: LimitRow[] = [
-  row(
-    'Sites',
-    (plan) => `${count(plan.sites)}${plan.customDomains ? '' : ', on fusionsites.app'}`,
-    ['Many workspaces', SET_FOR_YOU],
-  ),
-  row('Editors', (plan) => count(plan.editors), [SET_FOR_YOU, SET_FOR_YOU]),
-  row('AI usage', (plan) => usage(plan), [SET_FOR_YOU, SET_FOR_YOU]),
-  row('Pages for each site', (plan) => count(plan.pagesPerSite), [SET_FOR_YOU, SET_FOR_YOU]),
-  row('Media for each site', (plan) => gigabytes(plan.mediaBytesPerSite), [
-    SET_FOR_YOU,
-    SET_FOR_YOU,
-  ]),
+  row('Sites', (plan) => count(plan.sites)),
+  row('Your own domain', (plan) => (plan.customDomains ? 'Yes' : NONE)),
+  row('Editors', (plan) => count(plan.editors)),
+  // The daily limit is on the wide card. A phone's card hides that list, so
+  // its row says the whole of it.
+  { ...row('AI usage', monthlyUsage), card: TABLE.plans.map((plan) => usage(plan)) },
+  row('Pages for each site', (plan) => count(plan.pagesPerSite)),
+  row('Media for each site', (plan) => gigabytes(plan.mediaBytesPerSite)),
   row(
     'Bandwidth for each site',
     (plan) => `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} a month`,
-    [SET_FOR_YOU, SET_FOR_YOU],
   ),
   // Folio reads no `approvalSteps` yet: every plan has approvals with one
   // step. Say `Yes` here on the day it does.
-  row('Approvals with several steps', (plan) => (plan.approvalSteps ? LATER : NONE), [
-    LATER,
-    LATER,
-  ]),
+  row('Approvals with several steps', (plan) => (plan.approvalSteps ? LATER : NONE)),
 ]
 
 /** The line under the comparison's heading. */
 export const COMPARE_NOTE =
-  'Prices are monthly. Editors include owners and admins, and viewers and clients are free. Nonprofits and camps get a discount on every paid plan.'
-
-/** Every plan's name, in the table's column order. */
-export const COLUMNS = [
-  ...PLANS.map((plan) => plan.name),
-  ...CONTACT_PLANS.map((plan) => plan.name),
-]
+  'Prices are monthly. Editors include owners and admins, and viewers and clients are free. Nonprofits get a discount on every paid plan.'
 
 export const QUESTIONS = [
   {
-    body: 'No. You add a card when you first need one: when free AI usage runs out, when a site goes live on your own domain, or when you pass a plan’s limit.',
-    name: 'Do I Need a Card to Start?',
+    body: 'No. Every new workspace is on the Free plan, and we do not ask for a credit card. Paid plans, with your own domain and more AI usage, come later.',
+    name: 'Do I Need a Credit Card to Start?',
   },
   {
     body: 'Anyone who can change a site, and that includes owners and admins. Viewers and clients are free on every plan, and a client can approve changes.',
@@ -199,7 +193,7 @@ export const QUESTIONS = [
     name: 'What Happens at a Limit?',
   },
   {
-    body: 'Nonprofits and camps get a discount on every paid plan. Contact us to set it up.',
+    body: 'Nonprofits get a discount on every paid plan. Contact us to set it up.',
     name: 'Do Nonprofits Get a Discount?',
   },
 ]
@@ -326,7 +320,7 @@ export const PRICING: PageCopy = {
     {
       body: [COMPARE_NOTE],
       items: LIMITS.map((limit) => ({
-        body: limit.values.map((value, index) => `${COLUMNS[index]}: ${value}`).join('. '),
+        body: limit.values.map((value, index) => `${PLANS[index]?.name}: ${value}`).join('. '),
         name: limit.name,
       })),
       title: 'Compare Every Folio Limit',

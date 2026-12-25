@@ -95,6 +95,14 @@ export function SiteDocument({ children }: { children: ReactNode }) {
           }}
           id="site-appearance"
         />
+        {/* **A page with scripts off shows its words.** React sends a page behind
+            its loading state, in a hidden box that a script puts in place, so
+            with none a reader had the loading mark and nothing else. */}
+        <noscript>
+          <style>
+            {`[hidden][id^="S:"]{display:block!important}template[id^="B:"]~:not([id^="S:"]){display:none!important}`}
+          </style>
+        </noscript>
       </head>
       <body>{children}</body>
     </html>

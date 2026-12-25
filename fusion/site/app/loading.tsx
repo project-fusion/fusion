@@ -1,5 +1,4 @@
-import { fusion } from '@fusion.dev/helix-icons'
-import mark from '@/components/fusion-mark/fusion-mark.module.css'
+import { Wordmark } from '@/components/wordmark/wordmark'
 import styles from './loading.module.css'
 
 /**
@@ -13,27 +12,15 @@ import styles from './loading.module.css'
  *
  * **Drawn in plain markup, with no Helix element in it.** This shows in place
  * of everything under the root layout, the site layout included, and the site
- * layout is where Helix registers its elements. Every Helix tag is hidden until
- * it upgrades, so the `Wordmark` this used drew nothing on a cold load: a blank
- * page for as long as the wait lasted. The mark is the same `fusion` icon
- * `helix-icon` draws, in its own `<svg>`, and the name is set as the
- * masthead's `Wordmark` sets it.
+ * layout is where Helix registers its elements. `Wordmark` is plain markup for
+ * the same reason.
  */
 export default function Loading() {
   return (
     <>
       <div className={styles.loading}>
         <div className={styles.loadingMark}>
-          <span className={styles.lockup}>
-            <svg
-              aria-hidden="true"
-              className={`${mark.mark} ${styles.mark}`}
-              // biome-ignore lint/security/noDangerouslySetInnerHtml: the icon package's own markup, built from its source
-              dangerouslySetInnerHTML={{ __html: fusion.content }}
-              viewBox={fusion.viewBox}
-            />
-            <span className={styles.name}>Fusion</span>
-          </span>
+          <Wordmark size="2.5rem" />
         </div>
       </div>
 

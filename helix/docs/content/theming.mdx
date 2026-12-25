@@ -50,7 +50,7 @@ with nothing to install or run:
 
 ```css
 :root {
-  --helix-seed-brand: oklch(0.58 0.19 20);
+  --helix-seed-brand: oklch(0.58 0.19 300);
   --helix-seed-accent-hue: 140;
   --helix-seed-chroma-scale: 0.4;
 }
@@ -103,8 +103,8 @@ control under 3:1 against the page, in light or dark mode. A seed alone cannot
 cause this. An override of `--helix-color-primary`,
 `--helix-color-primary-surface`, or the page color can. It also warns when the
 primary color sits within 0.08 in OKLab of a status color, so a warning or a
-success reads as the brand. A yellow, green, or red seed can cause this. Each
-warning prints once.
+success reads as the brand. A yellow, green, red, or blue seed can cause
+this. Each warning prints once.
 
 The build checks the page when the first element renders, and again when one of
 these changes:
@@ -118,7 +118,12 @@ A page that sets its colors for one mode at a time on the root is checked in the
 mode it shows. The other mode is checked once the page switches to it.
 
 **Verified** uses the theme engine. It searches for each color that meets its
-target, measures every pair, and returns the theme with any violations:
+target, measures every pair, and returns the theme with any violations. Install it
+first:
+
+```sh
+npm install @fusion.dev/helix-theme
+```
 
 ```ts
 import { readFile } from 'node:fs/promises'

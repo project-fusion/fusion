@@ -14,6 +14,7 @@ import {
   headingsIn,
   hostAria,
   internalsOf,
+  KeyboardLiftController,
   lockScroll,
   MixinControllerOpen,
   OpenPhaseController,
@@ -207,6 +208,13 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
       entering: (on) => this.toggleState('entering', on),
       exiting: (on) => this.toggleState('exiting', on),
     },
+    open: () => this.open,
+    surface: () => this.dialog,
+  })
+
+  /* On a phone the panel sits on the bottom of the window, where a keyboard
+     covers all of a short one. */
+  protected readonly keyboard = new KeyboardLiftController(this, {
     open: () => this.open,
     surface: () => this.dialog,
   })

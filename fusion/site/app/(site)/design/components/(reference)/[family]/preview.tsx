@@ -260,6 +260,7 @@ export function ComponentPreview({
   return (
     <helix-sandbox
       class={sheet.docsPreview}
+      data-preview-box=""
       lead="preview"
       onhelix-before-edit={sourceEdited}
       orientation="vertical"

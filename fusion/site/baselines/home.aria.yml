@@ -422,8 +422,6 @@
       - /url: /company/security
     - link "Status":
       - /url: /status
-    - link "Folio Help":
-      - /url: /folio/help
     - link "Contact":
       - /url: /contact
     - text: Legal

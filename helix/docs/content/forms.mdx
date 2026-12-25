@@ -16,6 +16,16 @@ treats them as it treats native controls:
 
 None of this is simulated.
 
+Import the family of each tag in the form. A select's options are
+`helix-option` elements, which have an import of their own:
+
+```ts
+import '@fusion.dev/helix/button'
+import '@fusion.dev/helix/input'
+import '@fusion.dev/helix/option'
+import '@fusion.dev/helix/select'
+```
+
 ```html
 <form>
   <helix-input

@@ -61,7 +61,7 @@ export const distanceOf = (one: readonly number[], other: readonly number[]): nu
 /** The warning for a primary that reads as a status color in one scheme. */
 export const statusMessage = (scheme: 'dark' | 'light', status: string, distance: number): string =>
   `In ${scheme}, the primary color is ${distance.toFixed(3)} from the ${status} color in OKLab, ` +
-  `under the ${STATUS_DISTANCE} that tells two colors apart, so a ${status} reads as the brand. ` +
+  `under the ${STATUS_DISTANCE} that tells two colors apart, so the ${status} color reads as the brand. ` +
   'Choose a seed further from it, or build the theme with the theme engine, which turns the ' +
   'status colors clear of the brand.'
 

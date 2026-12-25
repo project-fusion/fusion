@@ -23,7 +23,9 @@ different tools read different ones.
 
 `vue-tsc` checks the value of each prop a Helix tag declares. By default, it
 does not report a prop name that the tag does not declare, so a misspelled prop
-compiles. To report one, turn on `checkUnknownProps` in `tsconfig.json`:
+compiles. To report one, turn on `checkUnknownProps` in the `tsconfig` file that
+includes your source. In a project `npm create vite` made, that is
+`tsconfig.app.json`, and the setting does nothing in `tsconfig.json`:
 
 ```json
 {
@@ -43,7 +45,11 @@ and logs a warning on every render.
 
 ```ts
 // vite.config.ts
+import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vite'
+
 export default defineConfig({
+  build: { cssTarget: ['chrome123', 'edge123', 'firefox128', 'safari18', 'ios18'] },
   plugins: [
     vue({
       template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('helix-') } },
@@ -51,6 +57,9 @@ export default defineConfig({
   ],
 })
 ```
+
+`build.cssTarget` is the setting from
+[Installation](./installation#set-the-browsers-your-css-is-built-for).
 
 The prefix test is enough. Every Helix element name starts with `helix-`, in
 both tiers, and no other name in the library does.
@@ -62,13 +71,20 @@ That works for every Helix element. A string goes through either path, and an
 array or an object goes through the property.
 
 ```vue
-<helix-data-table label="People" :rows="people" />
+<helix-data-table label="People" :rows="people">
+  <helix-table-column field="name">Name</helix-table-column>
+  <helix-table-column field="team">Team</helix-table-column>
+</helix-data-table>
 <helix-tabs @helix-before-activate="onActivate" />
 ```
 
 `@helix-before-activate` binds with `addEventListener`, so use the event's own
 name. Vue needs no bridge and no wrapper. The compiler setting above is the only
 setup.
+
+The table draws the columns you write inside it, and draws nothing without them.
+Import `@fusion.dev/helix/data-table` for the table and
+`@fusion.dev/helix/table` for its columns.
 
 To force a property, use `.prop`. You may need it where a string would be
 ambiguous:
@@ -102,10 +118,12 @@ work. See [State and control](./state-and-control).
 
 For a native event such as `change`, `vue-tsc` types `$event.currentTarget` as
 `EventTarget | null`, which has no `value`. The mirrored line casts it to the
-element's class, which you import as a type from the family's subpath:
+element's class, which you import as a type from the family's subpath. A type
+import does not register the element, so keep the family's own import too:
 
 ```vue
 <script setup lang="ts">
+import '@fusion.dev/helix/input'
 import type { HelixInput } from '@fusion.dev/helix/input'
 </script>
 ```

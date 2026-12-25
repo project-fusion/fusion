@@ -2,6 +2,7 @@
 
 import type { HelixResizeEvent, HelixSandboxPreview } from '@fusion.dev/helix'
 import { useEffect, useRef, useState } from 'react'
+import { NearScreen } from '@/components/near-screen/near-screen'
 import { PREVIEW_RELAY } from '@/preview/preview-relay'
 import { useSiteScheme } from '@/utils/site-scheme/site-scheme'
 import { useInertFrame } from './inert-frame'
@@ -29,8 +30,21 @@ const ANATOMY_MAX = 720
  * under a legend that no longer matched. This one runs the example as it
  * ships, and the frame draws the markers from the template the page sends
  * after it: see `preview/preview-anatomy.ts`.
+ *
+ * It waits until it is near the screen, at its floor's height.
  */
-export function AnatomyPreview({ css, html, layout = 'centered', min = ANATOMY_MIN }: Props) {
+export function AnatomyPreview(props: Props) {
+  return (
+    <NearScreen
+      className={sheet.anatomyPreview}
+      style={{ blockSize: `${props.min ?? ANATOMY_MIN}px` }}
+    >
+      <AnatomyFrame {...props} />
+    </NearScreen>
+  )
+}
+
+function AnatomyFrame({ css, html, layout = 'centered', min = ANATOMY_MIN }: Props) {
   const scheme = useSiteScheme()
   const preview = useRef<HelixSandboxPreview>(null)
   const [drawn, setDrawn] = useState<number>()
@@ -58,6 +72,7 @@ export function AnatomyPreview({ css, html, layout = 'centered', min = ANATOMY_M
     <helix-sandbox-preview
       class={sheet.anatomyPreview}
       color-mode={scheme}
+      data-preview-box=""
       data-site-anatomy=""
       label="Anatomy preview"
       layout={layout}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
-import { whenPreviewsDrawn } from './previews-drawn'
+import { HELD, whenPreviewsDrawn } from './previews-drawn'
 
 const real = Object.getOwnPropertyDescriptor(globalThis, 'document')
 
@@ -17,11 +17,14 @@ afterEach(() => {
 })
 
 /** A page of previews, each `true` while its frame has drawn nothing. */
-const page = (previews: boolean[], states = true) =>
+const page = (previews: boolean[], states = true, held: unknown[] = []) =>
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
     value: {
       querySelector: (selector: string) => {
+        if (selector === `[${HELD}]`) {
+          return held[0] ?? null
+        }
         if (!selector.includes(':state(')) {
           return previews.length > 0 ? {} : null
         }
@@ -55,6 +58,20 @@ test('waits for every preview, and runs once', () => {
   previews[1] = false
   jest.advanceTimersByTime(2000)
   expect(ran()).toBe(1)
+})
+
+test('waits for the previews that are held only where it is asked to', () => {
+  const held = [{}]
+  page([false], true, held)
+  let rest = 0
+  let next = 0
+  whenPreviewsDrawn(() => rest++, true)
+  whenPreviewsDrawn(() => next++)
+  jest.advanceTimersByTime(2000)
+  expect([next, rest]).toEqual([1, 0])
+  held.pop()
+  jest.advanceTimersByTime(2000)
+  expect(rest).toBe(1)
 })
 
 test('a browser that cannot say does not wait for good', () => {

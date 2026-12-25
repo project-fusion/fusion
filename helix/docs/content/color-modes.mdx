@@ -32,6 +32,10 @@ the same way.
 ```
 
 `[data-color-mode="light"]` and `[data-color-mode="dark"]` set `color-scheme`.
+On `<html>`, the attribute wins over a `color-scheme` your own stylesheet sets on
+`:root`. A `background` or `color` your stylesheet sets on `body` stays as you
+wrote it, so write it with `light-dark()` or a Helix token.
+
 Because `color-scheme` inherits, **the attribute works on any element**:
 
 ```html
@@ -48,7 +52,12 @@ mode side by side in one document.
 `Theme Toggle` is a button that switches the page between light and dark. A
 press spreads the new mode in a circle from the button, and `transition` picks
 `wipe`, `fade`, or `none` instead. To switch from your own code, call
-`setColorMode`, which takes the same transitions:
+`setColorMode`, which takes the same transitions. It is in
+`@fusion.dev/helix-core`, which you install to import from it:
+
+```sh
+npm install @fusion.dev/helix-core
+```
 
 ```js
 import { colorMode, setColorMode } from '@fusion.dev/helix-core'

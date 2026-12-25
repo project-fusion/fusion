@@ -6,11 +6,18 @@
  * loads `frame.js` and so cannot be inside it. It references nothing outside
  * its body for the same reason.
  *
- * **Each file is loaded directly first**, as a `<link>`, a `<script src>`, or
- * a `fetch`, which is all a public site ever needs. **Where that fails, the
- * page around the frame is asked for it**, with a `helix-preview-fetch`
- * message, and `Sandbox.Preview` fetches it with the page's cookies and sends
- * the body back. That is what makes a preview work behind a login such as a
+ * **A script comes through the page first, so it is downloaded once.** Chrome
+ * keeps a cache of its own for each frame with an opaque origin and drops it
+ * with the frame, so `frame.js`, 730 KB compressed, was downloaded by every
+ * preview on a page and again on every visit, whatever its headers said: six
+ * times on Button (measured December 23, 2026). The page's own cache keeps it
+ * for a year. The page is asked with a `helix-preview-fetch` message, and
+ * `Sandbox.Preview` fetches the file and sends the body back. A page that
+ * sends nothing leaves the frame to load it directly.
+ *
+ * **Every other file is loaded directly first**, as a `<link>` or a `fetch`.
+ * **Where that fails, the page is asked for it**, and fetches it with its
+ * cookies. That is what makes a preview work behind a login such as a
  * Vercel preview's: the frame's opaque origin makes its own requests
  * cross-site, so they carry no login cookie and come back as the login page.
  * After one file has come through the page, the rest go to the page first.
@@ -30,6 +37,11 @@ export interface PreviewBootstrap {
   fonts: { file: string; name: string; weight: string }[]
   /** How long to wait for the page to answer, in milliseconds. */
   patience: number
+  /**
+   * The same for a script, which is the largest file and is asked for first.
+   * Longer, since giving up on a slow line starts the download again.
+   */
+  scriptPatience: number
   /** The frame's script, stamped. */
   script: string
   /** The frame's stylesheet, stamped. */
@@ -43,7 +55,12 @@ interface Relayed {
 }
 
 export function bootstrap(config: PreviewBootstrap): void {
-  const relayable = self.origin === 'null' && window.parent !== window
+  /* A parent that is opaque itself, as for a preview inside a preview, is not
+     the site and cannot answer, so it is never asked. */
+  const relayable =
+    self.origin === 'null' && window.parent !== window && location.ancestorOrigins?.[0] !== 'null'
+  /* Where this document came from, which its own opaque origin does not say. */
+  const site = new URL(location.href).origin
   const pending = new Map<
     string,
     { reject: (error: Error) => void; resolve: (value: Relayed) => void; timer: number }
@@ -59,7 +76,11 @@ export function bootstrap(config: PreviewBootstrap): void {
       ok?: unknown
       type?: unknown
     } | null
-    if (event.source !== window.parent || data?.type !== 'helix-preview-fetched') {
+    if (
+      event.source !== window.parent ||
+      event.origin !== site ||
+      data?.type !== 'helix-preview-fetched'
+    ) {
       return
     }
     const waiting = typeof data.id === 'string' ? pending.get(data.id) : undefined
@@ -75,8 +96,22 @@ export function bootstrap(config: PreviewBootstrap): void {
     }
   })
 
+  /* The page's color mode, before the script that reads the rest of the message
+     is here: a document with no scheme is white, and shows as a white box on a
+     dark page where the preview is shown before it draws. */
+  window.addEventListener('message', (event: MessageEvent) => {
+    const data = event.data as { colorMode?: unknown; type?: unknown } | null
+    if (
+      event.source === window.parent &&
+      data?.type === 'helix-preview-render' &&
+      (data.colorMode === 'dark' || data.colorMode === 'light')
+    ) {
+      document.documentElement.style.colorScheme = data.colorMode
+    }
+  })
+
   /** Asks the page for `path`, as text or as bytes. */
-  const ask = (path: string, as: 'bytes' | 'text'): Promise<Relayed> =>
+  const ask = (path: string, as: 'bytes' | 'text', patience = config.patience): Promise<Relayed> =>
     new Promise((resolve, reject) => {
       if (!relayable) {
         reject(new Error(`${path} did not load`))
@@ -87,33 +122,64 @@ export function bootstrap(config: PreviewBootstrap): void {
       const timer = window.setTimeout(() => {
         pending.delete(id)
         reject(new Error(`${path} did not load, and the page did not send it`))
-      }, config.patience)
+      }, patience)
       pending.set(id, { reject, resolve, timer })
       window.parent.postMessage({ as, id, path, type: 'helix-preview-fetch' }, '*')
     })
 
-  /** Loads a classic script, directly or through the page. */
+  /**
+   * Resolves once the page answers anything, and rejects where it does not.
+   *
+   * No path is one the page refuses, so it answers at once and fetches nothing.
+   * A page that does not listen is then known in two seconds, where the wait
+   * for the script itself has to allow for a slow line. **Silence is not kept**:
+   * a page can be busy for that long, so the next script asks again.
+   */
+  let listening: Promise<void> | undefined
+  const answered = (): Promise<void> => {
+    listening ??= new Promise((resolve, reject) => {
+      ask('', 'text', 2000).catch((error: Error) => {
+        if (error.message === 'The page did not send it') {
+          resolve()
+        } else {
+          listening = undefined
+          reject(error)
+        }
+      })
+    })
+    return listening
+  }
+
+  /**
+   * Loads a classic script: through the page, directly where that fails, and
+   * through the page once more where that fails too. The last is for a page
+   * behind a login that was too busy to answer at first.
+   */
   const loadScript = (src: string): Promise<void> => {
     const relayed = (): Promise<void> =>
-      ask(src, 'text').then(({ body }) => {
-        throughPage = true
+      ask(src, 'text', config.scriptPatience).then(({ body, contentType }) => {
+        if (!/^(?:text|application)\/(?:x-)?javascript\s*(?:;|$)/.test(contentType)) {
+          throw new Error(`${src} is not a script`)
+        }
         const script = document.createElement('script')
         script.textContent = `${String(body)}\n//# sourceURL=${new URL(src, location.href).pathname}`
         document.head.append(script)
-      })
-    if (throughPage) {
-      return relayed()
-    }
-    return new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = src
-      script.onload = () => resolve()
-      script.onerror = () => {
+        /* It has run, and the element would keep its text for as long as the
+           document lives. */
         script.remove()
-        reject(new Error(`${src} did not load`))
-      }
-      document.head.append(script)
-    }).catch(relayed)
+      })
+    const directly = (): Promise<void> =>
+      new Promise<void>((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = src
+        script.onload = () => resolve()
+        script.onerror = () => {
+          script.remove()
+          reject(new Error(`${src} did not load`))
+        }
+        document.head.append(script)
+      })
+    return answered().then(relayed).catch(directly).catch(relayed)
   }
 
   /**

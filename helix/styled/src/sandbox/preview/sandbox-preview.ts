@@ -23,6 +23,11 @@ const SETTLE = 120
  */
 const PAINT_PATIENCE = 1000
 
+/** The tab `open()` opens, whose own script passes a relayed file to its frame. */
+interface PreviewTab extends Window {
+  helixPreviewAnswer?: (message: PreviewFetched, transfer: Transferable[]) => void
+}
+
 import type { CSSResultGroup } from 'lit'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
@@ -412,7 +417,8 @@ export class HelixSandboxPreview extends HelixElement {
   /**
    * Path prefixes the frame may ask this page to fetch for it, separated by
    * spaces, each starting and ending with a slash, such as `/sandbox/ /fonts/`.
-   * Empty relays nothing.
+   * Empty relays nothing. A file may be up to 8 MB and take up to 50 seconds.
+   * Past either limit the page refuses it, and the frame has to load it itself.
    */
   @property()
   relay = ''
@@ -522,6 +528,9 @@ export class HelixSandboxPreview extends HelixElement {
   /** How many files the frame has asked for that are still being fetched. */
   private relaying = 0
 
+  /** Whether the frame's document loaded while a file for it was still on its way. */
+  private loadedEarly = false
+
   /**
    * Fetches a file the frame asked for and sends it back to the window that
    * asked, or says it could not.
@@ -531,11 +540,18 @@ export class HelixSandboxPreview extends HelixElement {
    * with a refusal and never sent. The frame document's address is the base,
    * so a relative path means what it meant there.
    */
-  private async answer(request: PreviewFetch, to: Window): Promise<void> {
+  private async answer(
+    request: PreviewFetch,
+    post: (message: PreviewFetched, transfer: Transferable[]) => void,
+  ): Promise<void> {
     const reply = (fetched: Omit<PreviewFetched, 'id' | 'type'>): void => {
       const message: PreviewFetched = { ...fetched, id: request.id, type: 'helix-preview-fetched' }
       const transfer = fetched.body instanceof ArrayBuffer ? [fetched.body] : []
-      to.postMessage(message, { targetOrigin: HelixSandboxPreview.target, transfer })
+      /* A tab closed, or on another page, since it asked has nothing to take
+         the answer, and posting to it throws. */
+      try {
+        post(message, transfer)
+      } catch {}
     }
     const base = new URL(this.src || '/', location.href).href
     const url = relayAddress(request.path, base, location.origin, relayPrefixes(this.relay))
@@ -544,11 +560,17 @@ export class HelixSandboxPreview extends HelixElement {
       return
     }
     this.relaying += 1
+    if (this.blank) {
+      this.patience.cancel()
+    }
     try {
       const fetched = await relayFetch(url, request.as)
       reply(fetched ? { ...fetched, ok: true } : { ok: false })
     } finally {
       this.relaying -= 1
+      if (this.relaying === 0 && (this.loadedEarly || (this.ready && this.blank))) {
+        this.handleFrameLoad()
+      }
     }
   }
 
@@ -656,10 +678,25 @@ export class HelixSandboxPreview extends HelixElement {
    * either arriving is enough.
    */
   private readonly handleFrameLoad = (): void => {
+    this.loadedEarly = false
     this.dictation.cancel()
     this.ready = true
     this.toggleState('loading', false)
     this.send()
+  }
+
+  /**
+   * The frame's `load`, held while this element still fetches a file for it.
+   * A script that comes through the page does not hold the document's `load`,
+   * so taken at its word the frame was sent an example that nothing in it
+   * could draw yet, and was shown blank a second later.
+   */
+  private readonly handleLoadEvent = (): void => {
+    if (this.relaying > 0) {
+      this.loadedEarly = true
+      return
+    }
+    this.handleFrameLoad()
   }
 
   /**
@@ -691,7 +728,10 @@ export class HelixSandboxPreview extends HelixElement {
     /* Behind both checks above, so only this element's own frame, still on
        an opaque origin, can ask. */
     if (isFetch(data)) {
-      void this.answer(data, event.source as Window)
+      const to = event.source as Window
+      void this.answer(data, (message, transfer) =>
+        to.postMessage(message, { targetOrigin: HelixSandboxPreview.target, transfer }),
+      )
       return
     }
     if (data?.type === 'helix-preview-ready') {
@@ -834,7 +874,8 @@ export class HelixSandboxPreview extends HelixElement {
     }
     this.frame?.contentWindow?.postMessage(this.message, HelixSandboxPreview.target)
     this.sentSource = this.sending
-    if (this.blank) {
+    /* A frame that is still waiting for a file cannot draw yet. */
+    if (this.blank && this.relaying === 0) {
       this.patience.start(PAINT_PATIENCE, () => this.drawn())
     }
   }
@@ -880,7 +921,9 @@ export class HelixSandboxPreview extends HelixElement {
        it: posted from here it came from this page, and the frame refused it. */
     /* **The tab's frame is relayed by this page**, which still holds the tab:
        a listener added to the tab's window from here hears what its frame
-       posts there, under the checks this element's own frame is held to. */
+       posts there, under the checks this element's own frame is held to. The
+       answer goes back through a function of the tab's script, for the same
+       reason as the example does. */
     /* Dictation is listened for the same way, with the tab's own recognizer
        and a button of its own over the frame. */
     const button = tab.document.createElement('button')
@@ -905,7 +948,6 @@ export class HelixSandboxPreview extends HelixElement {
       }
     })
     const { restricted } = this
-    const relays = relayPrefixes(this.relay).length > 0
     tab.addEventListener('message', (event: MessageEvent) => {
       if (event.source !== frame.contentWindow || event.origin !== 'null') {
         return
@@ -913,17 +955,29 @@ export class HelixSandboxPreview extends HelixElement {
       if (dictation.take(event, restricted)) {
         return
       }
-      if (relays && isFetch(event.data)) {
-        void this.answer(event.data, event.source as Window)
+      /* Answered without `relay` too, with a refusal, so the frame loads its
+         files itself at once in place of waiting. */
+      if (isFetch(event.data)) {
+        void this.answer(event.data, (message, transfer) =>
+          (tab as PreviewTab).helixPreviewAnswer?.(message, transfer),
+        )
       }
     })
     const send = tab.document.createElement('script')
     send.textContent = `const frame = document.currentScript.previousElementSibling
 const loaded = frame.onload
+const send = () => frame.contentWindow.postMessage(${JSON.stringify(this.message)}, '*')
 frame.onload = () => {
   loaded()
-  frame.contentWindow.postMessage(${JSON.stringify(this.message)}, '*')
-}`
+  send()
+}
+addEventListener('message', (event) => {
+  if (event.source === frame.contentWindow && event.data?.type === 'helix-preview-ready') {
+    send()
+  }
+})
+window.helixPreviewAnswer = (message, transfer) =>
+  frame.contentWindow.postMessage(message, '*', transfer)`
     body.append(frame, send, button)
     return tab
   }
@@ -994,6 +1048,7 @@ frame.onload = () => {
    */
   private unready(): void {
     this.dictation.cancel()
+    this.loadedEarly = false
     this.ready = false
     this.sentSource = undefined
     this.failedSource = undefined
@@ -1097,7 +1152,7 @@ frame.onload = () => {
       part="frame"
       allow=${this.grants}
       sandbox=${SANDBOX}
-      @load=${this.handleFrameLoad}
+      @load=${this.handleLoadEvent}
       src=${this.src || nothing}
       srcdoc=${this.src === '' ? defaultFrame(this.map) : nothing}
       title=${this.label || this.fallbackLabel}

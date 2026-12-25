@@ -101,11 +101,8 @@ describe('a row taller than its text', () => {
     expect(
       Math.abs(offset(capitals(notes?.querySelector('a') as Element), row)),
     ).toBeLessThanOrEqual(1)
-    /* A quarter more for the tag. `vertical-align: middle` puts its middle half
-       the lowercase height above the baseline, and the row's is half the
-       capitals' height above it. In Fusion Sans at 13 pixels those heights are
-       6.88 and 9.23, so the tag stands 1.17 below the row's middle. */
-    expect(Math.abs(offset(tag.getBoundingClientRect(), row))).toBeLessThanOrEqual(1.25)
+    /* The table raises the tag: `vertical-align: middle` alone put it 1.16 low. */
+    expect(Math.abs(offset(tag.getBoundingClientRect(), row))).toBeLessThanOrEqual(1)
   })
 
   geometry('keeps the row as tall as it was', async () => {
@@ -132,6 +129,22 @@ describe('a row taller than its text', () => {
     const letters = capitals(name as HTMLElement)
     expect(name?.style.getPropertyValue('--data-table-cell-block-align')).toBe('start')
     expect(letters.top - row.top).toBeLessThan(row.bottom - letters.bottom - 1)
+  })
+
+  geometry('leaves the rule over the row clear of a tag in a `start` column', async () => {
+    const host = await table()
+    const column = document.querySelector('#aligned-state') as Table
+    column.setAttribute('vertical-align', 'start')
+    await settle(column)
+    for (let at = 0; at < 3; at += 1) {
+      await frame()
+      await settle(host)
+    }
+    const [grip, , , state] = firstRow(host)
+    const tag = state?.querySelector('helix-tag') as Element
+    expect(rowOf(grip as HTMLElement).top - tag.getBoundingClientRect().top).toBeLessThanOrEqual(
+      0.5,
+    )
   })
 
   geometry('takes the table’s hook, and a column’s attribute over it', async () => {

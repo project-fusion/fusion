@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { isFetch, RELAY_LIMIT, relayAddress, relayFetch, relayPrefixes } from './relay.js'
+import {
+  isFetch,
+  RELAY_LIMIT,
+  RELAY_PATIENCE,
+  relayAddress,
+  relayFetch,
+  relayPrefixes,
+} from './relay.js'
 
 const ORIGIN = 'https://preview.example.dev'
 const BASE = `${ORIGIN}/sandbox/frame.html`
@@ -119,6 +126,40 @@ describe('relayFetch', () => {
     serve(new Uint8Array([1, 2, 3]), { 'content-type': 'model/gltf-binary' })
     const fetched = await relayFetch(url, 'bytes')
     expect(new Uint8Array(fetched?.body as ArrayBuffer)).toEqual(new Uint8Array([1, 2, 3]))
+  })
+
+  test('frames that ask together share one download, and each gets a body of its own', async () => {
+    const seen = serve(new Uint8Array([1, 2, 3]), { 'content-type': 'font/woff2' })
+    const [one, two] = await Promise.all([relayFetch(url, 'bytes'), relayFetch(url, 'bytes')])
+    expect(seen).toHaveLength(1)
+    expect(one?.body).not.toBe(two?.body as ArrayBuffer)
+    expect(two?.body).toEqual(one?.body as ArrayBuffer)
+    await relayFetch(url, 'bytes')
+    expect(seen).toHaveLength(2)
+  })
+
+  test('gives up on a download that stalls, for every frame that joined it', async () => {
+    const timeout = AbortSignal.timeout
+    const waits: number[] = []
+    const stop = new AbortController()
+    AbortSignal.timeout = (wait) => {
+      waits.push(wait)
+      return stop.signal
+    }
+    try {
+      globalThis.fetch = ((_url: unknown, init?: RequestInit) =>
+        new Promise((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('stalled')))
+        })) as unknown as typeof fetch
+      const joined = Promise.all([relayFetch(url, 'text'), relayFetch(url, 'text')])
+      stop.abort()
+      expect(await joined).toEqual([undefined, undefined])
+      expect(waits).toEqual([RELAY_PATIENCE])
+      serve('run()', { 'content-type': 'text/javascript' })
+      expect((await relayFetch(url, 'text'))?.body).toBe('run()')
+    } finally {
+      AbortSignal.timeout = timeout
+    }
   })
 
   test('refuses a document, data, a failed answer, and a redirect', async () => {

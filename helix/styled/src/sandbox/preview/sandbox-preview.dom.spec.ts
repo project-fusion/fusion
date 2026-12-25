@@ -91,6 +91,11 @@ class FakeRecognition {
   }
 }
 
+/** happy-dom's own settings, which the DOM's types leave out and a browser lacks. */
+interface HappyWindow {
+  happyDOM?: { settings: { navigation: { disableChildFrameNavigation: boolean } } }
+}
+
 /**
  * The preview pane, and the contract that is the pane's rather than the
  * sandbox's.
@@ -851,6 +856,31 @@ describe('the error, and the controls', () => {
     const sends = frame.nextElementSibling as HTMLScriptElement
     expect(sends.localName).toBe('script')
     expect(sends.textContent).toContain('"source":"<p>Hello</p>"')
+    /* Run as the tab runs it. A frame whose script arrives after its page has
+       loaded says when it is ready, and is sent the example again. */
+    const sent: unknown[][] = []
+    const inner = { postMessage: (...args: unknown[]) => sent.push(args) }
+    const opened: { helixPreviewAnswer?: (message: unknown, transfer: unknown[]) => void } = {}
+    const stand = { contentWindow: inner, onload: () => {} }
+    let hear = (_: unknown): void => {}
+    new Function('document', 'window', 'addEventListener', sends.textContent ?? '')(
+      { currentScript: { previousElementSibling: stand } },
+      opened,
+      (_: string, listener: (event: unknown) => void) => {
+        hear = listener
+      },
+    )
+    stand.onload()
+    expect(sent).toHaveLength(1)
+    hear({ data: { type: 'helix-preview-ready' }, source: {} })
+    expect(sent).toHaveLength(1)
+    hear({ data: { type: 'helix-preview-ready' }, source: inner })
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toEqual(sent[0] as unknown[])
+    const file = { type: 'helix-preview-fetched' }
+    const transfer: unknown[] = []
+    opened.helixPreviewAnswer?.(file, transfer)
+    expect(sent[2]).toEqual([file, '*', transfer])
 
     window.open = (() => null) as typeof window.open
     expect(host.open()).toBeNull()
@@ -1006,7 +1036,7 @@ describe('the relay', () => {
       )
       await new Promise((resolve) => setTimeout(resolve, 10))
     }
-    return { answers, ask, fetched, target }
+    return { answers, ask, fetched, frame, host, target }
   }
 
   test('fetches a file under a named prefix and sends its body back to the frame', async () => {
@@ -1038,6 +1068,86 @@ describe('the relay', () => {
     expect(fetched).toEqual([])
     expect(answers.map((answer) => answer.ok)).toEqual([false])
   })
+
+  test("answers a tab's frame through the tab's own script, and survives a tab that is gone", async () => {
+    for (const [relay, ok] of [
+      ['relay="/sandbox/"', true],
+      ['', false],
+    ] as const) {
+      const { host, target } = await harness(`src="/sandbox/frame.html" ${relay}`)
+      const tabDocument = document.implementation.createHTMLDocument('')
+      const passed: { id: string; ok: boolean }[] = []
+      const tab = Object.assign(new EventTarget(), {
+        document: tabDocument,
+        helixPreviewAnswer: (message: { id: string; ok: boolean }) => passed.push(message),
+        opener: window,
+      })
+      /* The tab's frame is not loaded: this address answers nothing. */
+      const settings = (window as unknown as HappyWindow).happyDOM?.settings
+      if (settings) {
+        settings.navigation.disableChildFrameNavigation = true
+      }
+      const original = window.open
+      window.open = (() => tab) as unknown as typeof window.open
+      ;(host as unknown as { open: () => void }).open()
+      window.open = original
+      if (settings) {
+        settings.navigation.disableChildFrameNavigation = false
+      }
+      const frame = tabDocument.querySelector('iframe') as HTMLIFrameElement
+      Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
+      const ask = async (id: string, origin = 'null', source: Window = target): Promise<void> => {
+        tab.dispatchEvent(
+          new MessageEvent('message', {
+            data: { as: 'text', id, path: './frame.js', type: 'helix-preview-fetch' },
+            origin,
+            source,
+          }),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      await ask('one')
+      await ask('two', location.origin)
+      await ask('three', 'null', window)
+      expect(passed.map((message) => [message.id, message.ok])).toEqual([['one', ok]])
+      /* The tab has closed, and what it held throws. An unhandled rejection
+         fails the run. */
+      tab.helixPreviewAnswer = () => {
+        throw new TypeError('gone')
+      }
+      await ask('four')
+      expect(passed).toHaveLength(1)
+      restore?.()
+    }
+  })
+
+  test('a frame that loads before its script has come is still loading until it has', async () => {
+    const { answers, ask, frame, host } = await harness(
+      'src="/sandbox/frame.html" relay="/sandbox/"',
+    )
+    const asked = ask('./frame.js')
+    frame.dispatchEvent(new Event('load'))
+    expect(hasState(host, 'loading')).toBe(true)
+    await asked
+    expect(answers.map((answer) => answer.ok)).toEqual([true])
+    expect(hasState(host, 'loading')).toBe(false)
+  })
+
+  test('a frame that asks for its script after it loads stays blank until the script has come', async () => {
+    const { ask, frame, host } = await harness('src="/sandbox/frame.html" relay="/sandbox/"')
+    let arrive = (_: Response) => {}
+    globalThis.fetch = (() =>
+      new Promise((resolve) => {
+        arrive = resolve
+      })) as unknown as typeof fetch
+    frame.dispatchEvent(new Event('load'))
+    await ask('./frame.js')
+    await new Promise((resolve) => setTimeout(resolve, 1300))
+    expect(hasState(host, 'blank')).toBe(true)
+    arrive(new Response('1', { headers: { 'content-type': 'text/javascript' } }))
+    await new Promise((resolve) => setTimeout(resolve, 1300))
+    expect(hasState(host, 'blank')).toBe(false)
+  }, 6000)
 
   test('answers only its own frame, and only while the frame’s origin is opaque', async () => {
     const { answers, ask, fetched, target } = await harness(

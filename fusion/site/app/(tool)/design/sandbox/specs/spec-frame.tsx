@@ -92,21 +92,20 @@ const aside = async <T,>(work: () => Promise<T>): Promise<T> => {
 
 /**
  * Runs a component's own DOM specs, in a real browser.
+ *
+ * **One family to a page.** `helix-sandbox-specs` opens a new page for each
+ * run, since a page keeps the custom elements the last family gave it.
  */
 export function SpecFrame() {
   useEffect(() => {
     let parentOrigin = '*'
-    const post = (message: unknown) => window.parent?.postMessage(message, parentOrigin)
-
-    // Loaded once each. A second import of the same bundle would register every
-    // test again, and the element definitions with them.
-    const loaded = new Map<string, Promise<{ run: () => Promise<unknown[]> }>>()
-
-    /* **One run at a time.** Every run owns the one document body, so two at
-       once would each mount over the other's fixtures, and the second would
-       set aside the first's stand-in body rather than React's and put that
-       back. A reader picking another family mid-run queues it. */
-    let queue = Promise.resolve()
+    /* **In braces, so the call is not the last thing the function does.** Safari
+       leaves such a call without its caller, and then names the receiving page
+       as a message's `source`. The runner hears only its own frame, so in
+       Safari the specs never started (December 23, 2026). */
+    const post = (message: unknown): void => {
+      window.parent?.postMessage(message, parentOrigin)
+    }
 
     const onMessage = (event: MessageEvent<RunMessage>) => {
       if (event.data?.type !== 'helix-specs-run' || event.source !== window.parent) {
@@ -118,16 +117,14 @@ export function SpecFrame() {
         return
       }
 
-      queue = queue.then(() => runFamily(family))
+      void runFamily(family)
     }
 
     const runFamily = async (family: string): Promise<void> => {
       try {
-        let bundle = loaded.get(family)
-        if (!bundle) {
-          bundle = import(/* webpackIgnore: true */ `/specs/${family}.js`)
-          loaded.set(family, bundle)
-        }
+        const bundle: Promise<{ run: () => Promise<unknown[]> }> = import(
+          /* webpackIgnore: true */ `/specs/${family}.js`
+        )
         const started = performance.now()
         const results = await aside(async () => (await bundle).run())
         post({

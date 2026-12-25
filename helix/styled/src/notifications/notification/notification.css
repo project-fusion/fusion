@@ -611,11 +611,16 @@ slot[name="detail"]::slotted(*) {
      and the caption begin, in the caption's own size and the caption's own ink:
      three left edges of gray text, the last of which is not content. Against the
      trailing edge it reads as what it is, and the row is a block of words with a
-     stamp beside it rather than a list of three things. */
+     stamp beside it rather than a list of three things.
+
+     The columns end there too: on touch the time and the controls stand side by
+     side, and two columns sharing the whole row left the time in the middle of
+     it. */
   [part="trailing"] {
     align-self: start;
     grid-column: 2;
     grid-row: 2;
+    justify-content: end;
     justify-items: end;
     margin-block-start: var(--helix-space-2xs);
     margin-inline-start: var(--helix-space-none);

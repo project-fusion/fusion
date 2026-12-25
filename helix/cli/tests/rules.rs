@@ -1232,6 +1232,62 @@ fn examples() {
     );
 }
 
+/// A log is read from its foot, so a run that failed ends with every rule that
+/// did, by name and place, however far apart their findings are printed.
+#[test]
+fn the_last_lines_name_every_failed_rule() {
+    let tree = Tree::new("last-lines");
+    tree.write(
+        "helix.json",
+        r#"{
+  "tiers": ["packages/styled/src"],
+  "layouts": ["centered"],
+  "layers": [{ "prefix": "helix-", "source": "packages/styled/src" }]
+}"#,
+    );
+    tree.write(
+        "packages/styled/src/button/index.ts",
+        "export * from './button.js';\n",
+    );
+    tree.write(
+        "packages/styled/src/button/.examples/preview.html",
+        "<!-- @layout centered -->\n<p>A button.</p>\n",
+    );
+    tree.write(
+        "packages/styled/src/button/button.ts",
+        "export class Button extends HTMLElement {\n  connectedCallback() {\n    window.addEventListener('resize', this.onResize);\n  }\n}\n",
+    );
+    for verb in ["audit", "check"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_helix"))
+            .args([
+                "component",
+                verb,
+                "--only",
+                "examples",
+                "--only",
+                "leaks",
+                "--root",
+            ])
+            .arg(&tree.0)
+            .env("NO_COLOR", "1")
+            .output()
+            .expect("the binary runs");
+        let said = String::from_utf8_lossy(&output.stderr);
+        let last: Vec<&str> = said.lines().rev().take(3).collect();
+        assert_eq!(output.status.code(), Some(1), "{said}");
+        assert_eq!(last.len(), 3, "{said}");
+        assert_eq!(last[2], "component: 2 rules failed", "{said}");
+        assert!(
+            last[1].starts_with("x examples  ") && last[1].contains("button/preview.html"),
+            "{said}"
+        );
+        assert!(
+            last[0].starts_with("x leaks     ") && last[0].contains("button/button.ts:3"),
+            "{said}"
+        );
+    }
+}
+
 /// The visible copy of `preview.html` has to read the same on both layers.
 #[test]
 fn examples_paired() {
@@ -1946,7 +2002,10 @@ fn overruled() {
   "layers": [{ "prefix": "hx-", "source": "styled/src" }]
 }"#,
             ),
-            ("app/site.css", "hx-button {\n  color: red;\n}\n"),
+            (
+                "app/site.css",
+                "hx-button {\n  color: red;\n}\n\nhx-button::after {\n  padding: 0;\n}\n",
+            ),
             (
                 "styled/src/button/root/button-root.css",
                 ":host {\n  padding: 0;\n}\n",

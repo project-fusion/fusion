@@ -16,6 +16,7 @@ import {
   HelixElement,
   headingsIn,
   isRtl,
+  KeyboardLiftController,
   lockScroll,
   MixinControllerOpen,
   nearest,
@@ -349,6 +350,23 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
 
   /** The fraction of the panel on screen at the snap point it rests at. */
   private shown = 1
+
+  /* A bottom drawer would sit behind the on-screen keyboard. Only a modal
+     one: beside a page still in use, the keyboard may be the page's, and a
+     drawer lifted over it would cover more of what the reader is typing in.
+
+     Resting short of the whole, the panel opens to its largest snap point, as
+     it does for a control past the window's edge, and rests again at the same
+     fraction of its new size otherwise. */
+  protected readonly keyboard = new KeyboardLiftController(this, {
+    moved: (covered) => {
+      if (this.open && this.shown < 1 && !this.drags.dragging) {
+        this.restAt(covered ? Math.max(...parseSnapPoints(this.snapPoints)) : this.shown)
+      }
+    },
+    open: () => this.open && this.modal && this.placement === 'bottom',
+    surface: () => this.panel,
+  })
 
   /** The edge the panel leaves through, from its placement and the writing direction. */
   private get edge(): SwipeEdge {

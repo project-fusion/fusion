@@ -790,3 +790,52 @@ describe('a dialog with no name', () => {
     }
   })
 })
+
+describe('the on-screen keyboard', () => {
+  /** A visual viewport as a phone gives it: `covered` pixels less than the window. */
+  const phone = (): { cover: (covered: number) => void; restore: () => void } => {
+    const view = Object.assign(new EventTarget(), {
+      height: window.innerHeight,
+      offsetTop: 0,
+      pageTop: 0,
+      scale: 1,
+    })
+    const was = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: view })
+    return {
+      cover: (covered) => {
+        view.height = window.innerHeight - covered
+        view.dispatchEvent(new Event('resize'))
+      },
+      restore: () => {
+        if (was) {
+          Object.defineProperty(window, 'visualViewport', was)
+        } else {
+          delete (window as { visualViewport?: unknown }).visualViewport
+        }
+      },
+    }
+  }
+
+  test('lifts an open dialog, and an alert dialog, and lets it down as it goes', async () => {
+    const { cover, restore } = phone()
+    try {
+      for (const extra of ['', 'alert']) {
+        const host = await dialog(extra)
+        const style = (part(host, 'surface') as HTMLElement).style
+        host.show()
+        await host.updateComplete
+        expect(style.getPropertyValue('--sheet-keyboard-inset')).toBe('')
+        cover(300)
+        expect(style.getPropertyValue('--sheet-keyboard-inset')).toBe('300px')
+        expect(style.getPropertyValue('--sheet-available-block-size')).toBe(
+          `${window.innerHeight - 300}px`,
+        )
+        cover(0)
+        expect(style.getPropertyValue('--sheet-keyboard-inset')).toBe('')
+      }
+    } finally {
+      restore()
+    }
+  })
+})

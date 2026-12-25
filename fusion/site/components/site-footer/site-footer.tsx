@@ -22,7 +22,6 @@ const FOOTER_GROUPS = [
       { href: '/company/thesis', label: 'Thesis' },
       { href: '/company/security', label: 'Security' },
       { href: '/status', label: 'Status' },
-      { href: '/folio/help', label: 'Folio Help' },
       { href: '/contact', label: 'Contact' },
     ],
   },

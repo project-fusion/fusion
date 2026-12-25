@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { savesData } from '@/utils/save-data/save-data'
-import { loadFamilies, loadUndefined, wholeLibrary } from './loading'
+import { loadHeader, loadUndefined, wholeLibrary } from './loading'
 import { whenPreviewsDrawn } from './previews-drawn'
 import { whenIdle } from './when-idle'
 
@@ -46,8 +46,11 @@ const listenWhereTheBrowserCannot = async (): Promise<void> => {
   registerSpeechEngine(fallbackSpeech(browserSpeech, moonshineSpeech({ worker: '/helix-speech/' })))
 }
 
-/** The header's families at rest, asked for first. */
-const BAR = [
+/**
+ * The header's families, which load before the page's: the bar at rest, then
+ * what its Menu and Search open, so that a press works as soon as it is seen.
+ */
+const HEADER = [
   'skip-link',
   'app-header',
   'flex',
@@ -59,6 +62,10 @@ const BAR = [
   'icon',
   'tooltip',
   'kbd',
+  'drawer',
+  'command',
+  'option',
+  'tag',
 ]
 
 /** The path a link in the event's way leads to, on this site and not this page. */
@@ -115,14 +122,22 @@ export function HelixElements(): null {
        one import the megamenu was defined 348 to 366 ms into a cold load of the
        home page and about 1,300 ms at a quarter of the CPU, measured on October
        25, 2026. With the bar's own families asked for first, 168 to 235 ms and
-       815 ms. The bar at rest is these; its drawer, tree, and palette open
-       later and come with the page's.
+       815 ms.
+
+       **The page's families wait until the header's are in.** Asked for at the
+       same time, they shared a slow line, and the header came last with them.
+       On a phone at 1.6 Mbit/s and a quarter of the CPU, measured on December
+       24, 2026, the home page had no logo, Search, or Menu until 8.0 seconds,
+       and has them at 4.5 with this order. The last element is drawn at 8.4
+       either way. At 9 Mbit/s the header comes at 1.9 seconds in place of 3.0,
+       and the last element about 0.4 later.
 
        **Flex and Text are the bar's too**, being the wordmark's row and its
        name. Left to the library, the bar showed about 200ms with the mark and
        no name, 66 wide where the lockup is 99, and the sections stood 122
        pixels left of center until the name arrived and moved them. */
-    const elements = Promise.all([loadFamilies(BAR), loadUndefined()])
+    const header = loadHeader(HEADER)
+    const elements = header.then(loadUndefined)
     /* **A mark on the document once the elements are in and drawn**, for an
        entrance that has to wait for them. The first frame after the
        definitions styles and lays out every element that just upgraded: 200ms
@@ -150,12 +165,13 @@ export function HelixElements(): null {
     })
     /* Tags that appear after this. One look a frame, however many arrive. A
        look already due is left to come: on a page that changes in every frame,
-       putting it off again would mean that it never came. */
+       putting it off again would mean that it never came. It waits for the
+       header too, since the page changes as soon as React has it. */
     let look = 0
     const watch = new MutationObserver(() => {
       look ||= requestAnimationFrame(() => {
         look = 0
-        void loadUndefined()
+        void header.then(loadUndefined)
       })
     })
     watch.observe(document.body, { childList: true, subtree: true })
@@ -165,7 +181,7 @@ export function HelixElements(): null {
       if (live && !savesData()) {
         stopLooking = whenPreviewsDrawn(() => {
           callOff = whenIdle(() => void wholeLibrary())
-        })
+        }, true)
       }
     })
     const reach = (event: Event) => {
