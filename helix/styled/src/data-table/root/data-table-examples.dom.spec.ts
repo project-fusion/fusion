@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test } from 'bun:test'
 import { example, hasLayout, idle, logged, registerDom } from '@fusion.dev/helix-testing/dom'
 import columnMenu from '../.examples/column-menu.html' with { type: 'text' }
 import events from '../.examples/events.html' with { type: 'text' }
+import groupTotals from '../.examples/group-totals.html' with { type: 'text' }
 import groupedRows from '../.examples/grouped-rows.html' with { type: 'text' }
 import liveUpdates from '../.examples/live-updates.html' with { type: 'text' }
 import loadingMore from '../.examples/loading-more.html' with { type: 'text' }
@@ -175,6 +176,19 @@ describe('the summary-and-size example', () => {
     next(files)
     await idle()
     expect(range.pageSize).toBe(16)
+  })
+})
+
+describe('the group-totals example', () => {
+  run('each band and the last row hold the totals', async () => {
+    await example(groupTotals)
+    const invoices = document.getElementById('invoices') as HTMLElement
+    const said = (part: string): string[] =>
+      [...(invoices.shadowRoot?.querySelectorAll(`[part~="${part}"]`) ?? [])].map(
+        (one) => one.textContent?.trim() ?? '',
+      )
+    expect(said('band-summary')).toContain('$2,595.75')
+    expect(said('summary-cell')).toContain('$20,185.75')
   })
 })
 

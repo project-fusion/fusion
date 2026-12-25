@@ -7,3 +7,19 @@
 helix-radio {
   --radio-chip-size: 2rem;
 }
+
+.blue {
+  background: #3366ff;
+}
+
+.green {
+  background: #22a35a;
+}
+
+.orange {
+  background: #f97316;
+}
+
+.purple {
+  background: #8b5cf6;
+}

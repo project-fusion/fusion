@@ -152,7 +152,7 @@
   backdrop-filter: none;
   background-color: transparent;
   border: none;
-  border-radius: 0;
+  border-radius: var(--helix-radii-none);
   box-shadow: none;
   inline-size: var(--color-input-panel-size, 100%);
   margin-block-start: var(--helix-space-sm);
