@@ -1,7 +1,7 @@
 'use client'
 
 import { watchTheme } from '@fusion.dev/helix-core'
-import { type ReactNode, type Ref, useEffect, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useId, useState } from 'react'
 import type { SentTheme } from '@/utils/scope-theme/scope-theme'
 import { type Mode, YOURS } from '@/utils/scope-theme/use-scope-theme'
 import styles from './theme-try.module.css'
@@ -61,6 +61,7 @@ export function ThemeTry({
   ref?: Ref<HTMLFieldSetElement>
   sent?: SentTheme | undefined
 }) {
+  const id = useId()
   const [home, setHome] = useState('')
   /* **Read again whenever the theme changes**, since the brand is lighter in
      dark mode: read once, the swatch kept the light mode's brand after a switch
@@ -70,8 +71,11 @@ export function ThemeTry({
     return watchTheme(document.body, () => setHome(siteBrand()))
   }, [])
   return (
-    <fieldset className={`${styles.tryBar} ${className ?? ''}`} ref={ref}>
-      <legend className={styles.tryLabel}>{label}</legend>
+    <fieldset aria-labelledby={id} className={`${styles.tryBar} ${className ?? ''}`} ref={ref}>
+      {/* A span, since WebKit draws a legend on the fieldset's border and floats none. */}
+      <span className={styles.tryLabel} id={id}>
+        {label}
+      </span>
       <div className={styles.tryControls}>
         <fieldset className={styles.tryControl}>
           <legend className={styles.tryLegend}>Brand</legend>

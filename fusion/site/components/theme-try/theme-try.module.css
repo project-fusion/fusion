@@ -15,13 +15,10 @@
   padding: var(--helix-space-sm) var(--helix-space-md);
 }
 
-/* The bar's name, standing where its controls do, so the row reads Try it,
-   then what to try. **Floated, which makes it an ordinary child** rather than
-   the legend a fieldset draws in its border, and so one of the row's items. */
+/* The bar's name, standing where its controls do, so the row reads Customize
+   the map, then what to customize. */
 .tryLabel {
   align-self: center;
-  float: inline-start;
-  padding: 0;
   color: var(--helix-color-foreground);
   font-size: var(--helix-text-sm);
   font-weight: var(--helix-weight-semibold);
