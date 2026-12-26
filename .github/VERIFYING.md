@@ -211,6 +211,11 @@ caches is a change to its matrix too. A pull request restores `main`'s entries
 and saves none of its own, since that entry could evict one of `main`'s from the
 10 GB they share.
 
+**`older-caches` keeps one entry for each job on `main`.** A new lockfile or
+toolchain saves an entry beside the old one, and on December 26, 2026 the
+`cortex` binaries' five were there twice, 1.4 GB more than they need. After the
+jobs that save, it deletes each entry that a newer one of the same job replaced.
+
 **A compile that stops short keeps what it compiled.** `rust-cache` saves only
 on `main` and only when a job passes, so a cold compile that ran out of time
 kept nothing and the next run started as cold. A job that fails or is stopped
