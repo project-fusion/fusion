@@ -1,0 +1,34 @@
+<!-- @summary A field that says which files it did not take, from `helix-reject`. The files it took still submit. -->
+<helix-flex
+  direction="column"
+  gap="xs"
+>
+  <helix-file-input
+    accept="image/*"
+    hint="Images up to 2 MB each"
+    id="photos"
+    label="Photos"
+    max-file-size="2097152"
+    multiple
+    name="photos"
+  >
+    <span slot="trigger">Choose files, or drop them here</span>
+  </helix-file-input>
+  <helix-text id="refused"></helix-text>
+</helix-flex>
+
+<script>
+  const photos = document.getElementById('photos')
+  const refused = document.getElementById('refused')
+  const REASONS = { size: 'is over 2 MB', type: 'is not an image' }
+
+  photos.addEventListener('change', () => {
+    refused.textContent = ''
+  })
+  // Sent after `change`, so the message about this pick stays.
+  photos.addEventListener('helix-reject', (event) => {
+    refused.textContent = event.detail.files
+      .map(({ file, reason }) => `${file.name} ${REASONS[reason]}.`)
+      .join(' ')
+  })
+</script>

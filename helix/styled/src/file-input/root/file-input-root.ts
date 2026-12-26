@@ -34,7 +34,7 @@ import { styles } from './file-input-root.css.js'
  * @anatomy field
  * @anatomy trigger
  * @anatomy hint?
- * @practice Listen for the reject event, and show why a file was refused. - The field leaves the file out and draws nothing about it, and only a screen reader is told.
+ * @practice {refused} Listen for the reject event, and show why a file was refused. - The field leaves the file out and draws nothing about it, and only a screen reader is told.
  * @practice {single} Set `accept` to the files you take, and check them again on your server. - The field reads a file's name and type, and never what is in it.
  * @documentation https://fusion.dev/design/components/file-input
  *
