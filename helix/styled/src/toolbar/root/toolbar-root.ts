@@ -26,6 +26,7 @@ import { styles } from './toolbar-root.css.js'
  * @instead button-group - A few related buttons joined into one control, such as a split button.
  * @instead menu - Commands that open from one trigger.
  * @practice Set `scrollable` where the toolbar has to stay on one line. - Its controls wrap otherwise.
+ * @practice {preview} Set `label` to what the controls act on, such as Text formatting. - A screen reader says it on the way in, which tells two toolbars on a page apart.
  * @documentation https://fusion.dev/design/components/toolbar
  *
  * @slot - The toolbar's controls.
