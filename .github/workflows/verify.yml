@@ -327,6 +327,32 @@ jobs:
           key: cargo-progress-${{ matrix.cache }}-${{ matrix.prefix }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.PROGRESS_PATHS }}
 
+  # **One Cargo cache for each job, on `main`.** After the jobs that save, it
+  # deletes each one a newer cache of the same job replaced
+  # (`.github/scripts/older-caches.sh`), the binaries' among them. The token
+  # that may delete a cache may also start and cancel workflows, so it is here
+  # alone, on `main` alone, in a job that builds nothing. Not in the gate's
+  # `needs`, as `seed` is not.
+  older-caches:
+    needs: [seed, seed-cargo, warm, rust, clippy, cli]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}  # dialect:quoted, GitHub's function
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Keep the newest cache of each job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/older-caches.sh
+
   # The shard counts live in one place each and the matrices are built from
   # them, so a matrix of six against `--of 8` cannot silently drop a third of
   # the checks.
