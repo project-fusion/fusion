@@ -22,7 +22,7 @@ import '../breadcrumb/breadcrumb.js'
  * @anatomy breadcrumb
  * @anatomy start?
  * @anatomy link
- * @practice Set `items` for a trail built from data, such as a router's matched routes. - It draws each entry as a crumb in order, the last one as the current page.
+ * @practice {from-data} Set `items` for a trail built from data, such as a router's matched routes. - It draws each entry as a crumb in order, the last one as the current page.
  * @practice {fold} Set `max-items` on a trail that can run long. - Its middle crumbs then fold into a menu, where they would wrap onto more lines.
  * @documentation https://fusion.dev/design/components/breadcrumbs
  *
