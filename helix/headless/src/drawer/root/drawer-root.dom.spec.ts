@@ -4,6 +4,7 @@ import { hasLayout, hasState, mount, part, registerDom } from '@fusion.dev/helix
 
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
   await import('../../button/index.js')
 })
@@ -685,7 +686,10 @@ describe('Tab at either end of a modal drawer', () => {
     expect(press(query, true).defaultPrevented).toBe(true)
     expect(host.shadowRoot?.activeElement).toBe(dismiss)
     query.focus()
-    expect(press(query).defaultPrevented).toBe(false)
+    /* Safari may pass over the buttons, so there the drawer moves focus to the next. */
+    const { onWebKit } = await import('@fusion.dev/helix-core')
+    expect(press(query).defaultPrevented).toBe(onWebKit())
+    expect(document.activeElement?.id).toBe(onWebKit() ? 'apply' : 'query')
   })
 
   test('lets Tab go on where the drawer is not modal', async () => {
@@ -884,5 +888,26 @@ describe('the on-screen keyboard', () => {
     } finally {
       restore()
     }
+  })
+})
+
+describe('where focus starts', () => {
+  test('is a switch before the first button, whatever the browser chose', async () => {
+    const host = (await mount(`<helix-headless-drawer label="Schedule">
+      <helix-headless-switch id="sw">On</helix-headless-switch><button id="save">Save</button>
+    </helix-headless-drawer>`)) as HTMLElement & { open: boolean; updateComplete: Promise<unknown> }
+    const native = host.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const show = native.showModal.bind(native)
+    /* The browser's choice, as WebKit makes it: past what is in a component. */
+    native.showModal = () => {
+      show()
+      host.querySelector<HTMLElement>('#save')?.focus()
+    }
+    host.open = true
+    await host.updateComplete
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(document.activeElement?.id).toBe('sw')
+    host.open = false
+    await host.updateComplete
   })
 })

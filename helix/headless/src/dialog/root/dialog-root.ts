@@ -6,12 +6,12 @@ import {
   CommandController,
   closeDialog,
   customElement,
+  deepActiveElement,
   drawDismiss,
   drawDismissGlyph,
   endExit,
   FocusScopeController,
   focusAs,
-  focusableElements,
   HelixElement,
   headingsIn,
   hostAria,
@@ -515,6 +515,7 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
     if (this.open && !dialog.open && this.isConnected) {
       endExit(dialog)
       dialog.showModal()
+      const picked = deepActiveElement()
       /* A toast showing before it stays on top. See `keepAbove`. */
       raiseAbove()
       /* **`autofocus` on a slotted component is honored here**, where the
@@ -529,17 +530,9 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
          focusing steps do not count a host that delegates focus, where
          Chromium's do. Measured in both on the same page, Chromium's focus
          was in the field and WebKit's on the dialog, so the first control is
-         focused here when the browser chose none, or put focus nowhere in the
-         dialog at all. */
-      const chose =
-        this.matches(':focus-within') &&
-        !(this.renderRoot instanceof ShadowRoot && this.renderRoot.activeElement === dialog)
-      if (!chose) {
-        const first = focusableElements(this)[0]
-        if (first) {
-          focusAs(first, focusing)
-        }
-      } else {
+         focused here when the browser chose none, put focus nowhere in the
+         dialog at all, or passed over a Select for the button after it. */
+      if (!this.scope.begin(picked, focusing)) {
         refocusWithin(this, focusing)
       }
     }

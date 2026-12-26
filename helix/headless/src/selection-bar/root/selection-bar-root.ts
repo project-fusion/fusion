@@ -2,9 +2,9 @@ import {
   customElement,
   deepActiveElement,
   deepContains,
-  focusableElements,
   formatWords,
   HelixElement,
+  tabStops,
   words,
 } from '@fusion.dev/helix-core'
 import { html, type PropertyValues, type TemplateResult } from 'lit'
@@ -116,7 +116,7 @@ export class HelixHeadlessSelectionBar extends HelixElement {
     }
     const stop =
       table.shadowRoot?.querySelector<HTMLElement>('[part~="table"] [tabindex="0"]') ??
-      focusableElements(table).find((one) => !deepContains(this, one))
+      tabStops(table).find((one) => !deepContains(this, one))
     stop?.focus({ preventScroll: true })
   }
 

@@ -2,7 +2,7 @@ import {
   anchorElement,
   customElement,
   deepContains,
-  focusableElements,
+  firstControl,
   focusItemOf,
   HelixElement,
   KeyboardNavigationController,
@@ -416,9 +416,9 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
     }
     event.preventDefault()
     const enter = (): void => {
-      focusableElements(this)
-        .find((element) => element !== trigger && !element.closest('[slot="trigger"]'))
-        ?.focus()
+      firstControl(
+        [...this.children].filter((child) => child !== trigger && child.slot !== 'trigger'),
+      )?.focus()
     }
     if (this.open) {
       enter()

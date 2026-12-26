@@ -13,6 +13,7 @@ import {
    registered against the `customElements` happy-dom replaces never upgrades. */
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
   // The button too: what is being asserted below is the pair, and a trigger
   // that never upgrades is a trigger that cannot command anything.
@@ -746,7 +747,10 @@ describe('Tab at either end of the dialog', () => {
     await host.updateComplete
     const name = host.querySelector('#name') as HTMLElement
     name.focus()
-    expect(press(name).defaultPrevented).toBe(false)
+    /* Safari may pass over the button, so there the dialog moves focus to it. */
+    const { onWebKit } = await import('@fusion.dev/helix-core')
+    expect(press(name).defaultPrevented).toBe(onWebKit())
+    expect(document.activeElement?.id).toBe(onWebKit() ? 'save' : 'name')
   })
 })
 
@@ -837,5 +841,26 @@ describe('the on-screen keyboard', () => {
     } finally {
       restore()
     }
+  })
+})
+
+describe('where focus starts', () => {
+  test('is a switch before the first button, whatever the browser chose', async () => {
+    const host = (await mount(`<helix-headless-dialog label="Schedule">
+      <helix-headless-switch id="sw">On</helix-headless-switch><button id="save">Save</button>
+    </helix-headless-dialog>`)) as HTMLElement & { open: boolean; updateComplete: Promise<unknown> }
+    const native = host.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const show = native.showModal.bind(native)
+    /* The browser's choice, as WebKit makes it: past what is in a component. */
+    native.showModal = () => {
+      show()
+      host.querySelector<HTMLElement>('#save')?.focus()
+    }
+    host.open = true
+    await host.updateComplete
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(document.activeElement?.id).toBe('sw')
+    host.open = false
+    await host.updateComplete
   })
 })

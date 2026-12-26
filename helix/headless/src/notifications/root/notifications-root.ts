@@ -4,7 +4,7 @@ import {
   customElement,
   DelayController,
   deepContains,
-  focusableElements,
+  firstControl,
   formatWords,
   HelixElement,
   HelixLoadMoreEvent,
@@ -15,6 +15,7 @@ import {
   markRegion,
   numberConverter,
   rovingStop,
+  tabStopsAround,
   UpgradeController,
   whenHydrated,
   words,
@@ -492,15 +493,8 @@ export class HelixHeadlessNotifications extends MixinCollection(HelixElement) {
       return
     }
     const after = event.key === 'End'
-    const outside = focusableElements(document.body).filter(
-      (one) =>
-        one.tabIndex >= 0 &&
-        !deepContains(this, one) &&
-        (this.compareDocumentPosition(one) &
-          (after ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING)) !==
-          0,
-    )
-    const next = after ? outside[0] : outside.at(-1)
+    const around = tabStopsAround(document.body, this)
+    const next = after ? around?.after[0] : around?.before.at(-1)
     if (next) {
       event.preventDefault()
       next.focus()
@@ -781,9 +775,9 @@ export class HelixHeadlessNotifications extends MixinCollection(HelixElement) {
           .map(
             (row) =>
               row.shadowRoot?.querySelector<HTMLElement>('[part="dismiss"]') ??
-              focusableElements(row)[0],
+              firstControl(row.children),
           )
-          .find((one) => one !== undefined) ?? focusableElements(this)[0]
+          .find((one) => one !== undefined) ?? firstControl(this.children)
       target?.focus()
     })
   }

@@ -2,13 +2,13 @@ import {
   customElement,
   deepActiveElement,
   deepContains,
-  focusableElements,
   formatWords,
   HelixElement,
   MixinDismissible,
   requestChange,
   slotFilled,
   slottedWords,
+  tabStops,
   words,
 } from '@fusion.dev/helix-core'
 import { x } from '@fusion.dev/helix-icons'
@@ -529,7 +529,7 @@ export class HelixHeadlessNotification extends MixinDismissible(HelixElement) {
     }
     return (
       feed.shadowRoot?.querySelector<HTMLElement>('[part="mark-all"]') ??
-      focusableElements(feed).find((one) => !this.contains(one)) ??
+      tabStops(feed).find((one) => !deepContains(this, one)) ??
       null
     )
   }

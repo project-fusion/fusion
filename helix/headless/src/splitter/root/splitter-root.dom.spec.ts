@@ -11,6 +11,7 @@ import {
 
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
 })
 
@@ -1528,5 +1529,20 @@ describe('F6', () => {
     separator(host).focus()
     f6(separator(host))
     expect(document.activeElement).toBe(a)
+  })
+})
+
+describe('F6 into a component', () => {
+  test('goes to a switch before the first button', async () => {
+    const host = (await mount(`<helix-headless-splitter>
+      <div slot="start"><button id="from">A</button></div>
+      <div slot="end"><helix-headless-switch id="sw">On</helix-headless-switch><button>B</button></div>
+    </helix-headless-splitter>`)) as HTMLElement
+    const from = host.querySelector('#from') as HTMLElement
+    from.focus()
+    from.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, key: 'F6' }),
+    )
+    expect(document.activeElement?.id).toBe('sw')
   })
 })

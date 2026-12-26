@@ -4,6 +4,7 @@ import { internalsOf, mount, part, registerDom, role } from '@fusion.dev/helix-t
 
 beforeAll(async () => {
   registerDom()
+  await import('../switch/index.js')
   await import('./index.js')
 })
 
@@ -430,5 +431,28 @@ describe('a grid table whose rows nest', () => {
     disclosure(host, 'src').focus()
     expect(await press(host, 'ArrowLeft')).toBe(true)
     expect(host.expanded).toBe('src')
+  })
+})
+
+describe('a component in a grid table cell', () => {
+  test('is what Enter moves into, and one Tab moves between', async () => {
+    const host = (await mount(`<helix-headless-table label="Services" grid>
+      <helix-headless-table-column>Service</helix-headless-table-column>
+      <helix-headless-table-row value="web">
+        <helix-headless-table-cell><helix-headless-switch id="sw">On</helix-headless-switch><button id="logs">Logs</button></helix-headless-table-cell>
+      </helix-headless-table-row>
+    </helix-headless-table>`)) as Updating
+    await settle(host)
+    await settle(host)
+    const cell = host.querySelector('helix-headless-table-cell') as HTMLElement
+    const press = (from: Element | null, key: string): boolean =>
+      from?.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, key }),
+      ) ?? true
+    cell.focus()
+    press(cell, 'Enter')
+    expect(document.activeElement?.id).toBe('sw')
+    press(document.activeElement?.shadowRoot?.activeElement ?? null, 'Tab')
+    expect(document.activeElement?.id).toBe('logs')
   })
 })

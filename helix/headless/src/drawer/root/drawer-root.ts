@@ -8,13 +8,13 @@ import {
   customElement,
   DRAGS_RULE,
   DragDismissController,
+  deepActiveElement,
   drawDismiss,
   drawDismissGlyph,
   edgeOffset,
   endExit,
   FocusScopeController,
   focusAs,
-  focusableElements,
   HelixElement,
   headingsIn,
   isRtl,
@@ -830,6 +830,7 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
       } else {
         panel.show()
       }
+      const picked = deepActiveElement()
       /* `autofocus` on a slotted component, where the browser's own focusing
          steps skip it (see `autofocusTarget`), and else the control that closes
          the drawer, by the owner's decision of November 3, 2026: each engine
@@ -849,14 +850,9 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
            do not count a host that delegates focus, where Chromium's do.
            Measured on a modal drawer with no `dismissible` and nothing marked,
            Chromium focused the first control and WebKit the panel, so the
-           first control is focused here when the browser chose none. */
-        const chose =
-          this.matches(':focus-within') &&
-          !(this.renderRoot instanceof ShadowRoot && this.renderRoot.activeElement === panel)
-        const fallback = this.modal && !chose ? focusableElements(this)[0] : undefined
-        if (fallback) {
-          focusAs(fallback, focusing)
-        } else {
+           first control is focused here when the browser chose none, or passed
+           over a Select for the button after it. */
+        if (!(this.modal && this.scope.begin(picked, focusing))) {
           refocusWithin(this, focusing)
         }
       })

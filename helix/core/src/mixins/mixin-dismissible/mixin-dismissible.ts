@@ -5,7 +5,7 @@ import {
   deepActiveElement,
   deepContains,
 } from '../../utils/focusable-elements/focusable-elements.js'
-import { tabStops } from '../../utils/tab-stops/tab-stops.js'
+import { tabStopsAround } from '../../utils/tab-stops/tab-stops.js'
 import { words } from '../../words/words.js'
 
 // biome-ignore lint/suspicious/noExplicitAny: mixin constructors are variadic by nature
@@ -162,14 +162,8 @@ export const MixinDismissible = <T extends Constructor<LitElement>>(Base: T) => 
      * still among them.
      */
     private stopBeside(): HTMLElement | undefined {
-      const stops = tabStops(document.body)
-      const own = stops.flatMap((stop, at) => (deepContains(this, stop) ? [at] : []))
-      const first = own[0]
-      const last = own.at(-1)
-      if (first === undefined || last === undefined) {
-        return undefined
-      }
-      return stops[last + 1] ?? stops[first - 1]
+      const around = tabStopsAround(document.body, this)
+      return around?.after[0] ?? around?.before.at(-1)
     }
 
     /**

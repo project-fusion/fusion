@@ -35,6 +35,10 @@ const FIELDS = {
   'helix-time-input': '<helix-time-input label="Time" value="09:00"></helix-time-input>',
 }
 
+/* Drawn as a button and a checkbox, which Safari may pass over, so there the
+   overlay moves focus to them itself. */
+const PASSED_OVER = ['helix-select', 'helix-switch']
+
 /** The deepest element with focus. */
 const active = (): Element | null => {
   let node = document.activeElement
@@ -71,7 +75,12 @@ for (const [name, overlay] of Object.entries(OVERLAYS)) {
         await new Promise((resolve) => setTimeout(resolve, 50))
 
         ;(host.querySelector('#cancel') as HTMLElement).focus()
-        expect(press(true).defaultPrevented).toBe(false)
+        const { onWebKit } = await import('@fusion.dev/helix-core')
+        const moved = onWebKit() && PASSED_OVER.includes(tag)
+        expect(press(true).defaultPrevented).toBe(moved)
+        if (moved) {
+          expect(document.activeElement).toBe(control)
+        }
         ;(host.querySelector('#save') as HTMLElement).focus()
         expect(press(false).defaultPrevented).toBe(true)
         expect(document.activeElement).toBe(control)

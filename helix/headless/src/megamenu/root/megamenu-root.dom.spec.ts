@@ -4,6 +4,7 @@ import { hasState, mount, part, registerDom, role } from '@fusion.dev/helix-test
 
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
   // A Helix trigger, which is the only kind that can hold the disclosure state
   // without it reaching the consumer's markup. See `tellDisclosure`.
@@ -810,5 +811,23 @@ describe('a megamenu with no name', () => {
     host.setAttribute('label', 'Products')
     await host.updateComplete
     expect(trigger(host).textContent?.trim()).toBe('Products')
+  })
+})
+
+describe('Down Arrow into a component', () => {
+  test('goes to a switch before the first link', async () => {
+    const host = (await mount(`<helix-headless-megamenu>
+      <button slot="trigger" id="trigger">Products</button><helix-headless-switch id="sw">On</helix-headless-switch><a href="#one">One</a>
+    </helix-headless-megamenu>`)) as HTMLElement
+    host.querySelector('#trigger')?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        key: 'ArrowDown',
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(document.activeElement?.id).toBe('sw')
   })
 })

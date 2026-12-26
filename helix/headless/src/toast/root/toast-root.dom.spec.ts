@@ -4,6 +4,7 @@ import { internalsOf, mount, nextFrame, registerDom } from '@fusion.dev/helix-te
 
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
 })
 
@@ -1062,5 +1063,24 @@ describe('swipe-direction', () => {
     host.setAttribute('placement', 'top-start')
     await host.updateComplete
     expect(item.swipeToward).toBe('start')
+  })
+})
+
+describe('the hotkey into a component', () => {
+  test('goes to a switch in a message that has no dismiss control', async () => {
+    const host = (await mount(`<helix-headless-toast>
+      <helix-headless-toast-item open duration="0"><helix-headless-switch id="sw">On</helix-headless-switch></helix-headless-toast-item>
+    </helix-headless-toast>`)) as HTMLElement
+    const item = host.querySelector('helix-headless-toast-item') as HTMLElement & {
+      dismissible: boolean
+      updateComplete: Promise<unknown>
+    }
+    item.dismissible = false
+    await item.updateComplete
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'F8' }),
+    )
+    expect(document.activeElement?.id).toBe('sw')
   })
 })

@@ -4,6 +4,7 @@ import {
   closestInstance,
   commaList,
   customElement,
+  firstControl,
   formatPercent,
   formatWords,
   HelixBeforeResizeEvent,
@@ -82,10 +83,6 @@ interface Crossed {
  * coordination between two splitters is nothing a consumer can call.
  */
 const channel = new WeakMap<HelixHeadlessSplitter, Crossed>()
-
-/** What F6 can move focus to in a pane. */
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /**
  * @summary Two panes and a divider that you can move.
@@ -640,10 +637,7 @@ export class HelixHeadlessSplitter extends HelixElement {
     }
     const fromStart = pane('start').some((one) => path.includes(one))
     const to = pane(fromStart ? 'end' : 'start')
-    const first = to.flatMap((one) => [
-      ...(one instanceof HTMLElement && one.matches(FOCUSABLE) ? [one] : []),
-      ...one.querySelectorAll<HTMLElement>(FOCUSABLE),
-    ])[0]
+    const first = firstControl(to)
     if (first) {
       event.preventDefault()
       first.focus()

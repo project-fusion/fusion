@@ -30,6 +30,7 @@ import {
  */
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
   await import('../../table/index.js')
 })
@@ -1769,6 +1770,37 @@ describe('a text value in a cell', () => {
       (one) => one.textContent,
     )
     expect(isolated).toContain('delta')
+    remove()
+  })
+})
+
+describe('a component a `cell` drew', () => {
+  test('is out of the tab order once it renders, and Enter moves into it', async () => {
+    const { element, remove } = await mount(SCHEMA)
+    const column = element.querySelector('helix-headless-table-column') as HTMLElement & {
+      cell: (row: Record<string, unknown>) => unknown
+    }
+    column.cell = (row) => {
+      const made = document.createElement('helix-headless-switch')
+      made.textContent = String(row.name)
+      return made
+    }
+    element.rows = [...rows]
+    await settled(element)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const drawn = element.shadowRoot?.querySelector('helix-headless-switch') as HTMLElement
+    expect(drawn.getAttribute('tabindex')).toBe('-1')
+    const cell = drawn.closest<HTMLElement>('[part~="cell"]') as HTMLElement
+    cell.focus()
+    cell.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        key: 'Enter',
+      }),
+    )
+    expect(element.shadowRoot?.activeElement).toBe(drawn)
     remove()
   })
 })

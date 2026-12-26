@@ -1,7 +1,8 @@
 import {
+  controlsIn,
   deepActiveElement,
   deepContains,
-  focusableElements,
+  firstControl,
   type GridPlace,
   gridMove,
   inlineStep,
@@ -355,7 +356,14 @@ export class TableGridController implements ReactiveController {
         ? []
         : (this.options.columns()[place.column - this.offset]?.controls ?? [])
     }
-    return place.column < this.offset ? [] : focusableElements(place.cell)
+    return place.column < this.offset ? [] : controlsIn(place.cell.children, { held: true })
+  }
+
+  /** The control Enter and F2 move into, asked as a component asks to be focused. */
+  private firstIn(place: GridCell): HTMLElement | undefined {
+    return place.row === -1 || place.column < this.offset
+      ? this.controlsIn(place)[0]
+      : firstControl(place.cell.children, { held: true })
   }
 
   /**
@@ -434,7 +442,7 @@ export class TableGridController implements ReactiveController {
     }
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'F2') {
       const act = event.key === 'F2' ? undefined : this.options.press(place, event)
-      const first = act || event.key === ' ' ? undefined : this.controlsIn(place)[0]
+      const first = act || event.key === ' ' ? undefined : this.firstIn(place)
       if (act || first) {
         event.preventDefault()
       }

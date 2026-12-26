@@ -1,10 +1,11 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { containTab } from '../../utils/contain-tab/contain-tab.js'
 import {
   deepActiveElement,
   deepContains,
-  focusableElements,
+  focusAs,
 } from '../../utils/focusable-elements/focusable-elements.js'
-import { tabStops } from '../../utils/tab-stops/tab-stops.js'
+import { firstControl, tabStopsAround } from '../../utils/tab-stops/tab-stops.js'
 
 export interface FocusScopeOptions {
   /**
@@ -27,21 +28,6 @@ export interface FocusScopeOptions {
   /** The box focus is kept in, which takes focus itself where nothing inside can. */
   surface: () => HTMLElement | null | undefined
 }
-
-/** Whether an element can take focus itself, by the same test `focusableElements` makes. */
-const takesFocus = (element: Element): element is HTMLElement =>
-  element instanceof HTMLElement &&
-  (element.matches(
-    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])',
-  ) ||
-    element.shadowRoot?.delegatesFocus === true)
-
-/** The controls among some elements and inside them, in order. */
-export const controlsIn = (elements: readonly Element[]): HTMLElement[] =>
-  elements.flatMap((one) => [
-    ...(takesFocus(one) ? [one] : []),
-    ...(one instanceof HTMLElement ? focusableElements(one) : []),
-  ])
 
 /**
  * Moves focus into a surface and back out of it, and can keep `Tab` inside
@@ -89,9 +75,9 @@ export class FocusScopeController implements ReactiveController {
     )
   }
 
-  /** The controls inside the scope, in order. */
-  get controls(): HTMLElement[] {
-    return controlsIn(this.options.contents())
+  /** The control focus starts at in the scope, where there is one. */
+  get first(): HTMLElement | undefined {
+    return firstControl(this.options.contents())
   }
 
   /** Moves focus into the scope, and remembers where it was. */
@@ -100,8 +86,35 @@ export class FocusScopeController implements ReactiveController {
     if (active instanceof HTMLElement && !this.holdsFocus) {
       this.origin = active
     }
-    const first = this.options.start === 'surface' ? undefined : this.controls[0]
+    const first = this.options.start === 'surface' ? undefined : this.first
     ;(first ?? this.options.surface())?.focus({ preventScroll: true })
+  }
+
+  /**
+   * Puts focus on the first control of a native modal that has just opened,
+   * where the browser did not: it left focus on the surface, or it passed over
+   * a control inside a component and chose one after it. `picked` is what had
+   * focus as `showModal()` returned, so a control the page has focused since
+   * keeps it, and so does a heading before the first control. Returns whether
+   * it moved focus.
+   */
+  begin(picked: Element | null, options: FocusOptions): boolean {
+    const active = deepActiveElement()
+    const surface = this.options.surface()
+    const chosen = this.holdsFocus && active !== surface ? active : null
+    const passed =
+      chosen !== null &&
+      chosen === picked &&
+      surface != null &&
+      tabStopsAround(surface, chosen)?.before.some((one) => one !== surface)
+    if (chosen !== null && !passed) {
+      return false
+    }
+    const first = this.first
+    if (first) {
+      focusAs(first, options)
+    }
+    return first !== undefined
   }
 
   /**
@@ -118,35 +131,11 @@ export class FocusScopeController implements ReactiveController {
     return true
   }
 
-  /**
-   * `Tab` at either end wraps to the other, while the scope is containing.
-   *
-   * The ends are read through shadow roots, as `tabStops` walks them: most
-   * fields keep their stops in one and delegate no focus, so a query on the
-   * page finds none of them.
-   */
+  /** `Tab` stays in the surface while the scope is containing. See `containTab`. */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Tab' || event.defaultPrevented || !this.options.contain?.()) {
-      return
-    }
     const surface = this.options.surface()
-    const stops = surface ? tabStops(surface).filter((one) => one !== surface) : []
-    const active = deepActiveElement()
-    const first = stops[0]
-    const last = stops.at(-1)
-    if (!first || !last) {
-      event.preventDefault()
-      surface?.focus({ preventScroll: true })
-      return
-    }
-    /* The innermost, since a stop such as a row can hold others. */
-    const current = stops.filter((one) => deepContains(one, active)).at(-1)
-    if (event.shiftKey && (current === first || active === surface)) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && current === last) {
-      event.preventDefault()
-      first.focus()
+    if (surface && event.key === 'Tab' && this.options.contain?.()) {
+      containTab(event, surface)
     }
   }
 }

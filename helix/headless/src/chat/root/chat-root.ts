@@ -9,7 +9,7 @@ import {
   drawIcon,
   drawNow,
   FollowEnd,
-  focusableElements,
+  firstControl,
   formatWords,
   HelixBeforePinEvent,
   HelixElement,
@@ -1638,7 +1638,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
             child.localName.includes('-') ||
             child.matches('button, a[href], input, textarea, select, [tabindex]')
               ? child
-              : focusableElements(child)[0]
+              : firstControl([child])
           if (found) {
             return found
           }

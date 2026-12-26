@@ -1,4 +1,5 @@
 import {
+  controlsIn,
   customElement,
   HelixElement,
   hostAria,
@@ -9,9 +10,6 @@ import { dotsSixVertical } from '@fusion.dev/helix-icons'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
-
-/** What a control in the `end` slot can be, which Left and Right move between. */
-const CONTROL = 'a[href], button, input, select, textarea, [tabindex]'
 
 /** The values `current` takes, which are `aria-current`'s. */
 export type ListItemCurrent = 'date' | 'location' | 'page' | 'step' | 'time' | 'true'
@@ -224,20 +222,13 @@ export class HelixHeadlessListItem extends HelixElement {
   /**
    * @internal The controls in the `end` slot, in order, which Left and Right
    * move between in a list with `selection-mode`. Disabled ones are passed
-   * over.
+   * over, and one inside a component is found.
    */
   get controls(): HTMLElement[] {
     const slot = this.renderRoot?.querySelector?.<HTMLSlotElement>('slot[name="end"]')
     const grip = this.gripElement
     return [
-      ...(slot?.assignedElements({ flatten: true }) ?? [])
-        .flatMap((element) => [element, ...element.querySelectorAll('*')])
-        .filter(
-          (element): element is HTMLElement =>
-            element instanceof HTMLElement &&
-            element.matches(CONTROL) &&
-            !element.matches(':disabled'),
-        ),
+      ...controlsIn(slot?.assignedElements({ flatten: true }) ?? [], { held: true }),
       ...(grip ? [grip] : []),
     ]
   }

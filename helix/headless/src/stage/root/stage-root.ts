@@ -2,7 +2,7 @@ import {
   customElement,
   deepActiveElement,
   deepContains,
-  focusableElements,
+  firstTabStop,
   HelixElement,
   isRtl,
   words,
@@ -47,19 +47,14 @@ const SHEET_BELOW = 640
 
 /**
  * The first thing in a panel or a canvas that takes focus: the host where it
- * delegates focus, then its own shadow root, which is where a Map or a Graph
- * draws the region a reader pans with the keys, then its children.
+ * delegates focus, then what is inside it in Tab's order, so a Map or a Graph
+ * gives the region it draws for a reader to pan with the keys.
  */
 const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
   if (element.shadowRoot?.delegatesFocus === true) {
     return element
   }
-  const own = element.shadowRoot
-    ? focusableElements(element.shadowRoot as unknown as HTMLElement).find(
-        (one) => one.localName !== 'slot',
-      )
-    : undefined
-  return own ?? focusableElements(element)[0]
+  return firstTabStop((element.shadowRoot ?? element).children)
 }
 
 /**
