@@ -88,7 +88,7 @@ const readDirection = (value: string | undefined): (typeof DIRECTIONS)[Direction
  * @instead line-chart - Every reading over a period, read against a scale.
  * @anatomy icon
  * @anatomy label?
- * @practice Set `good` to the direction that is good for the metric. - Up is bad for churn, latency, error rate, cost, and bounce rate, and the color follows from `movement`.
+ * @practice {good-direction} Set `good` to the direction that is good for the metric. - Up is bad for churn, latency, error rate, cost, and bounce rate, and the color follows from `movement`.
  * @documentation https://fusion.dev/design/components/trend
  *
  * @slot - The metric that moved. Not needed with `value`, which writes it.

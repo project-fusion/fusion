@@ -220,7 +220,7 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @anatomy bar
  * @anatomy labels
  * @practice Point `for` at a table on the page, and set `data` only where there is none. - A table reads before any script runs.
- * @practice {preview} Write the number to plot in a cell's `data-value` where the cell shows it as text, such as $128k. - The bar takes that number, and the table keeps the text.
+ * @practice Write the number to plot in a cell's `data-value` where the cell shows it as text, such as $128k. - The bar takes that number, and the table keeps the text.
  * @documentation https://fusion.dev/design/components/bar-chart
  *
  * @slot empty - Content shown in place of the drawing when the table has no readings, such as a link to add the first. Falls back to `empty-text`.

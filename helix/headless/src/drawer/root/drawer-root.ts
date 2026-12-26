@@ -139,7 +139,7 @@ import { startsSwipe } from '../swipe-start.js'
  * @anatomy header
  * @anatomy dismiss?
  * @anatomy content
- * @practice {unsaved} Open the drawer from a button with `commandfor="<id>"` naming the drawer and `command="--show"`. - The platform's invoker attributes open it with no script.
+ * @practice {preview} Open the drawer from a button with `commandfor="<id>"` naming the drawer and `command="--show"`. - The platform's invoker attributes open it with no script.
  * @practice {unsaved} Cancel the before-close event while the drawer holds work not yet saved. - A drag, Escape, and a press on the scrim then leave it open. Your own close button is held too, so give a way to save or discard.
  * @documentation https://fusion.dev/design/components/drawer
  *

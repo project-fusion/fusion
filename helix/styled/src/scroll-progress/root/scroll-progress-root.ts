@@ -30,7 +30,7 @@ import { styles } from './scroll-progress-root.css.js'
  * @instead outline - Links to the headings on the page, with the section in view marked.
  * @anatomy track
  * @anatomy bar
- * @practice Set `for` to the id of the box that scrolls. - Without it, the bar follows the page.
+ * @practice {along-a-row} Set `for` to the id of the box that scrolls. - Without it, the bar follows the page.
  * @practice Place the bar yourself, such as at the top of a sticky header. - It fills the width it is given and draws nothing else.
  * @documentation https://fusion.dev/design/components/scroll-progress
  *
