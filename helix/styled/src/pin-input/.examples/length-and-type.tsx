@@ -11,7 +11,7 @@ export function Example() {
       <helix-pin-input
         default-value="A1B2C3"
         label="Recovery code"
-        type="text"
+        type="alphanumeric"
       ></helix-pin-input>
     </helix-flex>
   )
