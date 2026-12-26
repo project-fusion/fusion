@@ -556,6 +556,18 @@ export const readyToMove = async (element: Element | null): Promise<void> => {
 export const hasLayout = (): boolean => false
 
 /**
+ * The browser runner's keyboard and mouse, which nobody holds here. A spec
+ * that needs one registers only where this is defined.
+ */
+export const realInput = ():
+  | {
+      click(x: number, y: number): Promise<void>
+      press(key: string): Promise<void>
+      type(text: string): Promise<void>
+    }
+  | undefined => undefined
+
+/**
  * The item at `index`, or a failure naming the list.
  *
  * **A spec indexes a fixture it built**, so `rows[1]` is known to be there in a

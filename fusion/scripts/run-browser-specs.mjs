@@ -236,6 +236,18 @@ const ready = async (made, crashes) => {
     await session.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
   }
 
+  /* **A keyboard and a mouse for the specs that need a real one**, which
+     `realInput` in the browser harness hands them. WebKit's Tab reaches every
+     control only with Option held, as in Safari with its default settings. */
+  await made.exposeFunction('__helixInput', (kind, ...rest) => {
+    if (kind === 'click') {
+      return made.mouse.click(...rest)
+    }
+    return kind === 'type'
+      ? made.keyboard.type(...rest)
+      : made.keyboard.press(chosen === 'webkit' ? rest[0].replace(/Tab$/, 'Alt+Tab') : rest[0])
+  })
+
   await made.goto(origin, { waitUntil: 'load' })
 
   /* **Every font face loaded before a family starts.** A face loads when text

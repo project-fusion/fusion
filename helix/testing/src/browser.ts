@@ -1194,6 +1194,37 @@ export const slotted = (host: HTMLElement, name?: string): Element[] => {
  */
 export const hasLayout = (): boolean => true
 
+/** A real keyboard and mouse, which a script cannot be: what each sends is trusted. */
+export interface RealInput {
+  /** Clicks a point of the viewport. */
+  click(x: number, y: number): Promise<void>
+  /** Presses one key, `Tab` or `Shift+Tab` for the next stop or the one before. */
+  press(key: string): Promise<void>
+  /** Types text into what has focus. */
+  type(text: string): Promise<void>
+}
+
+/**
+ * The runner's own keyboard and mouse, or `undefined` where nobody holds one:
+ * under `bun test`, and in the sandbox's Specs tab.
+ *
+ * For what the browser does to an event of its own and not to one a script
+ * dispatches: Tab moves focus and selects a field's text, and a click puts the
+ * caret under the pointer. Register such a spec only where this is defined.
+ */
+export const realInput = (): RealInput | undefined => {
+  const send = (
+    globalThis as { __helixInput?: (kind: string, ...rest: unknown[]) => Promise<void> }
+  ).__helixInput
+  return send === undefined
+    ? undefined
+    : {
+        click: (x, y) => send('click', x, y),
+        press: (key) => send('press', key),
+        type: (text) => send('type', text),
+      }
+}
+
 /**
  * Waits for an element's own animations to finish, and returns at once where
  * there are none.
