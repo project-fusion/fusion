@@ -37,6 +37,7 @@ import { styles } from './switch-root.css.js'
  * @anatomy label
  * @anatomy hint?
  * @practice Apply the setting the moment the switch changes, with no Save button after it. - People expect a switch to take effect at once.
+ * @practice Write a `label` that names the setting, such as Email notifications, and keep it the same on and off. - A screen reader says the state after the name.
  * @documentation https://fusion.dev/design/components/switch
  *
  * @slot - The label that names what the switch turns on.
