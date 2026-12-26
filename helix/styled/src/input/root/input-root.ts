@@ -39,6 +39,7 @@ import '../../voice-level/index.js'
  * @anatomy field
  * @anatomy hint?
  * @practice Set `type` and `required` before you write `validate`. - The browser checks those first, and `validate` runs on each change only once it finds nothing wrong.
+ * @practice {autocomplete} Set `autocomplete` on a field about the person, such as an email address. - The browser can then fill it with what it has saved.
  * @documentation https://fusion.dev/design/components/input
  *
  * @cssproperty --field-border-color - Edge of every field at rest, set once for all of them. A hook of the field's own comes first.
