@@ -2735,9 +2735,9 @@ async fn embedded(
 /// that starts with one of the question's stems, and [`Stemmed`] ranks them,
 /// so a question with no word Recall counts finds nothing.
 ///
-/// **Only the newest facts holding one of the words are ranked**, at most
-/// `MATCHED` in the store. More words match more facts, so for a long
-/// question in a large memory an old fact drops out sooner.
+/// **At most `MATCHED` facts are ranked, the rarest word's first**, so an
+/// old fact that holds a rare word of the question is found in a large
+/// memory. One that shares only common words may not be.
 async fn by_words(
     on: &On<'_>,
     question: &str,

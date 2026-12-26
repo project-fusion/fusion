@@ -138,8 +138,8 @@ const CONTESTS: &str = "
 
 const STEPS: &[&str] = &[MEMORY, MODEL, TRUST, CONTESTS];
 
-/// The most facts holding a word that [`Postgres::by_words`] ranks: the
-/// newest, so a word most facts hold costs no more than this many.
+/// The most facts [`Postgres::by_words`] ranks, and the most any one word
+/// gives it, so a word most facts hold costs no more than this many.
 pub const MATCHED: i64 = 1_000;
 
 /// The columns a fact is read from. `SELECT *` would also read the generated
@@ -1001,11 +1001,15 @@ impl Postgres {
     /// `most`, the facts that hold the most of them, and the rarest, first.
     ///
     /// **The words are matched whole, in any case, through the word index**,
-    /// and only the newest [`MATCHED`] facts that hold one are ranked, so the
-    /// read's cost stays bounded however large memory grows. Each
-    /// word must be letters and digits alone, as Recall's word ranking splits
-    /// a question: anything else is left out, so no word is read as an
-    /// operator. A caller ranks what this returns by its own measure.
+    /// and at most [`MATCHED`] facts are ranked, so the read's cost stays
+    /// bounded however large memory grows. **The rarest word's facts are
+    /// taken first**, then the next rarest's, each word's newest first: the
+    /// newest facts that hold any word would leave out an old answer
+    /// wherever a common word is asked with a rare one. Where at most
+    /// [`MATCHED`] facts hold a word, every one is ranked. Each word must be
+    /// letters and digits alone, as Recall's word ranking splits a question:
+    /// anything else is left out, so no word is read as an operator. A caller
+    /// ranks what this returns by its own measure.
     ///
     /// # Errors
     ///
@@ -1043,7 +1047,7 @@ impl Postgres {
         scopes: &[Scope],
         most: usize,
     ) -> Result<Vec<Fact>> {
-        let query = words
+        let words = words
             .iter()
             .filter(|word| !word.is_empty() && word.chars().all(char::is_alphanumeric))
             // A stem shorter than four letters is matched whole: as a
@@ -1056,9 +1060,8 @@ impl Postgres {
                     if prefixed { ":*" } else { "" }
                 )
             })
-            .collect::<Vec<_>>()
-            .join(" | ");
-        if query.is_empty() || most == 0 || scopes.is_empty() {
+            .collect::<Vec<_>>();
+        if words.is_empty() || most == 0 || scopes.is_empty() {
             return Ok(Vec::new());
         }
         let mut transaction = self.database.snapshot().await?;
@@ -1067,24 +1070,39 @@ impl Postgres {
             .query(concat!(
                 "SELECT ",
                 fact_columns!(),
-                " FROM (
-                     SELECT ",
-                fact_columns!(),
-                ", asked FROM facts, to_tsquery('simple', $1) AS asked
-                     WHERE superseded_by IS NULL
-                       AND to_tsvector('simple', content) @@ asked
-                       AND EXISTS (
-                           SELECT 1 FROM unnest($2::text[], $3::text[]) AS readable (kind, name)
-                           WHERE readable.kind = facts.scope
-                             AND readable.name IS NOT DISTINCT FROM facts.scope_name
-                       )
-                     ORDER BY seq DESC
+                // A word gives at most `MATCHED` facts, so two that reach it
+                // look as rare as each other: the one whose facts reach
+                // further back is the rarer.
+                " FROM facts, to_tsquery('simple', array_to_string($1::text[], ' | ')) AS asked
+                 WHERE seq IN (
+                     WITH holding AS MATERIALIZED (
+                         SELECT word, held.seq
+                         FROM (SELECT DISTINCT unnest($1::text[]) AS word) AS words,
+                         LATERAL (
+                             SELECT seq FROM facts
+                             WHERE superseded_by IS NULL
+                               AND to_tsvector('simple', content) @@ to_tsquery('simple', word)
+                               AND EXISTS (
+                                   SELECT 1 FROM unnest($2::text[], $3::text[]) AS readable (kind, name)
+                                   WHERE readable.kind = facts.scope
+                                     AND readable.name IS NOT DISTINCT FROM facts.scope_name
+                               )
+                             ORDER BY seq DESC
+                             LIMIT $5
+                         ) AS held
+                     ), rarity AS (
+                         SELECT word, row_number() OVER (ORDER BY count(*), min(seq), word) AS place
+                         FROM holding GROUP BY word
+                     )
+                     SELECT seq FROM holding JOIN rarity USING (word)
+                     GROUP BY seq
+                     ORDER BY min(place), seq DESC
                      LIMIT $5
-                 ) AS facts
+                 )
                  ORDER BY ts_rank_cd(to_tsvector('simple', content), asked) DESC, seq DESC
                  LIMIT $4"
             ))
-            .bind(&query)
+            .bind(&words)
             .bind(scopes.iter().map(Scope::kind).collect::<Vec<_>>())
             .bind(scopes.iter().map(Scope::name).collect::<Vec<_>>())
             .bind(i64::try_from(most).unwrap_or(i64::MAX))
@@ -6395,6 +6413,59 @@ mod tests {
                 current,
                 vec![replacing.id],
                 "a replaced fact is not current"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_old_fact_is_found_by_its_rare_word_past_the_most_a_common_word_gives() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = Postgres::opened(organizations[0].store_on(&admin), false)
+                .await
+                .unwrap();
+            let said = by("alice", "web", "the release waits for kestrel");
+            store.record(&said).await.unwrap();
+            let old = Fact::new("the release waits for kestrel", vec![said.id], 0.8);
+            store.assert_fact(&old, None).await.unwrap();
+            // More facts than the search ranks, all newer, that hold the
+            // common word, and one word that reaches the limit too.
+            let mut transaction = store.database.begin().await.unwrap();
+            sqlx::query(
+                "INSERT INTO facts (id, content, confidence, updated_at, scope, scope_name, trust)
+                 SELECT gen_random_uuid(), 'release ' || n || ' went out' ||
+                     CASE WHEN n <= $1 THEN ' to Dublin' ELSE '' END,
+                     0.8, now(), 'project', 'web', 'person'
+                 FROM generate_series(1, $1 + 500) AS n ORDER BY n",
+            )
+            .bind(MATCHED)
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+            transaction.commit().await.unwrap();
+            let web = [Scope::Project("web".to_owned())];
+            let stems = |list: &[&str]| {
+                list.iter()
+                    .map(|word| (*word).to_owned())
+                    .collect::<Vec<_>>()
+            };
+
+            let found = store
+                .by_stems(&stems(&["releas", "dublin", "kestrel"]), &web, 1_500)
+                .await
+                .unwrap();
+            assert!(
+                found.iter().any(|fact| fact.id == old.id),
+                "the rare word's fact, though the common words fill the search"
+            );
+            assert_eq!(found.len(), 1_000, "no more than the search ranks");
+            assert_eq!(
+                found
+                    .iter()
+                    .filter(|fact| fact.content.contains("Dublin"))
+                    .count(),
+                999,
+                "then the word whose facts reach further back"
             );
         })
         .await;
