@@ -116,11 +116,16 @@ const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '
  * the fraction it shows: `25 %` is 0.25. A point is read as a decimal point in
  * a locale that groups with something else, which is what a decimal keypad
  * types.
+ *
+ * `typed` reads the text as somebody typing in a percent field means it: `25`
+ * is 25%, as `25%` is. Without it, a percent with no sign is the fraction, so
+ * a stored `0.25` is 25%.
  */
 export const parseNumber = (
   text: string,
   locale = '',
   options?: Intl.NumberFormatOptions,
+  { typed = false }: { typed?: boolean } = {},
 ): number | null => {
   const format = formatter(locale, options)
   const parts = format.formatToParts(-12345.6)
@@ -147,7 +152,7 @@ export const parseNumber = (
   const dropped = [...new Set([...named(parts), ...named(one)].map((word) => word.trim()))]
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
-  const percent = options?.style === 'percent' && /[%\u066a\u2030]/u.test(text)
+  const percent = options?.style === 'percent' && (typed || /[%\u066a\u2030]/u.test(text))
   /* Digits in the locale's own script, `١٢٣` in Arabic, are read as ASCII,
      and the direction marks a right-to-left locale writes around its minus
      sign are dropped. Measured before this: `١٢٣` typed in `ar-EG` was no
@@ -178,9 +183,8 @@ export const parseNumber = (
   if (!/^[+-]?(\d+\.?\d*|\.\d+)$/u.test(read)) {
     return null
   }
-  const parsed = Number(read)
-  if (!Number.isFinite(parsed)) {
-    return null
-  }
-  return percent ? parsed / 100 : parsed
+  /* The point is moved rather than divided, which leaves 1.1% at 0.011 and not
+     0.011000000000000001. */
+  const parsed = Number(percent ? `${read}e-2` : read)
+  return Number.isFinite(parsed) ? parsed : null
 }

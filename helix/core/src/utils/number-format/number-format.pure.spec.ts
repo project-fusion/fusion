@@ -38,6 +38,24 @@ describe('reading a number', () => {
   test('reads what the options wrote back to the number it stands for', () => {
     expect(parseNumber('25%', 'en-US', { style: 'percent' })).toBe(0.25)
     expect(parseNumber('0.25', 'en-US', { style: 'percent' })).toBe(0.25)
+  })
+
+  test('reads a percent as typed, with its sign or without', () => {
+    const typed = (text: string, locale = 'en-US'): number | null =>
+      parseNumber(text, locale, { style: 'percent' }, { typed: true })
+    expect(['30', '30%', '1', '0.3', '1.1', '-5', '', 'x'].map((text) => typed(text))).toEqual([
+      0.3,
+      0.3,
+      0.01,
+      0.003,
+      0.011,
+      -0.05,
+      null,
+      null,
+    ])
+    expect(typed('12,5', 'de-DE')).toBe(0.125)
+    /* No other format has two readings. */
+    expect(parseNumber('30', 'en-US', undefined, { typed: true })).toBe(30)
     expect(parseNumber('$1,200.00', 'en-US', { currency: 'USD', style: 'currency' })).toBe(1200)
     expect(parseNumber('12 kg', 'en-US', { style: 'unit', unit: 'kilogram' })).toBe(12)
     /* The plural was read off the sample and the singular was not, so one

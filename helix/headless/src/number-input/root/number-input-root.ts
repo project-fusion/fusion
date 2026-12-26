@@ -68,6 +68,16 @@ const phoneOf = (platform: { userAgent?: string } | undefined): 'android' | 'iph
   return /iPhone|iPod/u.test(agent) ? 'iphone' : /android/iu.test(agent) ? 'android' : ''
 }
 
+/** A number with every digit kept and no grouping, as a field is typed in. */
+const exact = (
+  number: number,
+  locale: string,
+  style: Intl.NumberFormatOptions['style'] = 'decimal',
+): string => formatNumber(number, locale, { maximumFractionDigits: 20, style, useGrouping: false })
+
+/** A fraction as its percentage, without the digits binary floating point adds: 0.07 is 7. */
+const hundredfold = (fraction: number): number => Number((fraction * 100).toPrecision(15))
+
 /** A number as `Number()` writes one back: a sign, digits and one decimal point. */
 const PLAIN = /^-?(\d+(\.\d*)?|\.\d+)$/
 
@@ -101,8 +111,13 @@ const REPEAT_EVERY = 60
  *
  * `format-options` shows the number with `Intl.NumberFormat` in `locale`, as a
  * currency, a percent or a unit, while the field is not being edited. Focus
- * shows the number itself, and a typed `$1,200` or `25%` is read back with the
- * same options.
+ * shows the number itself, and a typed `$1,200` is read back with the same
+ * options.
+ *
+ * A percent is edited as a percentage, as in React Aria's NumberField: focus
+ * shows `25`, and a typed `30` or `30%` is 30%, so `0.3` is three tenths of
+ * one percent. `value` and the form hold the fraction, 0.3 for 30%.
+ *
  * The locale's group separators are read in every field, so `1,234` is a
  * number in `en-US`.
  *
@@ -396,16 +411,44 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
   @state()
   private editing = false
 
+  /** Whether the field shows a percentage, and so is typed as one. */
+  private get percent(): boolean {
+    return this.formatOptions?.style === 'percent'
+  }
+
   /**
-   * What the field shows: the value as written while it is edited, and with
-   * `format-options` once it is not.
+   * A percentage as it was typed, and the value it gave. The value is the
+   * fraction, so the text on its way there, such as `12.`, is kept beside it
+   * for as long as the value is the one it gave.
+   */
+  private draft: { text: string; value: string } | undefined
+
+  /**
+   * What the field shows: the value as written while it is edited, a percent
+   * a hundred times over, and with `format-options` once it is not.
    */
   private get shown(): string {
     const parsed = this.numeric
-    if (this.editing || this.formatOptions === undefined || parsed === null) {
+    if (parsed === null || !this.formatOptions || (this.editing && !this.percent)) {
       return this.value
     }
-    return formatNumber(parsed, this.locale, this.formatOptions)
+    if (!this.editing) {
+      return formatNumber(parsed, this.locale, this.formatOptions)
+    }
+    return this.draft?.value === this.value
+      ? this.draft.text
+      : exact(hundredfold(parsed), this.locale)
+  }
+
+  /**
+   * The value typed text gives: the text itself, or in a percent field the
+   * fraction it means, since `value` holds a percent as its fraction.
+   */
+  private typed(text: string): string {
+    const parsed = this.percent
+      ? parseNumber(text, this.locale, this.formatOptions, { typed: true })
+      : null
+    return parsed === null ? text : exact(parsed, 'en-US')
   }
 
   /** Steps on the wheel, where asked, while the field has focus. */
@@ -443,7 +486,8 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
    */
   private get keypad(): 'decimal' | 'numeric' | 'text' {
     const negative = this.min === undefined || this.min < 0
-    const grid = this.grid
+    /* A percent is typed a hundred times over, so a whole one has no fraction. */
+    const grid = this.percent ? hundredfold(this.grid) : this.grid
     const fraction = grid === 0 || !Number.isInteger(grid)
     if (this.phone === 'iphone') {
       return negative ? 'text' : fraction ? 'decimal' : 'numeric'
@@ -508,13 +552,10 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
   /**
    * A number as a message writes it: in the locale the words are in, every
    * digit kept and no grouping, which in English is the number as it was
-   * always written.
+   * always written. A percent is written as one, since that is what is typed.
    */
   private written(number: number): string {
-    return formatNumber(number, wordsLocale(this), {
-      maximumFractionDigits: 20,
-      useGrouping: false,
-    })
+    return exact(number, wordsLocale(this), this.percent ? 'percent' : 'decimal')
   }
 
   /** Whether `value` is on the step grid, counted from `min`. */
@@ -828,7 +869,10 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
     event.stopPropagation()
     this.enterCommit = undefined
     const control = event.target as HTMLInputElement
-    this.requestValue(control.value)
+    const text = control.value
+    const value = this.typed(text)
+    this.draft = { text, value }
+    this.requestValue(value)
     restoreValue(control, this.shown)
   }
 
@@ -873,6 +917,7 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
       return false
     }
     const before = this.value
+    this.draft = undefined
     this.requestValue(String(this.clamp(parsed)))
     restoreValue(control, this.shown)
     return this.value !== before

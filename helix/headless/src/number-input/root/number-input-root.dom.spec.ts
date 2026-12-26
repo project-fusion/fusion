@@ -689,6 +689,83 @@ describe('a formatted number', () => {
   })
 })
 
+describe('typing a percentage', () => {
+  const PERCENT = `locale="en-US" format-options='{"style":"percent"}'`
+  type Field = Awaited<ReturnType<typeof field>>
+  const inner = (host: Field): HTMLInputElement =>
+    host.shadowRoot?.querySelector('[part="control"]') as HTMLInputElement
+  const focused = async (attributes: string): Promise<Field> => {
+    const host = await field(`${PERCENT} ${attributes}`)
+    inner(host).dispatchEvent(new FocusEvent('focus'))
+    await host.updateComplete
+    return host
+  }
+  const type = async (host: Field, text: string): Promise<void> => {
+    inner(host).value = text
+    inner(host).dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    await host.updateComplete
+  }
+  const leave = async (host: Field): Promise<void> => {
+    inner(host).dispatchEvent(new FocusEvent('blur'))
+    await host.updateComplete
+  }
+
+  test('focus shows the percentage, and the value stays the fraction', async () => {
+    const host = await focused('value="0.25"')
+    expect(inner(host).value).toBe('25')
+    expect(host.value).toBe('0.25')
+    await leave(host)
+    expect(inner(host).value).toBe('25%')
+    expect(host.value).toBe('0.25')
+    expect(inner(await focused('value="0.07"')).value).toBe('7')
+  })
+
+  for (const [text, value, shows] of [
+    ['30', '0.3', '30%'],
+    ['30%', '0.3', '30%'],
+    ['1', '0.01', '1%'],
+    ['0.3', '0.003', '0%'],
+    ['130', '1.3', '100%'],
+  ] as const) {
+    test(`${text} gives ${value} as it is typed, and shows ${shows} once left`, async () => {
+      const host = await focused('min="0" max="1"')
+      await type(host, text)
+      expect(host.value).toBe(value)
+      expect(inner(host).value).toBe(text)
+      await leave(host)
+      expect(inner(host).value).toBe(shows)
+    })
+  }
+
+  test('keeps what is on its way to a number, and drops it once the value moves', async () => {
+    const host = await focused('value="0.12"')
+    await type(host, '12.')
+    expect([host.value, inner(host).value]).toEqual(['0.12', '12.'])
+    host.stepUp()
+    await host.updateComplete
+    expect([host.value, inner(host).value]).toEqual(['0.13', '13'])
+    await type(host, 'x')
+    expect([host.value, inner(host).value]).toEqual(['x', 'x'])
+  })
+
+  test('says a bound as the percentage it is typed as', async () => {
+    const host = await focused('max="0.5"')
+    await type(host, '80')
+    expect((host as unknown as { validationMessage: string }).validationMessage).toContain('50%')
+  })
+
+  test('a currency is still typed as the number itself', async () => {
+    const host = await field(
+      `locale="en-US" value="0.25" format-options='{"style":"currency","currency":"USD"}'`,
+    )
+    inner(host).dispatchEvent(new FocusEvent('focus'))
+    await host.updateComplete
+    expect(inner(host).value).toBe('0.25')
+    await type(host, '30')
+    expect(host.value).toBe('30')
+  })
+})
+
 describe('the wheel', () => {
   /* React Aria steps on the wheel unless isWheelDisabled. Here it is asked
      for, since a reader scrolling past a form should scroll the page. */
