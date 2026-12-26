@@ -126,6 +126,7 @@
 :host(:state(fullscreen)) [part="region"] {
   border: none;
   border-radius: var(--helix-radii-none);
+  box-shadow: none;
 }
 
 :host(:fullscreen) {

@@ -51,6 +51,7 @@
   background-color: transparent;
   border: none;
   border-radius: var(--helix-radii-none);
+  box-shadow: none;
 }
 
 [part="viewport"] {

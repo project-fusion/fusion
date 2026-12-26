@@ -158,6 +158,7 @@
 :host([separation="filled"]) [part="item"],
 :host(:state(feed-filled)) [part="item"] {
   border-color: transparent;
+  box-shadow: none;
 }
 
 /* The wash every `filled` surface takes, because the feed itself usually sits on
