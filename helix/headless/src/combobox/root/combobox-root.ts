@@ -150,7 +150,7 @@ const isInsertion = (event: Event): boolean =>
  * @anatomy hint?
  * @anatomy surface
  * @practice Import Option beside Combobox. - An option belongs to the Option family, which Combobox does not register.
- * @practice Add the option yourself when `creatable` sends its create event. - The options are your light DOM, and your framework would render over an option the combobox inserted.
+ * @practice {creatable} Add the option yourself when `creatable` sends its create event. - The options are your light DOM, and your framework would render over an option the combobox inserted.
  * @documentation https://fusion.dev/design/components/combobox
  *
  * @slot - The options.

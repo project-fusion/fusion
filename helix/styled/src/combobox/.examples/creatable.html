@@ -1,7 +1,8 @@
-<!-- @summary Adding a typed value that is not in the list. -->
+<!-- @summary Adding a typed value that is not in the list. Your code adds its option, so the list offers it from then on. -->
 <helix-combobox
   creatable
   hint="Choose a tag or type a new one"
+  id="tags"
   label="Tags"
   multiple
   name="tags"
@@ -13,3 +14,14 @@
   <helix-option value="feature">Feature</helix-option>
   <helix-option value="regression">Regression</helix-option>
 </helix-combobox>
+
+<script>
+  const tags = document.getElementById('tags')
+
+  tags.addEventListener('helix-create', (event) => {
+    const option = document.createElement('helix-option')
+    option.value = event.detail.value
+    option.textContent = event.detail.value
+    tags.append(option)
+  })
+</script>
