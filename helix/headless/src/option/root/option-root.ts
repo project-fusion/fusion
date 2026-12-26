@@ -56,6 +56,7 @@ export { isOption, optionsAmong } from '../among.js'
  * @anatomy item
  * @anatomy label
  * @practice Put a tile's image in `media`, with empty alternative text. - The row stays the option, and its label stays its name.
+ * @practice Set `text-value` on an option whose content is a picture, or more than its name. - Typing in the list matches those words.
  * @documentation https://fusion.dev/design/components/option
  *
  * @slot - The option's label.
