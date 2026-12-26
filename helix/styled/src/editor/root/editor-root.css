@@ -35,6 +35,7 @@
 :host([separation="plain"]) [part="region"] {
   border: none;
   border-radius: var(--helix-radii-none);
+  box-shadow: none;
 }
 
 /* Typing in the document rings the frame, as a field is ringed while it has
