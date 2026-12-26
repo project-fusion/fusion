@@ -61,6 +61,7 @@ const EDGES = ['block-start', 'block-end', 'inline-start', 'inline-end'] as cons
  * @instead virtual-list - Thousands of rows, of which only those in view are drawn.
  * @instead log - Output that arrives while you watch, with the newest line kept in view.
  * @practice Give the area a height in your stylesheet. - Without one, it is as tall as its content and nothing scrolls.
+ * @practice Set `label` to what the area holds, such as Release notes. - A screen reader then lists it as a region with that name.
  * @documentation https://fusion.dev/design/components/scroll-area
  *
  * @slot - The content that scrolls.
