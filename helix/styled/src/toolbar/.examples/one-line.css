@@ -1,0 +1,4 @@
+/* Narrower than its controls, as in a side pane. */
+.narrow {
+  max-inline-size: 10rem;
+}
