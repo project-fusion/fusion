@@ -34,7 +34,7 @@ import { styles } from './number-input-root.css.js'
  * @anatomy decrement
  * @anatomy control
  * @anatomy increment
- * @practice Set `value` as a plain number, such as `0.25` for 25%, whatever `format-options` shows. - The format is only what the field shows while it is not being edited, and the form receives the plain number.
+ * @practice {formatted} Set `value` as a plain number, such as `1200` for $1,200.00, whatever `format-options` shows. - The format is only what the field shows while it is not being edited, and the form receives the plain number.
  * @practice {steps} Set `step` to the smallest change you accept. - A number typed between two steps moves to the nearest one when you leave the field.
  * @documentation https://fusion.dev/design/components/number-input
  *
