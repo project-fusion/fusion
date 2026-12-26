@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { example, hasLayout, idle, logged, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import creatable from '../.examples/creatable.html' with { type: 'text' }
 import events from '../.examples/events.html' with { type: 'text' }
 
 beforeAll(async () => {
@@ -64,5 +65,19 @@ describe('the events example', () => {
     key(control, 'Enter')
     await idle()
     expect(logged()).toContain('helix-create')
+  })
+})
+
+describe('the creatable example', () => {
+  run('a new tag is held, and its option joins the list', async () => {
+    await example(creatable)
+    const tags = document.getElementById('tags') as HTMLElement & { value: string }
+    const control = part(tags, 'control') as HTMLInputElement
+    type(control, 'Urgent')
+    await idle()
+    key(control, 'Enter')
+    await idle()
+    expect(tags.value).toBe('Urgent')
+    expect([...tags.querySelectorAll('helix-option')].at(-1)?.textContent).toBe('Urgent')
   })
 })
