@@ -99,6 +99,75 @@ if (hasLayout()) {
       expect(Math.abs(above - before)).toBeLessThan(1)
     })
 
+    /* **The groove is the same groove however a theme sets surfaces apart.** It
+       read the surfaces' own edge, which a theme on shadows or fills turns off,
+       and its segments kept room for it, so they sat 4 pixels from the top and 6
+       from the foot, under a card's shadow. The width is a bare `0` here because
+       that is what the theme engine writes, and `calc()` refuses it. */
+    const separations = {
+      borders: '--helix-border-surface: 1px; --helix-shadow-surface: none',
+      fills: '--helix-border-surface: 0; --helix-shadow-surface: none',
+      shadows: '--helix-border-surface: 0; --helix-shadow-surface: 0 4px 12px #0002',
+    }
+    const layouts = {
+      bleed: { attributes: 'bleed', rows: 1 },
+      column: { attributes: 'orientation="vertical"', rows: 3 },
+      even: { attributes: 'layout="even"', rows: 1 },
+      row: { attributes: '', rows: 1 },
+      'two rows': { attributes: '', rows: 2 },
+    }
+    for (const [separation, theme] of Object.entries(separations)) {
+      for (const [layout, { attributes, rows }] of Object.entries(layouts)) {
+        test(`a segmented ${layout} is inset evenly where surfaces are set apart by ${separation}`, async () => {
+          for (const density of ['sm', 'md', 'lg']) {
+            const region = (await mount(
+              `<div data-density="${density}" style="padding: 2rem; ${theme}"><div>
+                <helix-toggle-group label="Show" marker="segmented" ${attributes} default-value="waiting">
+                  <helix-toggle value="waiting">Waiting</helix-toggle>
+                  <helix-toggle value="done">Done</helix-toggle>
+                  <helix-toggle value="archived">Archived</helix-toggle>
+                </helix-toggle-group>
+              </div></div>`,
+            )) as HTMLElement
+            const group = region.querySelector('helix-toggle-group') as unknown as Updatable &
+              HTMLElement
+            await settle(group)
+            const track = part(group, 'track') as HTMLElement
+            if (layout === 'two rows') {
+              /* Too narrow for the third segment, whatever the density. */
+              const box = region.firstElementChild as HTMLElement
+              box.style.inlineSize = `${track.getBoundingClientRect().width - 20}px`
+              await settle(group)
+            }
+            const style = getComputedStyle(track)
+            const outer = track.getBoundingClientRect()
+            const segments = [...group.querySelectorAll('helix-toggle')].map((segment) =>
+              segment.getBoundingClientRect(),
+            )
+            expect(new Set(segments.map(({ top }) => Math.round(top))).size).toBe(rows)
+
+            const inset =
+              Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.paddingTop)
+            const gaps = [
+              Math.min(...segments.map(({ top }) => top)) - outer.top,
+              outer.bottom - Math.max(...segments.map(({ bottom }) => bottom)),
+              Math.min(...segments.map(({ left }) => left)) - outer.left,
+              outer.right - Math.max(...segments.map(({ right }) => right)),
+            ]
+            for (const gap of gaps) {
+              expect(gap).toBeCloseTo(inset, 1)
+            }
+
+            /* The edge and no lift, so it reads as a groove on any ground. */
+            expect(Number.parseFloat(style.borderTopWidth)).toBe(1)
+            expect(style.boxShadow).toBe('none')
+            expect(Number.parseFloat(style.borderTopLeftRadius)).toBeGreaterThan(0)
+            region.remove()
+          }
+        })
+      }
+    }
+
     /* An icon alone sits in the middle of its segment, at each size. In a line
        of text it sat on the baseline, 2.75 pixels high, with the line's room for
        descenders under it. A square SVG stands in for the icon: it counts as one,
