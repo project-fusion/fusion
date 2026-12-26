@@ -2,6 +2,7 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
   formValue,
+  hasLayout,
   hasState,
   mount,
   nextFrame,
@@ -631,6 +632,7 @@ describe('a disabled button kept in the tab order', () => {
   type Held = Updatable & {
     disabled: boolean
     focusableWhenDisabled: boolean
+    formDisabledCallback(disabled: boolean): void
     updateComplete: Promise<unknown>
   }
 
@@ -666,6 +668,54 @@ describe('a disabled button kept in the tab order', () => {
     const inner = control(button) as HTMLButtonElement
     expect(inner.disabled).toBe(false)
     expect(inner.getAttribute('aria-disabled')).toBe('true')
+  })
+
+  test('one disabled while it has focus keeps it', async () => {
+    for (const how of ['attribute', 'fieldset'] as const) {
+      const set = (await mount(
+        '<fieldset><helix-headless-button focusable-when-disabled>Save</helix-headless-button><input></fieldset>',
+      )) as unknown as HTMLFieldSetElement
+      const button = set.querySelector('helix-headless-button') as Held
+      await button.updateComplete
+      const inner = control(button) as HTMLButtonElement
+      button.focus()
+      if (hasLayout()) {
+        if (how === 'attribute') {
+          button.disabled = true
+        } else {
+          set.disabled = true
+        }
+      } else {
+        /* The order Chromium keeps, which the test DOM has none of: the blur,
+           with the host disabled already, and then the callback. */
+        button.disabled = true
+        const matches = button.matches.bind(button)
+        button.matches = ((selector: string) =>
+          selector === ':disabled' || matches(selector)) as typeof button.matches
+        inner.blur()
+        button.formDisabledCallback(true)
+      }
+      await button.updateComplete
+      expect(document.activeElement).toBe(button)
+      expect(button.shadowRoot?.activeElement).toBe(inner)
+      /* And leaving it, disabled, is the reader's own move. */
+      inner.blur()
+      await button.updateComplete
+      expect(button.shadowRoot?.activeElement ?? null).toBeNull()
+      /* Where the page moved focus as it was lost, the page has it. */
+      const next = set.querySelector('input') as HTMLInputElement
+      if (how === 'attribute') {
+        button.disabled = false
+        await button.updateComplete
+        button.formDisabledCallback(false)
+        button.focus()
+        button.addEventListener('focusout', () => next.focus(), { once: true })
+        inner.blur()
+        button.disabled = true
+        button.formDisabledCallback(true)
+        expect(document.activeElement).toBe(next)
+      }
+    }
   })
 
   test('and an enabled one carries no aria-disabled', async () => {
