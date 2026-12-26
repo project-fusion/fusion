@@ -6,7 +6,7 @@ component can be built against.
 
 | Crate | What it holds |
 |---|---|
-| [`fusion-plugin-host`](host) | The loader: it reads a component, pins it by its SHA-256 digest, and starts each call in a fresh store under fuel, a deadline, and a memory cap. With the `net` feature, the address guard |
+| [`fusion-plugin-host`](host) | The loader: it reads a component, pins it by its SHA-256 digest, and starts each call in a fresh store under fuel, a deadline, and a memory cap. With the `net` feature, the address guard. With the `grants` feature, what a plugin may reach and the keys the host attaches for it, which no world uses yet |
 | [`fusion-plugin-rules`](rules) | The `fusion:rules` world, which judges a payload |
 | [`fusion-plugin-tools`](tools) | The `fusion:tools` world, which offers tools to a model |
 | [`fusion-plugin-sources`](sources) | The `fusion:sources` world, which reads items since a cursor, and its conformance suite |

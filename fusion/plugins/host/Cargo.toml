@@ -15,7 +15,12 @@ version = "0.0.0-dev"
 # build, so `cargo build --workspace` still compiles `wasmtime` once for every
 # member.
 [features]
-default = ["loader"]
+# On by default so the workspace build checks and tests them, though nothing
+# takes `grants` yet.
+default = ["grants", "loader"]
+# What a plugin may reach, and the keys the host attaches for it. Links neither
+# `wasmtime` nor a client.
+grants = ["dep:serde", "dep:url"]
 loader = ["dep:sha2", "dep:wasmtime"]
 net = ["dep:reqwest", "dep:tokio"]
 
@@ -23,16 +28,22 @@ net = ["dep:reqwest", "dep:tokio"]
 # **The guard's resolver**, which hands the client only the addresses a
 # grant lets through, and the lookup it runs.
 reqwest = { workspace = true, optional = true }
+# **A grant is read from a file and an event is written to one.**
+serde = { workspace = true, optional = true }
 # **The digest the register prints.** A hash is a primitive with one right
 # answer, and the crate that implements it is reviewed by more people than a
 # copy in this file would be.
 sha2 = { version = "0.11", optional = true }
 # **The guard's lookup**, which resolves each name once.
 tokio = { workspace = true, features = ["net"], optional = true }
+# **The URL parser the HTTP client uses**, so the host a request is judged by
+# is the host it reaches.
+url = { version = "2", optional = true }
 # **The runtime**, at the version and features the workspace pins.
 wasmtime = { workspace = true, optional = true }
 
 [dev-dependencies]
+serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "net", "rt"] }
 
 [lints]
