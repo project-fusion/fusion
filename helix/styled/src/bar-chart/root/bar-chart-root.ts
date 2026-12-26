@@ -35,6 +35,7 @@ import '../../tooltip/index.js'
  * @anatomy bar
  * @anatomy labels
  * @practice Point `for` at a table on the page, and set `data` only where there is none. - A table reads before any script runs.
+ * @practice {preview} Write the number to plot in a cell's `data-value` where the cell shows it as text, such as $128k. - The bar takes that number, and the table keeps the text.
  * @documentation https://fusion.dev/design/components/bar-chart
  *
  * @cssproperty --bar-chart-band-color - Fill of the category band under the pointer.
