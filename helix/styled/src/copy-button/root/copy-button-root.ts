@@ -23,6 +23,7 @@ import '../../tooltip/index.js'
  * @anatomy button
  * @anatomy mark
  * @practice Set `from` to copy from another element on the page, in place of `value`. - It reads that element's text, an attribute, or a property at the press.
+ * @practice {label} Set `label` to what the button copies, such as Copy link. - Every copy button is named Copy until you do.
  * @documentation https://fusion.dev/design/components/copy-button
  *
  * @cssproperty --copy-button-color - The icon's color at rest. A `tone` keeps its own.
