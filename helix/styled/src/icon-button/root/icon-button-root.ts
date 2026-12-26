@@ -27,8 +27,8 @@ import { styles } from './icon-button-root.css.js'
  * @use An action shown as an icon alone, such as Settings in a toolbar or Close on a panel.
  * @instead button - An action named in words, such as Save changes.
  * @instead copy-button - An icon that copies a value to the clipboard.
- * @practice Set `raised` on a button that floats over the page, such as one over a map or a board. - A raised button takes the theme's floating edge and shadow, as a popover does.
- * @practice Set `focusable-when-disabled` on a disabled button whose tooltip says why. - It then takes hover and focus, so the tooltip can open. A tap does not show it, so write a reason people need on the page as well.
+ * @practice {shape} Set `raised` on a button that floats over the page, such as one over a map or a board. - A raised button takes the theme's floating edge and shadow, as a popover does.
+ * @practice {why-disabled} Set `focusable-when-disabled` on a disabled button whose tooltip says why. - It then takes hover and focus, so the tooltip can open. A tap does not show it, so write a reason people need on the page as well.
  * @documentation https://fusion.dev/design/components/icon-button
  *
  * @slot - The icon.
