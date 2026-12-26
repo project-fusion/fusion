@@ -25,6 +25,7 @@ import { styles } from './tree-root.css.js'
  * @anatomy toggle
  * @anatomy children
  * @practice {reordering} Move the items yourself in a `reorderable` tree. - The tree moves no element of yours, and focus follows the moved item once you have.
+ * @practice Set `active` from your router when the address changes. - The marked item then follows the Back button as well as a press.
  * @documentation https://fusion.dev/design/components/tree
  *
  * @slot - The tree's items.
