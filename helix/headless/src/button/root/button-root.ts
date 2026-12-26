@@ -246,7 +246,8 @@ export class HelixHeadlessButton extends HelixFormElementBase {
    * a field of its form. The click does not reach your listeners, and a submit
    * button submits nothing. The inner control carries `aria-disabled` in place
    * of the native `disabled`, so a screen reader still says it is unavailable.
-   * The styled button keeps the disabled look.
+   * The styled button keeps the disabled look. A button disabled while it has
+   * focus keeps it.
    *
    * Leave it unset on a button with no reason to give. A plain disabled button
    * leaves the tab order, as a native one does, and a keyboard reader skips a
@@ -713,11 +714,15 @@ export class HelixHeadlessButton extends HelixFormElementBase {
 
   override connectedCallback(): void {
     super.connectedCallback()
+    this.addEventListener('focusin', this.noteFocus)
+    this.addEventListener('focusout', this.noteUnseated)
     this.watchForm(this.form)
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.removeEventListener('focusin', this.noteFocus)
+    this.removeEventListener('focusout', this.noteUnseated)
     this.watchForm(null)
   }
 
@@ -728,6 +733,51 @@ export class HelixHeadlessButton extends HelixFormElementBase {
    */
   formAssociatedCallback(form: HTMLFormElement | null): void {
     this.watchForm(form)
+  }
+
+  /** The control that lost focus because the button was disabled, until the button is told. */
+  private unseated: { control: HTMLElement; ring: boolean } | undefined
+
+  /**
+   * Notes focus the browser took away as the button became disabled.
+   *
+   * Chromium blurs a disabled form element's host, and the control in it that
+   * stays enabled loses focus too. The blur comes before
+   * `formDisabledCallback`, in the same step, so an element that matches
+   * `:disabled` and has not been told is losing focus for that reason and no
+   * other. WebKit leaves focus where it is.
+   */
+  private readonly noteUnseated = (event: FocusEvent): void => {
+    const control = event.composedPath()[0]
+    this.unseated =
+      !this.toldDisabled && this.matches(':disabled') && control instanceof HTMLElement
+        ? { control, ring: this.ringed }
+        : undefined
+  }
+
+  /** Whether the browser has said the button is disabled, by its own attribute or a fieldset. */
+  private toldDisabled = false
+
+  /** Whether the control's focus was drawn, read as it arrived. */
+  private ringed = false
+
+  private readonly noteFocus = (event: FocusEvent): void => {
+    this.ringed = (event.composedPath()[0] as Element).matches(':focus-visible')
+  }
+
+  /**
+   * Gives focus back to a button that `focusableWhenDisabled` keeps in reach,
+   * unless the page moved focus as it was lost.
+   */
+  override formDisabledCallback(disabled: boolean): void {
+    super.formDisabledCallback(disabled)
+    this.toldDisabled = disabled
+    const { unseated } = this
+    this.unseated = undefined
+    const { activeElement, body } = this.ownerDocument
+    if (unseated && this.heldDisabled && (!activeElement || activeElement === body)) {
+      unseated.control.focus({ focusVisible: unseated.ring, preventScroll: true } as FocusOptions)
+    }
   }
 
   protected override render(): TemplateResult {
