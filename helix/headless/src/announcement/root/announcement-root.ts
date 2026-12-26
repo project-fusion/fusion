@@ -232,7 +232,7 @@ export class HelixHeadlessAnnouncement extends MixinDismissible(HelixElement) {
     const other = event
       .composedPath()
       .some((node) => node !== this && node instanceof HelixHeadlessAnnouncement)
-    if (other || this.scope.controls.length === 0) {
+    if (other || !this.scope.first) {
       return
     }
     event.preventDefault()

@@ -14,6 +14,7 @@ import {
 
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
 })
 
@@ -472,5 +473,32 @@ describe('ranges and replacing', () => {
     // A row with no label words is named by its content.
     expect(cell(bare).hasAttribute('aria-labelledby')).toBe(false)
     expect(cell(bare).hasAttribute('aria-describedby')).toBe(false)
+  })
+})
+
+describe('a component in a row of a list you select from', () => {
+  test('is what Right moves to, before the button after it', async () => {
+    const host = (await mount(`<helix-headless-list label="Services" selection-mode="single">
+      <helix-headless-list-item value="web">web
+        <span slot="end"><helix-headless-switch id="sw">On</helix-headless-switch><button id="logs">Logs</button></span>
+      </helix-headless-list-item>
+    </helix-headless-list>`)) as HTMLElement
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const cell = host.querySelector<HTMLElement & { cell: HTMLElement }>('[value="web"]')?.cell
+    const right = (from?: Element | null): void => {
+      from?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          key: 'ArrowRight',
+        }),
+      )
+    }
+    cell?.focus()
+    right(cell)
+    expect(document.activeElement?.id).toBe('sw')
+    right(document.activeElement?.shadowRoot?.activeElement)
+    expect(document.activeElement?.id).toBe('logs')
   })
 })

@@ -2,7 +2,7 @@ import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
 import { registerDom } from '@fusion.dev/helix-testing/dom'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { controlsIn, FocusScopeController } from './focus-scope-controller.js'
+import { FocusScopeController } from './focus-scope-controller.js'
 
 beforeAll(() => {
   registerDom()
@@ -153,12 +153,45 @@ describe('a containing scope with a component at an end', () => {
   })
 })
 
-describe('the controls among some elements', () => {
-  test('are the elements themselves and what is inside them, in order', () => {
-    const box = document.createElement('div')
-    box.innerHTML = '<button id="one">One</button><p>Text <a id="two" href="#">link</a></p>'
-    document.body.append(box)
-    made.push(box)
-    expect(controlsIn([...box.children]).map((one) => one.id)).toEqual(['one', 'two'])
+describe('where a scope starts', () => {
+  test('is the first stop inside a component, which a query on the page passes over', () => {
+    const { opener, scope, surface } = setup()
+    surface.prepend(component('day', 'month'))
+    opener.focus()
+    scope.enter()
+    expect(focused()).toBe('day')
+  })
+
+  test('is taken from a control the browser chose past a component', () => {
+    const { host, scope, surface } = setup()
+    surface.prepend(component('day', 'month'))
+    const picked = host.querySelector('#a') as HTMLElement
+    picked.focus()
+    expect(scope.begin(picked, {})).toBe(true)
+    expect(focused()).toBe('day')
+  })
+
+  test('is found where the browser left focus on the surface', () => {
+    const { scope, surface } = setup()
+    surface.focus()
+    expect(scope.begin(surface, {})).toBe(true)
+    expect(focused()).toBe('a')
+  })
+
+  test('is not taken from a control the page focused since', () => {
+    const { host, scope, surface } = setup()
+    surface.prepend(component('day', 'month'))
+    ;(host.querySelector('#b') as HTMLElement).focus()
+    expect(scope.begin(host.querySelector('#a'), {})).toBe(false)
+    expect(focused()).toBe('b')
+  })
+
+  test('nor from a heading the browser focused before the first control', () => {
+    const { scope, surface } = setup()
+    surface.insertAdjacentHTML('afterbegin', '<h2 id="title" tabindex="-1">Title</h2>')
+    const title = surface.querySelector('#title') as HTMLElement
+    title.focus()
+    expect(scope.begin(title, {})).toBe(false)
+    expect(focused()).toBe('title')
   })
 })

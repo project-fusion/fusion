@@ -1,4 +1,4 @@
-import { focusableElements } from '@fusion.dev/helix-core'
+import { takesFocus, untilRendered } from '@fusion.dev/helix-core'
 
 /**
  * A row's own links, buttons and fields, taken out of the tab order while
@@ -11,27 +11,42 @@ import { focusableElements } from '@fusion.dev/helix-core'
  * rows' controls wait until their row is focused, the way a grid's cells hold
  * theirs.
  *
- * Each control's own `tabindex` is kept, and put back when its row takes the
- * stop.
+ * A component is held at its host, which takes every stop inside it out of the
+ * order. Each control's own `tabindex` is kept, and put back when its row takes
+ * the stop.
  */
 const held = new WeakMap<Element, string | null>()
+
+/** The rows whose controls are held now, for a component that renders later. */
+const heldRows = new WeakSet<Element>()
+
+const hold = (row: Element): void => {
+  for (const control of row.querySelectorAll('*')) {
+    const was = control.getAttribute('tabindex')
+    if (was !== '-1' && takesFocus(control)) {
+      held.set(control, was)
+      control.setAttribute('tabindex', '-1')
+    }
+  }
+}
 
 /** Takes the controls in `rows` out of the tab order. */
 export const holdControls = (rows: Element[]): void => {
   for (const row of rows) {
-    if (!(row instanceof HTMLElement)) {
-      continue
-    }
-    for (const control of focusableElements(row)) {
-      held.set(control, control.getAttribute('tabindex'))
-      control.setAttribute('tabindex', '-1')
-    }
+    heldRows.add(row)
+    hold(row)
+    void untilRendered(row)?.then(() => {
+      if (heldRows.has(row)) {
+        hold(row)
+      }
+    })
   }
 }
 
 /** Puts the controls in `rows` back in the tab order, as they were written. */
 export const releaseControls = (rows: Element[]): void => {
   for (const row of rows) {
+    heldRows.delete(row)
     for (const control of row.querySelectorAll('[tabindex]')) {
       if (!held.has(control)) {
         continue

@@ -1,22 +1,4 @@
 /**
- * Elements the platform will focus, without naming a single component.
- *
- * Custom elements are covered separately below: one with `delegatesFocus` is
- * focusable as a host, and that is readable from outside through `shadowRoot`.
- * Listing tag names instead would mean a utility in `core` that only worked for
- * the components `core` happens to know about.
- */
-const NATIVE_FOCUSABLE = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[contenteditable]:not([contenteditable="false"])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
-
-/**
  * What takes a press of its own inside a row or an item that is pressable as a
  * whole: a link, a control, a label, a disclosure's summary, or anything a page
  * gave a `tabindex`.
@@ -44,36 +26,6 @@ export const pressedOwnControl = (
     .slice(0, end < 0 ? 0 : end)
     .some((node) => node instanceof Element && node.matches(pressable))
 }
-
-/**
- * Everything inside `root` the reader can reach with Tab, in document order.
- *
- * Roving tabindex, arrow-key navigation and "focus the first thing" all need
- * this list, which is why it is a utility rather than part of anything that
- * asks for it.
- *
- * Visibility is tested with `getClientRects()` rather than `offsetParent`,
- * which is null for anything inside a `position: fixed` container, so the
- * `offsetParent` test excluded every control on a raised surface.
- */
-export const focusableElements = (root: HTMLElement): HTMLElement[] =>
-  /* One pass asking both questions, rather than two passes concatenated.
-   *
-   * Two lists joined end to end is not document order: every native element
-   * followed by every delegating host comes out `b d a c` for a tree holding
-   * `a b c d`, measured. A caller reading `items[0]` and `items.at(-1)` as the
-   * ends of a surface gets a last that is not last wherever that surface's
-   * final control is a plain `<button>` and its first is a Helix component.
-   *
-   * It is invisible in a set that is all one kind, which is what every example
-   * and every spec had. A single filtered walk cannot express the fault, and
-   * dedup comes free with it: a delegating host that also matches the native
-   * selector is visited once because it is one node. */
-  [...root.querySelectorAll<HTMLElement>('*')].filter(
-    (node) =>
-      (node.matches(NATIVE_FOCUSABLE) || node.shadowRoot?.delegatesFocus === true) &&
-      node.getClientRects().length > 0,
-  )
 
 /**
  * The truly focused element, following shadow roots down.

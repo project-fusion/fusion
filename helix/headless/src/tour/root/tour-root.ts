@@ -1,9 +1,9 @@
 import {
   auditName,
-  controlsIn,
   customElement,
   deepActiveElement,
   deepContains,
+  firstControl,
   formatWords,
   HelixActivateEvent,
   HelixBeforeActivateEvent,
@@ -665,7 +665,7 @@ export class HelixHeadlessTour extends MixinControllerOpen(HelixElement) {
         at,
       )
       const target = before === undefined ? undefined : stops[before]?.target
-      const park = (target ? controlsIn([target])[0] : undefined) ?? this.returnFocus
+      const park = (target ? firstControl([target]) : undefined) ?? this.returnFocus
       if (park?.isConnected) {
         park.focus()
         this.parked = park

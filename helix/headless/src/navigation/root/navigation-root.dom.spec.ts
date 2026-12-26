@@ -4,6 +4,7 @@ import { hasLayout, hasState, mount, part, registerDom } from '@fusion.dev/helix
 
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
   await import('../../megamenu/index.js')
   await import('../../tooltip/index.js')
@@ -296,5 +297,27 @@ describe('a collapsed column', () => {
     home.focus()
     down(home)
     expect(document.activeElement).toBe(inbox)
+  })
+})
+
+describe('a destination that is a component', () => {
+  test('takes the arrow keys, whatever is inside it', async () => {
+    const host = (await mount(`<helix-headless-navigation label="Main" arrows>
+      <a href="#one" id="one">One</a><span><helix-headless-switch id="sw">On</helix-headless-switch></span><a href="#two" id="two">Two</a>
+    </helix-headless-navigation>`)) as HTMLElement
+    const right = (): boolean =>
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          key: 'ArrowRight',
+        }),
+      )
+    host.querySelector<HTMLElement>('#one')?.focus()
+    right()
+    expect(document.activeElement?.id).toBe('sw')
+    right()
+    expect(document.activeElement?.id).toBe('two')
   })
 })

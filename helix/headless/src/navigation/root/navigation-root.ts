@@ -1,7 +1,8 @@
 import {
   AriaForwardController,
   customElement,
-  focusableElements,
+  deepContains,
+  firstControl,
   focusItemOf,
   formatWords,
   HelixElement,
@@ -21,9 +22,6 @@ import { property } from 'lit/decorators.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html } from 'lit/static-html.js'
 import '../../menu/index.js'
-
-/** What can take focus itself, which a destination usually is. */
-const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
 /** Whether a slotted element is a list of destinations, such as a `<ul>`. */
 const isList = (element: Element): boolean =>
@@ -106,12 +104,12 @@ const navigable = (item: HTMLElement): NavigableItem => {
   const control = (): HTMLElement | undefined =>
     (item as Controlled).navigationControl ??
     item.querySelector<Controlled>(ITEM)?.navigationControl ??
-    (item.matches(FOCUSABLE) ? item : focusableElements(item)[0])
+    firstControl([item], { held: true })
   return focusItemOf(item, {
     focus: () => control()?.focus(),
     owns: (node) => {
       const target = control()
-      return target !== undefined && node !== null && (node === target || target.contains(node))
+      return target !== undefined && node !== null && deepContains(target, node)
     },
   })
 }

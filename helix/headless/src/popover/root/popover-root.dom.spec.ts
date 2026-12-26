@@ -4,6 +4,7 @@ import { hasLayout, hasState, mount, part, registerDom } from '@fusion.dev/helix
 
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
   // The button too, because the command tests are about the pair.
   await import('../../button/index.js')
@@ -642,5 +643,16 @@ describe('a popover with no name', () => {
     ]) {
       expect([named, ...(await warnedOn(named))]).toEqual([named])
     }
+  })
+})
+
+describe('where focus starts', () => {
+  test('is a switch before the first button, which a query on the page passes over', async () => {
+    const host = (await mount(`<helix-headless-popover label="Options" modal>
+      <button slot="trigger">Open</button><helix-headless-switch id="sw">On</helix-headless-switch><button>Save</button>
+    </helix-headless-popover>`)) as Popover
+    host.show()
+    await host.updateComplete
+    expect(document.activeElement?.id).toBe('sw')
   })
 })

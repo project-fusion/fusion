@@ -9,6 +9,7 @@ import {
   auditServed,
   commaList,
   composing,
+  controlsIn,
   countLabel,
   customElement,
   cycle,
@@ -16,6 +17,7 @@ import {
   deepActiveElement,
   deepContains,
   everyState,
+  firstControl,
   flashChange,
   format,
   formatWords,
@@ -62,9 +64,11 @@ import {
   scrollRoom,
   selectsAll,
   Typeahead,
+  takesFocus,
   toggleEvery,
   treeArrow,
   typesCharacter,
+  untilRendered,
   VIRTUAL_RULE,
   VirtualizeController,
   valueAt,
@@ -154,17 +158,6 @@ import {
   viewJson,
 } from '../view.js'
 
-/** What makes an element a control the grid moves focus into, whatever its tab index. */
-const CONTROL = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[contenteditable]:not([contenteditable="false"])',
-  '[tabindex]',
-].join(',')
-
 /** One edit not yet in `rows`. */
 interface HeldEdit {
   /** Settles once a check under way is over, so a later edit of the same cell is written after it. */
@@ -177,10 +170,6 @@ interface HeldEdit {
 
 /** What a column holds, for its filters: its `type` where it has one, and text otherwise. */
 const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.type ?? 'text'
-
-/** Whether an element inside a cell is a control a reader can work. */
-const isControl = (element: HTMLElement): boolean =>
-  element.matches(CONTROL) || element.shadowRoot?.delegatesFocus === true
 
 /**
  * @summary A table drawn from an array of rows, with sorting, filtering, and paging.
@@ -5756,7 +5745,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     const origin = event.composedPath()[0]
-    if (origin instanceof Node && this.controlsIn(place).some((one) => deepContains(one, origin))) {
+    if (origin instanceof Node && this.onControl(place, origin)) {
       return
     }
     const selection = globalThis.getSelection?.()
@@ -5765,7 +5754,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     const row = place.cell.closest('[part~="row"]')
     const control = [...(row?.querySelectorAll<HTMLElement>('[part~="cell"] *') ?? [])].find(
-      (one) => isControl(one) && one.getAttribute('part') !== 'toggle',
+      (one) => takesFocus(one) && one.getAttribute('part') !== 'toggle',
     )
     control?.dispatchEvent(
       new MouseEvent('click', {
@@ -5827,7 +5816,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     const origin = event.composedPath()[0]
-    if (origin instanceof Node && this.controlsIn(place).some((one) => deepContains(one, origin))) {
+    if (origin instanceof Node && this.onControl(place, origin)) {
       return
     }
     if (event.shiftKey && this.anchorKey !== undefined) {
@@ -5914,6 +5903,18 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   }
 
   /**
+   * Whether a press landed on a control in a cell: anywhere on a component that
+   * holds one, its label included, and not only on the stop inside it.
+   */
+  private onControl(place: { cell: HTMLElement; column: number; row: number }, at: Node): boolean {
+    const held =
+      place.row === -1
+        ? this.controlsIn(place)
+        : [...place.cell.querySelectorAll('*')].filter(takesFocus)
+    return held.some((one) => deepContains(one, at))
+  }
+
+  /**
    * The controls inside a cell, in order: what Enter and F2 move into, and
    * what Tab moves between while focus is in the cell.
    */
@@ -5922,29 +5923,35 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (place.row === -1 && place.column >= offset) {
       return this.shownColumns[place.column - offset]?.controls ?? []
     }
-    return [...place.cell.querySelectorAll<HTMLElement>('*')].filter(isControl)
+    return controlsIn(place.cell.children, { held: true })
   }
 
   /**
    * Takes the controls a consumer's `cell` drew out of the tab order, so the
    * grid stays one tab stop. They are reached with Enter or F2.
    */
-  private quietControls(): void {
+  private quietControls(late = false): void {
     const offset = this.lead
     const drawn = this.shownColumns
     const read = new Set(drawn.flatMap((column, place) => (column.cell ? [place + offset] : [])))
     if (read.size === 0) {
       return
     }
+    const waits: (Promise<unknown> | undefined)[] = []
     for (const cell of this.renderRoot.querySelectorAll<HTMLElement>('[part~="cell"]')) {
       if (!read.has(Number(cell.dataset.column))) {
         continue
       }
+      waits.push(late ? undefined : untilRendered(cell))
       for (const control of cell.querySelectorAll<HTMLElement>('*')) {
-        if (isControl(control) && control.getAttribute('tabindex') !== '-1') {
+        if (takesFocus(control) && control.getAttribute('tabindex') !== '-1') {
           control.setAttribute('tabindex', '-1')
         }
       }
+    }
+    /* A component drawn just now has no control to find until it renders. */
+    if (waits.some((one) => one !== undefined)) {
+      void Promise.all(waits).then(() => this.quietControls(true))
     }
   }
 
@@ -6282,7 +6289,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         return
       }
     }
-    const first = this.controlsIn(place)[0]
+    const first =
+      place.row === -1
+        ? this.controlsIn(place)[0]
+        : firstControl(place.cell.children, { held: true })
     if (first) {
       event.preventDefault()
       first.focus()

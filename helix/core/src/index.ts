@@ -94,7 +94,6 @@ export {
   type FocusMarkOptions,
 } from './controllers/focus-mark-controller/focus-mark-controller.js'
 export {
-  controlsIn,
   FocusScopeController,
   type FocusScopeOptions,
 } from './controllers/focus-scope-controller/focus-scope-controller.js'
@@ -588,7 +587,6 @@ export {
   deepActiveElement,
   deepContains,
   focusAs,
-  focusableElements,
   openingFocus,
   PRESSABLE,
   pressedOwnControl,
@@ -680,7 +678,13 @@ export {
   type PageTransition,
 } from './utils/page-transition/page-transition.js'
 export { plainClick } from './utils/plain-click/plain-click.js'
-export { appleTouch, onAndroid, onApple, type Platform } from './utils/platform/platform.js'
+export {
+  appleTouch,
+  onAndroid,
+  onApple,
+  onWebKit,
+  type Platform,
+} from './utils/platform/platform.js'
 export { pressType, type RecentPress } from './utils/press-type/press-type.js'
 export {
   type Camera,
@@ -908,6 +912,17 @@ export {
   swipeStep,
   towardEdge,
 } from './utils/swipe/swipe.js'
+export {
+  controlsIn,
+  firstControl,
+  firstTabStop,
+  type TabStopOptions,
+  type TabStopsAround,
+  tabStops,
+  tabStopsAround,
+  takesFocus,
+  untilRendered,
+} from './utils/tab-stops/tab-stops.js'
 export { tellDisclosure } from './utils/tell-disclosure/tell-disclosure.js'
 export { subscribe } from './utils/ticker/ticker.js'
 export {

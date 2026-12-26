@@ -8,6 +8,7 @@ let releaseControls: typeof import('./controls.js').releaseControls
 
 beforeAll(async () => {
   registerDom()
+  await import('../switch/index.js')
   ;({ holdControls, releaseControls } = await import('./controls.js'))
 })
 
@@ -49,5 +50,23 @@ describe('holding a row’s own controls', () => {
     held.append(added)
     releaseControls([held])
     expect(added.getAttribute('tabindex')).toBe('-1')
+  })
+
+  test('holds a component at its host, one that renders later too, and gives it back', async () => {
+    const held = row('<helix-headless-switch id="sw">On</helix-headless-switch>')
+    holdControls([held])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const field = held.querySelector('#sw')
+    expect(field?.getAttribute('tabindex')).toBe('-1')
+    releaseControls([held])
+    expect(field?.hasAttribute('tabindex')).toBe(false)
+  })
+
+  test('leaves a component alone that renders after its row was released', async () => {
+    const held = row('<helix-headless-switch id="sw">On</helix-headless-switch>')
+    holdControls([held])
+    releaseControls([held])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(held.querySelector('#sw')?.hasAttribute('tabindex')).toBe(false)
   })
 })

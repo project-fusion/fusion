@@ -4,6 +4,7 @@ import { hasState, label, mount, part, registerDom } from '@fusion.dev/helix-tes
 
 beforeAll(async () => {
   registerDom()
+  await import('../../switch/index.js')
   await import('../index.js')
 })
 
@@ -834,5 +835,18 @@ describe('find in page', () => {
     expect(part(panels(host)[2] as HTMLElement, 'panel')?.getAttribute('hidden')).toBe(
       'until-found',
     )
+  })
+})
+
+describe('a panel whose only control is a component', () => {
+  test('is no tab stop of its own, once the component has rendered', async () => {
+    const host = (await mount(`<helix-headless-tabs label="Settings">
+      <helix-headless-tab value="a">A</helix-headless-tab>
+      <helix-headless-tab-panel value="a"><helix-headless-switch id="sw">On</helix-headless-switch></helix-headless-tab-panel>
+    </helix-headless-tabs>`)) as HTMLElement
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    const panel = host.querySelector('helix-headless-tab-panel') as HTMLElement
+    const stop = panel.shadowRoot?.querySelector('[role="tabpanel"], [part="panel"]')
+    expect(stop?.getAttribute('tabindex') ?? null).not.toBe('0')
   })
 })

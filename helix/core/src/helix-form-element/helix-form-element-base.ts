@@ -1,35 +1,8 @@
 import type { PropertyValues } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { HelixElement, internalsOf } from '../helix-element/helix-element.js'
+import { firstTabStop } from '../utils/tab-stops/tab-stops.js'
 import { watchLabels } from '../utils/watch-labels/watch-labels.js'
-
-/** Whether `element` is where Tab would stop: focusable, in the sequence, and drawn. */
-const isTabStop = (element: Element): element is HTMLElement =>
-  element instanceof HTMLElement &&
-  element.tabIndex >= 0 &&
-  !(element as HTMLElement & { disabled?: boolean }).disabled &&
-  !element.hidden &&
-  !element.inert &&
-  (typeof element.checkVisibility !== 'function' || element.checkVisibility())
-
-/**
- * The first tab stop under `node`, walking the tree a reader tabs through: into
- * shadow roots, and through a slot to what is assigned to it.
- */
-const firstTabStop = (node: Element | ShadowRoot): HTMLElement | null => {
-  const children =
-    node instanceof HTMLSlotElement ? node.assignedElements({ flatten: true }) : [...node.children]
-  for (const child of children) {
-    if (isTabStop(child)) {
-      return child
-    }
-    const found = (child.shadowRoot ? firstTabStop(child.shadowRoot) : null) ?? firstTabStop(child)
-    if (found) {
-      return found
-    }
-  }
-  return null
-}
 
 /**
  * @summary Base for a form element that reports no validity of its own, as a native button does.
@@ -344,7 +317,7 @@ export class HelixFormElementBase extends HelixElement {
    */
   protected get focusTarget(): HTMLElement | null {
     const root = this.shadowRoot
-    return root ? firstTabStop(root) : null
+    return (root && firstTabStop(root.children)) ?? null
   }
 
   /** Moves focus to the control, as focusing a native control does. */

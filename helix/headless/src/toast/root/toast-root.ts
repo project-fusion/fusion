@@ -8,7 +8,7 @@ import {
   deepActiveElement,
   deepContains,
   FocusScopeController,
-  focusableElements,
+  firstControl,
   formatWords,
   HelixElement,
   hostAria,
@@ -716,7 +716,7 @@ export class HelixHeadlessToast extends HelixElement {
     if (active !== null && active !== document.body && active !== this.region) {
       return
     }
-    const target = action ? focusableElements(item)[0] : undefined
+    const target = action ? firstControl(item.children) : undefined
     const next = target ?? focusTarget(item) ?? this.focusOrigin
     if (next?.isConnected) {
       next.focus()
@@ -1429,7 +1429,7 @@ const popoverOpen = (region: HTMLElement): boolean => {
  */
 const focusTarget = (item: HTMLElement): HTMLElement | null =>
   item.shadowRoot?.querySelector<HTMLElement>('[part="dismiss"]') ??
-  focusableElements(item)[0] ??
+  firstControl(item.children) ??
   null
 
 /** A block of words for one of a message's named slots. */

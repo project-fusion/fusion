@@ -4,9 +4,9 @@ import { PopoverController } from '../../controllers/popover-controller/popover-
 import { internalsOf } from '../../helix-element/helix-element.js'
 import type { HelixFormElement } from '../../helix-form-element/helix-form-element.js'
 import { composing } from '../../utils/composing/composing.js'
+import { containTab } from '../../utils/contain-tab/contain-tab.js'
 import { submitImplicitly } from '../../utils/implicit-submit/implicit-submit.js'
 import { reportValues } from '../../utils/report-values/report-values.js'
-import { tabStops } from '../../utils/tab-stops/tab-stops.js'
 import { type PickerVerdict, verdictFlags } from '../../utils/verdict-flags/verdict-flags.js'
 import type { MixinControllerOpenInterface } from '../mixin-controller-open/mixin-controller-open.js'
 import type { MixinControllerValueInterface } from '../mixin-controller-value/mixin-controller-value.js'
@@ -436,13 +436,7 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
         return
       }
       if (event.key === 'Tab') {
-        const stops = tabStops(surface)
-        const at = event.composedPath()[0]
-        const edge = event.shiftKey ? stops[0] : stops.at(-1)
-        if (edge !== undefined && at === edge) {
-          event.preventDefault()
-          ;(event.shiftKey ? stops.at(-1) : stops[0])?.focus()
-        }
+        containTab(event, surface)
         return
       }
       event.stopPropagation()

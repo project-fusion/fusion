@@ -1,11 +1,12 @@
 import {
   customElement,
-  focusableElements,
+  firstTabStop,
   HelixElement,
   HelixLoadEvent,
   hostAria,
   internalsOf,
   onUnlessFalse,
+  untilRendered,
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
@@ -150,7 +151,14 @@ export class HelixHeadlessTabPanel extends HelixElement {
       : new MutationObserver(() => this.readStops())
 
   private readonly readStops = (): void => {
-    this.holdsStop = this.selected && focusableElements(this).length > 0
+    const read = (): void => {
+      this.holdsStop = this.selected && firstTabStop(this.children) !== undefined
+    }
+    read()
+    /* A component in the panel has its stops once it has rendered. */
+    if (this.selected && !this.holdsStop) {
+      void untilRendered(this)?.then(read)
+    }
   }
 
   override connectedCallback(): void {
