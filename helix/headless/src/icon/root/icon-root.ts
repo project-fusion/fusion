@@ -74,7 +74,7 @@ import { afterPageSettles } from '../settle.js'
  * @instead badge - A count or a dot pinned to another element.
  * @instead avatar - A person or an account, shown by their photo or their initials.
  * @practice Import the element's own entry, `icon/root`, and register only the glyphs a page names. - That entry registers no glyph, so the page ships the glyphs it registers and no others.
- * @practice Set `label` on an icon that stands alone, outside a button. - A screen reader passes over an icon with no `label`.
+ * @practice {on-its-own} Set `label` on an icon that stands alone, outside a button. - A screen reader passes over an icon with no `label`.
  * @documentation https://fusion.dev/design/components/icon
  *
  * @event {Event} error - `name` matches no registered icon and no library answers it, or `src` is no SVG, so nothing is drawn.
