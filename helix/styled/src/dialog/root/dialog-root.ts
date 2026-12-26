@@ -30,7 +30,7 @@ import { styles } from './dialog-root.css.js'
  * @anatomy header
  * @anatomy footer
  * @practice {alert} Under `alert`, put the action that dismisses first in the footer, and give it autofocus. - Focus then starts on the action that destroys nothing.
- * @practice {closedby} Set `persistent` on a dialog that holds work not yet saved. - Escape and a press outside then leave it open, and your own close button still closes it.
+ * @practice Set `persistent` on a dialog that holds work not yet saved. - Escape and a press outside then leave it open, and your own close button still closes it.
  * @documentation https://fusion.dev/design/components/dialog
  *
  * @cssproperty --dialog-backdrop - Filter applied behind a `frosted` or `glass` panel. Follows the theme's material policy.

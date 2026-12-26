@@ -42,7 +42,7 @@ import '../../toolbar/index.js'
  * @anatomy label
  * @anatomy controls
  * @anatomy viewport
- * @practice Set `exit-code` when the process exits. - The frame says how it exited, stops sending input, and shows a Restart button.
+ * @practice {exited} Set `exit-code` when the process exits. - The frame says how it exited, stops sending input, and shows a Restart button.
  * @practice Connect `screen-reader-mode` to a setting your reader can turn on. - It costs time on every write, so it is off by default.
  * @practice {in-a-pane} Set `fill` for a terminal that fills a pane, such as one side of a Splitter, and give the pane a position, such as relative. - The frame covers its container.
  * @documentation https://fusion.dev/design/components/terminal

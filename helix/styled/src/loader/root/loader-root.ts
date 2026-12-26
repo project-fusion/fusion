@@ -31,7 +31,7 @@ import { styles } from './loader-root.css.js'
  * @anatomy track
  * @anatomy indicator
  * @practice Set `delay` so a quick load does not flash a loader. - The loader stays hidden and silent for that many milliseconds, and appears only if the work is still going.
- * @practice Set `for` to the region being loaded. - A screen reader waits for a busy region to fill before reading it.
+ * @practice {region} Set `for` to the region being loaded. - A screen reader waits for a busy region to fill before reading it.
  * @documentation https://fusion.dev/design/components/loader
  *
  * @cssproperty --loader-color - Color of the moving arc.

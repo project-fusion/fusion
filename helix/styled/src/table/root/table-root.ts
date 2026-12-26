@@ -26,7 +26,7 @@ import '../../checkbox/index.js'
  * @anatomy cell
  * @practice {reordering} Give each row a `value` in a `reorderable` table. - A row without one is known by its place, so its key changes as it moves.
  * @practice Put your rows in the order a reorder reports. - The table moves no element of yours.
- * @practice Set `grid` only where each cell may take focus. - A grid table gives every cell a `tabindex`, so focus can rest on it.
+ * @practice {grid} Set `grid` only where each cell may take focus. - A grid table gives every cell a `tabindex`, so focus can rest on it.
  * @documentation https://fusion.dev/design/components/table
  *
  * @slot - The table's rows.

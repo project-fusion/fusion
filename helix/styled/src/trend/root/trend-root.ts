@@ -40,7 +40,7 @@ import { styles } from './trend-root.css.js'
  * @instead line-chart - Every reading over a period, read against a scale.
  * @anatomy icon
  * @anatomy label?
- * @practice Set `good` to the direction that is good for the metric. - Up is bad for churn, latency, error rate, cost, and bounce rate, and the color follows from `movement`.
+ * @practice {good-direction} Set `good` to the direction that is good for the metric. - Up is bad for churn, latency, error rate, cost, and bounce rate, and the color follows from `movement`.
  * @documentation https://fusion.dev/design/components/trend
  *
  * @cssproperty --trend-better-color - Color of a move that `good` says is an improvement.

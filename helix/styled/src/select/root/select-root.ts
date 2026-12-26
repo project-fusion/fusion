@@ -38,7 +38,7 @@ import '../../listbox/index.js'
  * @anatomy surface
  * @practice Import Option beside Select. - An option belongs to the Option family, which Select does not register.
  * @practice Group options with `Option.Group`, and divide them with `Option.Separator`. - The Option import registers all three.
- * @practice Set `items` for a list too long to draw whole. - The list draws only the options in sight, and the trigger, its keys, and the form still read the whole set.
+ * @practice {long-list} Set `items` for a list too long to draw whole. - The list draws only the options in sight, and the trigger, its keys, and the form still read the whole set.
  * @documentation https://fusion.dev/design/components/select
  *
  * @cssproperty --field-border-color - Edge of every field at rest, set once for all of them. A hook of the field's own comes first.

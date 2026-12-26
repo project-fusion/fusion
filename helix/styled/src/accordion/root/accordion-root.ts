@@ -24,7 +24,7 @@ import { styles } from './accordion-root.css.js'
  * @anatomy chevron
  * @anatomy content
  * @practice Set `heading-level` to the level that fits the page's outline. - The sections join the page's headings, at level 3 unless it is set.
- * @practice {events} Listen for the toggle event on each section. - It does not bubble to the accordion.
+ * @practice Listen for the toggle event on each section. - It does not bubble to the accordion.
  * @documentation https://fusion.dev/design/components/accordion
  *
  * @slot - The accordion's items.

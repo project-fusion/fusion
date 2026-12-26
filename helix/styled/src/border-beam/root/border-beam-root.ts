@@ -52,7 +52,7 @@ const LONGEST = 6000
  * @instead shine - One action that a band of light crosses, such as a sign-up button.
  * @instead spotlight - Cards lit under the pointer as it moves over them.
  * @instead shimmer-text - A line of words that names the work while it runs.
- * @practice Set `idle` when the work stops. - A light left running says the work is still going.
+ * @practice {idle} Set `idle` when the work stops. - A light left running says the work is still going.
  * @practice Say what is running in words as well, such as with a `Badge`. - The light takes no pointer and is hidden from screen readers.
  * @documentation https://fusion.dev/design/components/border-beam
  *

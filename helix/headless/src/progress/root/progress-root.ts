@@ -57,7 +57,7 @@ import { property } from 'lit/decorators.js'
  * @anatomy track
  * @anatomy indicator
  * @anatomy value?
- * @practice Set `indeterminate` while the total is not known yet. - The bar then runs a segment across the track and claims no proportion.
+ * @practice {indeterminate} Set `indeterminate` while the total is not known yet. - The bar then runs a segment across the track and claims no proportion.
  * @practice {value-text} Set `value-text` where a percentage says little, such as 3 of 8 records. - A screen reader then says those words in place of the percentage.
  * @documentation https://fusion.dev/design/components/progress
  *
