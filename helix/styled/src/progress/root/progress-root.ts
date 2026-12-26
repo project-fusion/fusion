@@ -28,6 +28,7 @@ import { styles } from './progress-root.css.js'
  * @anatomy indicator
  * @anatomy value?
  * @practice Set `indeterminate` while the total is not known yet. - The bar then runs a segment across the track and claims no proportion.
+ * @practice {value-text} Set `value-text` where a percentage says little, such as 3 of 8 records. - A screen reader then says those words in place of the percentage.
  * @documentation https://fusion.dev/design/components/progress
  *
  * @slot - Words drawn on the bar, or in the middle of a ring, such as the reading. The bar grows to their height, and over the fill they take the fill's own ink.
