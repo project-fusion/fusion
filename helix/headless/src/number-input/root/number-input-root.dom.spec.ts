@@ -6,6 +6,7 @@ import {
   internalsOf,
   mount,
   part,
+  realInput,
   registerDom,
 } from '@fusion.dev/helix-testing/dom'
 
@@ -764,6 +765,85 @@ describe('typing a percentage', () => {
     await type(host, '30')
     expect(host.value).toBe('30')
   })
+})
+
+describe('the selection, as focus writes the number over its format', () => {
+  const FORMATS = {
+    currency: [`value="1200" format-options='{"style":"currency","currency":"USD"}'`, '1200'],
+    none: ['value="1200"', '1200'],
+    percent: [`value="0.25" format-options='{"style":"percent"}'`, '25'],
+  } as const
+  /* What is selected between brackets, and the caret where nothing is. */
+  const drawn = (input: HTMLInputElement): string => {
+    const [from, to] = [input.selectionStart ?? 0, input.selectionEnd ?? 0]
+    return `${input.value.slice(0, from)}[${input.value.slice(from, to)}]${input.value.slice(to)}`
+  }
+  const settled = async (host: Field): Promise<void> => {
+    await host.updateComplete
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+
+  for (const [name, [attributes, text]] of Object.entries(FORMATS)) {
+    test(`select() holds the whole number, with ${name}`, async () => {
+      const host = await field(`locale="en-US" ${attributes}`)
+      control(host).focus()
+      ;(host as unknown as { select(): void }).select()
+      await settled(host)
+      expect(drawn(control(host))).toBe(`[${text}]`)
+    })
+
+    test(`focus() from code leaves the caret at the end, with ${name}`, async () => {
+      const host = await field(`locale="en-US" ${attributes}`)
+      host.focus()
+      await settled(host)
+      expect(drawn(control(host))).toBe(`${text}[]`)
+    })
+  }
+
+  const input = realInput()
+  if (input) {
+    for (const [name, [attributes, text]] of Object.entries(FORMATS)) {
+      /* The markup's spaces are kept out, so the buttons are the stops on either side. */
+      const between = async (): Promise<Field> => {
+        await mount(
+          `<div><button id="before">a</button><helix-headless-number-input label="Guests" locale="en-US" ${attributes}></helix-headless-number-input><button id="after">z</button></div>`,
+        )
+        const host = document.querySelector('helix-headless-number-input') as Field
+        await host.updateComplete
+        return host
+      }
+
+      test(`Tab selects the number, from either side, and typing replaces it, with ${name}`, async () => {
+        const host = await between()
+        for (const [from, key] of [
+          ['#after', 'Shift+Tab'],
+          ['#before', 'Tab'],
+        ] as const) {
+          ;(document.querySelector(from) as HTMLElement).focus()
+          await input.press(key)
+          await settled(host)
+          expect(drawn(control(host))).toBe(`[${text}]`)
+        }
+        await input.type('1250')
+        expect(control(host).value).toBe('1250')
+      })
+
+      test(`a click puts the caret where it lands, with ${name}`, async () => {
+        const host = await between()
+        const inner = control(host)
+        inner.style.font = '20px monospace'
+        inner.style.padding = '0'
+        inner.style.textAlign = 'left'
+        const { left, top, height } = inner.getBoundingClientRect()
+        const canvas = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
+        canvas.font = getComputedStyle(inner).font
+        const one = canvas.measureText('0').width
+        await input.click(left + inner.clientLeft + one * 1.1, top + height / 2)
+        await settled(host)
+        expect(drawn(inner)).toBe(`${text.slice(0, 1)}[]${text.slice(1)}`)
+      })
+    }
+  }
 })
 
 describe('the wheel', () => {

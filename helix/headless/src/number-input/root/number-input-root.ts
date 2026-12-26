@@ -1102,7 +1102,21 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
       return
     }
     const control = this.control
-    if (changed.has('value') && control && this.shadowRoot?.activeElement === control) {
+    if (!control || this.shadowRoot?.activeElement !== control) {
+      return
+    }
+    /* Focus writes the number over its format. Chromium has selected the text
+       by then, as Tab does in any field, and would lose it: `1250` typed over
+       $1,200.00 gave 12001250. WebKit selects it afterwards. A click puts its
+       caret where it lands after this, so only the whole text is held. */
+    if (
+      changed.has('editing') &&
+      control.value !== '' &&
+      control.selectionStart === 0 &&
+      control.selectionEnd === control.value.length
+    ) {
+      this.releaseCaret = () => control.select()
+    } else if (changed.has('value')) {
       this.releaseCaret = holdCaret(control)
     }
   }
