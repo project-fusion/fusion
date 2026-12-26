@@ -29,7 +29,14 @@
 //! application makes for a plugin reaches only the public internet unless the
 //! grant names more. It is its own feature, so a desktop shell takes it
 //! without `wasmtime`.
+//!
+//! **Grants and keys are the third, in [`grants`].** A grant says the hosts and
+//! methods a plugin may use and where each key goes, and a gate judges each
+//! request, attaches the key the plugin never sees, and records it. No world
+//! uses it yet: `fusion:tools@1` still hands a tool its secret.
 
+#[cfg(feature = "grants")]
+pub mod grants;
 #[cfg(feature = "loader")]
 mod loader;
 #[cfg(feature = "net")]
