@@ -61,18 +61,7 @@
   padding: var(--helix-space-2xs) var(--helix-space-xs);
 }
 
-.docsPreviewTab {
-  background: none;
-  border: none;
-  border-radius: var(--helix-radii-sm);
-  color: var(--helix-color-foreground-muted);
-  cursor: pointer;
-  font-family: var(--helix-font-mono);
-  font-size: var(--helix-text-xs);
-  padding: var(--helix-space-2xs) var(--helix-space-xs);
-}
-
-/* The two actions sit together at the far end, so the tabs stay a group and what
+/* The actions sit together at the far end, so the files stay a group and what
    can be done to the file is plainly not one of them. */
 .docsPreviewActions {
   /* One glyph size for the four. At this density a Helix button draws 12, and
@@ -104,11 +93,6 @@
   color: var(--helix-color-foreground);
 }
 
-.docsPreviewTab[aria-pressed="true"] {
-  background-color: var(--helix-color-surface-raised);
-  color: var(--helix-color-foreground);
-}
-
 /* **On a touch screen every control in the bar reaches 44.** Each press grows
    in a transparent box, so nothing drawn moves, and the bar makes room for the
    boxes instead of letting them overlap: the gap opens to the 12px two 32px
@@ -118,8 +102,10 @@
 @media (pointer: coarse) {
   .docsPreviewBar {
     column-gap: calc(var(--helix-size-target) - var(--helix-size-control));
-    /* The ends give back half their inset, so the tabs and the four buttons
-       hold one row at 390. */
+    /* The ends give back half their inset, and the file names some of theirs,
+       so the files and the four buttons hold one row at 390. */
+    --toggle-item-padding-inline: calc(var(--helix-space-2xs) * 1.5);
+
     padding-inline: var(--helix-space-2xs);
     padding-block: calc(
       var(--helix-space-2xs) +
@@ -128,31 +114,21 @@
     );
   }
 
-  .docsPreviewTab,
+  /* The group's track cuts what passes its corners, and each file's 44px press
+     with it: 30 of the 44 answered. The track draws nothing here to cut. */
+  .docsPreviewBar helix-toggle-group::part(track) {
+    overflow: visible;
+  }
+
   .docsPreviewOpen {
     flex: none;
     position: relative;
   }
 
-  .docsPreviewTab::after,
   .docsPreviewOpen::after {
     content: "";
     inset: calc((var(--helix-size-target) - 100%) / -2);
     position: absolute;
-  }
-
-  /* **A tab holds a 32px control's height in the row**, by a margin, since it
-     is drawn 26 tall. Where the actions wrap to a second row the tabs stood
-     alone in the first, so their press began 1px into the bar, under the 4px
-     the divider reaches, and 41 of the 44 answered. */
-  .docsPreviewTab {
-    margin-block: calc((var(--helix-size-control) - 1lh - 2 * var(--helix-space-2xs)) / 2);
-  }
-
-  /* The tabs are wider than 44 and sit side by side, so theirs grows on the
-     block axis only. */
-  .docsPreviewTab::after {
-    inset-inline: 0;
   }
 }
 
