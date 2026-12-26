@@ -300,17 +300,20 @@ export function ComponentPreview({
             control height inside a 49px bar. `data-density` costs the controls no
             API and crosses their shadow boundaries on its own. */}
         <div className={sheet.docsPreviewBar} data-density="sm">
-          {files.map((name) => (
-            <button
-              aria-pressed={file === name}
-              className={sheet.docsPreviewTab}
-              key={name}
-              onClick={() => setFile(name)}
-              type="button"
-            >
-              {name}
-            </button>
-          ))}
+          {/* The same control the sandbox chooses a file with. */}
+          <helix-toggle-group
+            aria-label="Files"
+            layout="even"
+            onChange={(event) => setFile(event.currentTarget.value as typeof file)}
+            separation="plain"
+            value={file}
+          >
+            {files.map((name) => (
+              <helix-toggle key={name} value={name}>
+                {name}
+              </helix-toggle>
+            ))}
+          </helix-toggle-group>
           {/* The actions hold together, so on a narrow page they wrap as one
               group to the end of the bar rather than one button at a time. */}
           <div className={sheet.docsPreviewActions}>
