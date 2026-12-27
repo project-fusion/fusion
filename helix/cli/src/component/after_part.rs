@@ -12,8 +12,8 @@
 //! **What is refused is named, and not what is allowed.** Engines differ about
 //! the rest: Chromium calls `::-moz-range-thumb` invalid and Firefox needs it,
 //! so asking one browser would refuse a rule another one reads.
-//! Each kind refused here was dropped by Chromium and WebKit alike on December
-//! 24, 2026, but for `:has()` and `::slotted()`, which WebKit keeps.
+//! Each kind refused here was dropped by Chromium and `WebKit` alike on December
+//! 24, 2026, but for `:has()` and `::slotted()`, which `WebKit` keeps.
 //!
 //! **Only `::part()` is judged.** Inside a component's own sheet,
 //! `[part="item"][hidden]` is an ordinary selector.
