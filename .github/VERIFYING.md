@@ -201,11 +201,11 @@ missing from what `rs:test` wrote. One shared entry would be whichever job
 saved first and a recompile in the others. Handing the binary to `cli` as an
 artifact would make every check that runs a rule wait on the job that built it.
 
-**`seed-cargo` writes those entries on `main`.** A push whose tree a pull
-request verified runs none of the Rust jobs, and an entry a pull request saves
-is visible to that pull request alone, so every pull request after a lockfile
-change compiled every dependency from cold: 23 minutes for `rust` on run
-38697333389. `seed-cargo` looks each entry up first, and on a miss runs the
+**The Rust jobs write those entries on `main`, and `seed-cargo` where they are
+skipped.** An entry a pull request saves is visible to that pull request alone,
+so without one from `main` each compiles every dependency from cold: 23 minutes
+for `rust` on run 38697333389. A push whose tree `main` already verified runs
+none of the Rust jobs, so `seed-cargo` looks each entry up, and on a miss runs the
 job's own command under the job's own key, so a change to one of those jobs'
 caches is a change to its matrix too. A pull request restores `main`'s entries
 and saves none of its own, since that entry could evict one of `main`'s from the
@@ -298,17 +298,18 @@ down buys wall clock with money.
 
 ## A tree is verified once
 
-A pull request's run verifies the merge of its head into its base. Merged by
-rebasing a branch that was up to date, `main` receives a new commit holding that
-same tree, and running every job again on it would verify the same files twice.
+Every push to `main` runs its own checks, planned from its own diff, though the
+pull request passed the same ones before the merge. Each commit there is a group
+of its own, so the next merge cancels nothing: a run it canceled would leave the
+commit before it unchecked.
 
-So `plan` records the tree it checked out as the name of an artifact, and on a
-push to `main` the first job, `proven`, looks that name up. A successful
-`verify` run on a pull request that recorded this tree skips every other job,
-and the gate passes. Anything else, a tree nobody verified, a run that failed or
-is still going, a lookup that errored, runs the whole workflow as before. The
-tree and not the head, because a head behind its base was verified merged with
-a base it no longer matches.
+The exception is a tree `main` has already verified, such as the one a revert of
+the last commit brings back. The first job, `proven`, looks among the last
+hundred runs of `verify` that passed on `main` for one of the same tree, and
+where there is one it skips every other job and the gate passes. Anything else, a
+tree not seen there, a run that failed or is still going, a lookup that errored,
+runs the whole workflow. A run that passed there had `plan` decide its browser
+jobs from its own diff, so it may have left them out.
 
 **`proven` runs on a pull request as well, where it answers `false` to a push
 that names no tree.** It was skipped there, and a skipped job skips every job
@@ -321,23 +322,15 @@ the gate on any skipped job that nothing explains, `site` included, so the same
 hole is a red run rather than a green one. `proven` naming a run explains every
 skip, and `plan` explains two: the browser matrix and the typings.
 
-**A green `main` whose jobs were skipped says what the pull request's run saw.**
-On December 22, 2026 `main` was green at `cbe3c45c` with `site` skipped, while
-the site's pictures failed elsewhere. The pull request's run had pictured the same
-tree and passed: the page's height changed while it was pictured, so the check
-passed or failed by chance, and running it again on `main` would have too.
-
 `release.yml` does not wait on `verify`, and nothing reads its jobs, so a
 skipped run takes nothing from it. What a skipped run would have left behind is
 the caches a pull request cannot share. `seed`, `seed-webkit` and `seed-cargo`
 write theirs on `main` when they are missing. The build has a workflow of its own.
 
-**The examples' diagnostics follow the tree to `main` the same way.** Each
-browser shard keeps its runs as an artifact, and on a push to `main` the
-`telemetry` job sends them to the console: from the pull request's run that
-`proven` names, or from this run when it verified the tree itself. It sends
-nothing without the `HELIX_TELEMETRY_KEY` secret and the `HELIX_TELEMETRY_URL`
-variable, and the gate does not wait on it.
+**The examples' diagnostics are sent from `main`.** Each browser shard keeps its
+runs as an artifact, and on a push to `main` the `telemetry` job sends that run's
+own to the console. It sends nothing without the `HELIX_TELEMETRY_KEY` secret and
+the `HELIX_TELEMETRY_URL` variable, and the gate does not wait on it.
 
 **A push GitHub never acted on is caught when the next run of `verify`
 finishes.** The merge of fusion#640 on December 7, 2026 started no workflow at
