@@ -1,0 +1,32 @@
+# The build an earlier job of this run made, put where turbo looks for it.
+#
+# Every task declares `dependsOn: ^build`, so each job would otherwise build the
+# workspace again. `warm` and `warm-browser` build it once and keep turbo's own
+# cache as an artifact of the run. A job after either one takes it from here, and
+# turbo restores what it holds.
+#
+# **It needs no key and no right**, because an artifact belongs to its run: a
+# pull request by Dependabot or from a fork is as fast as any other.
+#
+# **A job that finds none builds for itself**, which is slower and gives the
+# same tree.
+#
+# **After `checkout`, and before the first `turbo`.**
+name: Take the build an earlier job made
+description: Restores turbo's cache from the job of this run that filled it.
+
+inputs:
+  from:
+    description: The job that made the build, `warm` or `warm-browser`.
+    default: warm
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - name: Download the build
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: turbo-${{ inputs.from }}
+        path: .turbo/cache

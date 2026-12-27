@@ -23,15 +23,12 @@ concurrency:
 permissions:
   contents: read
 
-# **The remote cache is what makes the split affordable.** Every task declares
-# `dependsOn: ^build`, so each job would otherwise rebuild the workspace from
-# cold. Absent the token turbo falls back to its local cache, so this is inert
-# rather than broken.
-#
-# **Both the slug and the id are needed.** `TURBO_TEAM` takes the slug and
-# `TURBO_TEAMID` the `team_` identifier. With only the slug set, the runner
-# reports "Insufficient permissions to write to remote cache", which reads like a
-# token problem and is not one.
+# **One build, handed from job to job, is what makes the split affordable.**
+# Every task declares `dependsOn: ^build`, so each job would otherwise rebuild
+# the workspace from cold. `warm` and `warm-browser` keep turbo's cache as an
+# artifact, and `.github/actions/build` gives it to the jobs after them. Both
+# start from the build `seed-build` keeps on `main`:
+# [VERIFYING.md](../VERIFYING.md#one-build-before-the-jobs-that-would-each-do-their-own).
 #
 # **What a Rust job keeps when it stops short**, restored and saved beside
 # `rust-cache` by every job that compiles, for the reason `rust` gives. The
@@ -54,9 +51,6 @@ env:
     fusion/plugins/tool-example/target
     fusion/plugins/tool-example/target-unruly
     fusion/plugins/tracker-example/target
-  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-  TURBO_TEAMID: ${{ vars.TURBO_TEAMID }}
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
 jobs:
   # A push to `main` whose tree a pull request's run already verified runs
@@ -334,6 +328,40 @@ jobs:
           key: cargo-progress-${{ matrix.cache }}-${{ matrix.prefix }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.PROGRESS_PATHS }}
 
+  # **The build every pull request starts from**, kept on `main` because a cache
+  # that a pull request saves is its own. `main` skips `warm` for a tree that a
+  # pull request verified, so without this nothing would write one. It starts
+  # from the last one and builds what changed since. Never a failure of the
+  # build, for the reason `seed` gives.
+  seed-build:
+    needs: proven
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}  # dialect:quoted, GitHub's function
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Start from the build on main
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          path: .turbo/cache
+          restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build, and write the manifests and the catalog
+        env:
+          TURBO_RUN_SUMMARY: 'true'
+        run: .github/scripts/build-for-checks.sh analyze
+      - name: Leave out what this build did not use
+        run: .github/scripts/trim-build.sh
+      - name: Keep the build
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .turbo/cache
+
   # The shard counts live in one place each and the matrices are built from
   # them, so a matrix of six against `--of 8` cannot silently drop a third of
   # the checks.
@@ -476,6 +504,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+      - name: Start from the build on main
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          path: .turbo/cache
+          restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-
       # **The bundle sizes the last run measured.** `metrics` looks each bundle
       # up here before it compresses one, and `build-metrics.mjs` says why a
       # stored size cannot be stale. A turbo miss restores no outputs, so
@@ -496,7 +530,23 @@ jobs:
       # `analyze` is named here. A task this job misses costs a later job a build of its own and
       # changes no answer.
       - name: Build, and write the manifests and the catalog
+        env:
+          TURBO_RUN_SUMMARY: 'true'
         run: .github/scripts/build-for-checks.sh analyze
+      - name: Leave out what this build did not use
+        run: .github/scripts/trim-build.sh
+      - name: Keep the build for the jobs after this one
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Turbo compressed each entry already.
+          compression-level: 0
+          include-hidden-files: true
+          name: turbo-warm
+          # For a second attempt at this job.
+          overwrite: true
+          path: .turbo/cache
+          retention-days: 1
       # Saved from every branch. The file is about 40 KB, and the next push to
       # the same pull request is the run most likely to find its bundles in
       # it. It holds the sizes of one page, so it does not grow.
@@ -526,8 +576,30 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+      - name: Start from the build on main
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          path: .turbo/cache
+          restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-
       - name: Build the frame and the spec bundles
+        env:
+          TURBO_RUN_SUMMARY: 'true'
         run: bunx turbo run frame specs
+      - name: Leave out what this build did not use
+        run: .github/scripts/trim-build.sh
+      - name: Keep the build for the jobs after this one
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Turbo compressed each entry already.
+          compression-level: 0
+          include-hidden-files: true
+          name: turbo-warm-browser
+          # For a second attempt at this job.
+          overwrite: true
+          path: .turbo/cache
+          retention-days: 1
 
   # **Three shards, because they are off the critical path.** Every check here
   # is seconds of work behind a job's setup, so ten shards finished no sooner
@@ -551,6 +623,9 @@ jobs:
       # dependency and nothing pinned the runtime resolving it.
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+
+      - name: Take the build
+        uses: ./.github/actions/build
 
       - name: Checks, shard ${{ matrix.shard }}
         run: bun fusion/scripts/run-checks.mjs --shard ${{ matrix.shard }} --of ${{ needs.plan.outputs.of }}
@@ -582,6 +657,9 @@ jobs:
 
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+
+      - name: Take the build
+        uses: ./.github/actions/build
 
       - name: Build
         run: .github/scripts/build-for-checks.sh
@@ -643,6 +721,9 @@ jobs:
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
 
+      - name: Take the build
+        uses: ./.github/actions/build
+
       - name: Install a template out of the pack
         run: bun run smoke:template
 
@@ -663,6 +744,9 @@ jobs:
 
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+
+      - name: Take the build
+        uses: ./.github/actions/build
 
       - name: Type-check each framework's project against the packed typings
         run: bun run smoke:typings
@@ -711,6 +795,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+      - name: Take the build
+        uses: ./.github/actions/build
       - name: Typecheck
         run: bun run typecheck
 
@@ -735,6 +821,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+      - name: Take the build
+        uses: ./.github/actions/build
+        with:
+          from: warm-browser
       - name: Run the specs
         run: bunx turbo run test --filter=!@fusion.dev/helix-docs --filter=!@fusion.dev/site
 
@@ -1155,6 +1245,8 @@ jobs:
             sleep 5
           done
           echo "::notice::warm did not finish within 8 minutes, so this job builds what warm has not saved."
+      - name: Take the build
+        uses: ./.github/actions/build
       # A restore of what `warm` wrote.
       - name: Build
         run: .github/scripts/build-for-checks.sh
@@ -1245,6 +1337,11 @@ jobs:
 
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+
+      - name: Take the build
+        uses: ./.github/actions/build
+        with:
+          from: warm-browser
 
       # Chromium for every check but the specs in WebKit, which `plan` names.
       - name: Install the browser
@@ -1550,6 +1647,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up bun and the dependencies
         uses: ./.github/actions/setup
+      - name: Take the build
+        uses: ./.github/actions/build
       # **Turbopack's own cache of what `next build` compiled**, which Next.js
       # writes to `.next/cache` and finds only where something restores it:
       # every run here began with "No build cache found". Measured on a laptop

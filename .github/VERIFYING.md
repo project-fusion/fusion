@@ -103,11 +103,20 @@ mirror with a time limit and a second try.
 
 ## One build, before the jobs that would each do their own
 
-Every job that reads built output restores it, and with a warm remote cache
-that is seconds. The gap the two warm jobs fill is that the cache is warm
-*across* runs and cold *within* one: every job starts at the same second on a
-commit that invalidates the build, none can restore what none has written yet,
-and all of them pay for it.
+Every job that reads built output restores it, which is seconds. Two warm jobs
+make the build first, because jobs that start at the same second on a commit
+that invalidates it can restore nothing, and all of them pay for it.
+
+**The build passes between jobs as an artifact of the run.** `warm` and
+`warm-browser` each keep turbo's cache, and `.github/actions/build` puts it
+where turbo looks in every job after them. That needs no key and no right, so a
+pull request by Dependabot or from a fork is as fast as any other. A job that
+finds no artifact builds for itself.
+
+**Both warm jobs start from `main`'s build**, which `seed-build` keeps in the
+Actions cache on every push. Only `main` keeps one: a cache that a pull request
+saves is its own, and the repository's 10 GB is shared with the Cargo caches. So
+a second push to a pull request builds again what the first one changed.
 
 **Two warm jobs, because the browser jobs want a fraction of the build.** They
 render from the frame and the spec bundles, which wait for the components and
@@ -311,8 +320,9 @@ passed or failed by chance, and running it again on `main` would have too.
 
 `release.yml` does not wait on `verify`, and nothing reads its jobs, so a
 skipped run takes nothing from it. What a skipped run would have left behind is
-the caches a pull request cannot share, which `seed`, `seed-webkit` and
-`seed-cargo` write on `main` when they are missing.
+the caches a pull request cannot share. `seed`, `seed-webkit` and `seed-cargo`
+write theirs on `main` when they are missing, and `seed-build` writes its own on
+every push.
 
 **The examples' diagnostics follow the tree to `main` the same way.** Each
 browser shard keeps its runs as an artifact, and on a push to `main` the
