@@ -15,9 +15,11 @@ on:
   workflow_dispatch:
 
 # A second push to the same branch cancels the first. A run against a commit
-# nobody will merge is compute spent to learn nothing.
+# nobody will merge is compute spent to learn nothing. On `main` every commit is
+# a group of its own: the next push plans its jobs from its own diff, so a run
+# it canceled would leave the commit before it unchecked.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -53,7 +55,7 @@ env:
     fusion/plugins/tracker-example/target
 
 jobs:
-  # A push to `main` whose tree a pull request's run already verified runs
+  # A push to `main` whose tree a run on `main` already verified runs
   # nothing again: [VERIFYING.md](../VERIFYING.md#a-tree-is-verified-once).
   # Every job below that starts the work waits on this one and skips on `true`.
   #
@@ -83,13 +85,12 @@ jobs:
       contents: read
     outputs:
       proven: ${{ steps.look.outputs.proven }}
-      run: ${{ steps.look.outputs.run }}
     steps:
       - name: Check out the script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
-      - name: Look for a pull request that verified this tree
+      - name: Look for a run on main that verified this tree
         id: look
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,10 +99,9 @@ jobs:
         run: .github/scripts/proven.sh
 
   # When `proven` skipped the run, the caches this workflow reads still want
-  # writing where every pull request can read them. A cache a pull request saves
-  # is its own, so with `main` running nothing a new Playwright would be fetched
-  # afresh by every pull request after it. Each is
-  # looked up first and fetched only when missing, so a hit costs the lookup.
+  # writing where every pull request can read them, as the jobs themselves write
+  # them on every other push to `main`. Each is looked up first and fetched only
+  # when missing, so a hit costs the lookup.
   # Not in the gate's `needs`: it checks nothing, and a cache it could not write
   # is no reason to call a verified tree unverified.
   #
@@ -201,12 +201,11 @@ jobs:
           browser: webkit
 
   # **The Cargo caches, written on `main` as `seed` writes the browsers.** A run
-  # that `proven` skips runs none of the Rust jobs, and a merged pull request
-  # is that run, so `main` saved an entry for `rust`, `clippy` or `cli` only on
-  # the rare push nobody had verified. A pull request restores its own entries
-  # and `main`'s, so each new one compiled every dependency from cold: 23
-  # minutes for `rust` on run 38697333389, and 17 for `rust` and 13 for `cli`
-  # on `main` on October 16 and 17, 2026.
+  # that `proven` skips runs none of the Rust jobs, which save an entry for
+  # `rust`, `clippy` and `cli` on every other push. A pull request restores its
+  # own entries and `main`'s, so without one it compiles every dependency from
+  # cold: 23 minutes for `rust` on run 38697333389, and 17 for `rust` and 13 for
+  # `cli` on `main` on October 16 and 17, 2026.
   #
   # **Each entry here is the one its job restores, key for key.** `shared-key`
   # in both places keeps the job's name out of the key, and the toolchain,
@@ -419,26 +418,6 @@ jobs:
           cat "$RUNNER_TEMP/plan.log"
           { echo '```'; cat "$RUNNER_TEMP/plan.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           { echo 'matrix<<PLAN_MATRIX'; echo "$matrix"; echo PLAN_MATRIX; } >> "$GITHUB_OUTPUT"
-
-      # The tree this run checks out, named where `proven` on `main` can find
-      # it. On a pull request that is the merge into the base, which is the tree
-      # a rebase of an up-to-date branch lands. Nothing is in the file; the
-      # name is the record, and `proven` reads whether this run went on to pass.
-      - name: Record the tree this run verifies
-        if: github.event_name == 'pull_request'
-        id: tree
-        run: |
-          set -euo pipefail
-          tree=$(git rev-parse 'HEAD^{tree}')
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          echo "$tree" > "$RUNNER_TEMP/tree"
-      - name: Upload the record
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: verified-tree-${{ steps.tree.outputs.tree }}
-          path: ${{ runner.temp }}/tree
-          retention-days: 14
 
   # One build, before the jobs that would each do their own: the remote cache
   # is warm across runs and cold within one.
@@ -1394,10 +1373,8 @@ jobs:
 
       # **The examples' diagnostics, kept from every run for the console.**
       # `check:spec:visual` writes a shard's runs to `.local/diagnostics`, and
-      # the `telemetry` job sends them once the tree is on `main`: usually from
-      # the pull request's run, since `main` runs nothing again for a tree a
-      # pull request verified. Only the shards that picture examples write one,
-      # which `ignore` covers.
+      # the `telemetry` job sends those of a run on `main`. Only the shards that
+      # picture examples write one, which `ignore` covers.
       - name: Keep the examples' diagnostics
         if: always()  # dialect:quoted, GitHub's own function
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1657,7 +1634,7 @@ jobs:
       # its way out of such a run, held 0 bytes under a key that cannot be
       # written twice. The key carries `turbopack` so that entry is never read.
       # So the entry is written by the first run on `main` whose site build
-      # ran, and a push that a pull request verified runs none of this.
+      # ran.
       - name: Restore the site's build cache
         id: next
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1714,10 +1691,8 @@ jobs:
   # `main`**, where each finding becomes an issue with a state: stage 8 of the
   # diagnostics plan.
   #
-  # **From the run that verified the tree.** A push whose tree a pull request
-  # verified runs nothing again, so the runs come from that pull request's
-  # artifacts, which `proven` names. Otherwise this push ran the browser jobs
-  # itself, and they come from here.
+  # **From this run**, which ran the browser jobs itself. A push whose tree
+  # `main` had already verified has nothing new to send.
   #
   # **Never a failure of the build.** Not in the gate's `needs`, and
   # `continue-on-error`: a console that is down, or a key that was revoked, is
@@ -1727,25 +1702,12 @@ jobs:
   # internal, and this repository is public.
   telemetry:
     needs: [proven, browser]
-    if: always() && github.event_name == 'push'  # dialect:quoted, GitHub's own function
+    if: always() && github.event_name == 'push' && needs.proven.outputs.proven != 'true'  # dialect:quoted, GitHub's own function
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     continue-on-error: true
-    permissions:
-      actions: read
-      contents: read
     steps:
-      - name: Fetch the diagnostics from the pull request's run
-        if: needs.proven.outputs.proven == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          github-token: ${{ github.token }}
-          path: diagnostics
-          pattern: diagnostics-*
-          run-id: ${{ needs.proven.outputs.run }}
-
-      - name: Fetch the diagnostics from this run
-        if: needs.proven.outputs.proven != 'true'
+      - name: Fetch this run's diagnostics
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: diagnostics

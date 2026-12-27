@@ -30,7 +30,6 @@ while [ $# -gt 0 ]; do
     --jq) query=$2; shift ;;
     */issues/comments/*) answer=$COMMENT ;;
     */issues/*/comments*) answer=$COMMENTS ;;
-    */actions/artifacts*) answer=$ARTIFACTS ;;
     */permission) answer=$PERMISSION ;;
     */pulls/*) answer=$PULL ;;
     */actions/runs/*) answer=$RUN_SAYS ;;
@@ -345,39 +344,53 @@ describe('the comment a report is written into', () => {
 })
 
 describe('the run that proves a tree', () => {
-  const proven = (says) => {
+  const proven = (says, env) => {
     const at = mkdtempSync(join(tmpdir(), 'helix-visual-proven-'))
     const output = join(at, 'output')
     writeFileSync(output, '')
     run('.github/scripts/proven.sh', {
-      ARTIFACTS: JSON.stringify({ artifacts: [{ workflow_run: { id: 12 } }] }),
       GITHUB_OUTPUT: output,
       GITHUB_STEP_SUMMARY: join(at, 'summary'),
       REPOSITORY: 'owner/repo',
-      RUN_SAYS: JSON.stringify({
-        conclusion: 'success',
-        event: 'pull_request',
-        head_repository: { full_name: 'owner/repo' },
-        path: '.github/workflows/verify.yml',
-        ...says,
+      RUNS: JSON.stringify({
+        workflow_runs: [
+          {
+            conclusion: 'success',
+            event: 'push',
+            head_branch: 'main',
+            head_commit: { tree_id: 'abc' },
+            head_repository: { full_name: 'owner/repo' },
+            id: 12,
+            ...says,
+          },
+        ],
       }),
       TREE: 'abc',
+      ...env,
     })
     const wrote = readFileSync(output, 'utf8')
     rmSync(at, { force: true, recursive: true })
     return wrote
   }
 
-  test('is a pull request of this repository that passed', () => {
-    expect(proven({})).toBe('proven=true\nrun=12\n')
+  test('is a run of this repository on main that passed', () => {
+    expect(proven({})).toBe('proven=true\n')
+    expect(proven({ event: 'workflow_dispatch' })).toBe('proven=true\n')
+  })
+
+  test('is looked for only where the push names a tree and the lookup answers', () => {
+    expect(proven({}, { TREE: '' })).toBe('proven=false\n')
+    expect(proven({}, { RUNS: 'down' })).toBe('proven=false\n')
   })
 
   test.each([
     ['a fork', { head_repository: { full_name: 'fork/repo' } }],
     ['a deleted fork', { head_repository: null }],
-    ['a push', { event: 'push' }],
+    ['a pull request', { event: 'pull_request' }],
+    ['another branch', { head_branch: 'fix/one' }],
+    ['another tree', { head_commit: { tree_id: 'def' } }],
+    ['a run with no commit', { head_commit: null }],
     ['a run that failed', { conclusion: 'failure' }],
-    ['another workflow', { path: '.github/workflows/other.yml' }],
   ])('is not one of %s', (_, says) => {
     expect(proven(says)).toBe('proven=false\n')
   })
