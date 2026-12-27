@@ -18,7 +18,14 @@ const OTHERS = ['seed-build', 'seed-cargo', 'warm', 'warm-browser']
 const readers = Object.entries(jobs).filter(
   ([name, { steps }]) => !OTHERS.includes(name) && steps.some(startsTurbo),
 )
-const from = ({ steps }) => steps.find(({ uses }) => uses === TAKE)?.with?.from ?? 'warm'
+const taking = ({ steps }) => steps.find(({ uses }) => uses === TAKE)?.with ?? {}
+/* The job a build comes from, out of the ID its outputs give or the name. */
+const from = (job) => {
+  const { id = '', name = '' } = taking(job)
+  return (
+    id.match(/^\$\{\{ needs\.([a-z-]+)\.outputs\.build \}\}$/)?.[1] ?? name.replace(/^turbo-/, '')
+  )
+}
 
 describe('the build that verify hands from job to job', () => {
   test('every job that starts turbo takes the build first', () => {
@@ -51,16 +58,27 @@ describe('the build that verify hands from job to job', () => {
     }
   })
 
-  test('the build is kept under the name it is taken by', () => {
-    const { runs } = Bun.YAML.parse(read(`${TAKE}/action.yml`))
-    const [download] = runs.steps
+  test('the build is taken by its ID, and by name only where no job gives one', () => {
+    expect(readers.filter(([, job]) => taking(job).name).map(([name]) => name)).toEqual(['cli'])
     for (const name of ['warm', 'warm-browser']) {
       const kept = jobs[name].steps.find(({ uses = '' }) => uses.startsWith('actions/upload'))
-      expect(kept.with.name).toBe(download.with.name.replace(/\$\{\{.+\}\}/, name))
-      expect(kept.with.path).toBe(download.with.path)
-      expect(kept['continue-on-error']).toBe(true)
+      expect(jobs[name].outputs.build).toBe(`\${{ steps.${kept.id}.outputs.artifact-id }}`)
+      expect(kept.with.name).toBe(`turbo-${name}`)
+      expect(kept.with.path).toBe('.turbo/cache')
     }
+  })
+
+  test('a build that is missing or not kept fails no job', () => {
+    const { runs } = Bun.YAML.parse(read(`${TAKE}/action.yml`))
+    const [download] = runs.steps
     expect(download['continue-on-error']).toBe(true)
+    /* With neither, the action downloads every artifact of the run. */
+    expect(download.if).toBe("inputs.id != '' || inputs.name != ''")
+    expect(download.with.path).toBe('.turbo/cache')
+    for (const name of ['warm', 'warm-browser']) {
+      const saving = jobs[name].steps.filter(({ name }) => /^(Leave out|Keep the build)/.test(name))
+      expect(saving.map((step) => step['continue-on-error'])).toEqual([true, true])
+    }
   })
 
   test('only main keeps a build for later runs', () => {

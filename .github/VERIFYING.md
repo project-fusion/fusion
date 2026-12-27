@@ -116,7 +116,9 @@ finds no artifact builds for itself.
 **Both warm jobs start from `main`'s build**, which `seed-build` keeps in the
 Actions cache on every push. Only `main` keeps one: a cache that a pull request
 saves is its own, and the repository's 10 GB is shared with the Cargo caches. So
-a second push to a pull request builds again what the first one changed.
+a second push to a pull request builds again what the first one changed. Each
+starts from the last, so to build from nothing, delete the caches whose key
+starts with `turbo-`.
 
 **Two warm jobs, because the browser jobs want a fraction of the build.** They
 render from the frame and the spec bundles, which wait for the components and

@@ -499,6 +499,8 @@ jobs:
     if: ${{ !cancelled() && needs.proven.outputs.proven != 'true' }}  # dialect:quoted, GitHub's function
     runs-on: ${{ vars.WARM_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 15
+    outputs:
+      build: ${{ steps.keep.outputs.artifact-id }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -534,8 +536,10 @@ jobs:
           TURBO_RUN_SUMMARY: 'true'
         run: .github/scripts/build-for-checks.sh analyze
       - name: Leave out what this build did not use
+        continue-on-error: true
         run: .github/scripts/trim-build.sh
       - name: Keep the build for the jobs after this one
+        id: keep
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -571,6 +575,8 @@ jobs:
     if: ${{ !cancelled() && needs.proven.outputs.proven != 'true' }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    outputs:
+      build: ${{ steps.keep.outputs.artifact-id }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -587,8 +593,10 @@ jobs:
           TURBO_RUN_SUMMARY: 'true'
         run: bunx turbo run frame specs
       - name: Leave out what this build did not use
+        continue-on-error: true
         run: .github/scripts/trim-build.sh
       - name: Keep the build for the jobs after this one
+        id: keep
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -626,6 +634,8 @@ jobs:
 
       - name: Take the build
         uses: ./.github/actions/build
+        with:
+          id: ${{ needs.warm.outputs.build }}
 
       - name: Checks, shard ${{ matrix.shard }}
         run: bun fusion/scripts/run-checks.mjs --shard ${{ matrix.shard }} --of ${{ needs.plan.outputs.of }}
@@ -660,6 +670,8 @@ jobs:
 
       - name: Take the build
         uses: ./.github/actions/build
+        with:
+          id: ${{ needs.warm.outputs.build }}
 
       - name: Build
         run: .github/scripts/build-for-checks.sh
@@ -723,6 +735,8 @@ jobs:
 
       - name: Take the build
         uses: ./.github/actions/build
+        with:
+          id: ${{ needs.warm.outputs.build }}
 
       - name: Install a template out of the pack
         run: bun run smoke:template
@@ -747,6 +761,8 @@ jobs:
 
       - name: Take the build
         uses: ./.github/actions/build
+        with:
+          id: ${{ needs.warm.outputs.build }}
 
       - name: Type-check each framework's project against the packed typings
         run: bun run smoke:typings
@@ -797,6 +813,8 @@ jobs:
         uses: ./.github/actions/setup
       - name: Take the build
         uses: ./.github/actions/build
+        with:
+          id: ${{ needs.warm.outputs.build }}
       - name: Typecheck
         run: bun run typecheck
 
@@ -824,7 +842,7 @@ jobs:
       - name: Take the build
         uses: ./.github/actions/build
         with:
-          from: warm-browser
+          id: ${{ needs.warm-browser.outputs.build }}
       - name: Run the specs
         run: bunx turbo run test --filter=!@fusion.dev/helix-docs --filter=!@fusion.dev/site
 
@@ -1247,6 +1265,8 @@ jobs:
           echo "::notice::warm did not finish within 8 minutes, so this job builds what warm has not saved."
       - name: Take the build
         uses: ./.github/actions/build
+        with:
+          name: turbo-warm
       # A restore of what `warm` wrote.
       - name: Build
         run: .github/scripts/build-for-checks.sh
@@ -1341,7 +1361,7 @@ jobs:
       - name: Take the build
         uses: ./.github/actions/build
         with:
-          from: warm-browser
+          id: ${{ needs.warm-browser.outputs.build }}
 
       # Chromium for every check but the specs in WebKit, which `plan` names.
       - name: Install the browser
@@ -1649,6 +1669,8 @@ jobs:
         uses: ./.github/actions/setup
       - name: Take the build
         uses: ./.github/actions/build
+        with:
+          id: ${{ needs.warm.outputs.build }}
       # **Turbopack's own cache of what `next build` compiled**, which Next.js
       # writes to `.next/cache` and finds only where something restores it:
       # every run here began with "No build cache found". Measured on a laptop
