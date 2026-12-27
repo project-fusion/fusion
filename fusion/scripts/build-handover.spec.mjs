@@ -7,6 +7,7 @@ import { join } from 'node:path'
 const ROOT = join(import.meta.dir, '../..')
 const read = (path) => readFileSync(join(ROOT, path), 'utf8')
 const { env, jobs, permissions } = Bun.YAML.parse(read('.github/workflows/verify.yml'))
+const seed = Bun.YAML.parse(read('.github/workflows/seed-build.yml'))
 const TAKE = './.github/actions/build'
 
 /* What starts turbo, by the command a step runs. A browser job's command comes
@@ -16,7 +17,7 @@ const startsTurbo = ({ run = '' }) => TURBO.test(run) && !run.includes('--count'
 
 /* The jobs that make a build, which have none to take, and the one whose matrix
    runs cargo. */
-const OTHERS = ['seed-build', 'seed-cargo', 'warm', 'warm-browser']
+const OTHERS = ['seed-cargo', 'warm', 'warm-browser']
 const readers = Object.entries(jobs).filter(
   ([name, { steps }]) => !OTHERS.includes(name) && steps.some(startsTurbo),
 )
@@ -84,14 +85,14 @@ describe('the build that verify hands from job to job', () => {
   })
 
   test('only main keeps a build for later runs', () => {
-    const keeps = Object.entries(jobs).filter(([, { steps }]) =>
+    const keeps = Object.entries({ ...jobs, ...seed.jobs }).filter(([, { steps }]) =>
       steps.some(
         ({ uses = '', with: { path } = {} }) =>
           uses.startsWith('actions/cache/save') && path === '.turbo/cache',
       ),
     )
     expect(keeps.map(([name]) => name)).toEqual(['seed-build'])
-    expect(jobs['seed-build'].if).toContain("github.ref == 'refs/heads/main'")
+    expect(seed.jobs['seed-build'].if).toContain("github.ref == 'refs/heads/main'")
   })
 
   test('the build needs no key and no right', () => {
@@ -154,15 +155,66 @@ describe('the builds main keeps', () => {
     expect(drop(builds, { refuses: ['2'] })).toMatchObject({ deleted: ['2', '3'], status: 0 })
   })
 
-  test('the job that may delete a cache builds nothing and runs on main alone', () => {
-    const able = Object.entries(jobs).filter(([, job]) => job.permissions?.actions === 'write')
-    expect(able.map(([name]) => name)).toEqual(['drop-old-builds'])
-    const [[, { if: condition, steps }]] = able
+  test('the jobs that may delete a cache build nothing', () => {
+    const writes = (all) =>
+      Object.keys(all).filter((name) => all[name].permissions?.actions === 'write')
+    expect(writes(jobs)).toEqual([])
+    expect(writes(seed.jobs)).toEqual(['ask', 'drop-old-builds'])
+    expect(seed.permissions).toEqual({ contents: 'read' })
+    expect(JSON.stringify(seed)).not.toContain('secrets.')
+    expect(JSON.stringify(seed)).not.toContain('id-token')
+    expect(seed.jobs.ask.steps.some(({ uses }) => uses)).toBe(false)
+    const { if: condition, steps } = seed.jobs['drop-old-builds']
     expect(condition).toBe("github.ref == 'refs/heads/main'")
     expect(steps.map(({ run }) => run).filter(Boolean)).toEqual([
       '.github/scripts/drop-old-builds.sh',
     ])
-    const [saved] = jobs['seed-build'].steps.filter(({ uses = '' }) => uses.includes('cache/save'))
+    const saved = seed.jobs['seed-build'].steps.find(({ uses = '' }) => uses.includes('cache/save'))
     expect(saved.with.key.startsWith(steps.at(-1).env.PREFIX)).toBe(true)
+  })
+
+  test('a build starts on a push, and again once a release has ended', () => {
+    const release = read('.github/workflows/release.yml')
+    expect(seed.on.push.branches).toEqual(['main'])
+    expect(seed.on.workflow_run).toEqual({
+      branches: ['main'],
+      types: ['completed'],
+      workflows: [Bun.YAML.parse(release).name],
+    })
+    expect(release).not.toContain('seed-build')
+    /* Two builds at once could keep the older one as the newest. */
+    expect(seed.concurrency['cancel-in-progress']).toBe(true)
+    expect(seed.jobs['seed-build'].if).toContain("github.event_name != 'workflow_run'")
+  })
+
+  test("a release asks for a build only where main's head skipped CI", () => {
+    const { if: condition, steps } = seed.jobs.ask
+    expect(condition).toContain("github.event.workflow_run.event == 'push'")
+    const ask = (message) => {
+      const dir = mkdtempSync(join(tmpdir(), 'seed-build-'))
+      writeFileSync(join(dir, 'head.json'), JSON.stringify({ commit: { message } }))
+      const gh = `#!/usr/bin/env bash
+if [ "$1" = api ]; then jq -r "$4" "${dir}/head.json"; else echo "$*" > "${dir}/asked"; fi
+`
+      writeFileSync(join(dir, 'gh'), gh)
+      chmodSync(join(dir, 'gh'), 0o755)
+      writeFileSync(join(dir, 'asked'), '')
+      const { status } = spawnSync('bash', ['-c', steps[0].run], {
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, REPOSITORY: 'o/r' },
+      })
+      return { asked: readFileSync(join(dir, 'asked'), 'utf8').trim(), status }
+    }
+    expect(ask('fix(helix): a merge that landed after the release')).toEqual({
+      asked: '',
+      status: 0,
+    })
+    /* The subject the stamp writes, read from the script that writes it. */
+    const [, subject] = read('.github/scripts/stamp-manifests.sh').match(
+      /^\s*(?:git commit .*-m|subject=)\s*"?(chore: stamp [^"\n]+)/m,
+    )
+    expect(ask(subject)).toEqual({
+      asked: 'workflow run seed-build.yml --repo o/r --ref main',
+      status: 0,
+    })
   })
 })

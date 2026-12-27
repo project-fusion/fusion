@@ -113,12 +113,19 @@ where turbo looks in every job after them. That needs no key and no right, so a
 pull request by Dependabot or from a fork is as fast as any other. A job that
 finds no artifact builds for itself.
 
-**Both warm jobs start from `main`'s build**, which `seed-build` keeps in the
+**Both warm jobs start from `main`'s build**, which `seed-build.yml` keeps in the
 Actions cache on every push, where `drop-old-builds` then deletes the one before
 it. Only `main` keeps one: a cache that a pull request saves is its own, and the
 repository's 10 GB is shared with the Cargo caches. So a second push to a pull
 request builds again what the first one changed. Each starts from the last, so
 to build from nothing, delete the caches whose key starts with `turbo-`.
+
+**It builds again after a release.** The release ends by writing the version into
+every `package.json`, in a commit that skips CI, and turbo hashes that file into
+every task. On December 27, 2026 the first pull request after a release restored
+`main`'s build and could use none of it. So `seed-build.yml` also starts when
+`release` ends, and builds where `main`'s head is such a commit. `release.yml`
+neither knows of it nor waits for it.
 
 **Two warm jobs, because the browser jobs want a fraction of the build.** They
 render from the frame and the spec bundles, which wait for the components and
@@ -323,8 +330,7 @@ passed or failed by chance, and running it again on `main` would have too.
 `release.yml` does not wait on `verify`, and nothing reads its jobs, so a
 skipped run takes nothing from it. What a skipped run would have left behind is
 the caches a pull request cannot share. `seed`, `seed-webkit` and `seed-cargo`
-write theirs on `main` when they are missing, and `seed-build` writes its own on
-every push.
+write theirs on `main` when they are missing. The build has a workflow of its own.
 
 **The examples' diagnostics follow the tree to `main` the same way.** Each
 browser shard keeps its runs as an artifact, and on a push to `main` the

@@ -1,0 +1,111 @@
+# The build every pull request starts from, kept on `main` because a cache that a
+# pull request saves is its own.
+#
+# **A workflow of its own, because `main` moves in two ways.** A push starts it.
+# After a release, `stamp-manifests.sh` writes the version into every
+# `package.json` in a commit that skips CI, and turbo hashes that file into every
+# task, so the build of the push before it matches nothing after it. So this
+# also starts once `release` has ended, and asks for a build where `main`'s head
+# is such a commit. Any other head has a build from its own push.
+#
+# **`release.yml` knows nothing of it.** No step of a release waits for this or
+# fails with it.
+#
+# **The version cannot be left out of the hash.** Turbo always reads a task's
+# `package.json`, and the builds write the version into what they make.
+name: seed build
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [release]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+# **One build at a time, and the newest wins.** Two at once could keep an older
+# tree's build as the newest. `ask` is apart, so that asking never cancels a
+# build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_run' && 'ask' || 'build' }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  # A run that another workflow started may read the Actions cache and not write
+  # it, so this one builds nothing: it starts a run that may.
+  ask:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Ask for a build where main's head skipped CI
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          skips=$(gh api "repos/$REPOSITORY/commits/main" --jq '.commit.message | test("\\[(skip ci|ci skip|no ci|skip actions|actions skip)\\]"; "i")')
+          if [ "$skips" != true ]; then
+            echo "The push of main's head builds it."
+            exit 0
+          fi
+          gh workflow run seed-build.yml --repo "$REPOSITORY" --ref main
+
+  # It starts from the last one and builds what changed since.
+  seed-build:
+    if: github.event_name != 'workflow_run' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Start from the build on main
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          path: .turbo/cache
+          restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build, and write the manifests and the catalog
+        env:
+          TURBO_RUN_SUMMARY: 'true'
+        run: .github/scripts/build-for-checks.sh analyze
+      - name: Leave out what this build did not use
+        run: .github/scripts/trim-build.sh
+      - name: Keep the build
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .turbo/cache
+
+  # **One build on `main`, not one for every push.** Apart from `seed-build`,
+  # because deleting a cache takes `actions: write`, and this job runs one
+  # script and no build.
+  drop-old-builds:
+    needs: seed-build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - name: Delete every kept build but the newest
+        env:
+          PREFIX: turbo-${{ runner.os }}-${{ runner.arch }}-
+          REPOSITORY: ${{ github.repository }}
+        run: .github/scripts/drop-old-builds.sh

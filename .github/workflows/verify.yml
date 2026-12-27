@@ -27,7 +27,7 @@ permissions:
 # Every task declares `dependsOn: ^build`, so each job would otherwise rebuild
 # the workspace from cold. `warm` and `warm-browser` keep turbo's cache as an
 # artifact, and `.github/actions/build` gives it to the jobs after them. Both
-# start from the build `seed-build` keeps on `main`:
+# start from the build that `seed-build.yml` keeps on `main`:
 # [VERIFYING.md](../VERIFYING.md#one-build-before-the-jobs-that-would-each-do-their-own).
 #
 # **What a Rust job keeps when it stops short**, restored and saved beside
@@ -327,63 +327,6 @@ jobs:
         with:
           key: cargo-progress-${{ matrix.cache }}-${{ matrix.prefix }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.PROGRESS_PATHS }}
-
-  # **The build every pull request starts from**, kept on `main` because a cache
-  # that a pull request saves is its own. `main` skips `warm` for a tree that a
-  # pull request verified, so without this nothing would write one. It starts
-  # from the last one and builds what changed since. Never a failure of the
-  # build, for the reason `seed` gives.
-  seed-build:
-    needs: proven
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}  # dialect:quoted, GitHub's function
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    continue-on-error: true
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up bun and the dependencies
-        uses: ./.github/actions/setup
-      - name: Start from the build on main
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
-          path: .turbo/cache
-          restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-
-      - name: Build, and write the manifests and the catalog
-        env:
-          TURBO_RUN_SUMMARY: 'true'
-        run: .github/scripts/build-for-checks.sh analyze
-      - name: Leave out what this build did not use
-        run: .github/scripts/trim-build.sh
-      - name: Keep the build
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .turbo/cache
-
-  # **One build on `main`, not one for every push.** Apart from `seed-build`,
-  # because deleting a cache takes `actions: write`, and this job runs one
-  # script and no build.
-  drop-old-builds:
-    needs: seed-build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    continue-on-error: true
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: Check out the script
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/scripts
-      - name: Delete every kept build but the newest
-        env:
-          PREFIX: turbo-${{ runner.os }}-${{ runner.arch }}-
-          REPOSITORY: ${{ github.repository }}
-        run: .github/scripts/drop-old-builds.sh
 
   # The shard counts live in one place each and the matrices are built from
   # them, so a matrix of six against `--of 8` cannot silently drop a third of
