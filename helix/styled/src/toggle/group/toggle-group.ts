@@ -39,6 +39,9 @@ import { styles } from './toggle-group.css.js'
  * @csspart frame - Holds the marker and the hover wash. On a touch screen, in a joined group on one row, it takes the rounded cut the track makes elsewhere, so an item's press can reach past the track. It has no box otherwise.
  * @csspart indicator - The moving marker behind the selected item.
  *
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  * @cssproperty --toggle-group-background-color - Behind the items: the groove under `marker="segmented"`, and nothing by default.
  * @cssproperty --toggle-group-border-color - The group's frame and the hairlines between joined segments, and the groove's edge under `marker="segmented"`.
  * @cssproperty --toggle-group-hover-background-color - The wash under the pointer, which glides from item to item.

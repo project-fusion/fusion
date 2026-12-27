@@ -30,6 +30,9 @@ import '../../checkbox/index.js'
  * @documentation https://fusion.dev/design/components/checkbox-group
  *
  * @cssproperty --checkbox-group-gap - The space between the checkboxes.
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  */
 @customElement('helix-checkbox-group')
 export class HelixCheckboxGroup extends HelixHeadlessCheckboxGroup {

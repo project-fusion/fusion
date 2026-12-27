@@ -50,6 +50,10 @@ import { styles } from './combobox-root.css.js'
  * @cssproperty --combobox-scrim-color - With the sheet imported, the color of the backdrop under the field while the list is open as a sheet. Defaults to `--helix-color-overlay`, as Drawer's scrim does.
  * @cssproperty --combobox-shadow - Shadow under the panel. Follows `--helix-shadow-floating`.
  *   A floating panel can sit over any content, so it has a shadow by default.
+ * @cssproperty --field-border-color - Edge of every field at rest, set once for all of them. A hook of the field's own comes first.
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  */
 @customElement('helix-combobox')
 export class HelixCombobox extends HelixHeadlessCombobox {

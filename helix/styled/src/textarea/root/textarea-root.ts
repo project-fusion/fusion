@@ -32,6 +32,10 @@ import '../../voice-level/index.js'
  * @practice {rows-and-length} Name the limit in `hint` where you set `maxlength`. - The browser stops taking characters there without saying why.
  * @documentation https://fusion.dev/design/components/textarea
  *
+ * @cssproperty --field-border-color - Edge of every field at rest, set once for all of them. A hook of the field's own comes first.
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  * @cssproperty --textarea-background-color - Fill behind the text.
  * @cssproperty --textarea-border-color - Edge of the field at rest. Hover, focus and an error still draw their own.
  * @cssproperty --textarea-padding - Space between the edge of the field and the text.

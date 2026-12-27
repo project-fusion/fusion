@@ -33,6 +33,9 @@ import { styles } from './rating-root.css.js'
  * @slot mark - The shape of a mark, copied into every position. When the slot is
  * empty, the stylesheet draws a mark, and `--rating-mark` changes its shape.
  *
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  * @cssproperty --rating-color - The color of a filled mark.
  * @cssproperty --rating-empty-color - The color of an unfilled mark.
  * @cssproperty --rating-gap - The space between marks.

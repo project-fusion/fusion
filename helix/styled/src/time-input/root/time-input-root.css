@@ -32,7 +32,7 @@
     2,
     var(--helix-space-2xs)
   );
-  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border: var(--helix-border-thin) solid var(--_field-border-color);
   border-radius: var(--helix-radii-sm);
   display: flex;
   gap: var(--helix-space-2xs);

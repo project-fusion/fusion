@@ -40,7 +40,7 @@
   background-color: var(--pin-input-cell-background-color, var(--helix-color-well));
   block-size: var(--_pin-input-cell-size);
   border: var(--helix-border-thin) solid
-    var(--pin-input-cell-border-color, var(--helix-color-border));
+    var(--pin-input-cell-border-color, var(--_field-border-color));
   border-radius: var(--pin-input-cell-radius, var(--helix-radii-sm));
   box-sizing: border-box;
   color: var(--pin-input-cell-color, var(--helix-color-foreground));

@@ -62,6 +62,24 @@ directions:
 
 Each component's page lists its hooks under Custom properties.
 
+### Every Field at Once
+
+Four hooks reach every form field, so you can set them once on the root:
+
+```css
+:root {
+  --field-border-color: var(--helix-color-foreground-subtle);
+  --field-label-color: var(--helix-color-foreground-muted);
+  --field-label-font-size: var(--helix-text-sm);
+  --field-label-font-weight: var(--helix-weight-regular);
+}
+```
+
+The label hooks also reach the name above a Radio Group, a Toggle Group, a
+Slider, and the other controls whose label sits above them. A Checkbox and a
+Switch keep their own, since their label is the choice itself. A field's own
+hook, such as `--input-border-color`, comes first.
+
 ## 3. Parts
 
 ```css

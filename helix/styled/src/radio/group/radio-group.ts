@@ -19,6 +19,9 @@ import { styles } from './radio-group.css.js'
  * @aliases RadioButtons, Choice group
  * @documentation https://fusion.dev/design/components/radio
  *
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  * @cssproperty --radio-group-gap - The space between the choices.
  */
 @customElement('helix-radio-group')

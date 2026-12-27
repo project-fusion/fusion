@@ -17,7 +17,8 @@
   align-items: center;
   background-color: var(--number-input-background-color, var(--helix-color-well));
   block-size: var(--number-input-size, var(--helix-size-control));
-  border: var(--helix-border-thin) solid var(--number-input-border-color, var(--helix-color-border));
+  border: var(--helix-border-thin) solid
+    var(--number-input-border-color, var(--_field-border-color));
   border-radius: var(--number-input-radius, var(--helix-radii-sm));
   box-sizing: border-box;
   display: flex;

@@ -4,8 +4,20 @@
    than a box: it keeps the row in a `field` of its own and stacks the label
    over it. Compose with `field.css`, never instead of it. */
 
+:host {
+  /* **One property for the edge of every field**, so a theme sets it once, on
+     the root. The families' own hooks still answer first. Read here and not
+     declared as a token: a dialog, a card and a glass panel each set
+     `--helix-color-border` for what stands in them, and a token at the root
+     would keep the page's. */
+  --_field-border-color: var(--field-border-color, var(--helix-color-border));
+}
+
 [part="label"] {
+  color: var(--field-label-color, var(--helix-color-foreground));
   display: block;
+  font-size: var(--field-label-font-size, var(--helix-text-field-label));
+  font-weight: var(--field-label-font-weight, var(--helix-weight-medium));
   /* **The tight leading, rounded to a whole pixel**, so the field under the
      label starts on one. Unrounded the line was 15.6 at `md` and 14.4 at `sm`,
      so every edge, value and mark in the box below sat between pixels. */

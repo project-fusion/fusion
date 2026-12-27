@@ -613,10 +613,10 @@
 /* The name above the square and the help under the presets, set as a field's
    label and hint are, so a picker on its own reads like one. */
 [part="label"] {
-  color: var(--helix-color-foreground);
+  color: var(--field-label-color, var(--helix-color-foreground));
   font-family: var(--helix-font-sans);
-  font-size: var(--helix-text-sm);
-  font-weight: var(--helix-weight-medium);
+  font-size: var(--field-label-font-size, var(--helix-text-sm));
+  font-weight: var(--field-label-font-weight, var(--helix-weight-medium));
   /* A whole number of pixels, since every row of the picker sits under it. */
   line-height: round(calc(1em * var(--helix-leading-tight)), 1px);
   margin-block-end: var(--helix-space-xs);

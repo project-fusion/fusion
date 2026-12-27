@@ -40,7 +40,7 @@
   align-items: center;
   background-color: var(--filter-input-background-color, var(--helix-color-well));
   border: var(--helix-border-thin) solid
-    var(--filter-input-field-border-color, var(--helix-color-border));
+    var(--filter-input-field-border-color, var(--_field-border-color));
   border-radius: var(--filter-input-radius, var(--helix-radii-sm));
   color: var(--helix-color-foreground-muted);
   display: flex;
