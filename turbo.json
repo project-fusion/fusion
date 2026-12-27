@@ -262,7 +262,10 @@
         "src/**",
         "tests/**",
         "**/*.mjs",
+        "$TURBO_ROOT$/.github/actions/build/action.yml",
         "$TURBO_ROOT$/.github/scripts/*.sh",
+        "$TURBO_ROOT$/.github/workflows/release.yml",
+        "$TURBO_ROOT$/.github/workflows/seed-build.yml",
         "$TURBO_ROOT$/.github/workflows/verify.yml",
         "$TURBO_ROOT$/fusion.json"
       ],
