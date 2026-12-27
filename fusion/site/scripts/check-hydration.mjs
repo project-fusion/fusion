@@ -39,6 +39,11 @@
  * is a matter of luck. Until December 22, 2026 the page then never heard that
  * it was scrolled, and its text ran through the wordmark.
  *
+ * **And Search closes on a phone.** Its close button is laid over the palette's
+ * list, and from December 23 to 27, 2026 the list lay over the button and took
+ * every press. A click here waits for the button to be the element on top, so
+ * it fails where a finger would.
+ *
  * Run after `next build`: `bun run hydration`. It starts `next start` on its
  * own port, with the settings the visual check gives it. `SITE_ORIGIN` checks
  * a server that is already up in its place, and `SITE_CHROMIUM=chrome` uses
@@ -249,6 +254,42 @@ try {
     lines.push(`  ${lit ? 'ok  ' : 'FAIL'} ${said}`)
     if (!lit) {
       failures.push(said)
+    }
+    await context.close()
+  }
+
+  {
+    const context = await browser.newContext({
+      hasTouch: true,
+      viewport: { height: 844, width: 390 },
+    })
+    const page = await context.newPage()
+    await page.goto(origin, { waitUntil: 'load' })
+    await page.waitForFunction(hydrated, 'helix-command', { timeout: 15000 })
+    await page.evaluate(() =>
+      Promise.all(
+        ['helix-command', 'helix-icon-button'].map((tag) => customElements.whenDefined(tag)),
+      ),
+    )
+    const opened = (open) =>
+      page.waitForFunction(
+        (wanted) => document.querySelector('helix-command').open === wanted,
+        open,
+        { timeout: 2000 },
+      )
+    const said = '/: Search opens and closes by its buttons on a phone'
+    let why = ''
+    try {
+      await page.locator('helix-icon-button[label="Search"]').tap({ timeout: 5000 })
+      await opened(true)
+      await page.locator('helix-icon-button[label="Close search"]').tap({ timeout: 5000 })
+      await opened(false)
+    } catch (error) {
+      why = error.message
+    }
+    lines.push(`  ${why ? 'FAIL' : 'ok  '} ${said}`)
+    if (why) {
+      failures.push(`${said}. ${why}`)
     }
     await context.close()
   }

@@ -108,7 +108,8 @@
    of a phone panel above the field. Laid over the row's trailing end instead,
    it stands in the row's middle, and the field ends a gap before it, so typed
    words never run under it. Its press area reaches 44 on a touch screen, as
-   every icon button's does. */
+   every icon button's does. **Above the list**, which is positioned too and
+   comes after it: without `z-index`, the list took every press meant for it. */
 .siteCommandClose {
   display: none;
 }
@@ -120,6 +121,7 @@
     inset-inline-end: 0;
     padding: var(--helix-space-xs) var(--helix-space-sm);
     position: absolute;
+    z-index: 1;
   }
 
   .siteCommand::part(listbox-search) {
