@@ -49,9 +49,9 @@ comments are rewritten only when the code around them changes.
     sentence, with its period, stays sentence case. A navigation item that
     names a page is that page's title, so it is Title Case too, and so are
     filter items. Buttons and menu items are Title Case: "Publish", "Sign Out",
-    "Mark as Read". Labels, tags, captions, and body text
-    stay sentence case. `fusion x prose` checks the spelling. Write dates
-    as "September 15, 2026", with the month spelled out.
+    "Mark as Read". Labels, tags, captions, and body text stay sentence case.
+    `fusion x prose` checks the spelling. Write dates as "September 15, 2026",
+    with the month spelled out.
 13. **Use the serial comma.** Write "places, routes, and live positions", with a
     comma before the "and" or "or" that ends a list of three or more.
 
