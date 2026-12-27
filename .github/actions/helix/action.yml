@@ -8,10 +8,8 @@
 # check shards, the browser shards and three release workflows all reach
 # `analyze`, through `build` if not directly.
 #
-# **Restored from `actions/cache` rather than handed over by turbo**, though
-# turbo's remote cache would restore it just as well. A Dependabot pull request
-# gets no secrets and so no `TURBO_TOKEN`, and every job in it starts cold; this
-# cache is the repository's own and reaches it anyway.
+# **Restored from `actions/cache`**, which is the repository's own and reaches
+# every pull request, one by Dependabot included.
 #
 # **Keyed on what the binary is compiled from, and nothing else.** The crate, the
 # five it depends on in this workspace, the plugin interfaces one of them reads as

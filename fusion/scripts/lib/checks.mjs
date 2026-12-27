@@ -59,9 +59,9 @@ export const DEDICATED = new Set([
  * shard restores every task of it. The script says how it finds the site's
  * other tasks.
  *
- * All three are cached tasks, so with a warm remote cache they cost a restore.
- * Without one every shard pays the build, which is why the remote cache is a
- * precondition for this split rather than a refinement of it.
+ * All three are cached tasks, so with the build that `warm` hands over they cost
+ * a restore. Without it every shard pays the build, which is why the handover is
+ * a precondition for this split rather than a refinement of it.
  */
 export const PREREQUISITES = [
   'bash .github/scripts/build-for-checks.sh',
