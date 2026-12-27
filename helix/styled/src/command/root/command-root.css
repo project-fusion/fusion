@@ -227,3 +227,12 @@ helix-listbox::part(search-field) {
 slot[name="error"]::slotted(*) {
   margin-inline-start: var(--helix-space-sm);
 }
+
+/* **The header stays above the list.** A control laid over the end of the
+   search row, such as a close button, comes before the list, and the list is
+   positioned: it took every press meant for the control (December 27, 2026).
+   `z-index` alone, which acts on a positioned header and on one in the
+   dialog's column, and leaves where the header is placed to the page. */
+::slotted([slot="header"]) {
+  z-index: 1;
+}
