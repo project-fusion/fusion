@@ -362,6 +362,29 @@ jobs:
           key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: .turbo/cache
 
+  # **One build on `main`, not one for every push.** Apart from `seed-build`,
+  # because deleting a cache takes `actions: write`, and this job runs one
+  # script and no build.
+  drop-old-builds:
+    needs: seed-build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - name: Delete every kept build but the newest
+        env:
+          PREFIX: turbo-${{ runner.os }}-${{ runner.arch }}-
+          REPOSITORY: ${{ github.repository }}
+        run: .github/scripts/drop-old-builds.sh
+
   # The shard counts live in one place each and the matrices are built from
   # them, so a matrix of six against `--of 8` cannot silently drop a third of
   # the checks.

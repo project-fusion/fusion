@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const ROOT = join(import.meta.dir, '../..')
@@ -97,5 +99,70 @@ describe('the build that verify hands from job to job', () => {
     for (const held of [permissions, ...Object.values(jobs).map((job) => job.permissions)]) {
       expect(held ?? {}).not.toHaveProperty('id-token')
     }
+  })
+})
+
+/* Runs the script against a `gh` that lists `keys`, newest first, and refuses
+   to delete the ids in `refuses`. Answers with the ids it was asked to delete. */
+const drop = (keys, { prefix = 'turbo-Linux-X64-', refuses = [] } = {}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'drop-old-builds-'))
+  const list = JSON.stringify({ actions_caches: keys.map((key, at) => ({ id: at + 1, key })) })
+  writeFileSync(join(dir, 'list.json'), list)
+  writeFileSync(
+    join(dir, 'gh'),
+    `#!/usr/bin/env bash
+if [ "$2" = --method ]; then
+  id="\${4##*/}"
+  echo "$id" >> "${dir}/deleted"
+  case " ${refuses.join(' ')} " in *" $id "*) exit 1 ;; esac
+else
+  echo "$2" > "${dir}/asked"
+  jq -r "$4" "${dir}/list.json"
+fi
+`,
+  )
+  chmodSync(join(dir, 'gh'), 0o755)
+  writeFileSync(join(dir, 'deleted'), '')
+  const { status } = spawnSync('bash', [join(ROOT, '.github/scripts/drop-old-builds.sh')], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, PREFIX: prefix, REPOSITORY: 'o/r' },
+  })
+  const said = (file) => readFileSync(join(dir, file), 'utf8').trim()
+  return { asked: said('asked'), deleted: said('deleted').split('\n').filter(Boolean), status }
+}
+
+describe('the builds main keeps', () => {
+  const builds = ['turbo-Linux-X64-3-1', 'turbo-Linux-X64-2-1', 'turbo-Linux-X64-1-1']
+
+  test('all but the newest are deleted, and only from main', () => {
+    const { asked, deleted, status } = drop(builds)
+    expect({ deleted, status }).toEqual({ deleted: ['2', '3'], status: 0 })
+    expect(asked).toContain('ref=refs/heads/main&key=turbo-Linux-X64-&sort=created_at')
+    expect(asked).toContain('direction=desc')
+  })
+
+  test('one build, or none, is left alone', () => {
+    expect(drop(builds.slice(0, 1))).toMatchObject({ deleted: [], status: 0 })
+    expect(drop([])).toMatchObject({ deleted: [], status: 0 })
+  })
+
+  test('a cache that is not a build is never deleted', () => {
+    expect(drop([builds[0], 'v1-rust-1.98-cli'])).toMatchObject({ deleted: [], status: 1 })
+  })
+
+  test('one that cannot be deleted does not keep the others', () => {
+    expect(drop(builds, { refuses: ['2'] })).toMatchObject({ deleted: ['2', '3'], status: 0 })
+  })
+
+  test('the job that may delete a cache builds nothing and runs on main alone', () => {
+    const able = Object.entries(jobs).filter(([, job]) => job.permissions?.actions === 'write')
+    expect(able.map(([name]) => name)).toEqual(['drop-old-builds'])
+    const [[, { if: condition, steps }]] = able
+    expect(condition).toBe("github.ref == 'refs/heads/main'")
+    expect(steps.map(({ run }) => run).filter(Boolean)).toEqual([
+      '.github/scripts/drop-old-builds.sh',
+    ])
+    const [saved] = jobs['seed-build'].steps.filter(({ uses = '' }) => uses.includes('cache/save'))
+    expect(saved.with.key.startsWith(steps.at(-1).env.PREFIX)).toBe(true)
   })
 })
