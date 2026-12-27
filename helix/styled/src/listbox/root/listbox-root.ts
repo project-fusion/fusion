@@ -36,6 +36,9 @@ import '../../voice-level/index.js'
  * @practice Move the options yourself after a reorder, or set `items` in the new order. - The list moves no element of yours, and the reorder event holds every value in the new order.
  * @documentation https://fusion.dev/design/components/listbox
  *
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  * @cssproperty --listbox-background-color - The panel's fill. Set it to `transparent` when the list is already inside a panel.
  * @cssproperty --listbox-bleed - How far a option's fill reaches past its words unless `bleed` is `none`. Defaults to `--helix-space-row-bleed`, which follows the density.
  * @cssproperty --listbox-border - The panel's border, as a shorthand. Set it to `none` when the list is already inside a panel.

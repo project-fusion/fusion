@@ -59,6 +59,9 @@ import { styles } from './color-picker-root.css.js'
  * @cssproperty --color-picker-swatch-size - The width and height of one preset.
  * @cssproperty --color-picker-wheel-size - The widest the hue ring draws, with `wheel`. The picker's width by default.
  * @cssproperty --color-picker-wheel-thickness - The width of the hue ring's band, with `wheel`.
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  */
 @customElement('helix-color-picker')
 export class HelixColorPicker extends HelixHeadlessColorPicker {

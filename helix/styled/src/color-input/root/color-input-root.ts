@@ -50,6 +50,10 @@ import { styles } from './color-input-root.css.js'
  *   keeps a lift by default.
  * @cssproperty --color-input-swatch-radius - Corner radius of the swatch in `trigger="swatch"`.
  * @cssproperty --color-input-swatch-size - Edge length of the swatch in `trigger="swatch"`.
+ * @cssproperty --field-border-color - Edge of every field at rest, set once for all of them. A hook of the field's own comes first.
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  *
  * @replaces input[type=color]
  */

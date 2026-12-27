@@ -37,6 +37,10 @@ import { styles } from './file-input-root.css.js'
  * @practice Listen for the reject event, and show why a file was refused. - The field leaves the file out and draws nothing about it, and only a screen reader is told.
  * @documentation https://fusion.dev/design/components/file-input
  *
+ * @cssproperty --field-border-color - Edge of every field at rest, set once for all of them. A hook of the field's own comes first.
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  * @cssproperty --file-input-background-color - Fill behind the field.
  * @cssproperty --file-input-border-color - The field's dashed edge at rest.
  * @cssproperty --file-input-drop-background-color - Fill behind the field while files are dragged over it.

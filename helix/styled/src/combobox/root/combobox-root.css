@@ -25,7 +25,7 @@
   background-color: var(--combobox-background-color, var(--helix-color-well));
   block-size: var(--helix-size-control);
   border: var(--helix-border-thin) solid
-    var(--combobox-field-border-color, var(--helix-color-border));
+    var(--combobox-field-border-color, var(--_field-border-color));
   border-radius: var(--helix-radii-sm);
   box-sizing: border-box;
   display: flex;

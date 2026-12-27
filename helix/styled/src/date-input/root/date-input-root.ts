@@ -68,6 +68,10 @@ import { styles } from './date-input-root.css.js'
  *   `--helix-shadow-floating`. The panel can sit over any content, so it has a
  *   shadow by default.
  * @cssproperty --date-input-size - The least height of the field.
+ * @cssproperty --field-border-color - Edge of every field at rest, set once for all of them. A hook of the field's own comes first.
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  *
  * @replaces input[type=date]
  */

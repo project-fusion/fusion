@@ -33,6 +33,9 @@ import { styles } from './slider-root.css.js'
  * @practice {markers} Set `step` for where the value can land, and `markers` for the marks drawn. - Marks are decoration, and the input holds to `step` whether or not marks are drawn.
  * @documentation https://fusion.dev/design/components/slider
  *
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  * @cssproperty --slider-fill-color - The color of the filled part of the track, behind the thumb.
  * @cssproperty --slider-length - The length of a vertical track. It defaults to nine rem and applies only when `orientation` is `vertical`. A horizontal track takes the width of its row.
  * @cssproperty --slider-marker-color - The color of the marks along the track.

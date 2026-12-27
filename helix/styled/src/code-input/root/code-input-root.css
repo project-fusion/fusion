@@ -4,7 +4,7 @@
    `shared/field/field-frame`'s. */
 [part="field"] {
   background-color: var(--code-input-background-color, var(--helix-color-well));
-  border: var(--helix-border-thin) solid var(--code-input-border-color, var(--helix-color-border));
+  border: var(--helix-border-thin) solid var(--code-input-border-color, var(--_field-border-color));
   border-radius: var(--code-input-radius, var(--helix-radii-sm));
   display: flex;
   gap: var(--helix-space-2xs);

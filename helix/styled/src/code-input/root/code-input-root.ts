@@ -36,6 +36,10 @@ import '../../voice-level/index.js'
  * @cssproperty --code-input-font-size - The code's size. Defaults to `text-sm`, and never under 16px on a touch screen.
  * @cssproperty --code-input-padding - Space between the edge of the field and the code.
  * @cssproperty --code-input-radius - Corner radius of the field.
+ * @cssproperty --field-border-color - Edge of every field at rest, set once for all of them. A hook of the field's own comes first.
+ * @cssproperty --field-label-color - Color of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-size - Size of the label of every field, set once for all of them.
+ * @cssproperty --field-label-font-weight - Weight of the label of every field, set once for all of them.
  */
 @customElement('helix-code-input')
 export class HelixCodeInput extends HelixHeadlessCodeInput {
