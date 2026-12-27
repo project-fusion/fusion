@@ -866,8 +866,9 @@ export class HelixHeadlessCommand extends MixinControllerOpen(HelixElement) {
          command where the first began on none. */
       this.listbox?.highlight('none')
       /* The field takes focus as the palette arrives. A reader who pressed a
-         key to summon a search expects to be typing in it, and the dialog would
-         otherwise put focus on itself. */
+         key to summon a search expects to be typing in it. The dialog opens a
+         moment later and moves focus itself, so the list is marked `autofocus`
+         too: a control in `header` comes before the field and would take it. */
       this.searchField?.focus()
     } else {
       this.listbox?.requestFilter('')
@@ -958,6 +959,7 @@ export class HelixHeadlessCommand extends MixinControllerOpen(HelixElement) {
    */
   protected renderListbox(): TemplateResult {
     return html`<${this.tag('listbox')}
+        ?autofocus=${this.open && !this.inline}
         part="listbox"
         exportparts="empty: listbox-empty, error: listbox-error, feedback: listbox-feedback,
           filter-icon: listbox-filter-icon, filter-mark: listbox-filter-mark, hint: listbox-hint,

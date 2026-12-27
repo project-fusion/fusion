@@ -650,6 +650,19 @@ describe('each opening of the palette', () => {
     )
   }
 
+  test('puts focus in the field, past a control in the header', async () => {
+    const host = await palette(
+      markup.replace(
+        '</helix-headless-command>',
+        '<button slot="header">Close</button></helix-headless-command>',
+      ),
+    )
+    press('k', { metaKey: true })
+    await settle(host)
+    await settle(host)
+    expect(listbox(host).shadowRoot?.activeElement).toBe(field(host))
+  })
+
   test('starts with no command highlighted, and Down goes to the first', async () => {
     const host = await palette()
     const seen: (string | null)[] = []
