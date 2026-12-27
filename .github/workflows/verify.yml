@@ -1824,15 +1824,22 @@ jobs:
             exit 0
           fi
           # Every file is sent whatever the one before it did, and the step
-          # fails at the end where any was refused, so a refusal shows.
-          failed=0
-          for file in "${files[@]}"; do
-            if ! answer=$(curl --fail-with-body --silent --show-error \
+          # fails at the end where any was refused, so a refusal shows. A file
+          # that fails is sent once more: the console stores a run once, so
+          # what it kept of the first try comes back as duplicates.
+          send() {
+            curl --fail-with-body --silent --show-error --max-time 30 \
               --header "Authorization: Bearer $HELIX_TELEMETRY_KEY" \
               --header 'Content-Type: application/json' \
-              --data-binary "@$file" \
-              "$HELIX_TELEMETRY_URL" 2>&1); then
-              failed=1
+              --data-binary "@$1" \
+              "$HELIX_TELEMETRY_URL" 2>&1
+          }
+          failed=0
+          for file in "${files[@]}"; do
+            if ! answer=$(send "$file"); then
+              echo "$file, first try: $answer" >> "$GITHUB_STEP_SUMMARY"
+              sleep 5
+              answer=$(send "$file") || failed=1
             fi
             echo "$file: $answer" >> "$GITHUB_STEP_SUMMARY"
           done
