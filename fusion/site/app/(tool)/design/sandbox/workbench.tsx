@@ -102,8 +102,16 @@ type Pane = 'source' | 'css'
  */
 const ARRANGEMENT = 'fusion-sandbox-arrangement'
 
-/** How wide the examples rail opens to, in pixels. */
-const RAIL_OPEN = 272
+/**
+ * How wide the examples rail opens to, in rem, which is `.examplesRail`'s own
+ * minimum. Held at 272 pixels it cut the ends of its rows off above 1440, where
+ * the root grows and the rows with it.
+ */
+const RAIL_OPEN = 17
+
+/** One rem in pixels, now. */
+const rootSize = (): number =>
+  Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
 
 interface Arrangement {
   panelSize?: number
@@ -243,15 +251,16 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
   // shut. Once the button is pressed it is an answer, and it holds.
   const [expandAll, setExpandAll] = useState<boolean | null>(null)
   const [railOpen, setRailOpen] = useState(false)
-  /* How wide the examples rail is, in pixels.
+  /* How wide the examples rail is, in rem.
    *
-   * Pixels rather than the share of the window a splitter works in, and for the
+   * A length rather than the share of the window a splitter works in, and for the
    * same reason the sandbox holds its panel that way: a navigation column is a
    * column of names, and a share of a wide screen makes it a column of names
    * with half a screen of space after them. The conversion happens here, where
    * the box is known.
    */
   const [railSize, setRailSize] = useState(RAIL_OPEN)
+  /* The splitter's width, in rem too. */
   const [bodyWidth, setBodyWidth] = useState(0)
   // The rail on a wide screen, which is a different thing from the drawer a
   // phone gets: one is a region of the layout and the other is an overlay.
@@ -260,7 +269,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
   const [menuOpen, setMenuOpen] = useState(false)
   const [narrow, setNarrow] = useState(false)
 
-  /* Measured on layout and then watched, so a rail asked for at 272px keeps
+  /* Measured on layout and then watched, so a rail asked for at 17rem keeps
      that width when the window changes rather than the share of it that
      happened to be.
    *
@@ -273,9 +282,9 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
     if (!railSplitter) {
       return
     }
-    setBodyWidth(railSplitter.getBoundingClientRect().width)
+    setBodyWidth(railSplitter.getBoundingClientRect().width / rootSize())
     const watch = new ResizeObserver(([entry]) => {
-      setBodyWidth(entry?.contentRect.width ?? 0)
+      setBodyWidth((entry?.contentRect.width ?? 0) / rootSize())
     })
     watch.observe(railSplitter)
     return () => watch.disconnect()
@@ -315,8 +324,9 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
     const width = ((100 - Number(event.detail.value)) / 100) * bodyWidth
     // Dragged off the edge is a reader opening it, which the toggle has to hear
     // or its label goes on saying "Show examples" over an open rail.
-    setShowRail(width > 1)
-    if (width > 1) {
+    const open = width * rootSize() > 1
+    setShowRail(open)
+    if (open) {
       setRailSize(width)
     }
   }
