@@ -39,6 +39,8 @@ import '../../copy-button/index.js'
  * @cssproperty --object-inspector-border-color - The color of the edge around the tree and its header.
  * @cssproperty --object-inspector-header-background-color - The background of the bar that holds the label.
  * @cssproperty --object-inspector-match-background-color - The background of an entry a filter matched.
+ * @cssproperty --object-inspector-open-duration - How long a branch takes to open or close. Defaults to `--helix-duration-normal`. `0ms` opens it at once.
+ * @cssproperty --object-inspector-open-easing - The curve a branch opens and closes on. Defaults to `--helix-easing-standard`.
  * @cssproperty --object-inspector-radius - The corner radius of the tree.
  */
 @customElement('helix-object-inspector')

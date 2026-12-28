@@ -34,5 +34,89 @@ if (hasLayout()) {
         }
       }
     })
+
+    test('open and close over time, and the rows below move with them', async () => {
+      const tree = (await mount(
+        '<helix-object-inspector style="--object-inspector-open-duration: 400ms; --object-inspector-open-easing: linear"></helix-object-inspector>',
+      )) as Inspector
+      tree.value = { lines: [1, 2, 3, 4], paid: true }
+      await tree.updateComplete
+      const box = tree.shadowRoot?.querySelector('[part="tree"]') as HTMLElement
+      const branch = tree.shadowRoot?.querySelector('[data-index="1"]') as HTMLElement
+      const height = () => box.getBoundingClientRect().height
+      const moves = () =>
+        box.getAnimations({ subtree: true }).filter((one) => !('transitionProperty' in one))
+      const at = (time: number) => {
+        for (const move of moves()) {
+          move.pause()
+          move.currentTime = time
+        }
+      }
+      const shut = height()
+      const row = branch.getBoundingClientRect().height
+      branch.click()
+      await tree.updateComplete
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        expect(moves()).toHaveLength(0)
+        return
+      }
+      at(200)
+      expect(Math.abs(height() - (shut + row * 2))).toBeLessThan(1)
+      for (const move of moves()) {
+        move.finish()
+      }
+      expect(Math.abs(height() - (shut + row * 4))).toBeLessThan(1)
+      branch.click()
+      await tree.updateComplete
+      expect(box.querySelectorAll('[data-index]')).toHaveLength(3)
+      expect(box.querySelector('[inert]')?.getAttribute('aria-hidden')).toBe('true')
+      at(100)
+      expect(Math.abs(height() - (shut + row * 3))).toBeLessThan(1)
+      for (const move of moves()) {
+        move.finish()
+      }
+      await new Promise((done) => setTimeout(done, 50))
+      expect(box.querySelector('[inert]')).toBe(null)
+      expect(Math.abs(height() - shut)).toBeLessThan(1)
+    })
+    test('go on closing while another branch closes, or the same paths are written', async () => {
+      const tree = (await mount(
+        '<helix-object-inspector style="--object-inspector-open-duration: 400ms"></helix-object-inspector>',
+      )) as Inspector & { expanded: readonly string[] }
+      tree.value = { one: [1, 2], two: [3, 4] }
+      await tree.updateComplete
+      const box = tree.shadowRoot?.querySelector('[part="tree"]') as HTMLElement
+      const press = async (key: string) => {
+        const rows = [...box.querySelectorAll<HTMLElement>('[data-index]')]
+        rows.find((row) => row.textContent?.trim().startsWith(key))?.click()
+        await tree.updateComplete
+      }
+      await press('one')
+      await press('two')
+      for (const move of box.getAnimations({ subtree: true })) {
+        move.finish()
+      }
+      const copies = () => [...box.querySelectorAll('[inert]')]
+      await press('one')
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        expect(copies()).toHaveLength(0)
+        return
+      }
+      const [first] = copies()
+      expect(first).toBeDefined()
+      tree.expanded = [...tree.expanded]
+      await tree.updateComplete
+      expect(copies()).toHaveLength(1)
+      expect(copies()[0] === first).toBe(true)
+      await press('two')
+      expect(copies()).toHaveLength(2)
+      expect(copies()[0] === first).toBe(true)
+      await press('one')
+      expect(copies()[0] === first).toBe(false)
+      expect(copies()).toHaveLength(1)
+      tree.value = { other: 1 }
+      await tree.updateComplete
+      expect(copies()).toHaveLength(0)
+    })
   })
 }

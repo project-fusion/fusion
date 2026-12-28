@@ -3,6 +3,12 @@
    copy button at the end of that bar, or in the corner of the code where
    there is no bar. */
 :host {
+  /* **A branch opens and closes on Accordion's beat**, as Tree's does. The
+     base tier moves the rows, because they are one list with no box around a
+     branch. */
+  --object-inspector-open-duration: var(--helix-duration-normal);
+  --object-inspector-open-easing: var(--helix-easing-standard);
+
   display: flex;
   flex-direction: column;
   font-size: var(--helix-text-sm);
