@@ -366,7 +366,8 @@ pub(super) enum Verb {
     /// Each step of a trace is linked to the one before it by a hash.
     /// `export` prints the steps and the links. `verify` checks such a file
     /// against heads that were witnessed as the work happened, and says which
-    /// steps are unchanged since.
+    /// steps are unchanged since. `witness` gives a head to Cortex for Teams,
+    /// and `heads` reads what it holds.
     Trace(record::Ask),
     /// Print what a session starts from: an item's latest handover and
     /// notes from Hartley's backlog, and the decisions that name it.
