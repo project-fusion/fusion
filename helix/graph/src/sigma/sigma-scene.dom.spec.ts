@@ -118,7 +118,7 @@ const drawn = async () => {
         (sigma.getNodeDisplayData(id) as { glow?: number } | undefined)?.glow,
       ]),
     )
-  return { at, box, glow, host }
+  return { at, box, glow, host, sigma }
 }
 
 describe('a Sigma drawing in WebGL', () => {
@@ -224,5 +224,25 @@ describe('a Sigma drawing in WebGL', () => {
     await wait(400)
     expect(at('c')).toEqual(before)
     expect(glow()).toEqual({ a: 0, b: 0, c: 1, d: 0, e: 0 })
+  })
+
+  /* A tab panel that closes over a graph, on a page whose window then changes size. */
+  scene('waits out a box that is hidden, and draws again when it is shown', async () => {
+    const { box, sigma } = await drawn()
+    const thrown: string[] = []
+    const hear = (event: ErrorEvent): void => {
+      thrown.push(event.message)
+      event.preventDefault()
+    }
+    window.addEventListener('error', hear)
+    box.style.display = 'none'
+    window.dispatchEvent(new Event('resize'))
+    await wait(100)
+    box.style.display = ''
+    box.style.inlineSize = '400px'
+    await wait(100)
+    window.removeEventListener('error', hear)
+    expect(thrown).toEqual([])
+    expect(sigma.getDimensions()).toEqual({ height: 360, width: 400 })
   })
 })
