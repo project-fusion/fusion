@@ -1,5 +1,5 @@
 import type { Category } from '../category-labels/category-labels.js'
-import { wallsOf } from '../category-labels/category-labels.js'
+import { instantsOf } from '../category-labels/category-labels.js'
 
 /**
  * Where each reading stands along a chart's category axis, from 0 to 100, and
@@ -50,25 +50,34 @@ export const timePlaces = (categories: readonly Category[]): AxisPlaces | undefi
   if (count < 2) {
     return undefined
   }
-  const walls = wallsOf(categories)
-  if (!walls) {
+  const instants = instantsOf(categories)
+  if (!instants) {
     return undefined
   }
   let least = Number.POSITIVE_INFINITY
   for (let at = 1; at < count; at += 1) {
-    const gap = (walls[at] as number) - (walls[at - 1] as number)
+    const gap = (instants[at] as number) - (instants[at - 1] as number)
     if (!(gap > 0)) {
       return undefined
     }
     least = Math.min(least, gap)
   }
-  const first = walls[0] as number
-  const whole = (walls[count - 1] as number) - first + least
-  const centers = Float64Array.from(walls, (wall) => ((wall - first + least / 2) / whole) * 100)
+  const first = instants[0] as number
+  const whole = (instants[count - 1] as number) - first + least
+  const centers = Float64Array.from(
+    instants,
+    (instant) => ((instant - first + least / 2) / whole) * 100,
+  )
+  const slot = (least / whole) * 100
   const between = (at: number): number =>
     at <= 0 ? 0 : at >= count ? 100 : ((centers[at - 1] as number) + (centers[at] as number)) / 2
   return {
-    center: (at) => centers[at] as number,
+    /* Past either end the axis goes on by slots, as an even one does: a series
+       a legend hid keeps the scales it had while the rows change under it. */
+    center: (at) => {
+      const inside = Math.min(Math.max(at, 0), count - 1)
+      return (centers[inside] as number) + (at - inside) * slot
+    },
     from: between,
     nearest: (place) => {
       let low = 0
@@ -83,7 +92,7 @@ export const timePlaces = (categories: readonly Category[]): AxisPlaces | undefi
       }
       return low
     },
-    slot: (least / whole) * 100,
+    slot,
     to: (at) => between(at + 1),
   }
 }

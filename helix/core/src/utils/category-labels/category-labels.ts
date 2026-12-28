@@ -197,6 +197,30 @@ export const wallsOf = (categories: readonly Category[]): number[] | undefined =
   return walls.every(Number.isFinite) ? walls : undefined
 }
 
+/** A time that says which zone it is in. */
+const ZONED = /(z|[+-]\d{2}:?\d{2})$/i
+
+/**
+ * The instants the readings stand for, to space them by, or nothing where one
+ * has none.
+ *
+ * **Not the wall clock the names are chosen from**, which repeats an hour in
+ * fall and skips one in spring, and is another clock on the server. A time
+ * that names its zone is that instant everywhere. Times that name none are
+ * read as they are written, so a day across a clock change is still a day.
+ */
+export const instantsOf = (categories: readonly Category[]): number[] | undefined => {
+  const zoned = categories.some((one) => {
+    const when = one.when?.trim() ?? ''
+    return !DATE_ONLY.test(when) && ZONED.test(when)
+  })
+  if (!zoned) {
+    return wallsOf(categories)
+  }
+  const instants = categories.map((one) => Date.parse(one.when?.trim() ?? ''))
+  return instants.every(Number.isFinite) ? instants : undefined
+}
+
 /**
  * The ladder a category axis is thinned along, by what its names are: instants
  * where every reading carries one, numbers where every name is one and they

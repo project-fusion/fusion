@@ -93,3 +93,21 @@ export const auditTimes = (host: HTMLElement): void => {
     tag: host.localName,
   })
 }
+
+const unread = new WeakSet<HTMLElement>()
+
+/** Says once that an entry of `reference-lines` is not one a chart can draw. */
+export const auditReferences = (host: HTMLElement, entry: string): void => {
+  if (unread.has(host)) {
+    return
+  }
+  unread.add(host)
+  reportRuntime({
+    kind: 'unread-reference-line',
+    message:
+      `<${host.localName}> draws no line for "${entry}" in \`reference-lines\`, because it does ` +
+      'not start with a number. Write the value with no separator or unit, then a space and a ' +
+      'name, as in "1000 Target".',
+    tag: host.localName,
+  })
+}

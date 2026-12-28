@@ -18,6 +18,7 @@ import {
   MixinChartStatus,
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  type ReferenceLine,
   type ReferenceScale,
   type Row,
   repeat,
@@ -362,6 +363,21 @@ export class HelixHeadlessScatterChart extends MixinChartAxes(
   pointsLabel = '{count, plural, one {point} other {points}}'
 
   /**
+   * Lines across the plot at values to measure the readings against, such as
+   * a target: `reference-lines="500 Target; 320 Last year"`. Each is a value, a
+   * space, and its name, with `;` between two. Write the value as `1000`, since
+   * an entry that does not start with a number is left out. As a property, it
+   * also takes a list of `{ value, label }`. An
+   * entry with `axis: 'x'` stands upright, at a value of the measure along the
+   * bottom.
+   *
+   * Each scale stretches to hold its lines. Each line is named beside it and
+   * in the chart's description, as `reference-label` says.
+   */
+  @property({ attribute: 'reference-lines' })
+  override referenceLines?: ReferenceLine[] | string
+
+  /**
    * What the summary says of each series. `{y}` is what the series measures up,
    * `{x}` what the chart measures across, `{count}` how many rows it rests on,
    * written in the locale, `{pointsLabel}` the word for them, and
@@ -397,6 +413,20 @@ export class HelixHeadlessScatterChart extends MixinChartAxes(
    */
   @property({ reflect: true, type: Boolean })
   trend = false
+
+  /**
+   * The title of the axis along the bottom, in place of the heading of the
+   * column it is drawn from.
+   */
+  @property({ attribute: 'x-title', reflect: true })
+  override xTitle?: string
+
+  /**
+   * The title of the axis up the side, in place of the headings of the columns
+   * it is drawn from.
+   */
+  @property({ attribute: 'y-title', reflect: true })
+  override yTitle?: string
 
   /** The points as last drawn, which the pointer searches. */
   private drawn: ScatterField | undefined

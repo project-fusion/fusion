@@ -192,7 +192,12 @@ export class PlotLevelsController implements ReactiveController {
     const box = plot.getBoundingClientRect()
     const line = lineOf(getComputedStyle(tick))
     const fit = levelsThatFit(box.height, line)
-    this.room = box.height > 0 && line > 0 ? (line * WORDS_LINE * 100) / box.height : undefined
+    const room = box.height > 0 && line > 0 ? (line * WORDS_LINE * 100) / box.height : undefined
+    /* Only a chart with words beside its lines draws anything from this. */
+    const crowded =
+      Math.abs((room ?? 0) - (this.room ?? 0)) >= 0.5 &&
+      this.host.renderRoot.querySelector('[part~="reference-label"]') !== null
+    this.room = room
     const numbers = [...this.host.renderRoot.querySelectorAll('[part~="tick"]')]
     let char = 0
     for (const one of numbers) {
@@ -212,7 +217,7 @@ export class PlotLevelsController implements ReactiveController {
       this.across = across
       this.changes += 1
     }
-    if (fit !== this.fit || moved) {
+    if (fit !== this.fit || moved || crowded) {
       this.fit = fit
       this.host.requestUpdate()
     }

@@ -117,6 +117,44 @@ describe('line chart category-scale', () => {
     expect(rooms(host)).not.toEqual(rooms(await timed('2026-03-10', '')))
   })
 
+  test('a series a legend hid stays drawn at real places as rows are added', async () => {
+    document.body.innerHTML = `<table id="days"><thead><tr><th scope="col">Day</th><th scope="col">Load</th><th scope="col">Heat</th></tr></thead><tbody>
+      <tr><th scope="row"><time datetime="2026-03-01">1</time></th><td data-value="10">10</td><td data-value="4">4</td></tr>
+      <tr><th scope="row"><time datetime="2026-03-02">2</time></th><td data-value="20">20</td><td data-value="6">6</td></tr>
+      <tr><th scope="row"><time datetime="2026-03-10">3</time></th><td data-value="30">30</td><td data-value="8">8</td></tr>
+    </tbody></table><helix-headless-line-chart for="days" category-scale="time" terminus></helix-headless-line-chart>
+    <helix-headless-legend for="days"></helix-headless-legend>`
+    const host = document.querySelector('helix-headless-line-chart') as Updatable
+    const legend = document.querySelector('helix-headless-legend') as unknown as {
+      hiddenSeries: string
+    }
+    await settle(host)
+    legend.hiddenSeries = 'Heat'
+    await settle(host)
+    const body = document.querySelector('tbody') as HTMLElement
+    const added = body.lastElementChild?.cloneNode(true) as HTMLElement
+    added.querySelector('time')?.setAttribute('datetime', '2026-03-11')
+    body.append(added)
+    /* The table is watched, which answers after a turn of the event loop. */
+    await new Promise((done) => setTimeout(done, 20))
+    await settle(host)
+    expect(parts(host, 'label')).toHaveLength(4)
+    expect((host.shadowRoot as ShadowRoot).innerHTML).not.toContain('NaN')
+  })
+
+  test('an entry with no number to start it is reported once', async () => {
+    const warnings: string[] = []
+    const warn = console.warn
+    console.warn = (message: string) => warnings.push(String(message))
+    try {
+      const host = await chart('reference-lines="1,000 Target; 25 Low"')
+      expect(labels(host)).toEqual(['Low 25'])
+      expect(warnings.filter((one) => one.includes('1,000 Target'))).toHaveLength(1)
+    } finally {
+      console.warn = warn
+    }
+  })
+
   test('a table out of order is spaced evenly, and a development build says why', async () => {
     const warnings: string[] = []
     const warn = console.warn

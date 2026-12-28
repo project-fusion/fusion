@@ -31,6 +31,7 @@ import {
   PLOT_WIDTH,
   PlotLevelsController,
   type Point,
+  type ReferenceLine,
   type ReferenceScale,
   type Row,
   type RowCell,
@@ -307,27 +308,6 @@ export class HelixHeadlessAreaChart extends MixinChartAxes(
   @property({ attribute: 'category-scale' })
   categoryScale?: 'time'
 
-  /** @internal Where the readings stand along the plot, which the pointer finds the nearest by. */
-  get axisPlaces(): AxisPlaces {
-    return this.names.places(this.sourceRows)
-  }
-
-  /**
-   * Sends the reading's moves and presses as `helix-reading-change` and
-   * `helix-reading-press`, which the pointer hears. Here and not in a
-   * constructor, where the manifest's analyzer reads the assignment as a
-   * member of this class.
-   */
-  override connectedCallback(): void {
-    super.connectedCallback()
-    this.pointer.onReading = (heard, detail) =>
-      this.dispatchEvent(
-        heard === 'press'
-          ? new HelixReadingPressEvent(detail)
-          : new HelixReadingChangeEvent(detail),
-      )
-  }
-
   /**
    * How a band's edge gets from one reading to the next.
    *
@@ -348,6 +328,27 @@ export class HelixHeadlessAreaChart extends MixinChartAxes(
    */
   @property({ reflect: true })
   curve?: Curve
+
+  /** @internal Where the readings stand along the plot, which the pointer finds the nearest by. */
+  get axisPlaces(): AxisPlaces {
+    return this.names.places(this.sourceRows)
+  }
+
+  /**
+   * Sends the reading's moves and presses as `helix-reading-change` and
+   * `helix-reading-press`, which the pointer hears. Here and not in a
+   * constructor, where the manifest's analyzer reads the assignment as a
+   * member of this class.
+   */
+  override connectedCallback(): void {
+    super.connectedCallback()
+    this.pointer.onReading = (heard, detail) =>
+      this.dispatchEvent(
+        heard === 'press'
+          ? new HelixReadingPressEvent(detail)
+          : new HelixReadingChangeEvent(detail),
+      )
+  }
 
   /**
    * Which rules are drawn across the plot, if any.
@@ -400,6 +401,22 @@ export class HelixHeadlessAreaChart extends MixinChartAxes(
   @property({ attribute: 'overview-label' })
   overviewLabel =
     '{series}: {count, plural, one {# reading} other {# readings}}, from {first} to {last}, highest {high}, lowest {low}'
+
+  /**
+   * Lines across the plot at values to measure the readings against, such as
+   * a target: `reference-lines="500 Target; 320 Last year"`. Each is a value, a
+   * space, and its name, with `;` between two. Write the value as `1000`, since
+   * an entry that does not start with a number is left out. As a property, it
+   * also takes a list of `{ value, label }`.
+   *
+   * The scale stretches to hold every line, unless `min` or `max` sets its
+   * end, and a line past a set end is left out. So is a line below zero, where
+   * no area reaches. With `share`, a value is a part of the whole, from 0 to 1,
+   * as in `0.5 Half`. Each line is named beside it and in the chart's
+   * description, as `reference-label` says.
+   */
+  @property({ attribute: 'reference-lines' })
+  override referenceLines?: ReferenceLine[] | string
 
   /**
    * Draws each reading as a hundred percent, so each band shows its share of

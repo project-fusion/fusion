@@ -17,7 +17,8 @@ export interface ReferenceLine {
  * values each followed by its name, separated by `;`, such as
  * `500 Target; 320 Last year`.
  *
- * An entry that does not start with a number is left out.
+ * An entry that does not start with a number, such as `1,000 Target`, is left
+ * out, and `auditReferences` says so in development.
  */
 export const referenceLinesOf = (
   written: string | readonly ReferenceLine[] | undefined | null,
@@ -25,14 +26,17 @@ export const referenceLinesOf = (
   if (!written) {
     return []
   }
-  if (typeof written !== 'string') {
-    return written.filter((one) => Number.isFinite(one.value))
+  if (Array.isArray(written)) {
+    return written.filter((one) => Number.isFinite(one?.value))
   }
-  return written.split(';').flatMap((entry) => {
-    const [first = '', ...rest] = entry.trim().split(/\s+/)
-    const value = first === '' ? Number.NaN : Number(first)
-    return Number.isFinite(value) ? [{ label: rest.join(' '), value }] : []
-  })
+  /* A number too, which a page that is not typed can pass. */
+  return String(written)
+    .split(';')
+    .flatMap((entry) => {
+      const [first = '', ...rest] = entry.trim().split(/\s+/)
+      const value = first === '' ? Number.NaN : Number(first)
+      return Number.isFinite(value) ? [{ label: rest.join(' '), value }] : []
+    })
 }
 
 /** Where a line's words stand beside it, as a share of the plot from its top. */
@@ -45,15 +49,20 @@ export interface ReferencePlace {
 /**
  * Where the words of lines across a plot stand: above each line, and under it
  * where the words of the line before, or the top of the plot, are in the way.
- * A third line close to two others has its words under theirs.
+ * A third line close to two others has its words under theirs. Where that
+ * would run past the bottom of the plot, the words of the lines down there are
+ * stacked above the first of them, in the lines' order.
  *
  * @param ats Each line's place down the plot, from 0 to 100, in any order.
  * @param room How much of the plot a line of words takes, on the same scale.
  */
 export const placeReferences = (ats: readonly number[], room: number): ReferencePlace[] => {
   const places: ReferencePlace[] = []
+  const order = ats.map((_, at) => at).sort((a, b) => (ats[a] ?? 0) - (ats[b] ?? 0))
+  /** Where the words of each line end, in order down the plot. */
+  const ends: number[] = []
   let taken = 0
-  for (const index of ats.map((_, at) => at).sort((a, b) => (ats[a] ?? 0) - (ats[b] ?? 0))) {
+  for (const index of order) {
     const at = ats[index] ?? 0
     if (at - room >= taken) {
       places[index] = { at, side: 'above' }
@@ -63,6 +72,22 @@ export const placeReferences = (ats: readonly number[], room: number): Reference
       places[index] = { at: start, side: 'below' }
       taken = start + room
     }
+    ends.push(taken)
+  }
+  if (taken > 100) {
+    for (let from = order.length - 2; from >= 0; from -= 1) {
+      const base = ats[order[from] as number] ?? 0
+      const lines = order.length - from
+      if (base - lines * room >= (ends[from - 1] ?? 0)) {
+        for (let at = from; at < order.length; at += 1) {
+          places[order[at] as number] = {
+            at: base - (order.length - 1 - at) * room,
+            side: 'above',
+          }
+        }
+        break
+      }
+    }
   }
   return places
 }
@@ -71,18 +96,21 @@ export const placeReferences = (ats: readonly number[], room: number): Reference
 const NEAR = 30
 
 /**
- * Which row the words of upright lines stand in, from the top of the plot: a
- * row lower than the line before where that one is near.
+ * Which row the words of upright lines stand in, from the top of the plot: the
+ * first row with no other line near. Words stand on the
+ * side of their line with more room, so two lines either side of the middle
+ * have theirs in the same gap, which has to hold both.
  */
 export const rowReferences = (ats: readonly number[]): number[] => {
   const rows: number[] = []
-  let before = Number.NEGATIVE_INFINITY
-  let row = 0
+  /** The last line whose words stand in each row. */
+  const last: number[] = []
   for (const index of ats.map((_, at) => at).sort((a, b) => (ats[a] ?? 0) - (ats[b] ?? 0))) {
     const at = ats[index] ?? 0
-    row = at - before < NEAR ? row + 1 : 0
+    const free = last.findIndex((one) => at - one >= (one <= 50 && at > 50 ? NEAR * 2 : NEAR))
+    const row = free < 0 ? last.length : free
     rows[index] = row
-    before = at
+    last[row] = at
   }
   return rows
 }
