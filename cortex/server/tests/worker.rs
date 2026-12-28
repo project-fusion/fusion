@@ -1822,8 +1822,7 @@ async fn a_busy_store_on_the_third_answered_try_does_not_stop_the_item() {
                  SELECT id, 2, 2, 'unreadable', now() FROM episodes",
         )
         .await;
-        *model.at.lock().unwrap() =
-            Some((Arc::clone(&world.stores), world.organization, String::new()));
+        *model.at.lock().unwrap() = Some((Arc::clone(&world.stores), world.organization));
         let worker = world.worker(models, Arc::new(Unmetered));
 
         // Whether the pass can say so or not: the store stays busy to its end.
@@ -1911,8 +1910,7 @@ async fn a_claim_that_lapsed_on_the_third_answered_try_does_not_stop_the_item() 
                  SELECT id, 2, 2, 'unreadable', now() FROM episodes",
         )
         .await;
-        *model.at.lock().unwrap() =
-            Some((Arc::clone(&world.stores), world.organization, String::new()));
+        *model.at.lock().unwrap() = Some((Arc::clone(&world.stores), world.organization));
         let ledger = Arc::new(Recording::default());
         let worker = world.worker(models, ledger.clone());
 
