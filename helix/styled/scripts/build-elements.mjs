@@ -12,10 +12,10 @@
  * elements would save a quarter of that and leave a page with a chart drawing
  * nothing, and nothing saying so.
  *
- * **Built from `dist`, so it runs after the compiler.** What is in it is what
- * the package's root exports.
+ * **Built from `dist`, so it runs after the compiler,** and takes the place of
+ * what the compiler made of `src/elements.ts`, whose types stay beside it.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { holdsMapComment } from '@fusion.dev/scripts/strip-map-comment'
@@ -77,3 +77,5 @@ if (holdsMapComment(code)) {
   )
 }
 await Bun.write(out, code)
+/* The compiler's map is of the file this one replaced. */
+rmSync(`${out}.map`, { force: true })
