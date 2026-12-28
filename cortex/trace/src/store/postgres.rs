@@ -702,7 +702,10 @@ impl Store for Postgres {
         let written = database
             .query(
                 "UPDATE nodes SET detail = $2 WHERE id = $1
-                 AND NOT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id)",
+                 AND NOT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id)
+                 AND NOT EXISTS (
+                     SELECT 1 FROM search_entries AS entry WHERE entry.node = nodes.id
+                 )",
             )
             .bind(node.id.0)
             .bind(serde_json::to_string(&node.detail).map_err(storage_error)?)

@@ -187,6 +187,7 @@ pub struct Forgot {
     /// Facts current again, because the fact that superseded them was
     /// forgotten.
     pub restored: Vec<FactView>,
+    pub warnings: Vec<String>,
 }
 
 /// What `confirm` recorded: the fact, now trusted as `person`, and the fact

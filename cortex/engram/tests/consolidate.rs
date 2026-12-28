@@ -955,8 +955,8 @@ fn an_earlier_releases_known_facts_are_taken_out_once() {
     );
     // Nothing is left to take out of it, nor of a pass that knew nothing.
     assert!(without_known(&clean).is_none());
-    let none = "Known facts:\n(none)\n\nEpisodes:\n1. (May 1, 2026) Bun runs.\n";
-    assert!(without_known(&context(fusion_cortex_extract::STRATEGY, none)).is_none());
+    let nothing = "Known facts:\n(none)\n\nEpisodes:\n1. (May 1, 2026) Bun runs.\n";
+    assert!(without_known(&context(fusion_cortex_extract::STRATEGY, nothing)).is_none());
     // A context of another kind is left alone, whatever it says.
     assert!(without_known(&context("recall", old)).is_none());
 }

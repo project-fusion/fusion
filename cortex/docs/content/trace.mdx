@@ -69,8 +69,8 @@ Cortex cannot enforce.
 ## Storage
 
 A store keeps many traces, each named by an id, such as an agent session's. A
-node is appended once and never changed, so a trace is also an event log: a
-loop that restarts loads its trace and continues from the last node.
+node is appended once, and one with a link never changes, so a trace is also an
+event log: a loop that restarts loads its trace and continues from the last node.
 
 - `InMemory` is the reference store.
 - `Sqlite` keeps traces in a SQLite file.

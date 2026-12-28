@@ -80,7 +80,7 @@ impl Memory {
         }
 
         // First, since a second try finds nothing to forget.
-        self.take_out_known().await?;
+        let warnings = self.take_out_known().await?;
         let mut removed_facts = Vec::new();
         let mut removed_nodes: HashSet<Id> = HashSet::new();
         for episode in &doomed {
@@ -145,13 +145,18 @@ impl Memory {
             nodes: removed_nodes.len(),
             reanchored,
             restored,
+            warnings,
         })
     }
 
     /// Takes the words of known facts out of the steps that passes of an
     /// earlier release wrote, which no forget reaches: they are not derived
     /// from those facts. A pass names them by id now.
-    pub(super) async fn take_out_known(&self) -> Outcome<()> {
+    ///
+    /// A prompt the store does not write over keeps them, and the warning it
+    /// returns says so.
+    pub(super) async fn take_out_known(&self) -> Outcome<Vec<String>> {
+        let mut kept = 0;
         let cannot =
             |error: fusion_cortex_core::Error| storage("cannot clean the recorded prompts", &error);
         for (_, node) in self
@@ -161,10 +166,20 @@ impl Memory {
             .map_err(cannot)?
         {
             if let Some(clean) = without_known(&node) {
-                self.trace.amend(&clean).await.map_err(cannot)?;
+                if !self.trace.amend(&clean).await.map_err(cannot)?
+                    && self.node(node.id).await?.is_some()
+                {
+                    kept += 1;
+                }
             }
         }
-        Ok(())
+        Ok(match kept {
+            0 => Vec::new(),
+            1 => vec!["1 recorded prompt still holds the words of facts it knew".to_owned()],
+            _ => vec![format!(
+                "{kept} recorded prompts still hold the words of facts they knew"
+            )],
+        })
     }
 
     /// Finishes forgetting `doomed`, once the trace and the memory have let
@@ -414,6 +429,7 @@ impl Memory {
             nodes: nodes.len(),
             reanchored,
             restored,
+            warnings: Vec::new(),
         })
     }
 }

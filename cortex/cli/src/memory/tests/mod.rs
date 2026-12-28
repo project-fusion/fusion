@@ -751,6 +751,95 @@ async fn a_pass_keeps_nothing_of_a_source_forgotten_while_the_model_read_it() {
     assert!(memory.engram.facts().await.unwrap().is_empty());
 }
 
+/// The prompt a pass of Cortex 0.49 recorded, where it knew `fact`.
+fn old_prompt(fact: &str) -> Node {
+    let said = format!("Known facts:\n1. {fact}\n\nEpisodes:\n1. (May 1, 2026) A note.\n");
+    Node::new(
+        Detail::Context {
+            dropped: vec![],
+            format: None,
+            messages: vec![Message::text(Role::User, said)],
+            placed: vec![],
+            strategy: "extract/1".into(),
+            tools: vec![],
+        },
+        vec![],
+    )
+}
+
+#[tokio::test]
+async fn a_forget_leaves_no_known_fact_in_the_file_and_says_which_prompts_keep_theirs() {
+    let folder = std::env::temp_dir().join(format!("cortex-known-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("memory.db");
+    let location = format!("sqlite://{}", path.display());
+    let memory = Memory::open(&location).await.unwrap();
+    for number in 1..=2 {
+        let note = super::Note {
+            author: format!("file:///{number}.md"),
+            source: format!("file:///{number}.md"),
+            text: format!("Note {number}."),
+            trust: Trust::Workspace,
+        };
+        memory
+            .ingest(vec![note], &Scope::Personal, None)
+            .await
+            .unwrap();
+    }
+    // One as 0.49 left it, with no link, and one a build linked.
+    let (old, linked) = (
+        old_prompt("Zanzibar deploys."),
+        old_prompt("Quokka deploys."),
+    );
+    memory
+        .append(Id::new(), std::slice::from_ref(&old))
+        .await
+        .unwrap();
+    memory
+        .append(Id::new(), std::slice::from_ref(&linked))
+        .await
+        .unwrap();
+    let pool = sqlx::SqlitePool::connect(&location).await.unwrap();
+    sqlx::query("DELETE FROM links WHERE node = ?")
+        .bind(old.id.to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    let holds = |word: &str| {
+        std::fs::read_dir(&folder).unwrap().any(|file| {
+            std::fs::read(file.unwrap().path())
+                .unwrap()
+                .windows(word.len())
+                .any(|bytes| bytes == word.as_bytes())
+        })
+    };
+    assert!(holds("Zanzibar"));
+
+    let forgot = memory.forget("file:///1.md", false, false).await.unwrap();
+    assert_eq!(forgot.episodes.len(), 1, "it finishes");
+    let kept = ["1 recorded prompt still holds the words of facts it knew"];
+    assert_eq!(forgot.warnings, kept);
+    assert!(!holds("Zanzibar") && holds("Quokka"));
+
+    let script: Script =
+        serde_json::from_str(r#"{"replies":[{"when":[],"reply":{"facts":[]}}]}"#).unwrap();
+    let pass = memory
+        .consolidate(&script.provider("scripted"), None)
+        .await
+        .unwrap();
+    assert_eq!(
+        (pass.read, &pass.warnings[..]),
+        (1, &kept.map(String::from)[..])
+    );
+
+    memory.remove([linked.id]).await.unwrap();
+    let forgot = memory.forget("file:///2.md", false, false).await.unwrap();
+    assert!(forgot.warnings.is_empty());
+    drop(memory);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[tokio::test]
 async fn a_pass_and_a_forget_take_known_facts_out_of_earlier_prompts() {
     let reads = Arc::new(Mutex::new(Vec::new()));
@@ -771,20 +860,7 @@ async fn a_pass_and_a_forget_take_known_facts_out_of_earlier_prompts() {
         .ingest(vec![note], &Scope::Personal, None)
         .await
         .unwrap();
-    let old = Node::new(
-        Detail::Context {
-            dropped: vec![],
-            format: None,
-            messages: vec![Message::text(
-                Role::User,
-                "Known facts:\n1. Deploys happen on Fridays.\n\nEpisodes:\n1. A note.\n",
-            )],
-            placed: vec![],
-            strategy: "extract/1".into(),
-            tools: vec![],
-        },
-        vec![],
-    );
+    let old = old_prompt("Deploys happen on Fridays.");
     memory.append(Id::new(), &[old]).await.unwrap();
     let amended = || {
         let mut reads = reads.lock().unwrap();
