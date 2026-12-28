@@ -1,7 +1,8 @@
 /**
  * The visual tests' config for the site: five pages and four loading
  * stand-ins at 1440 and 390 light and 1440 dark, each pictured whole, from
- * `next start` over the production build.
+ * `next start` over the production build. The home page is pictured at 1920
+ * too.
  *
  * **The site had no visual check, and production showed why it needed one.**
  * On October 8, 2026 every code block on the site lost its syntax colors,
@@ -40,6 +41,18 @@
  * it fails.
  */
 import { defineConfig } from '@fusion.dev/helix-cli/visual'
+
+const ROUTES = [
+  { name: 'home', path: '/' },
+  { name: 'button', path: '/design/components/button' },
+  { name: 'sandbox', path: '/design/sandbox' },
+  { name: 'theme', path: '/design/theme', selector: '[data-preview-drawn]' },
+  { name: 'maps', path: '/maps' },
+  { name: 'components-loading', path: '/stand-ins/components' },
+  { name: 'insights-loading', path: '/stand-ins/insights' },
+  { name: 'reference-loading', path: '/stand-ins/reference' },
+  { name: 'wordmark-loading', path: '/stand-ins/wordmark' },
+]
 
 export default defineConfig({
   /* Each page's accessibility tree beside its pictures, so a lost label fails
@@ -86,6 +99,16 @@ export default defineConfig({
     },
     overlap: true,
   },
+  /* **Only the home page is pictured at 1920**, where the root has grown past
+     its 1440 size. Every page grows by the same rule, so one page catches a
+     fault in it. A shot is taken of every route, and `unstable` is the one
+     setting that leaves a route out of a shot. */
+  exceptions: ROUTES.filter(({ name }) => name !== 'home').map(({ name }) => ({
+    entry: name,
+    reason: 'Only the home page is pictured at 1920.',
+    shot: 'large',
+    unstable: true,
+  })),
   manifest: [
     '../../helix/headless/custom-elements.json',
     '../../helix/styled/custom-elements.json',
@@ -154,23 +177,14 @@ export default defineConfig({
     { name: 'wide', scheme: 'light', width: 1440 },
     { name: 'dark', scheme: 'dark', width: 1440 },
     { name: 'phone', scheme: 'light', width: 390 },
+    { name: 'large', scheme: 'light', width: 1920 },
   ],
   sources: [
     {
       baselines: 'baselines',
       kind: 'server',
       name: 'site',
-      routes: [
-        { name: 'home', path: '/' },
-        { name: 'button', path: '/design/components/button' },
-        { name: 'sandbox', path: '/design/sandbox' },
-        { name: 'theme', path: '/design/theme', selector: '[data-preview-drawn]' },
-        { name: 'maps', path: '/maps' },
-        { name: 'components-loading', path: '/stand-ins/components' },
-        { name: 'insights-loading', path: '/stand-ins/insights' },
-        { name: 'reference-loading', path: '/stand-ins/reference' },
-        { name: 'wordmark-loading', path: '/stand-ins/wordmark' },
-      ],
+      routes: ROUTES,
       start:
         'exec env SITE_STAND_INS=1 SITE_OFFLINE_MAPS=1 bunx next start --hostname 127.0.0.1 --port 3417',
       url: 'http://127.0.0.1:3417',
