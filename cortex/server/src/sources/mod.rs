@@ -40,7 +40,7 @@ pub use items::{
     DETAIL_KEYS, EVENTS, VERCEL_ENVIRONMENT,
 };
 pub(crate) use items::{
-    forgetting, keep_details, keep_kinds, principals_of, unkeep, unkeep_episodes,
+    digest, forgetting, keep_details, keep_kinds, principals_of, unkeep, unkeep_episodes,
 };
 pub(crate) use origins::{authored, origins_of, ORIGINS_SHOWN};
 pub use origins::{kind_of, origins, Origin};

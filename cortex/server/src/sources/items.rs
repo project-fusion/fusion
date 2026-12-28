@@ -431,7 +431,7 @@ pub fn hash(item: &Item) -> String {
 }
 
 /// The SHA-256 of `parts`, with a zero byte between each, in hexadecimal.
-pub(super) fn digest(parts: &[&str]) -> String {
+pub(crate) fn digest(parts: &[&str]) -> String {
     let mut digest = aws_lc_rs::digest::Context::new(&aws_lc_rs::digest::SHA256);
     for (at, part) in parts.iter().enumerate() {
         if at > 0 {
