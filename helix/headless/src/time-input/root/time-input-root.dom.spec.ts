@@ -742,8 +742,15 @@ describe('a time input says nothing of a time still being typed', () => {
 
 describe('an empty time input shows a time as you would type one', () => {
   /* `Intl` may write a narrow space before the half of the day. */
-  const shown = async (attrs: string): Promise<string> =>
-    control(await field(attrs)).placeholder.replace(/\s/g, ' ')
+  /* Not pointed at, since pointing draws the list: 5,760 rows with `seconds`,
+     which on a busy runner took the test past its five seconds. */
+  const shown = async (attrs: string): Promise<string> => {
+    const host = (await mount(
+      `<helix-headless-time-input label="Starts" ${attrs}></helix-headless-time-input>`,
+    )) as InputTime
+    await host.updateComplete
+    return control(host).placeholder.replace(/\s/g, ' ')
+  }
 
   test('in the clock, the parts, and the number of times the field takes', async () => {
     expect(await shown('locale="en-US"')).toBe('2:30 PM')
