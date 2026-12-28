@@ -500,8 +500,8 @@ impl Memory {
     /// current fact says. Returns `false` where either id is unknown, or
     /// where both are in one lineage. Where `new`'s lineage is less trusted
     /// than `old`'s, it names `old`'s head in [`Fact::contests`] instead,
-    /// both stay current, and this returns `false`. A contest it has open
-    /// already stays the one it names.
+    /// both stay current, and this returns `false`. Where it contests a
+    /// current fact already, that stays the one it names.
     ///
     /// Superseding what `new` contested ends that contest.
     ///
@@ -526,9 +526,7 @@ impl Memory {
         let trust = |id: Id| self.facts.iter().find(|f| f.id == id).map(|f| f.trust);
         if let (Some(old), Some(new)) = (trust(head), trust(target)) {
             if old > new {
-                if let Some(contesting) = self.facts.iter_mut().find(|f| f.id == target) {
-                    contesting.contests.get_or_insert(head);
-                }
+                self.open_contest(target, head);
                 return false;
             }
         }
@@ -633,11 +631,19 @@ impl Memory {
                 if back.older.contains(&fact.id) {
                     fact.superseded_by = None;
                 }
-                if fact.id == back.newer {
-                    // A fact here names one contest, and the one it has open
-                    // stays: this one goes unnamed. Postgres keeps both.
-                    fact.contests.get_or_insert(back.contests);
-                }
+            }
+            self.open_contest(back.newer, back.contests);
+        }
+    }
+
+    /// Names `contested` as what `fact` contests, unless it contests another
+    /// current fact already. A fact here names one contest, so this one then
+    /// goes unnamed, where Postgres keeps both.
+    fn open_contest(&mut self, fact: Id, contested: Id) {
+        let current: HashSet<Id> = self.current_facts().iter().map(|fact| fact.id).collect();
+        if let Some(fact) = self.facts.iter_mut().find(|held| held.id == fact) {
+            if fact.contests.is_none_or(|id| !current.contains(&id)) {
+                fact.contests = Some(contested);
             }
         }
     }

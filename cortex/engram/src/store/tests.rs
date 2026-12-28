@@ -115,6 +115,42 @@ async fn the_sqlite_store_conforms() {
     conformance::run(&super::Sqlite::in_memory().await.unwrap()).await;
 }
 
+/// A store that names one contest a fact gives the place to a new one once
+/// what it named is replaced. Postgres keeps the first and follows its chain.
+async fn a_contest_of_a_replaced_fact_makes_way(store: &dyn Store) {
+    let mut made = Vec::new();
+    for (text, trust) in [
+        ("way: first", Trust::Workspace),
+        ("way: next", Trust::Workspace),
+        ("way: rival", Trust::Untrusted),
+    ] {
+        let said = Episode::new(text, Id::new()).trusted(trust);
+        store.record(&said).await.unwrap();
+        made.push(Fact::new(text, vec![said.id], 0.8));
+    }
+    let [first, next, rival]: [Fact; 3] = made.try_into().unwrap();
+    store.assert_fact(&first, None).await.unwrap();
+    store.assert_fact(&rival, Some(first.id)).await.unwrap();
+    store.assert_fact(&next, Some(first.id)).await.unwrap();
+    let named = || async { store.fact(rival.id).await.unwrap().unwrap().contests };
+    assert_eq!(named().await, Some(first.id));
+
+    assert!(!store.supersede(next.id, rival.id).await.unwrap());
+
+    assert_eq!(named().await, Some(next.id));
+}
+
+#[tokio::test]
+async fn a_contest_of_a_replaced_fact_makes_way_in_memory() {
+    a_contest_of_a_replaced_fact_makes_way(&InMemory::new()).await;
+}
+
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn a_contest_of_a_replaced_fact_makes_way_in_sqlite() {
+    a_contest_of_a_replaced_fact_makes_way(&super::Sqlite::in_memory().await.unwrap()).await;
+}
+
 /// Installs `pgvector` in the database's default schema, where the server
 /// has it, before a suite makes a scratch schema. A store would otherwise
 /// create it in the first scratch schema to open, and dropping that

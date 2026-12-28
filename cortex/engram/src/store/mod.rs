@@ -154,9 +154,9 @@ pub trait Store: Send + Sync {
 
     /// Marks `old`'s lineage as superseded by the held fact `new`, as
     /// [`Memory::supersede`] does, and returns whether it did. A less trusted
-    /// `new` contests `old` instead, and its first contest stays the one
-    /// [`Fact::contests`] names. Superseding what `new` contested ends that
-    /// contest.
+    /// `new` contests `old` instead, and where it contests a current fact
+    /// already, that stays the one [`Fact::contests`] names. Superseding what
+    /// `new` contested ends that contest.
     ///
     /// # Errors
     ///

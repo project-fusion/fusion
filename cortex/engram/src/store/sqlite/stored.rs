@@ -181,13 +181,7 @@ impl Store for Sqlite {
         let old = Self::fact_trust(&mut *transaction, head).await?;
         let new = Self::fact_trust(&mut *transaction, target).await?;
         if old > new {
-            // A contest it has open already stays the one it names.
-            sqlx::query("UPDATE facts SET contests = ? WHERE id = ? AND contests IS NULL")
-                .bind(head.to_string())
-                .bind(target.to_string())
-                .execute(&mut *transaction)
-                .await
-                .map_err(storage)?;
+            Self::open_contest(&mut *transaction, target, head).await?;
             transaction.commit().await.map_err(storage)?;
             return Ok(false);
         }

@@ -306,7 +306,7 @@ impl Postgres {
     }
 
     /// Makes current again each fact the lineages of `facts` replaced with a
-    /// less trusted one, and marks the newer fact as contesting it, as
+    /// less trusted one, and marks the newer fact as contesting each, as
     /// [`crate::given_back`] reads them.
     ///
     /// In shared mode a line behind a fact ends where a person settled a
@@ -386,8 +386,12 @@ impl Postgres {
                 .execute(&mut *connection)
                 .await
                 .map_err(storage_error)?;
-            self.add_contest(connection, back.newer.0, back.contests.0)
-                .await?;
+            // The most trusted first, which the column takes where it is empty.
+            let others = back.older.iter().filter(|id| **id != back.contests);
+            for contested in std::iter::once(&back.contests).chain(others) {
+                self.add_contest(connection, back.newer.0, contested.0)
+                    .await?;
+            }
             revived.extend(older);
             contesting.push(back.newer.0);
         }

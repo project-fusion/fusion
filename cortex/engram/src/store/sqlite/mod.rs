@@ -419,15 +419,31 @@ impl Sqlite {
             .execute(&mut *transaction)
             .await
             .map_err(storage)?;
-            // A fact here names one contest, and the one it has open stays:
-            // this one goes unnamed. Postgres keeps both.
-            sqlx::query("UPDATE facts SET contests = ? WHERE id = ? AND contests IS NULL")
-                .bind(back.contests.to_string())
-                .bind(back.newer.to_string())
-                .execute(&mut *transaction)
-                .await
-                .map_err(storage)?;
+            Self::open_contest(&mut *transaction, back.newer, back.contests).await?;
         }
+        Ok(())
+    }
+
+    /// Names `contested` as what `fact` contests, unless it contests another
+    /// current fact already. A fact here names one contest, so this one then
+    /// goes unnamed, where Postgres keeps both.
+    async fn open_contest(
+        executor: impl sqlx::SqliteExecutor<'_>,
+        fact: Id,
+        contested: Id,
+    ) -> Result<()> {
+        sqlx::query(
+            "UPDATE facts SET contests = ?
+                 WHERE id = ? AND NOT EXISTS (
+                     SELECT 1 FROM facts AS named
+                     WHERE named.id = facts.contests AND named.superseded_by IS NULL
+                 )",
+        )
+        .bind(contested.to_string())
+        .bind(fact.to_string())
+        .execute(executor)
+        .await
+        .map_err(storage)?;
         Ok(())
     }
 
