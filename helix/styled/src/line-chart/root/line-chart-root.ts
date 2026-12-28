@@ -2,7 +2,9 @@ import { customElement, PLOT_WIDTH, reducedMotion, rowLabels } from '@fusion.dev
 import { HelixHeadlessLineChart } from '@fusion.dev/helix-headless/line-chart'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
+import { styles as axisTitleStyles } from '../../shared/chart/axis-titles.css.js'
 import { styles as motionStyles } from '../../shared/chart/motion.css.js'
+import { styles as referenceStyles } from '../../shared/chart/references.css.js'
 import { styles as rescaleStyles } from '../../shared/chart/rescale.css.js'
 import { styles as seriesStyles } from '../../shared/chart/series.css.js'
 import { styles as sonifyStyles } from '../../shared/chart/sonify.css.js'
@@ -143,7 +145,9 @@ export class HelixLineChart extends HelixHeadlessLineChart {
   material?: 'clear' | 'frosted' | 'glass'
 
   static override styles: CSSResultGroup = [
+    axisTitleStyles,
     motionStyles,
+    referenceStyles,
     rescaleStyles,
     seriesStyles,
     statusStyles,

@@ -1,0 +1,90 @@
+import '@fusion.dev/helix-testing/dom/register'
+import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import { part, registerDom, settle, type Updatable } from '@fusion.dev/helix-testing/dom'
+
+/** `reference-lines` and the axis titles, which Line Chart shares with the other charts. */
+beforeAll(async () => {
+  registerDom()
+  await import('../index.js')
+})
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+const VISITS = `<table id="visits"><thead><tr><th scope="col">Month</th><th scope="col">Web</th></tr></thead><tbody>
+  <tr><th scope="row">Jan</th><td data-value="10">10</td></tr>
+  <tr><th scope="row">Feb</th><td data-value="40">40</td></tr>
+</tbody></table>`
+
+const chart = async (attributes: string): Promise<Updatable> => {
+  document.body.innerHTML = `${VISITS}<helix-headless-line-chart for="visits" ${attributes}></helix-headless-line-chart>`
+  const host = document.querySelector('helix-headless-line-chart') as Updatable
+  await settle(host)
+  return host
+}
+
+const parts = (host: Updatable, name: string): Element[] => [
+  ...(host.shadowRoot?.querySelectorAll(`[part~="${name}"]`) ?? []),
+]
+
+/** The chart's description, resolved from the plot. */
+const described = (host: Updatable): string => {
+  const ids = part(host, 'plot')?.getAttribute('aria-describedby')?.split(' ') ?? []
+  const scope = host.shadowRoot as ShadowRoot
+  return ids.map((id) => scope.getElementById(id)?.textContent?.trim() ?? `missing ${id}`).join(' ')
+}
+
+const labels = (host: Updatable): Array<string | undefined> =>
+  parts(host, 'reference-label').map((one) => one.textContent?.trim())
+
+describe('line chart reference lines', () => {
+  test('a line past the readings is on the scale, named beside it and in the description', async () => {
+    const host = await chart('reference-lines="80 Target; 25"')
+    expect(labels(host)).toEqual(['Target 80', '25'])
+    expect(described(host)).toContain('Target 80; 25.')
+    expect(parts(host, 'reference-line')).toHaveLength(2)
+    const levels = parts(host, 'tick').map((one) => Number(one.textContent))
+    expect(Math.max(...levels)).toBeGreaterThanOrEqual(80)
+  })
+
+  test('a line past an end the page set is left out of the drawing and the words', async () => {
+    const host = await chart('max="50" reference-lines="80 Target; 25 Low"')
+    expect(labels(host)).toEqual(['Low 25'])
+    expect(described(host)).not.toContain('Target')
+  })
+
+  test('a list set as a property is read, and its changes are drawn', async () => {
+    const host = (await chart('')) as Updatable & { referenceLines?: unknown }
+    expect(part(host, 'references')).toBeNull()
+    host.referenceLines = [{ label: 'Goal', value: 30 }]
+    await settle(host)
+    expect(labels(host)).toEqual(['Goal 30'])
+    host.referenceLines = undefined
+    await settle(host)
+    expect(labels(host)).toEqual([])
+  })
+
+  test('reference-label words each line', async () => {
+    const host = await chart('reference-lines="30 Goal" reference-label="{label}: {value}"')
+    expect(labels(host)).toEqual(['Goal: 30'])
+  })
+
+  test('the titles are drawn, and hidden from the accessibility tree', async () => {
+    const host = await chart('x-title="Month" y-title="Visits"')
+    for (const [name, text] of [
+      ['x-name', 'Month'],
+      ['y-name', 'Visits'],
+    ] as const) {
+      expect(part(host, name)?.textContent).toBe(text)
+      expect(part(host, name)?.getAttribute('aria-hidden')).toBe('true')
+    }
+  })
+
+  test('with neither option, nothing of them is drawn', async () => {
+    const host = await chart('')
+    for (const name of ['reference-line', 'reference-label', 'references', 'x-name', 'y-name']) {
+      expect(part(host, name)).toBeNull()
+    }
+  })
+})

@@ -5,6 +5,7 @@ import {
   CHART_ABOUT,
   CHART_KEYS,
   CHART_PLOT,
+  CHART_REFERENCES,
   columnPoints,
   customElement,
   drawTooltip,
@@ -21,6 +22,7 @@ import {
   linePath,
   listsSeries,
   MIRROR_RULE,
+  MixinChartAxes,
   MixinChartSource,
   MixinChartStatus,
   PLOT_HEIGHT,
@@ -28,6 +30,7 @@ import {
   PlotLevelsController,
   type Point,
   RESTING_LEVELS,
+  type ReferenceScale,
   type Row,
   repeat,
   rowLabels,
@@ -257,6 +260,9 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart mark - The invisible point the tooltip is anchored to.
  * @csspart plot - The drawing, which takes focus to be read by key. With nothing to draw, a group named as the chart is, holding the `empty` or `loading` part.
  * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
+ * @csspart reference-label - One of the `reference-lines`' words, in `reference-label`, over the plot. It carries `data-side`, `above` or `below` a level line, or `before` or `after` an upright one.
+ * @csspart reference-line - The rule at one of the `reference-lines`, moved to its value with `translate`.
+ * @csspart references - The `reference-lines` in words, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The chart's name and each series' highest reading, written as a sentence for screen readers. Hide it visually.
  * @csspart svg - The drawing surface the bars and lines sit on.
@@ -280,6 +286,8 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart tooltip-surface-right - The bubble while it is right of the reading. Set together with `tooltip-surface`.
  * @csspart tooltip-surface-top - The bubble while it is above the reading. Set together with `tooltip-surface`.
  * @csspart tooltip-value - A column's value inside the tooltip.
+ * @csspart x-name - The title of the axis along the bottom, from `x-title`.
+ * @csspart y-name - The title of the axis up the side, from `y-title`.
  *
  * @cssproperty --bar-chart-axis - The width of an axis, in `ch`, set from the widest number on it. The chart sets it on the axis itself, and only when the categories run along the bottom. In a horizontal chart the axis is a row, one line high.
  * @cssproperty --bar-chart-bar-share - How thick a column is drawn, in hundredths of the axis. The chart sets it on the drawing.
@@ -304,7 +312,9 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @cssstate loading - While the `loading` part stands in the plot.
  */
 @customElement('helix-headless-bar-chart')
-export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(HelixElement)) {
+export class HelixHeadlessBarChart extends MixinChartAxes(
+  MixinChartStatus(MixinChartSource(HelixElement)),
+) {
   protected static override markRules = [MIRROR_RULE]
 
   /**
@@ -581,8 +591,8 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     const categories = series.length === 0 ? [] : this.categorized.categories
     if (categories.length === 0) {
       return this.orientation === 'horizontal'
-        ? this.renderEmpty()
-        : html`${this.renderEmpty()}${LABELS_KEPT}`
+        ? html`${this.renderEmpty()}${this.renderTitles()}`
+        : html`${this.renderEmpty()}${LABELS_KEPT}${this.renderTitles()}`
     }
 
     const { domain, floor, other, widest, y, z } = this.frameOf(series, categories.length)
@@ -614,14 +624,16 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       z === undefined
         ? nothing
         : this.renderAxis(z, other, 'secondary', sideways, widest, tint, otherBefore)
-    }${this.renderLabels(categories)}${this.renderSummary(series)}${this.renderAbout({
-      count: categories.length,
-      first: categories[0] ?? '',
-      high: domain[1],
-      last: categories.at(-1) ?? '',
-      low: domain[0],
-      series: series.filter((one) => this.showsSeries(one)).length,
-    })}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+    }${this.renderLabels(categories)}${this.renderTitles()}${this.renderSummary(series)}${this.renderAbout(
+      {
+        count: categories.length,
+        first: categories[0] ?? '',
+        high: domain[1],
+        last: categories.at(-1) ?? '',
+        low: domain[0],
+        series: series.filter((one) => this.showsSeries(one)).length,
+      },
+    )}${this.renderReferenceWords(this.referenceScale(y, domain))}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**
@@ -648,6 +660,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       this.orientation === 'horizontal' ? this.levels.measuredAcross : 0,
       this.min,
       this.max,
+      this.referenceKey(),
       wordsLocale(this),
       series.map((one) => (this.showsSeries(one) ? 1 : 0)).join(''),
     ].join(' ')
@@ -682,7 +695,9 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       const found = readingsOf(shown.filter(which))
       return found.length > 0 ? found : values.length > 0 ? values : [0]
     }
-    const [low, high] = extent(scaled.size === 0 ? on(() => true) : on((one) => !own(one)))
+    const [low, high] = this.withReferences(
+      extent(scaled.size === 0 ? on(() => true) : on((one) => !own(one))),
+    )
     /* **The range is inverted for columns and not for bars**, which is the
        whole of what makes the two directions different arithmetic rather than
        one drawing turned on its side. SVG counts down from the top, so a column
@@ -750,6 +765,20 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     const frame = { aim, domain, floor, other, reach, widest, y, z }
     this.framed = { frame, key, series }
     return frame
+  }
+
+  /** The value scale as `reference-lines` is drawn against it: the first, where there are two. */
+  private referenceScale(
+    y: (value: number) => number,
+    domain: readonly [number, number],
+  ): ReferenceScale {
+    return {
+      domain,
+      format: formatNumbers(wordsLocale(this)),
+      place: (value) => (y(value) / PLOT_HEIGHT) * 100,
+      room: this.levels.lineRoom,
+      upright: this.orientation === 'horizontal',
+    }
   }
 
   /** Each series' highest reading, held by series, which the summary says on every render. */
@@ -1103,6 +1132,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
         [
           this.named ? 'helix-chart-summary' : '',
           CHART_ABOUT,
+          this.saysReferences(this.referenceScale(y, domain)) ? CHART_REFERENCES : '',
           this.keysLabel === '' ? '' : CHART_KEYS,
         ]
           .filter(Boolean)
@@ -1183,7 +1213,9 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
               : nothing,
           )
         }
+        ${this.renderReferences(this.referenceScale(y, domain))}
       </svg>
+      ${this.renderReferenceLabels(this.referenceScale(y, domain))}
       ${this.renderTooltip()}
     </div>`
   }

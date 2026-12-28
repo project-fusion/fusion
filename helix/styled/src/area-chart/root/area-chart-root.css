@@ -8,6 +8,8 @@
   grid-template-rows: minmax(var(--area-chart-block-size, 12em), 1fr);
   display: grid;
   gap: var(--area-chart-gap, var(--helix-space-2xs));
+  /* Room for the title over the axis, where `y-title` gives one. */
+  padding-block-start: var(--_chart-title-room, var(--helix-space-none));
   position: relative;
 }
 
@@ -176,7 +178,11 @@
   /* Room over the plot for the top number, which is centered on the plot's
      top edge now that the top of the scale is a numbered level, and hung
      half its height out of the chart's box without this. */
-  padding-block-start: calc(var(--helix-text-xs) / 2);
+  padding-block-start: calc(
+    var(--helix-text-xs) /
+    2 +
+    var(--_chart-title-room, var(--helix-space-none))
+  );
 }
 
 :host(:not([value-axis="none"])) [part="axis"] {
@@ -186,7 +192,8 @@
 }
 
 :host(:not([value-axis="none"])) [part="plot"],
-:host(:not([value-axis="none"])) [part="labels"] {
+:host(:not([value-axis="none"])) [part="labels"],
+:host(:not([value-axis="none"])) [part="x-name"] {
   grid-column: 2;
 }
 

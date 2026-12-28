@@ -1,0 +1,58 @@
+/* Lines across the plot at values to measure the readings against, from
+   `reference-lines`, shared by Line, Area, Bar, and Scatter Chart. */
+
+/* A dashed rule over the marks, in the ink of the page's words, so it reads
+   over a bar as over the ground and is not taken for a series. */
+[part="reference-line"] {
+  stroke: var(--helix-color-foreground);
+  stroke-dasharray: 4 4;
+  stroke-width: var(--helix-border-thin);
+  transition: translate
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal)))
+    var(--_chart-move-easing, var(--helix-easing-decelerate));
+  vector-effect: non-scaling-stroke;
+}
+
+/* The line's words at its far end, over the line, or under it where another's
+   are in the way. On ground of their own, so they read over a bar. */
+[part="reference-label"] {
+  background-color: var(--helix-color-surface);
+  border-radius: var(--helix-radii-sm);
+  color: var(--helix-color-foreground);
+  font-size: var(--helix-text-xs);
+  font-variant-numeric: tabular-nums;
+  inset-inline-end: 0;
+  line-height: 1.25;
+  max-inline-size: 100%;
+  overflow: hidden;
+  padding-inline: var(--helix-space-2xs);
+  pointer-events: none;
+  position: absolute;
+  text-overflow: ellipsis;
+  transition:
+    inset-block-start
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal)))
+    var(--_chart-move-easing, var(--helix-easing-decelerate)),
+    inset-inline-start
+    var(--_chart-scale-duration, var(--_chart-move-duration, var(--helix-duration-normal)))
+    var(--_chart-move-easing, var(--helix-easing-decelerate));
+  white-space: nowrap;
+}
+
+[part="reference-label"][data-side="above"] {
+  translate: 0 calc(-100% - var(--helix-border-thin));
+}
+
+/* An upright line's words stand at the top of the plot, beside the line. */
+[part="reference-label"][data-side="after"],
+[part="reference-label"][data-side="before"] {
+  inset-inline-end: auto;
+}
+
+[part="reference-label"][data-side="before"] {
+  translate: -100% 0;
+}
+
+[part="reference-label"][data-side="before"]:dir(rtl) {
+  translate: 100% 0;
+}

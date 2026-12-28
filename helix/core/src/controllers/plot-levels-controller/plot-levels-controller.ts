@@ -12,6 +12,9 @@ export const RESTING_LEVELS = 5
 /** The fewest levels a measured plot aims for: a scale needs two numbers to be read. */
 const FEWEST_LEVELS = 2
 
+/** How tall a line's words stand beside it, in lines of the axis' text: the line and its padding. */
+const WORDS_LINE = 1.5
+
 /** How many lines of the axis' text each level has to itself. */
 const LINES_PER_LEVEL = 2.5
 
@@ -105,6 +108,16 @@ export class PlotLevelsController implements ReactiveController {
     return this.fit
   }
 
+  /**
+   * How much of the plot a line of its numbers takes, from 0 to 100, or nothing
+   * before it is measured: the room a line's words need beside it.
+   */
+  get lineRoom(): number | undefined {
+    return this.room
+  }
+
+  private room: number | undefined
+
   /** How many times the room across the plot has been measured anew, for a host that holds what it fitted. */
   get measuredAcross(): number {
     return this.changes
@@ -179,6 +192,7 @@ export class PlotLevelsController implements ReactiveController {
     const box = plot.getBoundingClientRect()
     const line = lineOf(getComputedStyle(tick))
     const fit = levelsThatFit(box.height, line)
+    this.room = box.height > 0 && line > 0 ? (line * WORDS_LINE * 100) / box.height : undefined
     const numbers = [...this.host.renderRoot.querySelectorAll('[part~="tick"]')]
     let char = 0
     for (const one of numbers) {

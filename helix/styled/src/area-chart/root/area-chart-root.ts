@@ -1,7 +1,9 @@
 import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessAreaChart } from '@fusion.dev/helix-headless/area-chart'
 import type { CSSResultGroup } from 'lit'
+import { styles as axisTitleStyles } from '../../shared/chart/axis-titles.css.js'
 import { styles as motionStyles } from '../../shared/chart/motion.css.js'
+import { styles as referenceStyles } from '../../shared/chart/references.css.js'
 import { styles as rescaleStyles } from '../../shared/chart/rescale.css.js'
 import { styles as seriesStyles } from '../../shared/chart/series.css.js'
 import { styles as sonifyStyles } from '../../shared/chart/sonify.css.js'
@@ -72,7 +74,9 @@ export class HelixAreaChart extends HelixHeadlessAreaChart {
   static override tier = 'helix-'
 
   static override styles: CSSResultGroup = [
+    axisTitleStyles,
     motionStyles,
+    referenceStyles,
     rescaleStyles,
     seriesStyles,
     statusStyles,
