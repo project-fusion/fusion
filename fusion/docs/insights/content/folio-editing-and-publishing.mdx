@@ -74,14 +74,25 @@ To send it now, choose **Publish Now**. To stop it, choose the arrow beside
 ## Delete a File
 
 An owner, an admin, or an editor who may publish can delete a photo or
-another file.
+another file. Another editor can take it off your pages in a change, and ask
+for a review.
 
-1. Choose **Media** in Folio's sidebar, then choose the file.
-2. Look at **Used On**. Folio deletes a file only when nothing uses it, so
-   take it off each place first. A change you have not published counts too.
-3. Choose **Delete**, then **Delete File**.
+1. Choose **Media** in Folio's sidebar, then choose the file. **Used On**
+   lists each place that uses it.
+2. Choose **Delete**. If nothing uses the file, choose **Delete File**, and
+   it is deleted at once.
+3. If a page uses it, choose **Remove** to take it off every page, or
+   **Replace** to choose another file for those places. Where a page needs an
+   image, only **Replace** shows.
+4. Folio makes one change. Look at it, then publish it. The file is deleted
+   once the change is on your site and nothing else uses the file.
 
-You cannot bring the file back. After you delete it:
+To keep the file, choose **Keep File** in the change before you publish it.
+
+To delete several files, choose **Select** in **Media**, then each file, then
+**Delete**.
+
+You cannot bring a deleted file back. After it is deleted:
 
 - It stops opening on your site. That can take a few minutes.
 - A browser that already showed it may keep its own copy.
@@ -89,3 +100,12 @@ You cannot bring the file back. After you delete it:
 - An older version of a page that used the photo shows
   **This image was deleted** in its place.
 - Its name is not used again. To upload the file later, give it another name.
+
+## Replace a File
+
+1. In **Media**, choose the file, then choose **Replace**.
+2. Choose another file, or upload one. For a photo, write its
+   **Alternative text**, which says what the photo shows.
+3. Choose **Make Change**, then publish the change.
+
+The old file stays in **Media**.
