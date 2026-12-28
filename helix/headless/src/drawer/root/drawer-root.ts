@@ -1,6 +1,5 @@
 import {
   AriaForwardController,
-  auditName,
   autofocusTarget,
   BackdropPress,
   CommandController,
@@ -16,7 +15,6 @@ import {
   FocusScopeController,
   focusAs,
   HelixElement,
-  headingsIn,
   isRtl,
   KeyboardLiftController,
   lockScroll,
@@ -27,7 +25,6 @@ import {
   openingFocus,
   parseSnapPoints,
   raiseAbove,
-  reflectElements,
   refocusWithin,
   type SwipeEdge,
   settleSwipe,
@@ -39,8 +36,8 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { wordsIn } from '../../dialog/description.js'
 import { closeOnDialogSubmit, commandValue } from '../../dialog/form-method.js'
+import { DialogSpoken } from '../../dialog/spoken.js'
 import { beyondWindow } from '../reveal.js'
 import { startsSwipe } from '../swipe-start.js'
 
@@ -650,49 +647,8 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
     this.requestOpen(false)
   }
 
-  /** Whether the `header` slot's heading is what currently names the panel. */
-  private namedByHeader = false
-
-  /**
-   * Names the panel by its heading, where nothing else names it.
-   *
-   * An element reference, because the heading is in the light DOM and the
-   * `<dialog>` is in this shadow root, which an IDREF cannot cross. `label` and
-   * an `aria-labelledby` on the host come first. A browser without element
-   * reflection keeps the fallback name.
-   */
-  private nameByHeader(): void {
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="header"]')
-    const heading =
-      this.label || this.hasAttribute('aria-labelledby')
-        ? []
-        : headingsIn(slot?.assignedElements({ flatten: true }) ?? [])
-    this.namedByHeader = reflectElements(
-      this.panel,
-      'ariaLabelledByElements',
-      heading,
-      this.namedByHeader,
-    )
-  }
-
-  /** Whether the body's words are what currently describe the panel. */
-  private describedByBody = false
-
-  /**
-   * Describes the panel by the words at the start of its body, where nothing
-   * else describes it, as `Dialog` does. An `aria-describedby` on the host
-   * comes first.
-   */
-  private describeByBody(): void {
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')
-    const said = this.hasAttribute('aria-describedby') ? [] : wordsIn(slot)
-    this.describedByBody = reflectElements(
-      this.panel,
-      'ariaDescribedByElements',
-      said,
-      this.describedByBody,
-    )
-  }
+  /** What a screen reader says of it: its name and its description. */
+  private readonly spoken = new DialogSpoken(this, () => this.panel)
 
   /** Watches the content region and what is slotted into it for a change of size. */
   private contentSizes: ResizeObserver | undefined
@@ -747,7 +703,7 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
 
   /** The body's slot changed: its description, and whether it scrolls. */
   private readonly handleBodyChange = (): void => {
-    this.describeByBody()
+    this.spoken.describe()
     this.watchContent()
   }
 
@@ -780,8 +736,8 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed)
-    this.nameByHeader()
-    this.describeByBody()
+    this.spoken.name()
+    this.spoken.describe()
     /* Closed by a drag, the panel stays in the top layer, and at its snap
        point, until its glide off the edge lands: see `finishClose`. */
     if (changed.has('open') && !this.open && !this.drags.dragging) {
@@ -808,19 +764,7 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
     if (this.open && !panel.open) {
       /* Asked once the drawer first opens, as `Dialog` asks: a panel named by
          `fallback-label` alone is announced as "Drawer". */
-      auditName(
-        this,
-        () => null,
-        'dialog',
-        () =>
-          this.label !== '' ||
-          this.namedByHeader ||
-          headingsIn(
-            this.renderRoot
-              .querySelector<HTMLSlotElement>('slot[name="header"]')
-              ?.assignedElements({ flatten: true }) ?? [],
-          ).length > 0,
-      )
+      this.spoken.audit()
       /* Before anything moves it, while the opener still holds focus. */
       const focusing = openingFocus()
       endExit(panel)
@@ -901,7 +845,7 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
       @keydown=${this.handleKeydown}
       @pointerdown=${this.press}
     >
-      <div part="header"><slot name="header" @slotchange=${this.nameByHeader}></slot></div>
+      <div part="header"><slot name="header" @slotchange=${() => this.spoken.name()}></slot></div>
       <div part="content"><slot @slotchange=${this.handleBodyChange}></slot></div>
       <div part="footer"><slot name="footer"></slot></div>
       ${
