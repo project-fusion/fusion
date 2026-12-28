@@ -170,9 +170,9 @@ impl Memory {
         let shared_nodes = shared_sources(&chosen, &mine, asking.copier);
         let mut contested = contested(&facts, asking.shared);
         // A contest of a replaced fact is of the fact that stands in its place.
-        for replaced in facts.iter().filter_map(|fact| fact.contests) {
-            if !mine.contains(&replaced) {
-                contested.extend(self.standing(replaced).await?.map(|fact| fact.id));
+        for fact in &facts {
+            if fact.contests.is_some_and(|other| !mine.contains(&other)) {
+                contested.extend(self.contested(fact).await?.map(|other| other.id));
             }
         }
 
