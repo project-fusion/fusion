@@ -14,7 +14,7 @@
    moving. */
 /* The color is resolved here, where the template writes the series, and not
    on the host, which would resolve it before the series is known. */
-[part="pointer"] {
+[part~="pointer"] {
   --_cursor-color: var(--cursor-color, var(--_cursor-series, var(--helix-color-primary)));
 
   align-items: start;
@@ -38,7 +38,7 @@
 }
 
 /* The name in the person's color, a little below and after the tip. */
-[part="label"] {
+[part~="label"] {
   background-color: var(--_cursor-color);
   border-radius: var(--helix-radii-full);
   color: var(--cursor-on-color, var(--helix-color-background));
@@ -47,11 +47,82 @@
   font-weight: var(--helix-weight-medium);
   margin-block-start: var(--helix-space-md);
   padding: var(--helix-space-2xs) var(--helix-space-xs);
+  transition:
+    opacity var(--helix-duration-normal) var(--helix-easing-standard),
+    scale var(--helix-duration-normal) var(--helix-easing-standard);
   white-space: nowrap;
 }
 
+/* A rested name shrinks into the arrow or the caret it belongs to. */
+[part~="label-folded"] {
+  opacity: 0;
+  scale: 0.5;
+}
+
+/* **A caret is a bar as tall as the line**, centered on the place between two
+   letters. A border and no ground, so forced colors draw it. */
+[part~="pointer-caret"] {
+  block-size: var(--_cursor-line, 1lh);
+  inline-size: 0;
+  position: relative;
+}
+
+[part="caret"] {
+  block-size: 100%;
+  border-left: var(--helix-border-thick) solid var(--_cursor-color);
+  left: calc(var(--helix-border-thick) / -2);
+  position: absolute;
+}
+
+/* **The name stands on the line above**, where the words being written never
+   reach. `left` and not the inline start, as `x` is. The shift and the room
+   are measured, so the name stays in the box. */
+[part~="pointer-caret"] > [part~="label"] {
+  border-radius: var(--helix-radii-sm);
+  bottom: 100%;
+  box-sizing: border-box;
+  inline-size: max-content;
+  left: calc(var(--helix-border-thick) / -2);
+  line-height: var(--helix-leading-tight);
+  margin: 0;
+  max-inline-size: var(--_cursor-room, none);
+  overflow: hidden;
+  padding: 0.125rem var(--helix-space-2xs);
+  position: absolute;
+  text-overflow: ellipsis;
+  transform-origin: calc(var(--_cursor-shift, 0px) * -1) 100%;
+  translate: var(--_cursor-shift, 0) 0;
+}
+
+[part~="pointer-caret"] > [part~="label-below"] {
+  bottom: auto;
+  top: 100%;
+  transform-origin: calc(var(--_cursor-shift, 0px) * -1) 0;
+}
+
+/* The dot a folded name leaves, in the space between two lines of text. */
+[part="mark"] {
+  --_cursor-mark: calc(var(--helix-border-thick) * 3);
+
+  background-color: var(--_cursor-color);
+  block-size: var(--_cursor-mark);
+  border-radius: var(--helix-radii-full);
+  inline-size: var(--_cursor-mark);
+  left: calc(var(--_cursor-mark) / -2);
+  position: absolute;
+  scale: 0;
+  top: calc(var(--_cursor-mark) / -2);
+  transition: scale var(--helix-duration-normal) var(--helix-easing-standard);
+}
+
+[part~="label-folded"] ~ [part="mark"] {
+  scale: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [part="pointer"] {
+  [part~="pointer"],
+  [part~="label"],
+  [part="mark"] {
     transition: none;
   }
 }
