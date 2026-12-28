@@ -121,6 +121,12 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
             let alice = Shared::exchange(&base, "cli-alice", organization)
                 .await
                 .unwrap();
+            assert_ne!(
+                alice.token(),
+                "cli-alice",
+                "the service's token, never the sign-in it was given for"
+            );
+            assert!(!format!("{alice:?}").contains(alice.token()));
             let refused = alice
                 .ask(Purpose::Share, &[("mine", Scope::Personal)], None, None)
                 .await;
