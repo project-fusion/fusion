@@ -75,13 +75,13 @@
     margin var(--helix-duration-normal) var(--helix-easing-standard);
 }
 
-/* **On a touch screen each control grows to the target.** The buttons sit a
-   `2xs` gap apart, and zoom in and out touch, so a press box past one took
-   the press from the one beside it: measured on Map at 390, each reached 36
-   to 39 of the 44. The glyph stays half its button, as above. */
+/* **On a touch screen the controls stand a press apart.** Each keeps its drawn
+   size, as every other control does, and its press is the target, so the gap is
+   what the press takes past the button: 12 beside 32. A `2xs` gap let one
+   press box take the press from the one beside it. */
 @media (pointer: coarse) {
   [part="controls"] {
-    --icon-button-size: max(var(--helix-size-control-tight), var(--helix-size-target));
+    gap: max(var(--helix-space-2xs), var(--helix-size-target) - var(--icon-button-size));
   }
 }
 
