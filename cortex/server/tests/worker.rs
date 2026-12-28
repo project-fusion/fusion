@@ -714,6 +714,17 @@ async fn an_items_old_text_is_forgotten_only_after_its_new_text_is_consolidated(
             panic!("the old text is consolidated");
         };
         let fact = asserted[0];
+        // As a trust policy records an item it raised.
+        sql(
+            &world,
+            &format!(
+                "INSERT INTO policy_trusted
+                     (episode, source, key, kind, enabled_by, enabled_at, raised_at, facts)
+                 VALUES ('{}', 'feed', 'pr:1', 'answer', 'account:alice', now(), now(), '{{}}')",
+                old.id.0
+            ),
+        )
+        .await;
 
         let new = written("A PR, edited, says deploys are on Fridays at noon.");
         store.record(&new).await.unwrap();
@@ -744,6 +755,16 @@ async fn an_items_old_text_is_forgotten_only_after_its_new_text_is_consolidated(
             .unwrap();
         transaction.commit().await.unwrap();
         assert_eq!(waiting, 0, "settled");
+        // The next pass finds the old text gone, and reads no forget in it.
+        fusion_cortex_server::trusted::rehold(&held, &store, None, world.organization).await;
+        let mut transaction = held.begin().await.unwrap();
+        let (edited, forgotten): (i64, i64) =
+            sqlx::query_as("SELECT COUNT(reheld_at), COUNT(forgotten_at) FROM policy_trusted")
+                .fetch_one(&mut *transaction)
+                .await
+                .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!((edited, forgotten), (1, 0), "an edit is no forget");
     })
     .await;
 }

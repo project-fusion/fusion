@@ -299,10 +299,14 @@ impl Worker {
         if crate::sources::take(&mut write, source).await.is_err() {
             return Ok(());
         }
+        let storage = |refusal: crate::Refusal| Error::Storage(refusal.message);
+        crate::trusted::edited(&mut write, old, episode)
+            .await
+            .map_err(storage)?;
         write.forget_quoted(&[Id(old)]).await?;
         crate::sources::settled(&mut write, source, key, episode)
             .await
-            .map_err(|refusal| Error::Storage(refusal.message))?;
+            .map_err(storage)?;
         write.finish().await
     }
 }

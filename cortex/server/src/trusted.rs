@@ -50,7 +50,8 @@
 //! **Forget stops a policy that is wrong.** Forgetting a fact a policy
 //! trusted forgets the item it rests on, and once more than one in ten of a
 //! source's policy-trusted items in a week are forgotten, the service turns
-//! the policy off, which holds the rest again.
+//! the policy off, which holds the rest again. An item its source sent again
+//! with other text is an edit, and counts as no forget ([`edited`]).
 
 use std::{
     collections::{HashMap, HashSet},
@@ -1017,6 +1018,34 @@ async fn reheld(connection: &mut PgConnection, episode: Uuid, why: &str) -> Resu
         .execute(&mut *connection)
         .await
         .map_err(failed)?;
+    Ok(())
+}
+
+/// Records that `new`, a later text of the same item, took the place of
+/// `episode`, in the write that forgets `episode`: the source's own edit, so
+/// [`rehold`] does not read it as a person's forget. Where `new` is gone too,
+/// someone forgot the item, and it counts.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub(crate) async fn edited(
+    connection: &mut PgConnection,
+    episode: Uuid,
+    new: Uuid,
+) -> Result<(), Refusal> {
+    sqlx::query(
+        "UPDATE policy_trusted SET reheld_at = $3, reheld_why = $4
+         WHERE episode = $1 AND reheld_at IS NULL AND forgotten_at IS NULL
+           AND EXISTS (SELECT 1 FROM episodes WHERE id = $2)",
+    )
+    .bind(episode)
+    .bind(new)
+    .bind(Utc::now())
+    .bind("its source sent another text")
+    .execute(&mut *connection)
+    .await
+    .map_err(failed)?;
     Ok(())
 }
 
