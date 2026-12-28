@@ -23,7 +23,7 @@ import { property, state } from 'lit/decorators.js'
  * **The link is the product's name**, so a list of links reads as a list of
  * products. Slot a heading into `label` where the cards are sections of a page.
  *
- * @since 0.319.0
+ * @since 0.320.0
  * @status experimental
  * @category layout
  * @aliases Item card, Shop card, Store card

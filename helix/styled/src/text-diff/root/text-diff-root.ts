@@ -24,7 +24,7 @@ import { styles } from './text-diff-root.css.js'
  *
  * It takes the size and the line height of the text around it.
  *
- * @since 0.319.0
+ * @since 0.320.0
  * @status experimental
  * @category typography
  * @aliases Changed words, Inline diff, Redline, Track changes

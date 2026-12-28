@@ -15,7 +15,7 @@ import { property } from 'lit/decorators.js'
  * **This is not a live region**, whatever its name suggests: it has no
  * `role="status"`, so a change of word is not announced.
  *
- * @since 0.319.0
+ * @since 0.320.0
  * @status experimental
  * @category markers
  * @aliases Status dot, State, Health

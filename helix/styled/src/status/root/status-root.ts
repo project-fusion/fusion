@@ -17,7 +17,7 @@ import { styles } from './status-root.css.js'
  * never fades, so it can always be seen. The ring is gone for a reader who
  * asked for less motion, and while the page's motion is paused.
  *
- * @since 0.319.0
+ * @since 0.320.0
  * @status experimental
  * @category markers
  * @aliases Status dot, State, Health

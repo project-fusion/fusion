@@ -37,7 +37,7 @@ const known = (amount: number | null | undefined): number | undefined =>
  *
  * With no `amount`, it draws the description alone.
  *
- * @since 0.319.0
+ * @since 0.320.0
  * @status experimental
  * @category typography
  * @aliases Amount, Cost, Money, Sale price
