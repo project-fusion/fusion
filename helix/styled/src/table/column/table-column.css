@@ -53,8 +53,9 @@
 [part="column"] {
   backdrop-filter: var(--_table-heading-backdrop, none);
   background-color: var(--_table-heading-background-color, transparent);
-  inset-block-start: 0;
+  inset-block-start: var(--_table-heading-inset, 0);
   position: var(--_table-heading-position, relative);
+  translate: var(--_table-heading-shift, none);
   z-index: var(--_table-heading-layer, auto);
 }
 

@@ -113,6 +113,7 @@ import '../../select/index.js'
  * @cssproperty --data-table-heading-background-color - The fill behind a heading while `windowed` or grouped.
  * It is opaque, because rows scroll under the sticky heading. Unset otherwise.
  * @cssproperty --data-table-heading-color - The text color of a heading.
+ * @cssproperty --data-table-heading-inset - The room above the headings while `sticky-headings` holds them, for a header of the page's own. `0px` by default.
  * @cssproperty --data-table-heading-position - How the headings sit while `windowed` or grouped: `sticky`, the default, keeps them at the top of the box that scrolls the rows, and `static` lets them scroll away.
  * @cssproperty --data-table-indent - How far a tree grid's row header steps in for each level. It defaults to the width of the mark that opens a row.
  * @cssproperty --data-table-message-border-color - The edge of the message under a cell whose value a rule refused. The danger color by default.
