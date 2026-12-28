@@ -24,7 +24,7 @@
 .dots {
   display: flex;
   flex: none;
-  gap: 0.5rem;
+  gap: var(--helix-space-xs);
 }
 
 .dots i {
@@ -35,7 +35,7 @@
 }
 
 .name {
-  font-weight: 600;
+  font-weight: var(--helix-weight-semibold);
 }
 
 .mode {

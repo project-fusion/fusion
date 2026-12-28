@@ -59,7 +59,7 @@
 }
 
 .question {
-  font-weight: 600;
+  font-weight: var(--helix-weight-semibold);
   margin: 0;
 }
 

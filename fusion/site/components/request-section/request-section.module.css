@@ -24,7 +24,7 @@
   display: block;
   font-family: var(--helix-font-mono);
   font-size: var(--helix-text-sm);
-  font-weight: 400;
+  font-weight: var(--helix-weight-regular);
 }
 
 .title {
