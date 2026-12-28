@@ -355,9 +355,6 @@ impl Server {
                 ids.push(id);
             }
         }
-        if ids.is_empty() {
-            return Err(bad(format!("Name between 1 and {MANY} facts.")));
-        }
         let ids: Vec<Id> = ids.into_iter().map(Id).collect();
         let owners = on.store.owners(&ids).await.map_err(stored)?;
         let mut read = on.store.facts_in(&ids).await.map_err(stored)?;

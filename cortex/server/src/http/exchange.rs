@@ -223,17 +223,7 @@ impl Server {
         wanted: &Exchange,
     ) -> Result<Response<Body>, Refusal> {
         let run = self.authorizer.workflow(token).await?;
-        let Some(name) = wanted
-            .source
-            .as_deref()
-            .filter(|name| crate::sources::plain_name(name))
-        else {
-            return Err(Refusal::new(
-                400,
-                "bad_request",
-                "Name the source the token writes.",
-            ));
-        };
+        let name = named(wanted)?;
         // One answer for every way it fails, so a run cannot probe sources.
         let refused = || Refusal::forbidden("No source here is approved for this run.");
         let (held, grant) = self
@@ -250,25 +240,8 @@ impl Server {
         crate::logged::doing(wanted.organization, "SourceToken", saw)
             .await
             .map_err(|refusal| unless_unavailable(&refusal, refused))?;
-        let now = Utc::now();
-        let claims = Claims {
-            kind: Kind::Source,
-            organization: wanted.organization,
-            account: format!("github:{}", run.repository),
-            signed_in_at: now,
-            issued_at: now,
-            expires_at: now + LIFETIME,
-            source: Some(grant.name),
-        };
-        Ok(answer(
-            StatusCode::OK,
-            json!({
-                "token": self.keys.sign(&claims),
-                "kind": claims.kind,
-                "organization": claims.organization,
-                "expires_at": claims.expires_at,
-            }),
-        ))
+        let account = format!("github:{}", run.repository);
+        Ok(self.source_token(wanted.organization, account, grant.name))
     }
 
     /// `POST /v1/source-token` from a Vercel function: its OIDC token,
@@ -280,17 +253,7 @@ impl Server {
         wanted: &Exchange,
     ) -> Result<Response<Body>, Refusal> {
         let run = self.authorizer.vercel(token).await?;
-        let Some(name) = wanted
-            .source
-            .as_deref()
-            .filter(|name| crate::sources::plain_name(name))
-        else {
-            return Err(Refusal::new(
-                400,
-                "bad_request",
-                "Name the source the token writes.",
-            ));
-        };
+        let name = named(wanted)?;
         // One answer for every way it fails, so a function cannot probe sources.
         let refused = || Refusal::forbidden("No source here is approved for this function.");
         let (_, grant) = self
@@ -300,17 +263,24 @@ impl Server {
         if grant.paused || !crate::sources::pinned_vercel(&grant, &run) {
             return Err(refused());
         }
+        let account = format!("vercel:{}", run.project);
+        Ok(self.source_token(wanted.organization, account, grant.name))
+    }
+
+    /// The answer to a run whose source's approval pins it: a token that
+    /// writes `source` in `organization`, as `account`.
+    fn source_token(&self, organization: Uuid, account: String, source: String) -> Response<Body> {
         let now = Utc::now();
         let claims = Claims {
             kind: Kind::Source,
-            organization: wanted.organization,
-            account: format!("vercel:{}", run.project),
+            organization,
+            account,
             signed_in_at: now,
             issued_at: now,
             expires_at: now + LIFETIME,
-            source: Some(grant.name),
+            source: Some(source),
         };
-        Ok(answer(
+        answer(
             StatusCode::OK,
             json!({
                 "token": self.keys.sign(&claims),
@@ -318,7 +288,7 @@ impl Server {
                 "organization": claims.organization,
                 "expires_at": claims.expires_at,
             }),
-        ))
+        )
     }
 
     /// What a run asking for a source would pin, from its own verified
@@ -591,6 +561,15 @@ impl Server {
         };
         crate::logged::doing(organization, "SourceToken", reading).await
     }
+}
+
+/// The source a run asks to write, by the name its body gives.
+fn named(wanted: &Exchange) -> Result<&str, Refusal> {
+    wanted
+        .source
+        .as_deref()
+        .filter(|name| crate::sources::plain_name(name))
+        .ok_or_else(|| Refusal::new(400, "bad_request", "Name the source the token writes."))
 }
 
 /// The answer where a database could not be read: worth asking again, and

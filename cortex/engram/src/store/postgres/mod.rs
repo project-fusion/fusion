@@ -109,11 +109,6 @@ const INDEXES: &[&str] = &[
          USING GIN (to_tsvector('simple', content)) WHERE superseded_by IS NULL",
 ];
 
-/// The schema, a step at a time. A released step is never edited, and a
-/// change is a new step at the end.
-///
-/// The `pgvector` column is no step, because it exists only where the server
-/// has the extension: [`Postgres::over`] adds it when it opens a database.
 /// The contests past a fact's first, added on December 17, 2026. A fact's
 /// `contests` column holds its first open contest; each further one is a row
 /// here, and `Postgres::settle_pairs` promotes a row into the column when
@@ -128,6 +123,11 @@ const CONTESTS: &str = "
     CREATE INDEX IF NOT EXISTS fact_contests_by_contested ON fact_contests (contested);
 ";
 
+/// The schema, a step at a time. A released step is never edited, and a
+/// change is a new step at the end.
+///
+/// The `pgvector` column is no step, because it exists only where the server
+/// has the extension: [`Postgres::over`] adds it when it opens a database.
 const STEPS: &[&str] = &[MEMORY, MODEL, TRUST, CONTESTS];
 
 /// The columns a fact is read from. `SELECT *` would also read the generated

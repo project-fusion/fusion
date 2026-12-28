@@ -319,7 +319,6 @@ fn timed(
     shaped: std::time::Duration,
     written: std::time::Duration,
 ) {
-    let ms = |taken: std::time::Duration| taken.as_secs_f64() * 1000.0;
     let timing = format!(
         "begin;dur={:.1}, batch;dur={:.1}, commit;dur={:.1}, build;dur={:.1}, shape;dur={:.1}, write;dur={:.1}",
         ms(times.begin),

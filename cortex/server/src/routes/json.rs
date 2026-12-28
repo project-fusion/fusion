@@ -29,18 +29,7 @@ pub(super) fn sourced(owners: &HashMap<Id, String>) -> HashMap<Uuid, String> {
 /// The source each of `facts` came from, by name, for those a source wrote:
 /// a reader shows them as quoted, never as what people stated.
 pub(super) async fn quoted(on: &On<'_>, facts: &[Id]) -> Result<HashMap<Uuid, String>, Refusal> {
-    Ok(on
-        .store
-        .owners(facts)
-        .await
-        .map_err(stored)?
-        .into_iter()
-        .filter_map(|(fact, owner)| {
-            owner
-                .strip_prefix(fusion_cortex_engram::SOURCE_AUTHOR)
-                .map(|name| (fact.0, name.to_owned()))
-        })
-        .collect())
+    Ok(sourced(&on.store.owners(facts).await.map_err(stored)?))
 }
 
 /// The projects a graph names: every one its facts and episodes are in, for
