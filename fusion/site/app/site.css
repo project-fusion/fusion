@@ -430,6 +430,42 @@ helix-code-block {
   --code-block-background-color: var(--site-panel);
   --code-block-border-color: var(--site-panel-edge);
   --code-block-header-background-color: var(--site-panel);
+
+  /* The light can pass behind the code. On its light-mode blue, Helix's own
+     steps measure from 3.8:1, and 0.06 darker measures from 4.9:1. All of them
+     move, so they stay as far apart as Helix sets them. */
+  --helix-color-syntax-callable: light-dark(
+    oklch(from var(--_helix-syntax-callable-light) calc(l - 0.06) c h),
+    var(--_helix-syntax-callable-dark)
+  );
+  --helix-color-syntax-comment: light-dark(
+    oklch(from var(--_helix-syntax-comment-light) calc(l - 0.06) c h),
+    var(--_helix-syntax-comment-dark)
+  );
+  --helix-color-syntax-constant: light-dark(
+    oklch(from var(--_helix-syntax-constant-light) calc(l - 0.06) c h),
+    var(--_helix-syntax-constant-dark)
+  );
+  --helix-color-syntax-invalid: light-dark(
+    oklch(from var(--_helix-syntax-invalid-light) calc(l - 0.06) c h),
+    var(--_helix-syntax-invalid-dark)
+  );
+  --helix-color-syntax-keyword: light-dark(
+    oklch(from var(--_helix-syntax-keyword-light) calc(l - 0.06) c h),
+    var(--_helix-syntax-keyword-dark)
+  );
+  --helix-color-syntax-name: light-dark(
+    oklch(from var(--_helix-syntax-name-light) calc(l - 0.06) c h),
+    var(--_helix-syntax-name-dark)
+  );
+  --helix-color-syntax-string: light-dark(
+    oklch(from var(--_helix-syntax-string-light) calc(l - 0.06) c h),
+    var(--_helix-syntax-string-dark)
+  );
+  --helix-color-syntax-tag: light-dark(
+    oklch(from var(--_helix-syntax-tag-light) calc(l - 0.06) c h),
+    var(--_helix-syntax-tag-dark)
+  );
 }
 
 helix-card.showcaseCard:not([data-filled]) {
