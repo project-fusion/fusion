@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { timePlaces } from '../axis-places/axis-places.js'
 import {
   type AxisLengths,
   type Category,
@@ -119,6 +120,79 @@ describe('the names on a category axis', () => {
     const inner = placed.slice(1, -1).map((one) => days[one.at]?.when ?? '')
     expect(inner.length).toBeGreaterThan(2)
     expect(inner.every((when) => when.endsWith('-01'))).toBe(true)
+  })
+
+  describe('of readings that are not evenly apart', () => {
+    const dated = (days: readonly number[]): Category[] =>
+      days.map((day) => {
+        const date = new Date(Date.UTC(2026, 2, 2) + day * 86_400_000)
+        return {
+          label: date.toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+          when: date.toISOString().slice(0, 10),
+        }
+      })
+    const drawn = (days: readonly number[], length: number): string[] => {
+      const readings = dated(days)
+      const places = timePlaces(readings)
+      const lengths = axis(readings, length)
+      const placed = placeLabels(
+        readings,
+        lengths,
+        (at) => (places?.center(at) ?? 0) / 100,
+        (places?.slot ?? 0) / 100,
+      )
+      expect(apart(placed, lengths)).toBe(true)
+      return placed.map((one) => readings[one.at]?.label ?? '')
+    }
+    const checks = [0, 2, 3, 18, 21, 43]
+
+    test('are every one that has room, at any width', () => {
+      expect(drawn(checks, 1200)).toEqual(['Mar 2', 'Mar 4', 'Mar 20', 'Mar 23', 'Apr 14'])
+      expect(drawn(checks, 570)).toEqual(['Mar 2', 'Mar 20', 'Apr 14'])
+      expect(drawn(checks, 320)).toEqual(['Mar 2', 'Mar 20', 'Apr 14'])
+      for (let length = 100; length < 1400; length += 7) {
+        expect(drawn(checks, length)[0]).toBe('Mar 2')
+      }
+    })
+
+    test('keep the step of a run that has one, and name what stands apart from it', () => {
+      const run = Array.from({ length: 60 }, (_, at) => at)
+      const alone = drawn([...run, 90], 900)
+      expect(alone.at(-1)).toBe('May 31')
+      /* Weeks, from the Monday it starts on. */
+      expect(alone.slice(0, 4)).toEqual(['Mar 2', 'Mar 9', 'Mar 16', 'Mar 23'])
+    })
+
+    test('are the step alone where the readings are evenly apart, or a month apart', () => {
+      const daily = Array.from({ length: 365 }, (_, at) => at)
+      expect(
+        drawn(daily, 900)
+          .slice(1)
+          .every((name) => name.endsWith(' 1')),
+      ).toBe(true)
+      const monthly = [30, 60, 91, 121, 152, 183, 213, 244, 274, 305, 336, 364]
+      expect(drawn(monthly, 480)).toEqual(['Apr 1', 'Jul 1', 'Oct 1', 'Jan 1'])
+    })
+
+    test('measure a few names of ten thousand', () => {
+      const readings = dated(Array.from({ length: 10_000 }, (_, at) => at + (at > 5000 ? 900 : 0)))
+      const places = timePlaces(readings)
+      const lengths = axis(readings, 900)
+      let measured = 0
+      placeLabels(
+        readings,
+        {
+          ...lengths,
+          name: (at) => {
+            measured += 1
+            return lengths.name(at)
+          },
+        },
+        (at) => (places?.center(at) ?? 0) / 100,
+        (places?.slot ?? 0) / 100,
+      )
+      expect(measured).toBeLessThan(500)
+    })
   })
 
   test('give a name at either end room that keeps it on the axis', () => {

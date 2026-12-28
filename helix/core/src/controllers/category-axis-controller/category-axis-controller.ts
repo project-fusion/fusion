@@ -183,6 +183,7 @@ export class CategoryAxisController implements ReactiveController {
       categories,
       this.lengths(categories),
       (at) => places.center(at) / 100,
+      this.host.categoryScale === 'time' ? places.slot / 100 : undefined,
     )
     this.held = { categories, length: this.length, placed, places, setting: this.setting }
     return placed
