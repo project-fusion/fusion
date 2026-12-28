@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { AppShot } from '@/components/app-shot/app-shot'
 import { Band, band } from '@/components/band/band'
 import { Claim } from '@/components/claim/claim'
@@ -32,7 +33,7 @@ export interface Action {
 export function ProductPage({
   action,
   close,
-  desktop,
+  demo,
   folder,
   hero: words,
   id,
@@ -51,11 +52,8 @@ export function ProductPage({
   action: Action
   /** The closing card's heading and line. */
   close: { lede: string; title: string }
-  /**
-   * Whether the product is a desktop app, whose picture takes the window's
-   * controls. An app in a browser leaves no place for them.
-   */
-  desktop?: boolean | undefined
+  /** What stands under the hero's words in place of a picture. */
+  demo?: ReactNode
   /** The folder under `public/media` the pictures are in. */
   folder: string
   /** The hero's words. `note` is the one quiet line under its actions. */
@@ -136,9 +134,9 @@ export function ProductPage({
             <p className={hero.heroWorks}>{words.note}</p>
 
             {/* The app, under the words, as wide as the shell allows. */}
+            {demo}
             {shot && (
               <AppShot
-                chrome={desktop}
                 className={styles.heroShot}
                 folder={folder}
                 motion="tilt"

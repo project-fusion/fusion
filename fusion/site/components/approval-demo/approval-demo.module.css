@@ -1,0 +1,86 @@
+/* A session in a window, waiting for the visitor's answer. */
+
+.window {
+  background: var(--helix-color-surface);
+  border: var(--helix-border-thin) solid var(--helix-material-border);
+  border-radius: var(--helix-radii-lg);
+  box-shadow: 0 32px 64px -32px rgb(0 0 0 / light-dark(0.35, 0.7));
+  inline-size: 100%;
+  margin-block-start: var(--helix-space-xl);
+  max-inline-size: 60rem;
+  overflow: hidden;
+  text-align: start;
+}
+
+.bar {
+  align-items: center;
+  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  display: flex;
+  font-size: var(--helix-text-sm);
+  gap: var(--helix-space-sm);
+  padding: var(--helix-space-sm) var(--helix-space-md);
+}
+
+.dots {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+}
+
+.dots i {
+  background: color-mix(in oklab, var(--helix-color-foreground) 22%, transparent);
+  block-size: 0.75rem;
+  border-radius: 50%;
+  inline-size: 0.75rem;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.mode {
+  color: var(--helix-color-foreground-muted);
+  margin-inline-start: auto;
+}
+
+.session {
+  display: grid;
+  gap: var(--helix-space-md);
+  margin-inline: auto;
+  max-inline-size: 48rem;
+  padding: var(--helix-space-lg) var(--helix-space-md);
+}
+
+.session p {
+  margin: 0;
+}
+
+/* **The question and both endings share one cell**, the ones not shown
+   hidden, so the window keeps one height whatever the visitor answers. */
+.ending {
+  display: grid;
+}
+
+.state {
+  align-content: start;
+  display: grid;
+  gap: var(--helix-space-sm);
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+/* By opacity, with `inert` on the element. A hidden element takes no focus, and
+   where motion is reduced `visibility` still changes a moment after the answer. */
+.state:not([data-shown]) {
+  opacity: 0;
+}
+
+.state:focus-visible {
+  border-radius: var(--helix-radii-sm);
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: var(--helix-space-xs);
+}
+
+.again {
+  justify-self: start;
+}
