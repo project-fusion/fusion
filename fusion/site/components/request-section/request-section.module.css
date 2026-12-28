@@ -1,0 +1,111 @@
+/* One request through the three products, a cell each. */
+
+.cell {
+  align-content: start;
+  display: grid;
+  gap: var(--helix-space-md);
+  min-inline-size: 0;
+}
+
+/* The heads, the drawings, and the links each share a line across the three. */
+@media (min-width: 60rem) {
+  .cell {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+
+  .cells {
+    grid-template-rows: auto 1fr auto;
+  }
+}
+
+.number {
+  color: var(--helix-color-foreground-muted);
+  display: block;
+  font-family: var(--helix-font-mono);
+  font-size: var(--helix-text-sm);
+  font-weight: 400;
+}
+
+.title {
+  font-family: var(--helix-font-display);
+  font-size: calc(var(--helix-text-lg) * 1.2);
+  font-weight: var(--helix-weight-semibold);
+  line-height: 1.25;
+  margin: 0;
+}
+
+.drawing {
+  align-content: start;
+  background-color: var(--helix-color-background);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-md);
+  display: grid;
+  font-size: var(--helix-text-sm);
+  gap: var(--helix-space-sm);
+  min-inline-size: 0;
+  padding: var(--helix-space-md);
+}
+
+.screen,
+.checked,
+.record,
+.entry dd {
+  margin: 0;
+}
+
+.screen {
+  font-size: var(--helix-text-md);
+}
+
+.checked {
+  color: var(--helix-color-foreground-muted);
+}
+
+.checked code {
+  color: var(--helix-color-foreground);
+  font-family: var(--helix-font-mono);
+}
+
+.record {
+  display: grid;
+}
+
+.entry {
+  display: grid;
+  gap: var(--helix-space-sm);
+  grid-template-columns: 5rem minmax(0, 1fr);
+  padding-block: var(--helix-space-sm);
+}
+
+.entry + .entry {
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+}
+
+.entry:first-child {
+  padding-block-start: 0;
+}
+
+.entry:last-child {
+  padding-block-end: 0;
+}
+
+.entry dt {
+  color: var(--helix-color-foreground-muted);
+}
+
+.onward {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--helix-space-2xs);
+  justify-self: start;
+  position: relative;
+}
+
+/* The press reaches `--helix-size-target`, as the site's other onward links do. */
+.onward::after {
+  content: "";
+  inset-block: calc((var(--helix-size-target) - 100%) / -2);
+  inset-inline: 0;
+  position: absolute;
+}
