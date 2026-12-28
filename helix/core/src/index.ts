@@ -408,6 +408,7 @@ export {
   type DrawAutofillOptions,
   drawAutofill,
 } from './utils/autofill-select/autofill-select.js'
+export { type AxisPlaces, evenPlaces } from './utils/axis-places/axis-places.js'
 export { BackdropPress } from './utils/backdrop-press/backdrop-press.js'
 export {
   type BoxAxisText,

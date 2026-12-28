@@ -12,3 +12,6 @@ export const auditSource: typeof audit = () => {}
 
 /** The malformed-data warning in a production build: nothing. */
 export const auditData: typeof auditShape = () => {}
+
+/** The time axis warning in a production build: nothing. See `audit-source.ts`. */
+export const auditTimes = (_host: HTMLElement): void => {}

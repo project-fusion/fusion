@@ -1,4 +1,5 @@
 import {
+  type AxisPlaces,
   boundedDomain,
   byRow,
   CategoryAxisController,
@@ -304,6 +305,20 @@ export class HelixHeadlessLineChart extends MixinChartAxes(
   area = false
 
   /**
+   * How the readings are spaced along the axis. `time` puts each as far from
+   * the last as its instant is, so a missing week is a longer line. It reads
+   * the `<time datetime>` in each row's header, and the rows run oldest first.
+   * Absent spaces them evenly.
+   */
+  @property({ attribute: 'category-scale' })
+  categoryScale?: 'time'
+
+  /** @internal Where the readings stand along the plot, which the pointer finds the nearest by. */
+  get axisPlaces(): AxisPlaces {
+    return this.names.places(this.sourceRows)
+  }
+
+  /**
    * How the line gets from one reading to the next.
    *
    * **`smooth` is the resting curve.** A curve invents the values between two
@@ -518,6 +533,7 @@ export class HelixHeadlessLineChart extends MixinChartAxes(
     | {
         count: number
         domain: [number, number]
+        places: AxisPlaces
         x: (value: number) => number
         y: (value: number) => number
       }
@@ -528,8 +544,10 @@ export class HelixHeadlessLineChart extends MixinChartAxes(
     count: number,
   ): { x: (value: number) => number; y: (value: number) => number } {
     const held = this.scales
+    const places = this.axisPlaces
     if (
       held &&
+      held.places === places &&
       held.count === count &&
       held.domain[0] === domain[0] &&
       held.domain[1] === domain[1]
@@ -551,9 +569,8 @@ export class HelixHeadlessLineChart extends MixinChartAxes(
      * from the same table stack, which is the arrangement anybody comparing a
      * total to its parts wants. The cost is that the line stops short of both
      * edges, and that is the smaller thing to give up. */
-    const slot = PLOT_WIDTH / count
-    const x = linear([0, Math.max(count - 1, 1)], [slot / 2, PLOT_WIDTH - slot / 2])
-    this.scales = { count, domain, x, y }
+    const x = (at: number): number => (places.center(at) / 100) * PLOT_WIDTH
+    this.scales = { count, domain, places, x, y }
     return this.scales
   }
 
@@ -1044,14 +1061,14 @@ export class HelixHeadlessLineChart extends MixinChartAxes(
     if (at < 0 || count === 0) {
       return nothing
     }
-    const slot = PLOT_WIDTH / count
+    const { from, to } = this.axisPlaces
     /* Moved by `translate`, a property a stylesheet can transition in every
        engine, which the `x` attribute is not. */
     return svg`<rect
       height=${PLOT_HEIGHT}
       part="band"
-      style=${`translate: ${at * slot}px 0`}
-      width=${slot}
+      style=${`translate: ${from(at)}px 0`}
+      width=${to(at) - from(at)}
       x="0"
       y="0"
     />`
@@ -1338,14 +1355,13 @@ export class HelixHeadlessLineChart extends MixinChartAxes(
       .map((one) => this.slotsOf(one)[at]?.value)
       .filter((one): one is number => one !== undefined)
       .map((one) => scale(one))
-    const slot = 100 / this.readings
     return drawTooltip(
       this.sourceRows,
       at,
       this.tag('tooltip'),
       {
         placement: 'top',
-        x: `${at * slot + slot / 2}%`,
+        x: `${this.axisPlaces.center(at)}%`,
         y: `${tops.length > 0 ? Math.min(...tops) : 0}%`,
       },
       (cell) => this.seriesOf(cell),

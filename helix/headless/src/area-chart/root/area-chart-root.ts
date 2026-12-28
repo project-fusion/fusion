@@ -1,4 +1,5 @@
 import {
+  type AxisPlaces,
   boundedDomain,
   CategoryAxisController,
   CHART_ABOUT,
@@ -296,6 +297,20 @@ export class HelixHeadlessAreaChart extends MixinChartAxes(
    * `registerWords('de', { 'helix-area-chart': { totalLabel: 'Summe' } })`.
    */
   static words = 'helix-area-chart'
+
+  /**
+   * How the readings are spaced along the axis. `time` puts each as far from
+   * the last as its instant is, so a missing week is a longer slope. It reads
+   * the `<time datetime>` in each row's header, and the rows run oldest first.
+   * Absent spaces them evenly.
+   */
+  @property({ attribute: 'category-scale' })
+  categoryScale?: 'time'
+
+  /** @internal Where the readings stand along the plot, which the pointer finds the nearest by. */
+  get axisPlaces(): AxisPlaces {
+    return this.names.places(this.sourceRows)
+  }
 
   /**
    * Sends the reading's moves and presses as `helix-reading-change` and
@@ -635,6 +650,7 @@ export class HelixHeadlessAreaChart extends MixinChartAxes(
     | {
         count: number
         domain: [number, number]
+        places: AxisPlaces
         x: (value: number) => number
         y: (value: number) => number
       }
@@ -645,8 +661,10 @@ export class HelixHeadlessAreaChart extends MixinChartAxes(
     count: number,
   ): { x: (value: number) => number; y: (value: number) => number } {
     const held = this.scales
+    const places = this.axisPlaces
     if (
       held &&
+      held.places === places &&
       held.count === count &&
       held.domain[0] === domain[0] &&
       held.domain[1] === domain[1]
@@ -656,11 +674,11 @@ export class HelixHeadlessAreaChart extends MixinChartAxes(
     /* In the middle of each reading's slot, for the reason `LineChart` gives:
        the names underneath are a row of equal columns, and a reading at the
        edge of the box sits half a slot away from its own name. */
-    const slot = PLOT_WIDTH / count
     this.scales = {
       count,
       domain,
-      x: linear([0, Math.max(count - 1, 1)], [slot / 2, PLOT_WIDTH - slot / 2]),
+      places,
+      x: (at) => (places.center(at) / 100) * PLOT_WIDTH,
       y: linear(domain, [PLOT_HEIGHT, 0]),
     }
     return this.scales
@@ -1086,14 +1104,13 @@ export class HelixHeadlessAreaChart extends MixinChartAxes(
     if (at < 0) {
       return drawTooltip(rows, at, this.tag('tooltip'), undefined, undefined, this.pointer)
     }
-    const slot = 100 / rows.length
     return drawTooltip(
       rows,
       at,
       this.tag('tooltip'),
       {
         placement: 'top',
-        x: `${at * slot + slot / 2}%`,
+        x: `${this.axisPlaces.center(at)}%`,
         y: `${y(Math.max(0, ...stack.layers.map((layer) => layer[at] ?? 0)))}%`,
       },
       (cell) => this.seriesOf(cell),
