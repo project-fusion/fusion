@@ -4227,6 +4227,99 @@ async fn the_first_head_given_for_a_place_in_a_trace_stands() {
     .await;
 }
 
+/// A request past the role check when its person is forgotten holds a token
+/// signed before that, as these do.
+#[tokio::test]
+async fn a_head_still_under_way_is_not_held_once_its_person_is_forgotten() {
+    within(|world| async move {
+        let on = json!({ "witness_traces": true });
+        world.call("page-carol", Method::PUT, "settings", on).await;
+        let body = json!({ "trace": Uuid::now_v7(), "seq": 1, "head": "a".repeat(64) });
+        let give = |who: &'static str| world.call(who, Method::POST, "traces/heads", body.clone());
+        let held = "SELECT COUNT(*) FROM witnessed_heads";
+        for who in ["cli-bob", "cli-alice", "cli-carol"] {
+            assert_eq!(give(who).await.0, StatusCode::CREATED, "{who}");
+        }
+
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, "authors/bob", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        world
+            .stores
+            .relabel(world.organization, "alice")
+            .await
+            .unwrap();
+        for who in ["cli-bob", "cli-alice"] {
+            let (status, answer) = give(who).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{who}: {answer}");
+        }
+        assert_eq!(world.number(held).await, 1, "carol's alone");
+        assert_eq!(give("cli-carol").await.0, StatusCode::OK);
+        // What is kept to refuse them names nobody.
+        assert_eq!(
+            world
+                .number(
+                    "SELECT COUNT(*) FROM forgotten_accounts
+                     WHERE account_hash LIKE '%bob%' OR account_hash LIKE '%alice%'"
+                )
+                .await,
+            0
+        );
+
+        // Still a member, bob gives new ones with a token signed since.
+        let database = world.stores.held(world.organization).unwrap();
+        let giving = serde_json::from_value(body.clone()).unwrap();
+        let now = Utc::now();
+        let (_, new) =
+            fusion_cortex_server::witness::give(&database, "account:bob", now, &giving, now)
+                .await
+                .unwrap();
+        assert!(new);
+
+        // The note of a forget goes once no token from before it counts, by
+        // a pass, and by a host that runs none. A newer one stays.
+        let notes = "SELECT COUNT(*) FROM forgotten_accounts";
+        let old = "INSERT INTO forgotten_accounts VALUES ('old', now() - interval '33 minutes')";
+        world.run(old.to_owned()).await;
+        assert_eq!(world.number(notes).await, 3);
+        sweep(&world).await;
+        assert_eq!(world.number(notes).await, 2);
+        world.run(old.to_owned()).await;
+        world
+            .stores
+            .clear_requests(world.organization)
+            .await
+            .unwrap();
+        assert_eq!(world.number(notes).await, 2);
+        assert_eq!(
+            world
+                .number("SELECT COUNT(*) FROM forgotten_accounts WHERE account_hash = 'old'")
+                .await,
+            0
+        );
+    })
+    .await;
+}
+
+/// A store Cortex 0.50.0 made holds heads and has no note of a forget.
+#[tokio::test]
+async fn a_store_that_holds_heads_already_gets_the_note_of_a_forget() {
+    within(|world| async move {
+        world.stores.store(world.organization).await.unwrap();
+        world.run("DROP TABLE forgotten_accounts".to_owned()).await;
+        world.stores.forget(world.organization).await;
+        world.stores.store(world.organization).await.unwrap();
+        assert_eq!(
+            world
+                .number("SELECT COUNT(*) FROM forgotten_accounts")
+                .await,
+            0
+        );
+    })
+    .await;
+}
+
 /// Postgres keeps a time to the microsecond, and Linux's clock reads finer.
 #[tokio::test]
 async fn an_answer_gives_a_time_as_every_later_read_does() {
@@ -4239,7 +4332,7 @@ async fn an_answer_gives_a_time_as_every_later_read_does() {
         let finer = DateTime::from_timestamp_nanos(1_798_459_200_123_456_789);
         for new in [true, false] {
             let (at, first) =
-                fusion_cortex_server::witness::give(&held, "account:bob", &giving, finer)
+                fusion_cortex_server::witness::give(&held, "account:bob", finer, &giving, finer)
                     .await
                     .unwrap();
             assert_eq!((at.timestamp_subsec_nanos(), first), (123_456_000, new));

@@ -422,10 +422,15 @@ impl Worker {
 
     /// What every pass does first, whether or not the settings answer or a
     /// model runs: requests nothing needs go, with any words they still held,
-    /// and what a trust policy that no longer stands raised is held again.
+    /// and so does each note of a forget that no token can count against.
+    /// What a trust policy that no longer stands raised is held again.
     async fn sweep(&self, store: &Postgres, organization: Uuid) -> Result<()> {
         let held = self.stores.held(organization)?;
-        crate::requests::sweep(&held, chrono::Utc::now())
+        let now = chrono::Utc::now();
+        crate::requests::sweep(&held, now)
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
+        crate::witness::sweep(&held, now)
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
         crate::trusted::rehold(&held, store, Some(self.authorizer.as_ref()), organization).await;

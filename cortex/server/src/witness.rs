@@ -14,15 +14,21 @@
 //! not match what is held here.
 //!
 //! **Nobody erases their own heads while they are a member.** They go when
-//! someone else forgets the person, or the person's account is deleted.
+//! someone else forgets the person, or the person's account is deleted. **A
+//! request already under way adds none after that**: the forget is written
+//! down, and a head given with a token signed before it is refused.
 
 use chrono::{DateTime, Utc};
 use fusion_cortex_core::postgres::Database;
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
-use crate::Refusal;
+use crate::{
+    sources::digest,
+    tokens::{LIFETIME, SKEW},
+    Refusal,
+};
 
 const TABLE: &str = "
     CREATE TABLE IF NOT EXISTS witnessed_heads (
@@ -38,6 +44,12 @@ const TABLE: &str = "
     );
     CREATE INDEX IF NOT EXISTS witnessed_heads_by_trace ON witnessed_heads (trace, account, seq);
     CREATE INDEX IF NOT EXISTS witnessed_heads_by_time ON witnessed_heads (account, at);
+    -- When an account's heads were last forgotten, by its hash, so what is
+    -- kept to refuse a late head names nobody.
+    CREATE TABLE IF NOT EXISTS forgotten_accounts (
+        account_hash TEXT PRIMARY KEY,
+        forgotten_at TIMESTAMPTZ NOT NULL
+    );
 ";
 
 /// The most heads one account gives in a minute.
@@ -94,18 +106,18 @@ fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
     crate::logged::failed(&error, "The traces' heads could not be read.")
 }
 
-/// Makes the table where it is missing. It is outside the schema's version,
+/// Makes the tables where one is missing. They are outside the schema's version,
 /// so an earlier release still opens the store.
 ///
 /// # Errors
 ///
-/// [`Error::Storage`] where the table cannot be made.
+/// [`Error::Storage`] where a table cannot be made.
 ///
 /// [`Error::Storage`]: fusion_cortex_core::Error::Storage
 pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
     let storage = |error: sqlx::Error| fusion_cortex_core::Error::Storage(error.to_string());
     let mut tx = held.begin().await?;
-    let made: bool = sqlx::query_scalar("SELECT to_regclass('witnessed_heads') IS NOT NULL")
+    let made: bool = sqlx::query_scalar("SELECT to_regclass('forgotten_accounts') IS NOT NULL")
         .fetch_one(&mut *tx)
         .await
         .map_err(storage)?;
@@ -144,19 +156,32 @@ fn head(row: &sqlx::postgres::PgRow) -> Result<Head, Refusal> {
     })
 }
 
+/// Has the heads `author` gives and forgets taken in turn, until `tx` ends.
+async fn in_turn(tx: &mut PgConnection, author: &str) -> Result<(), Refusal> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('witnessed:' || current_schema() || $1))")
+        .bind(author)
+        .execute(tx)
+        .await
+        .map_err(failed)?;
+    Ok(())
+}
+
 /// Holds the head `giving` names for `author`, `account:<id>`, given at
-/// `now`, and answers when it was first given, with whether that was now.
+/// `now` with a token the service signed at `signed`, and answers when it was
+/// first given, with whether that was now.
 /// **The time is always the one the table holds**, which keeps microseconds
 /// where a clock can read finer, so the first answer and a later one agree.
 ///
 /// # Errors
 ///
-/// `400 bad_request` for what cannot be a head, `409 conflict` where another
+/// `400 bad_request` for what cannot be a head, `403 forbidden` where
+/// `author`'s heads were forgotten since `signed`, `409 conflict` where another
 /// head is held for that place, `429 too_many` past [`GIVEN`] in a minute
 /// or [`GIVEN_IN_A_DAY`], or a refusal where the table cannot be written.
 pub async fn give(
     held: &Database,
     author: &str,
+    signed: DateTime<Utc>,
     giving: &Giving,
     now: DateTime<Utc>,
 ) -> Result<(DateTime<Utc>, bool), Refusal> {
@@ -168,12 +193,23 @@ pub async fn give(
         ));
     }
     let mut tx = held.begin().await.map_err(failed)?;
-    // One account's heads are taken in turn, so its limits hold.
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('witnessed:' || current_schema() || $1))")
-        .bind(author)
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
+    // One account's heads are taken in turn, so its limits hold, and a forget
+    // either deletes this one or is seen here.
+    in_turn(&mut tx, author).await?;
+    let forgotten: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM forgotten_accounts
+                        WHERE account_hash = $1 AND forgotten_at >= $2)",
+    )
+    .bind(digest(&[author]))
+    .bind(signed)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    if forgotten {
+        return Err(Refusal::forbidden(
+            "What you shared here was forgotten since the token was signed: ask for another.",
+        ));
+    }
     let row = sqlx::query(
         "SELECT account, trace, seq, head, closed_at, at FROM witnessed_heads
          WHERE account = $1 AND trace = $2 AND seq = $3",
@@ -311,15 +347,45 @@ pub async fn latest(
 }
 
 /// Deletes every head `author` gave: they say when a person worked, so they
-/// go with the person.
+/// go with the person. One a request under way still gives is refused, since
+/// its token was signed before now. A member gives new ones with their next.
+///
+/// # Errors
+///
+/// A refusal where a table cannot be written.
+pub(crate) async fn forget(held: &Database, author: &str) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    in_turn(&mut tx, author).await?;
+    // Read once it is this one's turn, so it is after every token already used.
+    let now = Utc::now();
+    sqlx::query(
+        "INSERT INTO forgotten_accounts (account_hash, forgotten_at) VALUES ($1, $2)
+         ON CONFLICT (account_hash) DO UPDATE
+         SET forgotten_at = greatest(forgotten_accounts.forgotten_at, $2)",
+    )
+    .bind(digest(&[author]))
+    .bind(now)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    sqlx::query("DELETE FROM witnessed_heads WHERE account = $1")
+        .bind(author)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)
+}
+
+/// Deletes the note of each forget that no token signed before it can still
+/// count against at `now`.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub(crate) async fn forget(held: &Database, author: &str) -> Result<(), Refusal> {
+pub(crate) async fn sweep(held: &Database, now: DateTime<Utc>) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("DELETE FROM witnessed_heads WHERE account = $1")
-        .bind(author)
+    sqlx::query("DELETE FROM forgotten_accounts WHERE forgotten_at < $1")
+        .bind(now - (LIFETIME + SKEW) * 2)
         .execute(&mut *tx)
         .await
         .map_err(failed)?;

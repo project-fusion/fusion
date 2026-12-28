@@ -322,7 +322,8 @@ impl Stores {
     }
 
     /// Deletes the requests in `organization` that nothing needs any more,
-    /// with any words they still hold, returning how many: what a worker's
+    /// with any words they still hold, returning how many, and each note of
+    /// a forget that no token can count against: what a worker's
     /// pass does first. For a host that keeps an organization's memory for a
     /// while after it leaves and runs no pass over it, so a request still
     /// goes once it expires.
@@ -334,7 +335,11 @@ impl Stores {
     pub async fn clear_requests(&self, organization: Uuid) -> Result<u64> {
         // Opening the store makes the requests' table where it is missing.
         self.store(organization).await?;
-        crate::requests::sweep(&self.held(organization)?, chrono::Utc::now())
+        let (held, now) = (self.held(organization)?, chrono::Utc::now());
+        crate::witness::sweep(&held, now)
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
+        crate::requests::sweep(&held, now)
             .await
             .map_err(|refusal| Error::Storage(refusal.message))
     }

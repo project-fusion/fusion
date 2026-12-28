@@ -23,7 +23,8 @@ impl Server {
         }
         let giving: witness::Giving = serde_json::from_slice(on.request.body())
             .map_err(|_| bad("Give the trace, its last link's `seq`, and its `head`."))?;
-        let (at, new) = witness::give(&on.held, &on.caller.author(), &giving, Utc::now()).await?;
+        let (author, signed) = (on.caller.author(), on.caller.issued_at);
+        let (at, new) = witness::give(&on.held, &author, signed, &giving, Utc::now()).await?;
         let status = if new {
             StatusCode::CREATED
         } else {
