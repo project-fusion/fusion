@@ -3,16 +3,23 @@
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-2xs);
-  /* **A long answer gives way in a row.** The trigger is a button, whose
-     smallest width is its whole unbroken value, so with the automatic minimum a
-     Select holding a long answer stood 450 pixels wide in a 280 pixel row, in a
-     flex row and in a grid track alike. The value already ends in an ellipsis
-     once there is less room. **Never under three control heights**, 120 at
-     `md`: with no floor a Select in a `1fr` track beside a long Tag shrank to
-     nothing, its label one letter to a line. A length and not `min(100%, …)`,
-     which Chromium resolves against the track while sizing it, to nothing. */
-  min-inline-size: calc(var(--helix-size-control) * 3);
   position: relative;
+}
+
+/* **The field asks for three control heights**, 120 at `md`, and no more, so a
+   long answer gives way in a row and a Select beside a long Tag is still a
+   field to press. It is what the field asks for and not a `min-inline-size`,
+   which holds even where the page says the column may be any size: in a
+   `minmax(0, 1fr)` track the trigger drew over whatever stood next to it.
+   With no basis it takes no room in a Select a page lays out as a row. */
+:host::before {
+  block-size: 0;
+  content: "";
+  flex: none;
+  flex-basis: 0;
+  inline-size: calc(var(--helix-size-control) * 3);
+  margin-block-end: calc(var(--helix-space-2xs) * -1);
+  max-inline-size: 100%;
 }
 
 /* The same frame an input wears, because in a form this stands in a row with
@@ -132,9 +139,12 @@
 /* One line, cut rather than wrapped, so a long answer does not make the closed
    control taller than the fields beside it. */
 [part="value"] {
+  /* A column that may be nothing, so the smallest width the field asks for
+     leaves the answer out: a line that does not wrap asks for all of it. */
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
-  text-overflow: ellipsis;
   /* **The part takes its own direction from its first letter**, `dir="auto"` in
      the template, so a Latin answer in a right-to-left page keeps its start and
      ends in the ellipsis: the page's direction cut its first letters away.
@@ -142,6 +152,11 @@
      over the first letter in WebKit, which places it by the box's direction.
      The shared words sheet lines it up with the page's start. */
   white-space: nowrap;
+}
+
+.answer {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Nothing chosen yet, drawn as a field's `::placeholder` is, so "Choose" does not

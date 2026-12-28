@@ -29,6 +29,12 @@
   gap: var(--pagination-size-gap, var(--helix-space-xs));
 }
 
+/* What a stacked Select asks for as its smallest width. As a row it would stand
+   first, a gap before the label. */
+[part="control"]::before {
+  content: none;
+}
+
 /* The stacked sheet gives a label four pixels of padding under its text, so it
    sits a step clear of the control below it. In a row centered on its items that
    padding makes the label's box taller than its ink and the words read as
