@@ -1508,6 +1508,11 @@ export const TOKENS: Token[] = [
   ['size-control-xs', 'round(calc(var(--helix-size-control-sm) * 0.8), 1px)'],
   /* The height a control is here. */
   ['size-control', 'var(--helix-size-control-md)'],
+  /* How wide a text field is where the page gives it no width: Input, Textarea,
+     Number Input, Date Input, Time Input, Combobox and the others that share
+     its frame, so a form's fields end on one line. Select is as wide as its
+     value. */
+  ['size-field', '15rem', 'How wide a text field is where nothing sizes it.'],
   /* The type and the inset a control takes at the current density. The three
      steps are decided by the pointer in `_modes.css`: a touch screen sets them a
      step larger, up to `text-md`, to sit beside a field's 16px. */
