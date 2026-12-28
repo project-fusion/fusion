@@ -4,7 +4,7 @@ import type { IncomingMessage } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { matchHas } from 'next/dist/shared/lib/router/utils/prepare-destination'
-import { frameScriptRules } from './frame-version'
+import { frameScript, frameScriptRules } from './frame-version'
 
 const at = mkdtempSync(join(tmpdir(), 'frame-version-'))
 afterAll(() => rmSync(at, { force: true, recursive: true }))
@@ -45,7 +45,14 @@ describe('the preview’s script', () => {
     expect(kept(next, { v: 'e86e8a6a' })).toBe(false)
   })
 
-  test('has no rule where the frame is not built', () => {
+  test('is started by the page at the address that is kept', () => {
+    const address = new URL(frameScript(join(at, 'e86e8a6a.html')), 'https://site.test')
+    expect(address.pathname).toBe(rules[0]?.source)
+    expect(kept(rules, Object.fromEntries(address.searchParams))).toBe(true)
+  })
+
+  test('has no rule and no address where the frame is not built', () => {
     expect(frameScriptRules(join(at, 'missing.html'))).toEqual([])
+    expect(frameScript(join(at, 'missing.html'))).toBe('')
   })
 })

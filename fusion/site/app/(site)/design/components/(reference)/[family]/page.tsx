@@ -10,6 +10,7 @@ import { notFound } from 'next/navigation'
 import { type CSSProperties, Fragment } from 'react'
 import { CodeText, plainText } from '@/components/code-text/code-text'
 import { DocsRail, docsShell } from '@/components/docs-shell/docs-shell'
+import { PreviewScript } from '@/components/preview-script/preview-script'
 import { SectionHeading } from '@/components/section-heading/section-heading'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import {
@@ -764,6 +765,7 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
             <SectionHeading as="h2" label="Preview" target="preview">
               Preview
             </SectionHeading>
+            {headlines.length > 0 && <PreviewScript />}
             {/* The family's headline example, which is `preview.html` and is
                 first in the list by construction. A family with no examples
                 shows nothing rather than an empty frame. */}

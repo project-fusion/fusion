@@ -134,23 +134,41 @@ export const relayAddress = (
 /** A file on its way, by its address, so frames that ask together share one download. */
 const arriving = new Map<string, Promise<{ bytes: ArrayBuffer; contentType: string } | undefined>>()
 
-/** Fetches `url` where it is a file to pass on, as `relayFetch` says. */
-const download = async (
-  url: URL,
+/**
+ * Files the page began to fetch before this code ran, by full address. The page
+ * writes it from a script of its own, with the same options `download` uses, its
+ * limit included, and each entry is used once.
+ */
+interface EarlyFiles {
+  helixPreviewFiles?: Record<string, Promise<Response>> | undefined
+}
+
+/**
+ * The page's own early request for `address`, or undefined where it made none.
+ * Taken from the list, since a response is read once.
+ *
+ * A request handed over, not a preload link: WebKit does not give a preload to
+ * `fetch`, and downloads the file a second time.
+ */
+const begun = (address: string): Promise<Response> | undefined => {
+  const files = (globalThis as EarlyFiles).helixPreviewFiles
+  if (!files || !Object.hasOwn(files, address)) {
+    return undefined
+  }
+  const file = files[address]
+  delete files[address]
+  return file
+}
+
+/** The body of `asked` where it is a file to pass on, or undefined where it is not or did not arrive. */
+const read = async (
+  asked: Promise<Response>,
 ): Promise<{ bytes: ArrayBuffer; contentType: string } | undefined> => {
   try {
-    const response = await fetch(url, {
-      cache: 'default',
-      credentials: 'same-origin',
-      method: 'GET',
-      mode: 'same-origin',
-      redirect: 'error',
-      referrerPolicy: 'same-origin',
-      signal: AbortSignal.timeout(RELAY_PATIENCE),
-    })
+    const response = await asked
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
     const claimed = Number(response.headers.get('content-length') ?? '0')
-    if (!response.ok || !KINDS.test(contentType) || claimed > RELAY_LIMIT) {
+    if (!response.ok || response.redirected || !KINDS.test(contentType) || claimed > RELAY_LIMIT) {
       return undefined
     }
     const bytes = await response.arrayBuffer()
@@ -158,6 +176,32 @@ const download = async (
   } catch {
     return undefined
   }
+}
+
+/**
+ * Fetches `url` where it is a file to pass on, as `relayFetch` says. The page's
+ * early request is read first, and its body too can fail: its own limit runs
+ * from when the page sent it. One limit covers both, so a frame waits no longer.
+ */
+const download = async (
+  url: URL,
+): Promise<{ bytes: ArrayBuffer; contentType: string } | undefined> => {
+  const signal = AbortSignal.timeout(RELAY_PATIENCE)
+  const early = begun(url.href)
+  return (
+    (early && (await read(early))) ??
+    read(
+      fetch(url, {
+        cache: 'default',
+        credentials: 'same-origin',
+        method: 'GET',
+        mode: 'same-origin',
+        redirect: 'error',
+        referrerPolicy: 'same-origin',
+        signal,
+      }),
+    )
+  )
 }
 
 /**

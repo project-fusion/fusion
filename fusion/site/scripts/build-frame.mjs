@@ -338,6 +338,22 @@ await writeFile(
   `(${dressFloating})(document.body, 'glass', ${JSON.stringify(floating)})\n`,
 )
 
+/* **Helix's version, kept out of the script.** `frame.js` is named by a hash of
+   its contents and kept for a year, and the version was in it, so a release
+   that changed nothing a preview draws was still a new 821 KB for every
+   visitor: two of eight releases on December 28, 2026. `frame.html` says it,
+   which is asked for on every visit. */
+const core = JSON.parse(await readFile(join(root, 'helix/core/package.json'), 'utf8')).version
+const versionFromDocument = {
+  name: 'version-from-document',
+  setup(build) {
+    build.onLoad({ filter: /[\\/]helix[\\/]core[\\/](?:dist|src)[\\/]version\.[jt]s$/ }, () => ({
+      contents: "export const VERSION = globalThis.helixPreviewVersion ?? 'preview'",
+      loader: 'js',
+    }))
+  },
+}
+
 const built = await Bun.build({
   define: {
     ...PRODUCTION,
@@ -356,6 +372,7 @@ const built = await Bun.build({
   entrypoints: [entry],
   format: 'iife',
   minify: true,
+  plugins: [versionFromDocument],
   target: 'browser',
 })
 
@@ -367,6 +384,10 @@ if (!built.success) {
 }
 
 const script = await built.outputs[0].text()
+if (!script.includes('helixPreviewVersion')) {
+  console.error("frame.js does not read Helix's version from the document: its module has moved")
+  process.exit(1)
+}
 await writeFile(join(out, 'frame.js'), script)
 
 const css = await Promise.all(layers.map((layer) => readFile(layer, 'utf8')))
@@ -451,7 +472,7 @@ const page = (attribute) => `<!doctype html>
   </head>
   <body>
     <div id="preview-root" data-layout="padded"></div>
-    <script>${boot}</script>
+    <script>window.helixPreviewVersion=${JSON.stringify(core)};${boot}</script>
   </body>
 </html>
 `

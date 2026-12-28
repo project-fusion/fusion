@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import Loading from '@/app/loading'
 import { ElementsReady } from '@/components/helix-elements/elements-ready'
 import { HelixElements } from '@/components/helix-elements/helix-elements'
+import { PreviewScript } from '@/components/preview-script/preview-script'
 import styles from '../tool-shell.module.css'
 
 /**
@@ -16,6 +17,7 @@ export default function ThemeLayout({ children }: { children: ReactNode }) {
   return (
     <div className={styles.sandboxShell}>
       <HelixElements />
+      <PreviewScript />
       <div className={styles.arriving}>
         <Loading />
       </div>
