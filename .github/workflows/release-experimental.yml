@@ -1,6 +1,6 @@
 # An installable build of a pull request, published for the people who own it.
 #
-# Label it `release:experimental` and, if the author is on the team, it
+# Label it `release:experimental` and, if its author may write here, it
 # publishes under `exp-<number>` once the owner approves the `experimental`
 # environment. Why both the author and the approval, and why the label stays,
 # are in [RELEASING.md](../RELEASING.md).
@@ -32,8 +32,6 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'release:experimental')
       && contains(fromJSON('["experimental", "on"]'), vars.PUBLISHING)
       && !github.event.pull_request.head.repo.fork
-      && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
-                  github.event.pull_request.author_association)
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -44,17 +42,36 @@ jobs:
     env:
       NUMBER: ${{ github.event.pull_request.number }}
     steps:
+      # **Asked, since the event does not say.** Its `author_association` calls
+      # someone whose membership of the organization is private a contributor.
+      - name: Check that the author may write to this repository
+        id: author
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          may=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission)
+          if [ "$may" = admin ] || [ "$may" = write ]; then
+            echo "may=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$AUTHOR has \`$may\` access, and a preview needs \`write\`." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Check out
+        if: steps.author.outputs.may == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Fetch the tags, which carry the version
+        if: steps.author.outputs.may == 'true'
         run: git fetch --tags --force
 
       # The runtime alone, so no dependency has a say in the versions `publish`
       # holds the tarballs to. The scripts import only what Node ships.
       - name: Set up bun
+        if: steps.author.outputs.may == 'true'
         uses: ./.github/actions/setup
         with:
           dependencies: false
@@ -63,6 +80,7 @@ jobs:
       # binaries and no preview: [RELEASING.md](../RELEASING.md#a-held-domain).
       - name: Work out the versions
         id: plan
+        if: steps.author.outputs.may == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |

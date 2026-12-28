@@ -77,8 +77,8 @@ squash being turned back on rather than a fix for it.
 
 ## Experimental builds
 
-Label a pull request `release:experimental` and, if the author is on the team, it
-publishes under `exp-<number>`.
+Label a pull request `release:experimental` and, if its author may write to this
+repository, it publishes under `exp-<number>`.
 
 **The author, and the owner's approval.** The label and the author check live in
 this workflow, and a branch can edit its own copy of it, so they stop a mistake,
