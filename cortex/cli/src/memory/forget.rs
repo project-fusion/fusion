@@ -175,6 +175,10 @@ impl Memory {
             reanchored.extend(self.reanchor(&after, &late).await?);
             removed.extend(late);
         }
+        // A confirmed fact can be recorded twice: its confirmation goes with
+        // its old node, after the first time.
+        reanchored.sort();
+        reanchored.dedup();
         Ok((after, reanchored))
     }
 
