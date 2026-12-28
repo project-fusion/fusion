@@ -20,7 +20,8 @@ import '@fusion.dev/helix/button'
 <helix-button emphasis="solid" tone="primary">Save</helix-button>
 ```
 
-For a page with no build step, load the same families from a CDN, as
+For a page with no build step, load `dist/elements.js`, which holds every
+element in one file, as
 [Without a Bundler](https://fusion.dev/design/docs/without-a-bundler) shows.
 
 Import each family from its subpath, as `@fusion.dev/helix/button` above. The
