@@ -486,6 +486,57 @@ async fn confirming_a_contesting_fact_replaces_what_it_contests_until_the_confir
 }
 
 #[tokio::test]
+async fn a_contest_of_a_replaced_fact_is_of_the_fact_that_stands() {
+    let (memory, trusted, page) = two_sources(&Scope::Personal).await;
+    assert!(!memory.engram.supersede(trusted, page).await.unwrap());
+    let mut standing = trusted;
+    for text in [
+        "Deploys happen on Wednesdays.",
+        "Deploys happen on Thursdays.",
+    ] {
+        let said = Episode::new(text, Id::new()).trusted(Trust::Workspace);
+        memory.engram.record(&said).await.unwrap();
+        let newer = Fact::new(text, vec![said.id], 0.9);
+        memory
+            .engram
+            .assert_fact(&newer, Some(standing))
+            .await
+            .unwrap();
+        standing = newer.id;
+    }
+    let contesting = memory.engram.fact(page).await.unwrap().unwrap();
+    assert_eq!(
+        contesting.contests,
+        Some(trusted),
+        "the store names it still"
+    );
+
+    let asked = memory
+        .ask(
+            "When do deploys happen?",
+            &answering(),
+            None,
+            &asking(&[Scope::Personal], false),
+        )
+        .await
+        .unwrap();
+    let marked: Vec<Id> = asked
+        .facts
+        .iter()
+        .filter(|fact| fact.contested)
+        .map(|fact| fact.id)
+        .collect();
+    assert_eq!(marked, [standing]);
+
+    let named = memory.contested(&contesting).await.unwrap();
+    assert_eq!(named.map(|fact| fact.id), Some(standing));
+    let confirmed = memory.confirm(page, "person:dana").await.unwrap();
+    assert_eq!(confirmed.replaced.map(|fact| fact.id), Some(standing));
+    let replaced = memory.engram.fact(standing).await.unwrap().unwrap();
+    assert_eq!(replaced.superseded_by, Some(page));
+}
+
+#[tokio::test]
 async fn a_shared_scope_holds_untrusted_facts_from_the_start() {
     let team = Scope::Team("core".into());
     let (memory, trusted, page) = two_sources(&team).await;
