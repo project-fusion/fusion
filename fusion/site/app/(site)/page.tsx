@@ -201,7 +201,7 @@ export default async function Home() {
               </helix-flex>
             </helix-flex>
             <div className={band.bandSection}>
-              <AppShot folder="folio" shot={FOLIO_HOME} sizes="(min-width: 60rem) 45rem, 100vw" />
+              <AppShot folder="folio" shot={FOLIO_HOME} sizes="band" />
             </div>
           </div>
 
@@ -235,12 +235,7 @@ export default async function Home() {
               </helix-flex>
             </helix-flex>
             <div className={band.bandSection}>
-              <AppShot
-                chrome
-                folder="hartley"
-                shot={CONVERSATION}
-                sizes="(min-width: 60rem) 45rem, 100vw"
-              />
+              <AppShot chrome folder="hartley" shot={CONVERSATION} sizes="band" />
             </div>
           </div>
 
