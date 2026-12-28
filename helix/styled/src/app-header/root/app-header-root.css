@@ -44,9 +44,9 @@
 :host([material="glass"]),
 :host([material="clear"]) {
   --_app-header-panel-fill: var(--app-header-background-color, var(--helix-material-translucent));
-  --_app-header-panel-backdrop: var(--app-header-backdrop, var(--helix-material-backdrop));
+  --_app-header-panel-backdrop: var(--app-header-backdrop, var(--helix-material-bar-backdrop));
 
-  backdrop-filter: var(--app-header-backdrop, var(--helix-material-backdrop));
+  backdrop-filter: var(--app-header-backdrop, var(--helix-material-bar-backdrop));
   /* **The translucent material, 30% of white in light**, under the 72% a
      panel takes. The bar took the panel's coverage for a round, and the owner
      put it back at 30% in November 2026, after comparing the two. */
@@ -82,15 +82,37 @@
    well: a transparent panel would set its links straight on the page. */
 :host([material="transparent"]) {
   --_app-header-panel-fill: var(--helix-material-translucent);
-  --_app-header-panel-backdrop: var(--app-header-backdrop, var(--helix-material-backdrop));
+  --_app-header-panel-backdrop: var(--app-header-backdrop, var(--helix-material-bar-backdrop));
 
   background-color: var(--app-header-background-color, transparent);
 }
 
 /* Scrolled, it takes the glass rather than the opaque fill. */
 :host([material="transparent"]:state(scrolled)) {
-  backdrop-filter: var(--app-header-backdrop, var(--helix-material-backdrop));
+  backdrop-filter: var(--app-header-backdrop, var(--helix-material-bar-backdrop));
   background-color: var(--app-header-background-color, var(--helix-material-translucent));
+}
+
+/* **On glass the links take the full ink in light**, as the brand and the
+   buttons do, which the bar's floor is worked out for: 5:1 over black. The
+   mark behind the current one is a wash of the ink in dark, where the sunken
+   fill was 1.04:1 against the bar and a surface a rung up went into a colored
+   photo. */
+:host([material="glass"]),
+:host([material="frosted"]),
+:host([material="transparent"]:state(scrolled)) {
+  --_navigation-indicator: light-dark(
+    var(--helix-color-surface-sunken),
+    var(--helix-color-wash-md)
+  );
+}
+
+:host([material="glass"]),
+:host([material="transparent"]:state(scrolled)) {
+  --_navigation-item-ink: light-dark(
+    var(--helix-color-foreground),
+    var(--helix-color-foreground-muted)
+  );
 }
 
 :host([sticky]) {

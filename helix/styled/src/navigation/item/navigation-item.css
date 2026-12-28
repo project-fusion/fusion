@@ -22,7 +22,10 @@
   align-items: center;
   background-color: transparent;
   border-radius: var(--navigation-item-radius, var(--helix-radii-sm));
-  color: var(--navigation-item-color, var(--helix-color-foreground-muted));
+  color: var(
+    --navigation-item-color,
+    var(--_navigation-item-ink, var(--helix-color-foreground-muted))
+  );
   cursor: pointer;
   display: flex;
   flex-grow: 1;

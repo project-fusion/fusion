@@ -70,6 +70,7 @@ These tokens describe translucency:
 | Token | Value | For |
 | --- | --- | --- |
 | `--helix-material-backdrop` | `blur(var(--helix-material-blur-md)) saturate(1.25) brightness(var(--_helix-material-luminosity))` | The blur, saturation and brightness behind a glass surface. |
+| `--helix-material-bar-backdrop` | `var(--helix-material-backdrop) contrast(calc((1 - var(--_helix-material-floor)) / (1 + var(--_helix-material-floor)))) brightness(calc(1 + var(--_helix-material-floor)))` | What is behind a glass bar, lifted in light so dark text reads over it. |
 | `--helix-material-opacity` | `1` | How opaque a translucent surface is. |
 | `--helix-material-default` | `none` | The material every floating surface that names none takes: glass, frosted or clear. None leaves them solid. |
 | `--helix-material-scrim-lift` | `var(--_helix-material-scrim-lift)` | How much a glass Dialog or Drawer brightens the page behind its scrim. |

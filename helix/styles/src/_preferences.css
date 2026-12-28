@@ -50,6 +50,7 @@
   :root,
   [data-helix-theme] {
     --helix-material-backdrop: none;
+    --helix-material-bar-backdrop: none;
     --helix-material-blur-sm: 0px;
     --helix-material-blur-md: 0px;
     --helix-material-blur-lg: 0px;
