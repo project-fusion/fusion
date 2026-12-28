@@ -200,8 +200,9 @@
     - iframe
     - status
     - separator "Resize preview pane"
-    - button "index.html" [pressed]
-    - button "styles.css"
+    - text: Files
+    - radio "index.html" [checked]
+    - radio "styles.css"
     - button "Copy index.html"
     - button "Centered layout"
     - button "Solid material"
