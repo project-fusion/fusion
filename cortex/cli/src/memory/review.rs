@@ -70,10 +70,26 @@ impl Memory {
             .by(person);
         let write = |error: fusion_cortex_core::Error| storage("cannot write memory", &error);
         self.engram.record(&episode).await.map_err(write)?;
-        self.engram
+        let gone = || {
+            Failure::input(
+                "the fact is gone",
+                "it was forgotten while it was confirmed",
+            )
+        };
+        let added = self
+            .engram
             .add_source(held.id, episode.id, None)
             .await
             .map_err(write)?;
+        if !added {
+            // Its text goes with it, from the confirmation too.
+            self.trace.delete_cascade(node.id).await.map_err(write)?;
+            self.engram
+                .forget_episode(episode.id)
+                .await
+                .map_err(write)?;
+            return Err(gone());
+        }
         let replaced = match self.contested(&held).await? {
             Some(old)
                 if self
@@ -88,12 +104,7 @@ impl Memory {
         };
         let mut cited = self.cited([held.id].into_iter().chain(replaced)).await?;
         cited.sources = self.sources().await?;
-        let fact = cited.fact(held.id).ok_or_else(|| {
-            Failure::input(
-                "the fact is gone",
-                "it was forgotten while it was confirmed",
-            )
-        })?;
+        let fact = cited.fact(held.id).ok_or_else(gone)?;
         Ok(Confirmed {
             fact,
             replaced: replaced.and_then(|old| cited.fact(old)),

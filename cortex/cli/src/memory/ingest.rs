@@ -247,6 +247,18 @@ impl Memory {
         })
     }
 
+    /// Writes a pass's `nodes`. Where an episode it read was forgotten
+    /// meanwhile, the steps that drew on it are removed again, and each fact
+    /// they named that rests on another episode is recorded again from those,
+    /// as [`Memory::forget`] does.
+    async fn write_pass(&self, trace: Id, nodes: &[Node]) -> Outcome<()> {
+        self.append(trace, nodes).await?;
+        if let Some(removed) = self.forgotten(nodes).await? {
+            self.reanchor(&self.held().await?, &removed).await?;
+        }
+        Ok(())
+    }
+
     /// Distills the pending episodes into facts, embeds them where an
     /// embedder is set, and appends the pass's nodes to a trace of its own.
     ///
@@ -275,7 +287,7 @@ impl Memory {
         } else {
             let trace = Id::new();
             report.trace = Some(trace);
-            self.append(trace, &pass.nodes).await
+            self.write_pass(trace, &pass.nodes).await
         };
         done.map_err(|error| storage("cannot consolidate", &error))?;
         recorded?;

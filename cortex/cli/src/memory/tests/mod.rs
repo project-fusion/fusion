@@ -3,7 +3,11 @@ mod shared;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use fusion_cortex_core::{embed::Embedding, Id, Result};
+use fusion_cortex_core::{
+    embed::Embedding,
+    provider::{Events, Provider, Request},
+    Id, Result,
+};
 use fusion_cortex_engram::{store::InMemory, Episode, Fact, Scope, Trust};
 use fusion_cortex_trace::{Detail, Node};
 
@@ -611,6 +615,186 @@ async fn forgetting_a_host_removes_its_facts_and_answers_and_a_dry_run_changes_n
             .is_err(),
         "a host alone names no source without --prefix"
     );
+}
+
+/// A model that takes long enough for a person to forget `target`.
+struct Slow {
+    memory: Arc<Memory>,
+    says: crate::script::Scripted,
+    target: &'static str,
+}
+
+#[async_trait]
+impl Provider for Slow {
+    fn id(&self) -> &str {
+        self.says.id()
+    }
+
+    fn is_local(&self) -> bool {
+        true
+    }
+
+    async fn stream(&self, request: &Request) -> Result<Events> {
+        self.memory.forget(self.target, false, false).await.unwrap();
+        self.says.stream(request).await
+    }
+}
+
+/// Every step `memory` holds, as text.
+async fn steps(memory: &Memory) -> String {
+    let mut out = String::new();
+    for trace in memory.trace.traces().await.unwrap() {
+        for node in memory.trace.load(trace.id).await.unwrap().nodes() {
+            out.push_str(&serde_json::to_string(node).unwrap());
+        }
+    }
+    out
+}
+
+const FRIDAYS: &str = "https://forum.example.net/t/1";
+
+/// Two facts, the first from [`FRIDAYS`].
+async fn two_facts() -> (Memory, Vec<Id>) {
+    noted(&[
+        ("Deploys happen on Fridays.", FRIDAYS, Trust::Workspace),
+        (
+            "Deploys need a review.",
+            "file:///notes.md#1",
+            Trust::Workspace,
+        ),
+    ])
+    .await
+}
+
+#[tokio::test]
+async fn an_answer_keeps_nothing_of_a_source_forgotten_while_the_model_wrote_it() {
+    let (memory, facts) = two_facts().await;
+    let memory = Arc::new(memory);
+    let slow = Slow {
+        memory: Arc::clone(&memory),
+        says: answering(),
+        target: FRIDAYS,
+    };
+    let read = [Scope::Personal];
+    let Err(refused) = memory
+        .ask(
+            "When do deploys happen?",
+            &slow,
+            None,
+            &asking(&read, false),
+        )
+        .await
+    else {
+        panic!("an answer from a forgotten fact is not given");
+    };
+    assert_eq!(refused.what, "the answer is gone");
+    let left = steps(&memory).await;
+    assert!(!left.contains("Fridays"), "{left}");
+    assert!(memory.answers().await.unwrap().is_empty());
+
+    let asked = memory
+        .ask(
+            "When do deploys happen?",
+            &answering(),
+            None,
+            &asking(&read, false),
+        )
+        .await
+        .unwrap();
+    assert_eq!(asked.facts.len(), 1, "what is left answers");
+    assert_eq!(asked.facts[0].id, facts[1]);
+}
+
+#[tokio::test]
+async fn a_pass_keeps_nothing_of_a_source_forgotten_while_the_model_read_it() {
+    let memory = Arc::new(Memory {
+        engram: Box::new(InMemory::new()),
+        trace: Box::new(fusion_cortex_trace::store::InMemory::new()),
+    });
+    let note = |text: &str, source: &str| super::Note {
+        author: source.to_owned(),
+        source: source.to_owned(),
+        text: text.to_owned(),
+        trust: Trust::Workspace,
+    };
+    memory
+        .ingest(
+            vec![
+                note("Deploys happen on Fridays.", FRIDAYS),
+                note("Deploys need a review.", "file:///notes.md#1"),
+            ],
+            &Scope::Personal,
+            None,
+        )
+        .await
+        .unwrap();
+    let script: Script = serde_json::from_str(
+        r#"{"replies":[{"when":[],"reply":{"facts":[
+            {"statement":"Deploys happen on Fridays.","confidence":0.9,"episodes":[1]}
+        ]}}]}"#,
+    )
+    .unwrap();
+    let slow = Slow {
+        memory: Arc::clone(&memory),
+        says: script.provider("scripted"),
+        target: FRIDAYS,
+    };
+    memory.consolidate(&slow, None).await.unwrap();
+    let left = steps(&memory).await;
+    assert!(!left.contains("Fridays"), "{left}");
+    assert!(memory.engram.facts().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_step_written_before_the_forget_ends_goes_with_it() {
+    let (memory, facts) = two_facts().await;
+    let before = memory.held().await.unwrap();
+    let doomed = Memory::matching(&before, FRIDAYS, false);
+    let source = doomed[0].node.unwrap();
+    let removed = memory
+        .trace
+        .delete_cascade(source)
+        .await
+        .unwrap()
+        .into_iter()
+        .collect();
+    let late = Node::new(
+        Detail::Source {
+            content: "Deploys happen on Fridays.".into(),
+            uri: None,
+        },
+        before.facts[&facts[0]].node.into_iter().collect(),
+    );
+    memory
+        .append(Id::new(), std::slice::from_ref(&late))
+        .await
+        .unwrap();
+
+    let swept = memory.sweep(&before, &doomed, &removed).await.unwrap();
+    assert_eq!(swept.into_iter().collect::<Vec<_>>(), [late.id]);
+    assert!(!steps(&memory).await.contains("Fridays"));
+}
+
+#[tokio::test]
+async fn a_fact_a_stopped_forget_left_still_answers() {
+    let (memory, facts) = two_facts().await;
+    let held = memory.engram.fact(facts[0]).await.unwrap().unwrap();
+    memory
+        .trace
+        .delete_cascade(held.node.unwrap())
+        .await
+        .unwrap();
+    let asked = memory
+        .ask(
+            "When do deploys happen?",
+            &answering(),
+            None,
+            &asking(&[Scope::Personal], false),
+        )
+        .await
+        .unwrap();
+    assert_eq!(asked.facts.len(), 2);
+    assert_eq!(memory.answers().await.unwrap().len(), 1);
 }
 
 #[tokio::test]

@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use fusion_cortex_core::Id;
 use fusion_cortex_engram::Episode;
+use fusion_cortex_trace::Node;
 use fusion_rules::error::{Failure, Outcome};
 
 use super::{
@@ -110,13 +111,19 @@ impl Memory {
             );
         }
 
-        let after = self.held().await?;
+        let mut after = self.held().await?;
         /* **A fact that outlives an episode keeps its derivation.** A pass
         that read the forgotten episode goes with it in Trace, and so does the
         memory node of every fact that pass wrote. A fact that still rests on
         another episode is recorded again, from the episodes it rests on, so
         `why` still reaches them. */
-        let reanchored = self.reanchor(&after, &removed_nodes).await?;
+        let mut reanchored = self.reanchor(&after, &removed_nodes).await?;
+        let late = self.sweep(&before, &doomed, &removed_nodes).await?;
+        if !late.is_empty() {
+            after = self.held().await?;
+            reanchored.extend(self.reanchor(&after, &late).await?);
+            removed_nodes.extend(late);
+        }
 
         let mut restored: Vec<FactView> = after
             .facts
@@ -149,6 +156,81 @@ impl Memory {
             reanchored,
             restored,
         })
+    }
+
+    /// Removes the steps written while `doomed` was being forgotten, and
+    /// returns them.
+    ///
+    /// An answer or a pass reads its facts first and writes its steps last,
+    /// so its steps can land after the cascade they belong to. This takes the
+    /// ones written before it, and [`Memory::forgotten`] the ones written
+    /// after it. It asks for the nodes such a step can name: a source's, and
+    /// a fact's.
+    pub(super) async fn sweep(
+        &self,
+        before: &Held,
+        doomed: &[&Episode],
+        removed: &HashSet<Id>,
+    ) -> Outcome<HashSet<Id>> {
+        let named: HashSet<Id> = before
+            .facts
+            .values()
+            .filter_map(|fact| fact.node)
+            .filter(|node| removed.contains(node))
+            .chain(doomed.iter().filter_map(|episode| episode.node))
+            .collect();
+        self.remove(named).await
+    }
+
+    /// Removes every step that derives from `nodes`, and returns them.
+    async fn remove(&self, nodes: impl IntoIterator<Item = Id>) -> Outcome<HashSet<Id>> {
+        let mut removed = HashSet::new();
+        for node in nodes {
+            removed.extend(
+                self.trace
+                    .delete_cascade(node)
+                    .await
+                    .map_err(|error| storage("cannot finish forgetting", &error))?,
+            );
+        }
+        Ok(removed)
+    }
+
+    /// Whether something `written` draws on was forgotten before it was
+    /// written, and then the steps this removed again.
+    ///
+    /// **Call it right after writing steps that draw on what was read
+    /// earlier.** A forget that ran in between has already removed what
+    /// derived from its source, and does not know of a later step. A parent
+    /// that is not in the trace was forgotten where no episode and no fact
+    /// names it any longer. One still named is left by a forget that stopped
+    /// halfway, and says nothing about this step.
+    pub(super) async fn forgotten(&self, written: &[Node]) -> Outcome<Option<HashSet<Id>>> {
+        let own: HashSet<Id> = written.iter().map(|node| node.id).collect();
+        let parents: HashSet<Id> = written
+            .iter()
+            .flat_map(|node| node.derived_from.iter().copied())
+            .filter(|parent| !own.contains(parent))
+            .collect();
+        let found = self.nodes(parents.iter().copied()).await?;
+        let mut gone = parents;
+        gone.retain(|parent| !found.contains_key(parent));
+        if gone.is_empty() {
+            return Ok(None);
+        }
+        let held = self.held().await?;
+        for node in held
+            .episodes
+            .values()
+            .filter_map(|episode| episode.node)
+            .chain(held.facts.values().filter_map(|fact| fact.node))
+        {
+            gone.remove(&node);
+        }
+        if gone.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(self.remove(gone).await?))
     }
 
     /// What forgetting `doomed` would remove from `before`, with nothing
