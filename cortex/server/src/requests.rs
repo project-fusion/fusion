@@ -254,7 +254,8 @@ pub(crate) async fn make(
             )));
         }
     }
-    let now = Utc::now();
+    // As the table keeps it, so the answer and every later read agree.
+    let now = fusion_cortex_engram::now();
     let made = Pending {
         id: Uuid::now_v7(),
         author: author.to_owned(),
