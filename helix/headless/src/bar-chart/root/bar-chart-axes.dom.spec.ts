@@ -88,11 +88,12 @@ describe('bar chart category-scale', () => {
     const middles = parts(host, 'group').map((one) =>
       Number((one as unknown as SVGElement).style.getPropertyValue('--bar-chart-group-middle')),
     )
-    expect(middles).toEqual(
-      parts(host, 'bar').map((one) =>
-        expect.closeTo(Number(one.getAttribute('x')) + Number(one.getAttribute('width')) / 2, 3),
-      ),
-    )
+    const bars = parts(host, 'bar')
+    expect(middles).toHaveLength(bars.length)
+    for (const [at, one] of bars.entries()) {
+      const middle = Number(one.getAttribute('x')) + Number(one.getAttribute('width')) / 2
+      expect(middles[at]).toBeCloseTo(middle, 3)
+    }
   })
 
   test('a table out of order is spaced evenly, and a development build says why', async () => {
