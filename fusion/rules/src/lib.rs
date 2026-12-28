@@ -31,6 +31,7 @@
 pub mod args;
 pub mod error;
 pub mod exit;
+pub mod mcp;
 pub mod out;
 pub mod source;
 pub mod style;

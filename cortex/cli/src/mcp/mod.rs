@@ -7,34 +7,22 @@
 //! It never approves, confirms, or changes trust: those are a person's own,
 //! in their browser session, and no tool here offers them.
 //!
-//! **JSON-RPC by hand, as `helix mcp` does it.** The protocol is a few
-//! methods over newline-delimited stdio, in the handshake revisions and in
-//! the per-request one. `tools` has what the tools do.
+//! The protocol is [`fusion_rules::mcp`], which `helix mcp` speaks through too.
+//! `tools` has what the tools do.
 
 mod tools;
 
-use std::io::{BufRead, IsTerminal as _, Write as _};
+use std::io::{BufRead, IsTerminal as _};
 
 use fusion_rules::{
     error::{Failure, Outcome},
     exit::Code,
+    mcp::{self, Call, Refused, Step},
 };
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::settings::Given;
 use tools::Tools;
-
-/// The handshake revisions this speaks, newest first. A client that asks for
-/// another is answered in the newest.
-const PROTOCOLS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-
-/// The per-request revision this speaks, with no handshake.
-const MODERN: &str = "2026-07-28";
-
-const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
-const CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
-const CLIENT_KEY: &str = "io.modelcontextprotocol/clientInfo";
-const SERVER_KEY: &str = "io.modelcontextprotocol/serverInfo";
 
 /// What a client is told once. Under 2,048 characters, where one client cuts
 /// what it shows, and a test holds it there.
@@ -61,6 +49,13 @@ pub async fn run(given: Given) -> Outcome<Code> {
         );
     }
     let mut server = Server {
+        protocol: mcp::Server {
+            catalog: tools::catalog,
+            instructions: INSTRUCTIONS,
+            name: "cortex",
+            title: "Cortex",
+            version: crate::shipped(),
+        },
         tools: Tools::new(given),
     };
     // A read of stdin blocks its thread, so it has one of its own, and the
@@ -81,16 +76,8 @@ pub async fn run(given: Given) -> Outcome<Code> {
         let Some(reply) = server.handle(&line).await else {
             continue;
         };
-        let mut output = std::io::stdout().lock();
-        if let Err(error) = writeln!(output, "{reply}").and_then(|()| output.flush()) {
-            if error.kind() == std::io::ErrorKind::BrokenPipe {
-                return Ok(Code::Ok);
-            }
-            return Err(Failure::new(
-                Code::Internal,
-                "cannot write to stdout",
-                error.to_string(),
-            ));
+        if !mcp::send(&mut std::io::stdout().lock(), &reply)? {
+            return Ok(Code::Ok);
         }
     }
     Ok(Code::Ok)
@@ -127,118 +114,37 @@ fn read(input: &mut impl BufRead) -> Option<String> {
 }
 
 struct Server {
+    protocol: mcp::Server,
     tools: Tools,
 }
 
 impl Server {
     /// Answers one message, or nothing where it was a notification.
     async fn handle(&mut self, line: &str) -> Option<Value> {
-        let request: Value = match serde_json::from_str(line) {
-            Ok(request) => request,
-            Err(why) => return Some(error(&Value::Null, -32700, &why.to_string())),
-        };
-        let method = request.get("method").and_then(Value::as_str)?;
-        // No id is a notification, which gets no response at all.
-        let id = request.get("id")?;
-        let meta = request.pointer("/params/_meta");
-        let Some(asked) = meta.and_then(|meta| meta.get(VERSION_KEY)) else {
-            if method == "server/discover" {
-                return Some(error(
-                    id,
-                    -32602,
-                    &format!("server/discover needs `{VERSION_KEY}` in `_meta`"),
-                ));
-            }
-            return Some(match self.answer(&request, method).await {
-                Ok(payload) => result(id, &payload),
-                Err((code, why)) => error(id, code, &why),
-            });
-        };
-        if asked.as_str() != Some(MODERN) {
-            return Some(json!({
-                "error": {
-                    "code": -32022,
-                    "data": { "requested": asked, "supported": supported() },
-                    "message": "Unsupported protocol version",
-                },
-                "id": id,
-                "jsonrpc": "2.0",
-            }));
-        }
-        if meta.and_then(|meta| meta.get(CAPABILITIES_KEY)).is_none() {
-            return Some(error(
-                id,
-                -32602,
-                &format!("`_meta` needs `{CAPABILITIES_KEY}`"),
-            ));
-        }
-        if let Some(name) = meta.and_then(|meta| meta[CLIENT_KEY]["name"].as_str()) {
+        let message = self.protocol.read(line);
+        if let Some(name) = &message.client {
             self.tools.asked_by(name);
         }
-        let payload = match method {
-            "server/discover" => Ok(json!({
-                "capabilities": { "tools": {} },
-                "instructions": INSTRUCTIONS,
-                "supportedVersions": supported(),
-            })),
-            "initialize" => Err((
-                -32601,
-                format!("initialize is not part of {MODERN}; send each request with its `_meta`"),
-            )),
-            _ => self.answer(&request, method).await,
-        };
-        Some(match payload {
-            Ok(mut payload) => {
-                payload["resultType"] = json!("complete");
-                payload["_meta"] = json!({ SERVER_KEY: server_info() });
-                result(id, &payload)
+        match message.step {
+            Step::Call(call) => {
+                let payload = self.call(&call).await;
+                Some(self.protocol.answer(&call, payload))
             }
-            Err((code, why)) => error(id, code, &why),
-        })
+            Step::Nothing => None,
+            Step::Reply(reply) => Some(reply),
+        }
     }
 
-    /// The result of one request in either revision, or its error.
-    async fn answer(&mut self, request: &Value, method: &str) -> Result<Value, (i64, String)> {
-        let params = &request["params"];
-        match method {
-            "initialize" => {
-                if let Some(name) = params["clientInfo"]["name"].as_str() {
-                    self.tools.asked_by(name);
-                }
-                let spoken = params["protocolVersion"]
-                    .as_str()
-                    .and_then(|asked| PROTOCOLS.iter().find(|known| **known == asked))
-                    .unwrap_or(&PROTOCOLS[0]);
-                Ok(json!({
-                    "capabilities": { "tools": {} },
-                    "instructions": INSTRUCTIONS,
-                    "protocolVersion": spoken,
-                    "serverInfo": server_info(),
-                }))
-            }
-            "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({ "tools": tools::catalog() })),
-            "tools/call" => {
-                let name = params["name"].as_str().unwrap_or_default();
-                if !tools::NAMES.contains(&name) {
-                    return Err((-32602, format!("no tool named {name}")));
-                }
-                // A tool that fails is a result the model reads and may act
-                // on; a protocol error says the call never happened.
-                Ok(match self.tools.call(name, &params["arguments"]).await {
-                    Ok(answer) => json!({
-                        "content": [{ "text": answer.text, "type": "text" }],
-                        "isError": false,
-                        "structuredContent": answer.structured,
-                    }),
-                    Err(failure) => json!({
-                        "content": [{ "text": said(&failure), "type": "text" }],
-                        "isError": true,
-                    }),
-                })
-            }
-            _ => Err((-32601, format!("no method named {method}"))),
+    async fn call(&mut self, call: &Call) -> Result<Value, Refused> {
+        let name = call.name.as_str();
+        if !tools::NAMES.contains(&name) {
+            return Err((-32602, format!("no tool named {name}")));
         }
+        let arguments = call.arguments.as_ref().unwrap_or(&Value::Null);
+        Ok(match self.tools.call(name, arguments).await {
+            Ok(answer) => mcp::structured(&answer.text, &answer.structured),
+            Err(failure) => mcp::failed(&said(&failure)),
+        })
     }
 }
 
@@ -251,24 +157,6 @@ fn said(failure: &Failure) -> String {
         text.push_str(hint);
     }
     text
-}
-
-fn supported() -> Vec<&'static str> {
-    let mut all = vec![MODERN];
-    all.extend(PROTOCOLS);
-    all
-}
-
-fn server_info() -> Value {
-    json!({ "name": "cortex", "title": "Cortex", "version": crate::shipped() })
-}
-
-fn result(id: &Value, payload: &Value) -> Value {
-    json!({ "id": id, "jsonrpc": "2.0", "result": payload })
-}
-
-fn error(id: &Value, code: i64, message: &str) -> Value {
-    json!({ "error": { "code": code, "message": message }, "id": id, "jsonrpc": "2.0" })
 }
 
 #[cfg(test)]
