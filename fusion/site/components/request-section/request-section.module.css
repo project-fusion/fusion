@@ -37,8 +37,8 @@
 
 .drawing {
   align-content: start;
-  background-color: var(--helix-color-background);
-  border: var(--helix-border-thin) solid var(--helix-color-border);
+  background-color: var(--site-panel);
+  border: var(--helix-border-thin) solid var(--site-panel-edge);
   border-radius: var(--helix-radii-md);
   display: grid;
   font-size: var(--helix-text-sm);

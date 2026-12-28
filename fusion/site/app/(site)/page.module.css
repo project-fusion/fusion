@@ -431,20 +431,6 @@
   }
 }
 
-/*
- * *The code block on the same material as everything around it.**
- */
-.noRules :global(helix-code-block) {
-  --code-block-backdrop: var(--site-glass-backdrop);
-  --code-block-background-color: var(--site-glass);
-  --code-block-border-color: transparent;
-  --code-block-header-background-color: color-mix(
-    in oklab,
-    var(--helix-color-surface) 46%,
-    transparent
-  );
-}
-
 /* The light that travels a band card's edge moved to `site.css`, so the
    services panels wear the same one. It was scoped to `.noRules` here, which
    made it the landing page's rather than the site's; what stays scoped is which

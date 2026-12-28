@@ -1,7 +1,7 @@
 /* A session's parts, drawn small: what the person asked, a step, and a call that waits. */
 
 .asked {
-  background-color: var(--helix-color-surface-sunken);
+  background-color: var(--site-panel);
   border-radius: var(--helix-radii-md);
   justify-self: end;
   margin: 0;
@@ -64,7 +64,7 @@
 }
 
 .command {
-  background-color: var(--helix-color-surface-sunken);
+  background-color: var(--site-panel);
   border-radius: var(--helix-radii-sm);
   margin: 0;
   padding: var(--helix-space-xs) var(--helix-space-sm);
