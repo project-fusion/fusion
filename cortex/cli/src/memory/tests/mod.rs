@@ -800,6 +800,30 @@ async fn an_answer_whose_context_was_taken_before_it_was_written_goes_too() {
     assert!(!steps(&memory).await.contains("Fridays"));
 }
 
+#[tokio::test]
+async fn an_older_step_that_names_a_missing_one_stays() {
+    let (memory, _) = two_facts().await;
+    let missing = Id::new();
+    let older = says_fridays(vec![missing]);
+    memory
+        .append(Id::new(), std::slice::from_ref(&older))
+        .await
+        .unwrap();
+    let late = says_fridays(vec![missing]);
+    memory
+        .append(Id::new(), std::slice::from_ref(&late))
+        .await
+        .unwrap();
+
+    let removed = memory.forgotten(std::slice::from_ref(&late)).await.unwrap();
+    assert_eq!(removed, Some([late.id].into()));
+    assert!(memory
+        .nodes([older.id])
+        .await
+        .unwrap()
+        .contains_key(&older.id));
+}
+
 /// Asks, and answers how many facts were placed.
 async fn placed(memory: &Memory) -> usize {
     let read = [Scope::Personal];
