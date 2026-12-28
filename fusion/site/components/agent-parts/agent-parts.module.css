@@ -1,0 +1,77 @@
+/* A session's parts, drawn small: what the person asked, a step, and a call that waits. */
+
+.asked {
+  background-color: var(--helix-color-surface-sunken);
+  border-radius: var(--helix-radii-md);
+  justify-self: end;
+  margin: 0;
+  max-inline-size: 88%;
+  padding: var(--helix-space-xs) var(--helix-space-sm);
+}
+
+.steps {
+  display: grid;
+  gap: var(--helix-space-xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.step {
+  align-items: baseline;
+  color: var(--helix-color-foreground-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--helix-space-2xs) var(--helix-space-xs);
+}
+
+.step::before {
+  background-color: var(--helix-color-success);
+  block-size: 0.5rem;
+  border-radius: 50%;
+  content: "";
+  flex: none;
+  inline-size: 0.5rem;
+  translate: 0 -0.05rem;
+}
+
+/* A call the person turned away: a ring, so the difference is not color alone. */
+.step[data-turned-away]::before {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 var(--helix-border-thick) var(--helix-color-foreground-muted);
+}
+
+.step code,
+.command {
+  color: var(--helix-color-foreground);
+  font-family: var(--helix-font-mono);
+  font-size: var(--helix-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.waiting {
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-md);
+  display: grid;
+  gap: var(--helix-space-sm);
+  margin: 0;
+  padding: var(--helix-space-sm);
+}
+
+.question {
+  font-weight: 600;
+  margin: 0;
+}
+
+.command {
+  background-color: var(--helix-color-surface-sunken);
+  border-radius: var(--helix-radii-sm);
+  margin: 0;
+  padding: var(--helix-space-xs) var(--helix-space-sm);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--helix-space-xs);
+}
