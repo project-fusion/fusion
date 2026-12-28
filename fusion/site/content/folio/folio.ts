@@ -6,12 +6,10 @@ import { APP } from '@/utils/site/site'
  * The Folio page, as data: the words the page lays out and its `.md`
  * renders, and the pictures beside them.
  *
- * **The pictures are a demo workspace's, and never a client's.** They are the
- * app at a pull request's preview, signed in as the preview robot (products,
- * `workbench/README.md`, "Pictures of a preview"), on Fusion Demo, a
- * workspace started from the template with sample content: Home in the hero,
- * and its Pages for the content claim. Changes has no picture until the demo
- * has changes to show. Every action
+ * **The pictures are an invented studio's, and never a client's.** They are
+ * the app's own screens over sample content for Sedge Row Studio, two
+ * architects: Home in the hero, a service's form for the content claim, and a
+ * page with a draft for the changes claim. Every action
  * goes to app.fusion.dev, the one app (launch plan D8).
  */
 
@@ -20,7 +18,7 @@ export const START = { href: APP, label: 'Join the Waitlist' }
 
 /** Home, which the hero shows: the live site, what waits on you, and the latest changes. */
 export const HOME: Shot = {
-  alt: 'Home in Folio for the Fusion Demo workspace: a Live Site card, cards for what is waiting on you and the recent changes, and the site’s health, which says everything is working.',
+  alt: 'Home in Folio for an architecture studio: a card with the live site, a page waiting for review, the recent changes, and the site’s health, which says everything is working.',
   height: 1400,
   name: 'home',
   width: 2240,
@@ -34,9 +32,9 @@ export const PROOFS: readonly Proof[] = [
     name: 'Content',
     shots: [
       {
-        alt: 'The Pages list in Folio, with About us, Contact us, and Home, the address of each, and that each is published. The sidebar lists the site’s other content: Announcements, People, Questions, Services, and Site Details.',
+        alt: 'The form for a service in Folio, with its name, page address, summary, price, photo, and body. The sidebar lists the site’s content: Announcements, Pages, People, Questions, Services, and Site Details.',
         height: 1400,
-        name: 'pages',
+        name: 'form',
         width: 2240,
       },
     ],
@@ -47,7 +45,14 @@ export const PROOFS: readonly Proof[] = [
     claim: 'Drafts, and a record of what was published.',
     id: 'changes',
     name: 'Changes',
-    shots: [],
+    shots: [
+      {
+        alt: 'A studio’s home page open in Folio, marked Draft, with Before and After above it, Page Settings beside it, and a Publish button.',
+        height: 1400,
+        name: 'pages',
+        width: 2240,
+      },
+    ],
     title: 'Publish When It Is Ready',
   },
 ]
