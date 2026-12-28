@@ -54,9 +54,9 @@ export const LANDING: PageCopy = {
       title: PROBLEM.title,
     },
     {
-      body: ['One theme sets the color, spacing, and corners of every component.'],
+      body: ['Set the color, spacing, and corners once.'],
       kicker: 'Theming',
-      title: 'Every Pair Helix Solves, Checked for Contrast',
+      title: 'One Theme for Every Component',
     },
     {
       body: ['Each control in it is a custom element from the Helix package.'],

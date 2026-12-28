@@ -55,8 +55,8 @@
   - paragraph: Agents
   - paragraph: Give AI Agents the Reference You Read
   - paragraph: Theming
-  - heading "Every Pair Helix Solves, Checked for Contrast" [level=2]
-  - paragraph: One theme sets the color, spacing, and corners of every component.
+  - heading "One Theme for Every Component" [level=2]
+  - paragraph: Set the color, spacing, and corners once.
   - button "Make It Yours"
   - figure:
     - img "How a palette is derived from one color A brand color, a saturation, a density and a radius feed a derivation engine, which emits 47 color tokens in both schemes with 145 foreground and ground pairs measured.": What you choose brand saturation density radius AA Aa 4.9:1 measured contrast What comes out 47 color tokens both schemes 145 pairs measured
