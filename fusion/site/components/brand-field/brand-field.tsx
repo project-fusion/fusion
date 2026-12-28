@@ -1,8 +1,7 @@
 'use client'
 
-import type { HelixColorInput, HelixColorPicker } from '@fusion.dev/helix'
-import { parseColor } from '@fusion.dev/helix-core'
-import { type RefObject, useEffect, useId, useRef, useState } from 'react'
+import type { HelixColorInput } from '@fusion.dev/helix'
+import { type RefObject, useEffect } from 'react'
 import { SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
 import styles from './brand-field.module.css'
 import { brandFrom } from './brand-from'
@@ -41,22 +40,12 @@ export function BrandField({
   entered: boolean
   /** The field, for Reset to put back and hand focus to. */
   field: RefObject<HelixColorInput | null>
-  /**
-   * Opens the picker under the field, in the panel, where the field's own
-   * floating one would cover the page the reader is watching. Give the field a
-   * `key` that follows it.
-   */
+  /** Opens the picker in the page, under the field, where a floating one would cover what the reader is watching. */
   inline: boolean
   onBrand: (brand: string) => void
   /** Told whether the field holds something other than Fusion's blue, a color or not. */
   onEntered: (entered: boolean) => void
 }) {
-  const picker = useRef<HelixColorPicker | null>(null)
-  const panel = useRef<HTMLDivElement | null>(null)
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
-  const chip = brand || (entered ? undefined : SITE_BRAND)
-
   /* The element owns its value once a reader is in it, so this writes only when
      the brand came from somewhere else: a kept theme, or a reset. */
   useEffect(() => {
@@ -113,136 +102,21 @@ export function BrandField({
     }
   }, [field, onBrand, onEntered])
 
-  /* The picker opens below what the sheet shows, so the sheet scrolls to it.
-     Its scroll margin keeps the field over it in view. */
-  useEffect(() => {
-    if (inline && open) {
-      /* Into the picker, as opening the field's own panel moves it. */
-      picker.current?.focus({ preventScroll: true })
-      panel.current?.scrollIntoView({ block: 'start' })
-    }
-  }, [inline, open])
-
-  /* The picker under the field, in step with it. Written only where the two
-     differ, since a value written from outside ends a drag. */
-  useEffect(() => {
-    const el = picker.current
-    const host = field.current
-    if (!inline || !open || !el || !host) {
-      return
-    }
-    const show = () => {
-      const next = parseColor(host.value ?? '') ? host.value : SITE_BRAND
-      if (el.value !== next) {
-        el.value = next
-      }
-    }
-    show()
-    const pick = () => {
-      host.value = el.value
-      onEntered(el.value !== SITE_BRAND)
-      const next = brandFrom(el.value)
-      if (next !== undefined) {
-        onBrand(next)
-      }
-    }
-    const preset = (event: Event) => {
-      if (isPreset(event)) {
-        pick()
-      }
-    }
-    host.addEventListener('input', show)
-    el.addEventListener('click', preset)
-    el.addEventListener('input', pick)
-    el.addEventListener('change', pick)
-    return () => {
-      host.removeEventListener('input', show)
-      el.removeEventListener('click', preset)
-      el.removeEventListener('input', pick)
-      el.removeEventListener('change', pick)
-    }
-  }, [field, inline, onBrand, onEntered, open])
-
-  /* Reset writes the field without an event, so the open picker is told here. */
-  useEffect(() => {
-    const el = picker.current
-    if (inline && open && el && !brand && !entered && el.value !== SITE_BRAND) {
-      el.value = SITE_BRAND
-    }
-  }, [brand, entered, inline, open])
-
   return (
-    <>
-      <helix-color-input
-        class={inline ? styles.field : undefined}
-        default-value={SITE_BRAND}
-        hint={
-          inline && open
-            ? undefined
-            : brand || entered
-              ? 'Paste or type a color, or pick one.'
-              : 'Fusion’s own color. Paste, type, or pick another.'
-        }
-        label="Brand color"
-        no-format
-        onhelix-before-open={(event) => {
-          if (inline) {
-            event.preventDefault()
-            setOpen(true)
-          }
-        }}
-        ref={field}
-        swatches={PRESETS}
-      >
-        {/* **The page's own button where the page's own picker opens.** The
-            element's says whether its floating panel is open, which here it
-            never is, so it is hidden and this one says it of the picker. */}
-        {inline ? (
-          <button
-            aria-controls={panelId}
-            aria-expanded={open}
-            aria-label="Choose a color"
-            className={styles.trigger}
-            onClick={() => setOpen((was) => !was)}
-            slot="end"
-            type="button"
-          >
-            <span
-              className={styles.chip}
-              data-empty={chip ? undefined : ''}
-              style={{ backgroundColor: chip }}
-            />
-          </button>
-        ) : null}
-      </helix-color-input>
-      {inline ? (
-        // biome-ignore lint/a11y/useSemanticElements: a fieldset takes a legend's layout, and this is a panel
-        <div
-          aria-label="Choose a color"
-          className={styles.inline}
-          hidden={!open}
-          id={panelId}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              /* The picker closes and the sheet around it stays. */
-              event.preventDefault()
-              event.stopPropagation()
-              setOpen(false)
-              field.current?.focus()
-            }
-          }}
-          ref={panel}
-          role="group"
-        >
-          <helix-color-picker
-            no-eyedropper
-            no-format
-            no-value
-            ref={picker}
-            swatches={PRESETS}
-          ></helix-color-picker>
-        </div>
-      ) : null}
-    </>
+    <helix-color-input
+      class={styles.field}
+      default-value={SITE_BRAND}
+      hint={
+        brand || entered
+          ? 'Paste or type a color, or pick one.'
+          : 'Fusion’s own color. Paste, type, or pick another.'
+      }
+      inline={inline}
+      label="Brand color"
+      no-eyedropper={inline}
+      no-format
+      ref={field}
+      swatches={PRESETS}
+    ></helix-color-input>
   )
 }

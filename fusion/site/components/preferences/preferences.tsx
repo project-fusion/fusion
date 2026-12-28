@@ -162,7 +162,6 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
           entered={entered}
           field={brandField}
           inline={phone}
-          key={phone ? 'inline' : 'popover'}
           onBrand={setBrand}
           onEntered={setEntered}
         />
