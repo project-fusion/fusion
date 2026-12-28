@@ -8,6 +8,19 @@ interface SyntaxRule {
 }
 
 /**
+ * A code color, moved by `--helix-syntax-shift-light` or
+ * `--helix-syntax-shift-dark`. Worked out here, on the code itself, so a shift
+ * set on one block moves that block's colors alone. In OKLab, because Chromium
+ * reads the hue of a near-gray as `none` in OKLCH, which turned the comment's
+ * blue gray to a pink gray in dark mode.
+ */
+const ink = (name: string): string => {
+  const shifted = (mode: string): string =>
+    `oklab(from var(--helix-color-syntax-${name}) calc(l + var(--helix-syntax-shift-${mode}, 0)) a b)`
+  return `light-dark(${shifted('light')}, ${shifted('dark')})`
+}
+
+/**
  * How source is colored, in Helix tokens: the editor's colors, and every
  * Code Block's once `@fusion.dev/helix-sandbox/code-block` is imported.
  *
@@ -34,12 +47,12 @@ interface SyntaxRule {
 const RULES: readonly SyntaxRule[] = [
   {
     class: 'helix-syntax-comment',
-    style: { color: 'var(--helix-color-syntax-comment)', fontStyle: 'italic' },
+    style: { color: ink('comment'), fontStyle: 'italic' },
     tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment],
   },
   {
     class: 'helix-syntax-keyword',
-    style: { color: 'var(--helix-color-syntax-keyword)' },
+    style: { color: ink('keyword') },
     tag: [
       tags.keyword,
       tags.controlKeyword,
@@ -54,26 +67,26 @@ const RULES: readonly SyntaxRule[] = [
     // An attribute's value is a string, so `href="/docs"` in markup and
     // `"/docs"` in script take one color. As a constant, a TSX file drew its
     // quoted text in two colors.
-    style: { color: 'var(--helix-color-syntax-string)' },
+    style: { color: ink('string') },
     tag: [tags.string, tags.special(tags.string), tags.regexp, tags.escape, tags.attributeValue],
   },
   {
     class: 'helix-syntax-tag',
     // Element names, and the names of things being introduced. An HTML tag and
     // a class declaration are the same act: naming a thing that then exists.
-    style: { color: 'var(--helix-color-syntax-tag)' },
+    style: { color: ink('tag') },
     tag: [tags.tagName, tags.standard(tags.tagName), tags.heading, tags.quote],
   },
   {
     class: 'helix-syntax-name',
     // What a name refers to. Attributes, variables and properties all read as
     // "a value is being named", which is not structure.
-    style: { color: 'var(--helix-color-syntax-name)' },
+    style: { color: ink('name') },
     tag: [tags.attributeName, tags.variableName, tags.propertyName, tags.labelName, tags.namespace],
   },
   {
     class: 'helix-syntax-callable',
-    style: { color: 'var(--helix-color-syntax-callable)' },
+    style: { color: ink('callable') },
     tag: [
       tags.function(tags.variableName),
       tags.function(tags.propertyName),
@@ -88,7 +101,7 @@ const RULES: readonly SyntaxRule[] = [
     // A literal value: a number, `true` and `false`, and `null`. A JSON number
     // took the key's color, and `null` the keyword's red, the danger hue,
     // beside `true` in this color.
-    style: { color: 'var(--helix-color-syntax-constant)' },
+    style: { color: ink('constant') },
     tag: [
       tags.atom,
       tags.bool,
@@ -114,7 +127,7 @@ const RULES: readonly SyntaxRule[] = [
   },
   {
     class: 'helix-syntax-link',
-    style: { color: 'var(--helix-color-syntax-name)', textDecoration: 'underline' },
+    style: { color: ink('name'), textDecoration: 'underline' },
     tag: tags.link,
   },
   {
@@ -124,7 +137,7 @@ const RULES: readonly SyntaxRule[] = [
   },
   {
     class: 'helix-syntax-invalid',
-    style: { color: 'var(--helix-color-syntax-invalid)' },
+    style: { color: ink('invalid') },
     tag: tags.invalid,
   },
 ]

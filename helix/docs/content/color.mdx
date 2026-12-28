@@ -225,6 +225,37 @@ roles. Helix has fewer because code in documentation only needs to be read.
 | `--helix-color-syntax-string` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-string)' }} /> |
 | `--helix-color-syntax-tag` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-tag)' }} /> |
 
+These colors measure at least 4.5:1 on every Helix surface. Over a ground of
+your own, such as a tint or a picture, two tokens move all eight together, so
+they stay as far apart as Helix sets them:
+
+- `--helix-syntax-shift-light` is added to their lightness in light mode. A
+  negative number darkens them.
+- `--helix-syntax-shift-dark` is added to it in dark mode. A positive number
+  lightens them.
+
+Both are numbers on the OKLab scale, where 0 is black and 1 is white, and both
+are 0 by default. Set them on `:root` for a whole page, or on one block:
+
+```css
+helix-code-block {
+  --helix-syntax-shift-light: -0.06;
+}
+```
+
+They move the colors that the Helix highlighter, Sandbox, Code Editor, and
+Object Inspector draw. The tokens above keep their values, so a rule of your
+own that reads one adds the shift itself:
+
+```css
+.keyword {
+  color: light-dark(
+    oklab(from var(--helix-color-syntax-keyword) calc(l + var(--helix-syntax-shift-light)) a b),
+    oklab(from var(--helix-color-syntax-keyword) calc(l + var(--helix-syntax-shift-dark)) a b)
+  );
+}
+```
+
 ### Scrollbars
 
 `Scroll Area`, `Chat`, `Virtual List`, `Log`, and `Terminal` color their

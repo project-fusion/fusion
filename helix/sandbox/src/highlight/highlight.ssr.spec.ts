@@ -83,8 +83,18 @@ describe("a block's highlighter on a server", () => {
     )
     expect(codeBlockHighlighter('let a = 1;', 'rust')).toBeUndefined()
     expect(syntaxRules).toContain(
-      '.helix-syntax-keyword { color: var(--helix-color-syntax-keyword); }',
+      '.helix-syntax-keyword { color: light-dark(oklab(from var(--helix-color-syntax-keyword) ',
     )
+  })
+
+  test('moves every code color by the shift of its mode, read where the code is drawn', () => {
+    const colored = syntaxRules.split('\n').filter((rule) => rule.includes('--helix-color-syntax-'))
+    expect(colored).toHaveLength(9)
+    for (const rule of colored) {
+      expect(rule).toMatch(
+        /light-dark\(oklab\(.*calc\(l \+ var\(--helix-syntax-shift-light, 0\)\) a b\), oklab\(.*calc\(l \+ var\(--helix-syntax-shift-dark, 0\)\) a b\)\)/,
+      )
+    }
   })
 })
 

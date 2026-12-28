@@ -547,6 +547,18 @@ export const TOKENS: Token[] = [
     'color-syntax-tag',
     'light-dark( var(--_helix-syntax-tag-light), var(--_helix-syntax-tag-dark) )',
   ],
+  /* Read where code is drawn, and not in the colors above: a color here is
+     worked out at the root, so a shift set on one block would never reach it. */
+  [
+    'syntax-shift-light',
+    '0',
+    'Added to the OKLab lightness of every code color in light mode, such as -0.06 over a tinted ground.',
+  ],
+  [
+    'syntax-shift-dark',
+    '0',
+    'Added to the OKLab lightness of every code color in dark mode, such as 0.06 over a lighter ground.',
+  ],
   /* Status. The light half takes the 600 and the dark half the 400, for every
      severity rather than for danger alone. A 500 measures between 2.63 and
      3.80 against the light surfaces, which is enough for a fill or a mark and
