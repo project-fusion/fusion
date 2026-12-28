@@ -173,4 +173,23 @@ describe('the keys over an open detail', () => {
     await settle(element)
     expect(focused(element)?.getAttribute('part')).toBe('expand')
   })
+
+  test('needs a `row-key`, and leads with nothing without one', async () => {
+    const element = await table()
+    element.removeAttribute('row-key')
+    await settle(element)
+    expect(all(element, '[part="expand"]')).toHaveLength(0)
+  })
+
+  test('Up from a detail selects the row it reaches, where the keys select', async () => {
+    const element = await table('expanded="a" selectable selection-behavior="replace"')
+    const row = (index: number): HTMLElement =>
+      element.shadowRoot?.querySelector(
+        `[part~="row"][data-row="${index}"] [part~="cell"]`,
+      ) as HTMLElement
+    row(1).focus()
+    await key(element, 'ArrowUp')
+    await key(element, 'ArrowUp')
+    expect((element as unknown as { selected: string }).selected).toBe('a')
+  })
 })

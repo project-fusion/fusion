@@ -175,6 +175,23 @@ interface HeldEdit {
   value: unknown
 }
 
+const NONE: readonly number[] = []
+
+/** How many of a list in order are below a number. */
+const countBelow = (list: readonly number[], limit: number): number => {
+  let low = 0
+  let high = list.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if ((list[middle] as number) < limit) {
+      low = middle + 1
+    } else {
+      high = middle
+    }
+  }
+  return low
+}
+
 /** A corner of a range of cells, by what stays with the cell as rows come and go. */
 interface CellPoint {
   column: HelixHeadlessTableColumn
@@ -1713,12 +1730,13 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     drop: (move) => this.requestRowMove(move),
     enabled: () => this.rowGrips && this.sorts.length === 0 && !this.grouped,
     grip: (event) => {
-      const cell = event
-        .composedPath()
-        .find(
-          (node): node is HTMLElement =>
-            node instanceof HTMLElement && node.getAttribute('part') === 'row-grip',
-        )
+      const cell = event.composedPath().find(
+        (node): node is HTMLElement =>
+          node instanceof HTMLElement &&
+          node.getAttribute('part') === 'row-grip' &&
+          /* Not the grip of a table in a cell or a detail of this one. */
+          node.getRootNode() === this.renderRoot,
+      )
       const row = cell ? this.drawnPage[Number(cell.parentElement?.dataset.row)] : undefined
       return cell && row ? { element: cell, key: this.moveKeyOf(row) } : undefined
     },
@@ -2110,8 +2128,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    */
   private rowIndexSaid(within: number): number {
     const place = this.groupOffset + within
-    const index =
-      this.rowIndex(within) + this.openDetails.reduce((sum, at) => sum + (at < place ? 1 : 0), 0)
+    const index = this.rowIndex(within) + countBelow(this.openDetails, place)
     return this.grouped ? index + bandsThrough(this.grouping().bands, place) : index
   }
 
@@ -2260,9 +2277,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     return (this.rowGrips ? 1 : 0) + (this.selectable ? 1 : 0) + (this.hasDetails ? 1 : 0)
   }
 
-  /** Whether the rows can open to a detail: `rowDetail`, in a table that is not a tree. */
+  /** Whether the rows can open to a detail: `rowDetail`, in a table with a key and no tree. */
   private get hasDetails(): boolean {
-    return this.rowDetail !== undefined && !this.childField
+    return this.rowDetail !== undefined && !this.childField && Boolean(this.rowKey)
   }
 
   /** What a row's detail draws, or nothing for a row that has none. */
@@ -2276,16 +2293,17 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * of its own in the grid, so it moves the `aria-rowindex` of the ones after.
    */
   private get openDetails(): readonly number[] {
-    const open = this.hasDetails ? this.opened : undefined
-    if (!open?.size) {
-      return []
+    const { expanded, rowDetail } = this
+    if (!this.hasDetails || !expanded) {
+      return NONE
     }
     const { rows } = this.flat()
-    const { expanded, rowDetail } = this
     const held = this.heldDetails
+    /* Asked for each row drawn, so the keys are read only where they moved. */
     if (held?.rows === rows && held.expanded === expanded && held.rowDetail === rowDetail) {
       return held.at
     }
+    const open = this.opened
     const at = rows.flatMap((row, index) =>
       open.has(this.rowKeyOf(row, -1)) && this.detailOf(row) !== undefined ? [index] : [],
     )
@@ -2307,10 +2325,23 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** The two corners of the selected range: where it began, and where it reaches. */
   @state()
-  private range: { from: CellPoint; order: string; to: CellPoint } | undefined = undefined
+  private range:
+    | {
+        from: CellPoint
+        order: string
+        /** The rows, where they have no key and a place is all that says which. */
+        rows: readonly DataRow[] | undefined
+        to: CellPoint
+      }
+    | undefined = undefined
+
+  /** The columns and rows the page was last told the range covers. */
+  private saidCells: { fields: string[]; keys: string[] } = { fields: [], keys: [] }
 
   /** The cell a drag began in, and nothing while none is under way. */
   private dragged: { column: number; row: number } | undefined
+
+  private endDrag: (() => void) | undefined
 
   /** Whether cells can be selected here. A `selectable` table selects rows. */
   private get selectsCells(): boolean {
@@ -2330,17 +2361,22 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   }
 
   /** Where a corner of the range is now, or nothing where its row or its column has gone. */
-  private placeAt({ column, key }: CellPoint): { column: number; row: number } | undefined {
-    const row = this.drawnPage.findIndex((one, index) => this.rowKeyOf(one, index) === key)
+  private placeAt(
+    { column, key }: CellPoint,
+    page: readonly DataRow[] = this.drawnPage,
+  ): { column: number; row: number } | undefined {
+    const row = page.findIndex((one, index) => this.rowKeyOf(one, index) === key)
     const at = this.shownColumns.indexOf(column)
     return row < 0 || at < 0 ? undefined : { column: at + this.lead, row }
   }
 
   /** The range as the rows and the columns it covers, first and last. */
-  private get ranged(): { bottom: number; left: number; right: number; top: number } | undefined {
+  private rangedIn(
+    page: readonly DataRow[],
+  ): { bottom: number; left: number; right: number; top: number } | undefined {
     const { range } = this
-    const from = range && this.selectsCells ? this.placeAt(range.from) : undefined
-    const to = range && this.selectsCells ? this.placeAt(range.to) : undefined
+    const from = range && this.selectsCells ? this.placeAt(range.from, page) : undefined
+    const to = range && this.selectsCells ? this.placeAt(range.to, page) : undefined
     return (
       from &&
       to && {
@@ -2353,12 +2389,16 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   }
 
   /** The columns and the rows of the range, in the order on screen. */
-  private get rangeCells(): { columns: HelixHeadlessTableColumn[]; rows: DataRow[]; top: number } {
-    const { ranged } = this
+  private cellsIn(page: readonly DataRow[] = this.drawnPage): {
+    columns: HelixHeadlessTableColumn[]
+    rows: DataRow[]
+    top: number
+  } {
+    const ranged = this.rangedIn(page)
     return ranged
       ? {
           columns: this.shownColumns.slice(ranged.left - this.lead, ranged.right - this.lead + 1),
-          rows: this.drawnPage.slice(ranged.top, ranged.bottom + 1),
+          rows: page.slice(ranged.top, ranged.bottom + 1),
           top: ranged.top,
         }
       : { columns: [], rows: [], top: 0 }
@@ -2382,25 +2422,51 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     ) {
       return
     }
-    this.range = start && end ? { from: start, order: this.cellOrder, to: end } : undefined
+    this.range =
+      start && end
+        ? {
+            from: start,
+            order: this.cellOrder,
+            rows: this.rowKey ? undefined : this.rows,
+            to: end,
+          }
+        : undefined
     this.sayCells()
   }
 
-  private sayCells(): void {
-    const { columns, rows, top } = this.rangeCells
-    this.dispatchEvent(
-      new HelixCellSelectEvent({
-        fields: columns.map((column) => column.field),
-        keys: rows.map((row, index) => this.rowKeyOf(row, top + index)),
-      }),
-    )
+  /** The fields and the keys the range covers in a page of rows. */
+  private namesIn(page: readonly DataRow[] = this.drawnPage): { fields: string[]; keys: string[] } {
+    const { columns, rows, top } = this.cellsIn(page)
+    return {
+      fields: columns.map((column) => column.field),
+      keys: rows.map((row, index) => this.rowKeyOf(row, top + index)),
+    }
   }
 
-  /** Drops a range whose cells are no longer the ones a reader chose: a new order, or a row gone. */
+  private sayCells(): void {
+    this.saidCells = this.namesIn()
+    this.dispatchEvent(new HelixCellSelectEvent(this.saidCells))
+  }
+
+  /**
+   * Drops a range whose cells are no longer the ones a reader chose, by a new
+   * order or a row gone, and says what a kept one covers where rows came or
+   * went between its corners. Read from the page about to be drawn.
+   */
   private checkRange(): void {
     const { range } = this
-    if (range && (range.order !== this.cellOrder || !this.ranged)) {
+    if (!range) {
+      return
+    }
+    const { page } = this.result
+    if (
+      range.order !== this.cellOrder ||
+      (range.rows && range.rows !== this.rows) ||
+      !this.rangedIn(page)
+    ) {
       this.range = undefined
+      queueMicrotask(() => this.sayCells())
+    } else if (!sameList(this.namesIn(page).keys, this.saidCells.keys)) {
       queueMicrotask(() => this.sayCells())
     }
   }
@@ -2434,11 +2500,13 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const { ownerDocument } = this
     const end = (): void => {
       this.dragged = undefined
+      this.endDrag = undefined
       this.partNamed('table')?.style.removeProperty('user-select')
       this.partNamed('table')?.style.removeProperty('-webkit-user-select')
       ownerDocument.removeEventListener('pointerup', end)
       ownerDocument.removeEventListener('pointercancel', end)
     }
+    this.endDrag = end
     ownerDocument.addEventListener('pointerup', end)
     ownerDocument.addEventListener('pointercancel', end)
   }
@@ -2446,6 +2514,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   /** A drag over the cells. It selects words until it reaches a second cell, and cells from there. */
   private readonly handleCellDrag = (event: PointerEvent): void => {
     const { dragged } = this
+    /* Let go where the page never heard it, outside the window or in a frame. */
+    if (dragged && event.buttons === 0) {
+      this.endDrag?.()
+      return
+    }
     const place = dragged && this.placeOf(event)
     if (!dragged || !place || !this.isData(place)) {
       return
@@ -3466,7 +3539,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    */
   private copyCells(place: { cell: HTMLElement; column: number; row: number }): void {
     let text: string
-    const { columns, rows } = this.rangeCells
+    const { columns, rows } = this.cellsIn()
     if (columns.length > 0) {
       const values = rows.map((row) => columns.map((column) => this.shownOf(column, row)))
       const none = columns.map(() => '')
@@ -3827,7 +3900,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     const place = this.selectsCells ? this.placeOf(event) : undefined
-    if ((place && this.isData(place)) || (this.multipleSort && this.columnFrom(event)?.canSort)) {
+    const at = event.composedPath()[0]
+    /* A control in a cell keeps its own press: Shift in a field selects text. */
+    const onCell = place && this.isData(place) && !(at instanceof Node && this.onControl(place, at))
+    if (onCell || (this.multipleSort && this.columnFrom(event)?.canSort)) {
       event.preventDefault()
     }
   }
@@ -5515,8 +5591,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const grips = this.rowGrips
     const opened = this.hasDetails ? this.opened : new Set<string>()
     const ranges = this.selectsCells
-    const ranged = this.ranged
-    if (this.hasDetails) {
+    const ranged = this.rangedIn(page)
+    if (this.rowDetail && !this.childField) {
       this.warnUnopened()
     }
     const held = grips ? this.rowMoves.held : undefined
@@ -6457,10 +6533,14 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    *
    * Dragging across a name selects it, so a press that leaves a selection
    * behind does nothing. The modifier keys go with the press, so holding one
-   * still opens a new tab.
+   * still opens a new tab. Nor does one that selected cells, by a drag or with
+   * Shift.
    */
   private readonly handleRowLink = (event: MouseEvent): void => {
     if (!this.rowLink || this.replaces || event.defaultPrevented || event.button !== 0) {
+      return
+    }
+    if (this.selectsCells && (event.shiftKey || this.range)) {
       return
     }
     const place = this.placeOf(event)
@@ -6918,6 +6998,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       const found = this.typeahead.match(event.key, this.rowWords, place.row)
       if (found >= 0) {
         event.preventDefault()
+        this.selectCells()
         this.moveTo(found, place.column)
       }
       return
@@ -6933,7 +7014,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       this.activate(event, place)
       return
     }
-    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && this.treeKey(event, place)) {
+    const sideways = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+    /* Shift grows a range, where cells can be selected. */
+    if (sideways && !(event.shiftKey && this.selectsCells) && this.treeKey(event, place)) {
       return
     }
     if (!event.shiftKey && !event.ctrlKey && !event.metaKey) {
@@ -6946,6 +7029,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         this.detailCell(under)
       ) {
         event.preventDefault()
+        this.selectCells()
         this.moveTo(under, place.column, true)
         return
       }
@@ -7029,6 +7113,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       }
       return
     }
+    if (event.key === 'Escape' && this.range) {
+      event.preventDefault()
+      this.selectCells()
+      return
+    }
     if (event.key === 'Enter' || event.key === 'F2') {
       const first = firstControl(place.cell.children, { held: true })
       if (first) {
@@ -7046,7 +7135,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
           : undefined
     if (to !== undefined && !event.shiftKey) {
       event.preventDefault()
-      if (this.replaces && to !== place.row && to < this.drawnPage.length) {
+      this.selectCells()
+      if (this.replaces && to < this.drawnPage.length && !event.ctrlKey && !event.metaKey) {
         this.chooseOnly(to)
       }
       this.moveTo(to, this.currentColumn)

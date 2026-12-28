@@ -176,4 +176,15 @@ describe('headings that stay at the top of the page', () => {
       ?.shadowRoot?.querySelector('[part~="column"]')
     expect(Math.round(first?.getBoundingClientRect().top ?? -1)).toBe(0)
   })
+
+  run('the checkbox heading stops with the others, in a table that fits', async () => {
+    const element = await table('selectable', '900px')
+    window.scrollTo(0, 600)
+    await settle()
+    const box = element.shadowRoot
+      ?.querySelector('[part="select-all"]')
+      ?.getBoundingClientRect() as DOMRect
+    expect(Math.abs(box.top - heading(element).top)).toBeLessThan(1)
+    expect(box.top).toBeGreaterThan(-1)
+  })
 })
