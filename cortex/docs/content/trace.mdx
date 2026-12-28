@@ -92,12 +92,22 @@ latest hash is the trace's head.
 could write all of it again. It proves something once someone else holds a head
 from the time of the work:
 
+- **`cortex trace witness <trace>`** gives the trace's latest head to Cortex for
+  Teams, which holds it with the time. It sends the trace's id, how many steps it
+  has, and one hash, and none of its text. It is off until an owner or admin of
+  your organization turns it on. Owners and admins can then see when you gave a
+  head, which says when your agent works.
 - **`cortex trace export <trace>`** prints the steps and their links, for
   someone else to check. The file holds the whole text of every step.
+- **`cortex trace heads <trace>`** prints the heads Cortex for Teams holds. You
+  read your own, and an owner or admin reads everyone's.
 - **`cortex trace verify <file> --heads <heads>`** checks that file on the
   reviewer's own computer. `<heads>` is a JSON list of the heads that were
-  witnessed, each with its `trace`, `seq`, `head`, and `at`. Take it from
-  whoever kept them, never from the person under review.
+  witnessed, each with its `trace`, `seq`, `head`, and `at`, as `cortex trace
+  heads` prints it. Take it from whoever kept them, never from the person under
+  review.
+
+The first head given for a step stands, and a different one is refused.
 
 **What it shows:** steps present at a witnessed head are unchanged since then,
 and missing ones are counted. Each step is shown with the day it was first
@@ -112,6 +122,12 @@ witnessed, beside the day it says it was written.
 - Anything about steps after the last witnessed head. A step written before the
   trace had a chain is linked later and marked so, and is proven only from the
   head that was witnessed after that.
+- That the heads are from the person under review. `cortex trace heads` says
+  whose account gave them: check that it is theirs.
+- What was held of someone who was forgotten or whose account was deleted. Their
+  heads go with them.
+- Anything Fusion could have changed. Cortex for Teams holds the heads, so you
+  trust Fusion to keep them as they were given.
 - Who is at fault where a head differs. Someone who restores a backup, or goes on
   from two copies of one store, gets the same answer as someone who wrote the
   chain again.

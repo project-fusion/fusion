@@ -441,6 +441,12 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         Verb::Trace(record::Ask {
             what: record::What::Verify { file, heads },
         }) => return record::verify(&file, heads.as_deref(), json, paint),
+        Verb::Trace(record::Ask {
+            what: record::What::Heads { trace, account },
+        }) => {
+            let (shared, _) = reach(&settings).await?;
+            return record::heads(&shared, &trace, account.as_deref()).await;
+        }
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;
@@ -504,6 +510,12 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         Verb::Trace(record::Ask {
             what: record::What::Export { trace },
         }) => record::export(&memory, &trace).await,
+        Verb::Trace(record::Ask {
+            what: record::What::Witness { trace, closing },
+        }) => {
+            let (shared, _) = reach(&settings).await?;
+            record::witness(&memory, &shared, &trace, closing, json).await
+        }
         Verb::Forget {
             target,
             prefix,

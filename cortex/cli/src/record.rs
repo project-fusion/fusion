@@ -8,6 +8,7 @@
 use std::{fmt::Write as _, ops::RangeInclusive, path::PathBuf};
 
 use fusion_cortex_core::Id;
+use fusion_cortex_engram::shared::Shared;
 use fusion_cortex_trace::chain::{Checked, Record, Witnessed};
 use fusion_rules::{
     error::{Failure, Outcome},
@@ -18,6 +19,7 @@ use fusion_rules::{
 use crate::{
     memory::Memory,
     render::{date, line, plural},
+    sharing::refused,
 };
 
 /// What `cortex trace` is asked.
@@ -38,6 +40,30 @@ pub enum What {
         /// The trace's id, as `cortex ask --json` prints it.
         trace: String,
     },
+    /// Give a trace's latest head to Cortex for Teams, which holds it.
+    ///
+    /// Sends the trace's id, how many steps it has, and one hash, and none
+    /// of its text. Your organization's owners and admins can then see when
+    /// you gave it. An owner or admin turns this on first.
+    Witness {
+        /// The trace's id.
+        trace: String,
+
+        /// Say that the work ended here.
+        #[arg(long)]
+        closing: bool,
+    },
+    /// Print the heads Cortex for Teams holds of a trace, for `verify`.
+    ///
+    /// You read the heads you gave. An owner or admin reads everyone's.
+    Heads {
+        /// The trace's id.
+        trace: String,
+
+        /// Whose heads, by account id, where more than one person gave some.
+        #[arg(long, value_name = "ID")]
+        account: Option<String>,
+    },
     /// Check a trace's file against heads you hold.
     ///
     /// Says how many steps are unchanged since a head was witnessed, and names
@@ -51,8 +77,8 @@ pub enum What {
         file: PathBuf,
 
         /// A JSON list of the heads that were witnessed, each with its `trace`,
-        /// `seq`, `head`, and `at`. Take it from whoever kept them, never from the
-        /// person who gave you the file. Without it, no step is proven.
+        /// `seq`, `head`, and `at`, as `cortex trace heads` prints it. Take it
+        /// from whoever kept them, never from the person who gave you the file. Without it, no step is proven.
         #[arg(long, value_name = "FILE")]
         heads: Option<PathBuf>,
     },
@@ -65,13 +91,28 @@ pub enum What {
 /// [`Failure`] where `trace` is no trace's id, the store holds none by it, or
 /// the store fails.
 pub async fn export(memory: &Memory, trace: &str) -> Outcome<Code> {
-    let id = uuid::Uuid::parse_str(trace).map(Id).map_err(|_| {
+    let record = held(memory, trace).await?;
+    let lines = record.to_lines().map_err(|error| {
+        Failure::new(Code::Internal, "cannot write the record", error.to_string())
+    })?;
+    fusion_rules::say!("{}", lines.trim_end());
+    Ok(Code::Ok)
+}
+
+/// The trace `trace` names, by its whole id.
+fn named(trace: &str) -> Outcome<Id> {
+    uuid::Uuid::parse_str(trace).map(Id).map_err(|_| {
         Failure::input(
             format!("\"{}\" is not a trace's id", line(trace)),
             "a trace is named by its whole id",
         )
         .hint("`cortex ask --json` prints the trace of its answer")
-    })?;
+    })
+}
+
+/// The record `memory` holds of `trace`.
+async fn held(memory: &Memory, trace: &str) -> Outcome<Record> {
+    let id = named(trace)?;
     let record = memory.record(id).await?;
     if record.links.is_empty() && record.steps.is_empty() {
         return Err(Failure::input(
@@ -79,10 +120,99 @@ pub async fn export(memory: &Memory, trace: &str) -> Outcome<Code> {
             "the store holds none by that id",
         ));
     }
-    let lines = record.to_lines().map_err(|error| {
-        Failure::new(Code::Internal, "cannot write the record", error.to_string())
-    })?;
-    fusion_rules::say!("{}", lines.trim_end());
+    Ok(record)
+}
+
+/// Gives the latest head of `trace` to the service `shared` reaches.
+///
+/// # Errors
+///
+/// [`Failure`] where the store holds no such trace, or one with no link, or
+/// the service refuses it.
+pub async fn witness(
+    memory: &Memory,
+    shared: &Shared,
+    trace: &str,
+    closing: bool,
+    json: bool,
+) -> Outcome<Code> {
+    let record = held(memory, trace).await?;
+    let Some(last) = record.links.last() else {
+        return Err(Failure::input(
+            format!("trace {} has no chain", record.trace),
+            "it was written by an earlier release, and gets one at its next step",
+        ));
+    };
+    let head = last.head.to_string();
+    let at = shared
+        .give_head(record.trace, last.seq, &head, closing)
+        .await
+        .map_err(|error| refused("cannot give the trace's head", &error))?;
+    let given = Witnessed {
+        at,
+        head: last.head,
+        seq: last.seq,
+        trace: record.trace,
+    };
+    crate::emit(&given, json, |given| {
+        format!(
+            "Cortex for Teams holds this trace's head at step {}, since {}.",
+            given.seq,
+            date(given.at)
+        )
+    });
+    Ok(Code::Ok)
+}
+
+/// Prints the heads the service holds of `trace`, as `verify` reads them.
+///
+/// # Errors
+///
+/// [`Failure`] where the service refuses, holds none, or holds several
+/// people's and `account` names no one.
+pub async fn heads(shared: &Shared, trace: &str, account: Option<&str>) -> Outcome<Code> {
+    let trace = named(trace)?;
+    let mut held = shared
+        .heads(trace)
+        .await
+        .map_err(|error| refused("cannot read the trace's heads", &error))?;
+    if let Some(account) = account {
+        held.retain(|head| head.account == account);
+    }
+    let mut accounts: Vec<String> = held.iter().map(|head| line(&head.account)).collect();
+    accounts.sort();
+    accounts.dedup();
+    if accounts.len() > 1 {
+        // Anyone can give a head for any trace's id, so a head is only as
+        // good as whose it is.
+        return Err(Failure::input(
+            format!("{} people gave heads of this trace", accounts.len()),
+            "name the one whose trace it is with --account",
+        )
+        .choices(accounts));
+    }
+    if held.is_empty() {
+        return Err(Failure::input(
+            format!("no head of trace {trace}"),
+            "Cortex for Teams holds none that you can read",
+        ));
+    }
+    // The list has no place for a name, and a head is only as good as whose
+    // it is, so it is said beside the list.
+    eprintln!("These heads were given by {}.", accounts.join(", "));
+    let heads = held
+        .into_iter()
+        .map(|head| {
+            Ok(Witnessed {
+                at: head.at,
+                head: head.head.parse()?,
+                seq: head.seq,
+                trace: head.trace,
+            })
+        })
+        .collect::<Result<Vec<Witnessed>, String>>()
+        .map_err(|why| Failure::input("the service's heads did not read", why))?;
+    crate::emit(&heads, true, |_| String::new());
     Ok(Code::Ok)
 }
 
