@@ -380,6 +380,14 @@ impl Shared {
         Ok(answer["request"].clone())
     }
 
+    /// The token this client sends, for a caller that keeps secrets out of
+    /// what it writes and has to know them to do so. It opens the
+    /// organization's memory until it runs out, so it is never written down.
+    #[must_use]
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+
     /// The organization this client reaches.
     #[must_use]
     pub fn organization(&self) -> Uuid {
