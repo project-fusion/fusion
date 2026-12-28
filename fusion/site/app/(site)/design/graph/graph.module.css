@@ -19,7 +19,12 @@
   /* **How much of the hero's start the words take**, which the drawing stays
      clear of: measured against the hero, so the words' column and the
      drawing's margin, which sits inside the narrower stage, agree. */
-  --_graph-words: min(36rem, 42cqi);
+  --_graph-words: calc(min(36rem, 42cqi) + var(--_graph-start) - var(--site-inset));
+  /* **Where the words start: the header's edge.** The bands stop at their
+     measure on a wide screen, and at the page's inset the words stood outside
+     the logo above them, 240px at 2560. Of the window, since the hero runs
+     edge to edge. */
+  --_graph-start: max(var(--site-inset), calc((100vw - var(--site-band-measure)) / 2));
   background: var(--helix-color-background);
   color: var(--helix-color-foreground);
   container-type: inline-size;
@@ -33,7 +38,9 @@
   --graph-block-size: var(--_graph-hero-size);
   /* **The controls on the content's edge.** At the frame's own 12px they sat
      against the window, under the header, so they read as detached from the
-     graph; at the page's inset they end where the cards below end. */
+     graph; at the page's inset they end where the cards below end. **The
+     inset on a wide screen too**: on the header's edge they stood over the
+     drawing at 2560. */
   --viewport-edge: var(--site-inset);
 }
 
@@ -66,7 +73,7 @@
   justify-content: center;
   /* Clear of the bar docked under it at the foot. */
   padding-block: var(--helix-space-2xl) calc(var(--helix-space-2xl) * 2.5);
-  padding-inline: var(--site-inset) var(--helix-space-xl);
+  padding-inline: var(--_graph-start) var(--helix-space-xl);
   pointer-events: none;
   position: absolute;
   z-index: calc(var(--helix-layer-raised) + 1);
@@ -104,8 +111,8 @@
 /* **Customize the graph, docked at the foot** under the words it follows. */
 .graphTry {
   inset-block-end: var(--helix-space-lg);
-  inset-inline-start: var(--site-inset);
-  max-inline-size: calc(100% - var(--site-inset) * 2);
+  inset-inline-start: var(--_graph-start);
+  max-inline-size: calc(100% - var(--_graph-start) * 2);
   position: absolute;
   z-index: calc(var(--helix-layer-raised) + 1);
 }
