@@ -17,6 +17,7 @@
 //! messages from a shape nothing guarantees. [`Detail`] is what makes a trace
 //! executable, and [`Graph::plan`] is the order to execute it in.
 
+pub mod chain;
 pub mod replay;
 pub mod search;
 pub mod store;

@@ -16,6 +16,8 @@ sqlite = ["dep:sqlx", "dep:tokio", "sqlx/sqlite-bundled"]
 
 [dependencies]
 async-trait.workspace = true
+# The chain's SHA-256, and the salts no one can guess.
+aws-lc-rs.workspace = true
 chrono.workspace = true
 serde.workspace = true
 serde_json.workspace = true
