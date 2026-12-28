@@ -1379,6 +1379,15 @@ slot[name="error"]::slotted(*) {
   padding-inline-start: calc(var(--data-table-pin-offset, 0px) * -1);
 }
 
+:host([bleed="inset"]) [part="band"] > [data-indented][data-pin="start"]:first-child {
+  padding-inline-start: calc(var(--_data-table-bleed) - var(--data-table-pin-offset, 0px));
+}
+
+/* An inset table's band starts before the first column by the bleed, and stays there. */
+:host([bleed="inset"]) [part="band"] > :first-child[data-pin="start"] {
+  inset-inline-start: calc(var(--data-table-pin-offset, 0px) - var(--_data-table-bleed));
+}
+
 :is([part="band"], [part="summary"]) > [data-pin="end"] {
   inset-inline-end: var(--data-table-pin-offset, 0px);
 }
