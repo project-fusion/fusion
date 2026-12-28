@@ -138,6 +138,7 @@ import {
   type Grouped,
   groupRows,
 } from '../group.js'
+import { HeadingsController } from '../headings.js'
 import { toggledOpen } from '../keys.js'
 import { isDrawn, Summary } from '../summary.js'
 import { type Grown, grow } from '../tree.js'
@@ -637,6 +638,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @cssproperty --data-table-cell-align - The alignment of the cell's column: `start`, `center`, or `end`. Unset when the column sets none. The component writes it on each cell it draws, and the stylesheet reads it. `Table` sets `--table-cell-align` for the same purpose.
  * @cssproperty --data-table-cell-block-align - Where a cell's content sits from top to bottom in a row taller than it: `start`, `center` or `end`. `center` by default. Set it on the table, or on a row through `::part(row)`; a column's `vertical-align` writes it on each of that column's cells, and wins.
  * @cssproperty --data-table-flash-color - The wash a row takes when it changes, with `flash-changes`, at its strongest. Unset, `--helix-color-changed`, which is the info color at 14 percent in light mode and 22 in dark.
+ * @cssproperty --data-table-heading-shift - How far down the headings are moved to stay at the top of the page, as a `translate`. The component writes it on `table` under `sticky-headings` where the table scrolls sideways.
  * @cssproperty --data-table-level - How deep a row is in a tree grid, from 1. The component writes it on each row header cell, and the stylesheet indents by it.
  * @cssproperty --data-table-move-duration - How long a row takes to slide to its new place, or to fade in. Unset, nothing moves.
  * @cssproperty --data-table-move-easing - The curve a row slides and fades in along.
@@ -647,6 +649,8 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @cssstate empty - While there are no rows to show and none are loading.
  * @cssstate error - While `error-text` is set.
  * @cssstate grouped - While the rows are grouped, by `group-by` or `groupKey`.
+ * @cssstate headings-shifted - While `sticky-headings` moves the headings by `--data-table-heading-shift`.
+ * @cssstate headings-sticky - While `sticky-headings` leaves the headings to `position: sticky`.
  * @cssstate loading - While `loading` is set, as the rows are on their way.
  */
 @customElement('helix-headless-data-table')
@@ -1391,6 +1395,22 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   sortedLabel =
     '{direction, select, ascending {Sorted by {column}, ascending} descending {Sorted by {column}, descending} other {Sorted by {column}}}'
 
+  /**
+   * Whether the headings stay at the top of the page while the rows pass, in a
+   * table as tall as its rows.
+   *
+   * They stay at the top of whatever scrolls the table: the page, or a box
+   * around it. In the styled tier `--data-table-heading-inset` leaves room above
+   * them for a header of the page's own. A `windowed` table, or one given a
+   * height, scrolls its own rows and keeps its headings there without this.
+   *
+   * On this tier the table sets the states `headings-sticky` and
+   * `headings-shifted`, and writes `--data-table-heading-shift` on the `table`
+   * part, a `translate` for the headings. Your styles place them.
+   */
+  @property({ attribute: 'sticky-headings', reflect: true, type: Boolean })
+  stickyHeadings = false
+
   /** The name of the row that sums up the columns, with `summary` on a column. */
   @words
   @property({ attribute: 'summary-label' })
@@ -1422,54 +1442,6 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   @words
   @property({ attribute: 'unsorted-label' })
   unsortedLabel = 'Not sorted'
-
-  /**
-   * Everything a reader can change about how the rows are shown, as one value:
-   * the search in `query`, the column `filters`, the `sort`, the `columns`'
-   * order, hidden fields, pinned ends and widths, and the `pageSize`.
-   *
-   * It round-trips as JSON, so a page can keep it in a URL or in storage and
-   * set it back. A property only, being an object: `default-view` seeds it
-   * from JSON in markup. `sort`, `filter`,
-   * `order`, `page-size` and each column's `hidden` are parts of it, and
-   * setting one changes the view.
-   *
-   * A reader's change to any part fires `helix-before-view-change` with the
-   * whole view it would leave, before the event for that part. Refuse it to
-   * keep the view, fetch the rows from a server, and set `view`, `rows` and
-   * `total` yourself. `helix-view-change` follows a change nobody refused.
-   * Setting `view` fires neither.
-   *
-   * Filters on different columns all have to match, and a filter's values
-   * are any of. A filter on a field no column declares is left out, and a
-   * tree grid filters by its search alone.
-   */
-  @property({ attribute: false })
-  get view(): DataTableView {
-    const hidden =
-      this.hiddenWanted ??
-      this.tableColumns
-        .filter((column) => column.field !== '' && !column.shown)
-        .map((column) => column.field)
-    return {
-      columns: {
-        hidden: [...hidden],
-        order: writtenList(this.order),
-        pinned: { ...this.pinnedState },
-        widths: { ...this.widthsState },
-      },
-      filters: this.filtersState.map((filter) => ({ ...filter, values: [...filter.values] })),
-      pageSize: this.pageSize,
-      query: this.filter,
-      sort: this.sort,
-    }
-  }
-
-  set view(next: DataTableView | PartialView) {
-    const previous = this.view
-    this.applyView(mergeView(emptyView(), readView(next)))
-    this.requestUpdate('view', previous)
-  }
 
   @state()
   private sortState: string | undefined = undefined
@@ -1823,6 +1795,17 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       }
     },
     watch: 'updates',
+  })
+
+  private readonly headings = new HeadingsController(this, {
+    enabled: () => this.stickyHeadings && !this.windowing,
+    head: () => this.headHeight(),
+    onHold: (hold) => {
+      this.toggleState('headings-sticky', hold === 'sticky')
+      this.toggleState('headings-shifted', hold === 'shifted')
+    },
+    summary: () => this.summaryHeight(),
+    table: () => this.partNamed('table'),
   })
 
   private readonly virtualize = new VirtualizeController(this, {
@@ -2333,6 +2316,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (!entry) {
       return
     }
+    this.headings.measure()
     /* **On the next frame, outside the observer's delivery.** Drawn inside it,
        the rows a column takes with it change the part's height while the
        browser is still delivering sizes, which it reports as a resize loop. */
@@ -2961,6 +2945,54 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const fields = this.fields.filter((one) => one !== field)
     fields.splice(fields.indexOf(past) + (by > 0 ? 1 : 0), 0, field)
     return this.requestOrder(fields, field)
+  }
+
+  /**
+   * Everything a reader can change about how the rows are shown, as one value:
+   * the search in `query`, the column `filters`, the `sort`, the `columns`'
+   * order, hidden fields, pinned ends and widths, and the `pageSize`.
+   *
+   * It round-trips as JSON, so a page can keep it in a URL or in storage and
+   * set it back. A property only, being an object: `default-view` seeds it
+   * from JSON in markup. `sort`, `filter`,
+   * `order`, `page-size` and each column's `hidden` are parts of it, and
+   * setting one changes the view.
+   *
+   * A reader's change to any part fires `helix-before-view-change` with the
+   * whole view it would leave, before the event for that part. Refuse it to
+   * keep the view, fetch the rows from a server, and set `view`, `rows` and
+   * `total` yourself. `helix-view-change` follows a change nobody refused.
+   * Setting `view` fires neither.
+   *
+   * Filters on different columns all have to match, and a filter's values
+   * are any of. A filter on a field no column declares is left out, and a
+   * tree grid filters by its search alone.
+   */
+  @property({ attribute: false })
+  get view(): DataTableView {
+    const hidden =
+      this.hiddenWanted ??
+      this.tableColumns
+        .filter((column) => column.field !== '' && !column.shown)
+        .map((column) => column.field)
+    return {
+      columns: {
+        hidden: [...hidden],
+        order: writtenList(this.order),
+        pinned: { ...this.pinnedState },
+        widths: { ...this.widthsState },
+      },
+      filters: this.filtersState.map((filter) => ({ ...filter, values: [...filter.values] })),
+      pageSize: this.pageSize,
+      query: this.filter,
+      sort: this.sort,
+    }
+  }
+
+  set view(next: DataTableView | PartialView) {
+    const previous = this.view
+    this.applyView(mergeView(emptyView(), readView(next)))
+    this.requestUpdate('view', previous)
   }
 
   /**
@@ -6250,7 +6282,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   /** How many rows Page Up and Page Down move: those that fit in view, less one. */
   private pageStep(cell: HTMLElement): number {
     return pageRows(
-      scrollRoom(this.partNamed('table'), { covered: this.headHeight() + this.summaryHeight() }),
+      this.headings.room ??
+        scrollRoom(this.partNamed('table'), { covered: this.headHeight() + this.summaryHeight() }),
       cell.getBoundingClientRect().height || this.estimate,
     )
   }
@@ -6304,6 +6337,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.focusWanted = false
     if (!this.windowing) {
       target.focus()
+      if (row >= 0) {
+        this.headings.reveal(target)
+      }
       return
     }
     target.focus({ preventScroll: true })

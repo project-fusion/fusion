@@ -1036,6 +1036,57 @@ slot[name="error"]::slotted(*) {
   z-index: var(--helix-layer-sticky);
 }
 
+/* **Headings that stay at the top of the page**, in a table as tall as its
+   rows. A box that scrolls sideways holds a sticky child to itself, so where
+   the columns fit the box clips instead and the headings stick to what scrolls
+   the page. Where they do not fit, the table says how far to move them. */
+:host([sticky-headings]) [part="table"] {
+  scroll-margin-block-start: var(--data-table-heading-inset, 0px);
+}
+
+:host(:state(headings-sticky)) [part="table"] {
+  overflow-x: clip;
+}
+
+:host(:state(headings-sticky)) ::slotted(helix-table-column),
+:host(:state(headings-shifted)) ::slotted(helix-table-column) {
+  --_table-heading-background-color: var(
+    --data-table-heading-background-color,
+    var(--helix-color-background)
+  );
+  --_table-heading-layer: var(--helix-layer-sticky);
+}
+
+:host(:state(headings-sticky)) ::slotted(helix-table-column) {
+  --_table-heading-inset: var(--data-table-heading-inset, 0px);
+  --_table-heading-position: sticky;
+}
+
+:host(:state(headings-shifted)) ::slotted(helix-table-column) {
+  --_table-heading-shift: var(--data-table-heading-shift);
+}
+
+:host(:state(headings-sticky)) :is([part="select-all"], [part="grip-head"]),
+:host(:state(headings-shifted)) :is([part="select-all"], [part="grip-head"]) {
+  background-color: var(--data-table-heading-background-color, var(--helix-color-background));
+  position: relative;
+  z-index: var(--helix-layer-sticky);
+}
+
+:host(:state(headings-sticky)) :is([part="select-all"], [part="grip-head"]) {
+  inset-block-start: var(--data-table-heading-inset, 0px);
+  position: sticky;
+}
+
+:host(:state(headings-shifted)) :is([part="select-all"], [part="grip-head"]) {
+  translate: var(--data-table-heading-shift);
+}
+
+/* A grouped table's summary row ends the table here, as the rows do. */
+:host(:state(headings-sticky)) :is([part="summary-label"], [part="summary-cell"]) {
+  inset-block-end: auto;
+}
+
 /*
  *  Grouped rows. A group and its band are rows of the one grid, so neither
  *    takes a box, and every group's cells sit on the same column tracks. The
@@ -1274,6 +1325,16 @@ slot[name="error"]::slotted(*) {
 
   [part="table"] {
     overflow-x: visible;
+  }
+
+  :host([sticky-headings]) ::slotted(helix-table-column) {
+    --_table-heading-position: relative;
+    --_table-heading-shift: none;
+  }
+
+  :host([sticky-headings]) :is([part="select-all"], [part="grip-head"]) {
+    position: relative;
+    translate: none;
   }
 
   /* A windowed table prints the rows it drew and cannot print the ones it did
