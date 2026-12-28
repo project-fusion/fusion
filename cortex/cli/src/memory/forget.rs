@@ -111,19 +111,7 @@ impl Memory {
             );
         }
 
-        let mut after = self.held().await?;
-        /* **A fact that outlives an episode keeps its derivation.** A pass
-        that read the forgotten episode goes with it in Trace, and so does the
-        memory node of every fact that pass wrote. A fact that still rests on
-        another episode is recorded again, from the episodes it rests on, so
-        `why` still reaches them. */
-        let mut reanchored = self.reanchor(&after, &removed_nodes).await?;
-        let late = self.sweep(&before, &doomed, &removed_nodes).await?;
-        if !late.is_empty() {
-            after = self.held().await?;
-            reanchored.extend(self.reanchor(&after, &late).await?);
-            removed_nodes.extend(late);
-        }
+        let (after, reanchored) = self.settle(&before, &doomed, &mut removed_nodes).await?;
 
         let mut restored: Vec<FactView> = after
             .facts
@@ -158,32 +146,71 @@ impl Memory {
         })
     }
 
-    /// Removes the steps written while `doomed` was being forgotten, and
-    /// returns them.
+    /// Finishes forgetting `doomed`, once the trace and the memory have let
+    /// go of them: what is held after, and the facts recorded again. The
+    /// steps it removes join `removed`.
     ///
-    /// An answer or a pass reads its facts first and writes its steps last,
-    /// so its steps can land after the cascade they belong to. This takes the
-    /// ones written before it, and [`Memory::forgotten`] the ones written
-    /// after it. It asks for the nodes such a step can name: a source's, and
-    /// a fact's.
-    pub(super) async fn sweep(
+    /// **A fact that outlives an episode keeps its derivation.** A pass that
+    /// read the forgotten episode goes with it in Trace, and so does the
+    /// memory node of every fact that pass wrote. A fact that still rests on
+    /// another episode is recorded again, from the episodes it rests on, so
+    /// `why` still reaches them.
+    ///
+    /// **Then what the cascade could not reach goes.** An answer or a pass
+    /// reads its facts first and writes its steps last, so its steps can land
+    /// after the cascade they belong to. This takes the ones written before
+    /// it, and [`Memory::forgotten`] the ones written after it.
+    async fn settle(
         &self,
         before: &Held,
         doomed: &[&Episode],
+        removed: &mut HashSet<Id>,
+    ) -> Outcome<(Held, Vec<Id>)> {
+        let mut after = self.held().await?;
+        let gone = self.gone(before, &after, doomed, removed).await?;
+        let mut reanchored = self.reanchor(&after, &gone).await?;
+        let late = self.remove(gone).await?;
+        if !late.is_empty() {
+            after = self.held().await?;
+            reanchored.extend(self.reanchor(&after, &late).await?);
+            removed.extend(late);
+        }
+        Ok((after, reanchored))
+    }
+
+    /// Every node a step can name that must not outlive `doomed`: each one
+    /// `removed`, each source's own, and the node of each fact that went or
+    /// that rested on `doomed` and whose node is not in the trace.
+    ///
+    /// That last one is a fact whose node an earlier forget took before it
+    /// stopped, or whose pass stopped before it wrote one. A cascade from the
+    /// source does not reach the answers that name it.
+    pub(super) async fn gone(
+        &self,
+        before: &Held,
+        after: &Held,
+        doomed: &[&Episode],
         removed: &HashSet<Id>,
     ) -> Outcome<HashSet<Id>> {
-        let named: HashSet<Id> = before
-            .facts
-            .values()
-            .filter_map(|fact| fact.node)
-            .filter(|node| removed.contains(node))
-            .chain(doomed.iter().filter_map(|episode| episode.node))
-            .collect();
-        self.remove(named).await
+        let episodes: HashSet<Id> = doomed.iter().map(|episode| episode.id).collect();
+        let mut gone = removed.clone();
+        gone.extend(doomed.iter().filter_map(|episode| episode.node));
+        let mut resting = HashSet::new();
+        for fact in before.facts.values() {
+            let Some(node) = fact.node else { continue };
+            if !after.facts.contains_key(&fact.id) {
+                gone.insert(node);
+            } else if fact.derived_from.iter().any(|id| episodes.contains(id)) {
+                resting.insert(node);
+            }
+        }
+        let found = self.nodes(resting.iter().copied()).await?;
+        gone.extend(resting.into_iter().filter(|node| !found.contains_key(node)));
+        Ok(gone)
     }
 
     /// Removes every step that derives from `nodes`, and returns them.
-    async fn remove(&self, nodes: impl IntoIterator<Item = Id>) -> Outcome<HashSet<Id>> {
+    pub(super) async fn remove(&self, nodes: impl IntoIterator<Item = Id>) -> Outcome<HashSet<Id>> {
         let mut removed = HashSet::new();
         for node in nodes {
             removed.extend(
@@ -205,12 +232,13 @@ impl Memory {
     /// that is not in the trace was forgotten where no episode and no fact
     /// names it any longer. One still named is left by a forget that stopped
     /// halfway, and says nothing about this step.
+    ///
+    /// A step of `written` can be such a parent: each is written alone, so a
+    /// cascade can take a context before the answer to it is written.
     pub(super) async fn forgotten(&self, written: &[Node]) -> Outcome<Option<HashSet<Id>>> {
-        let own: HashSet<Id> = written.iter().map(|node| node.id).collect();
         let parents: HashSet<Id> = written
             .iter()
             .flat_map(|node| node.derived_from.iter().copied())
-            .filter(|parent| !own.contains(parent))
             .collect();
         let found = self.nodes(parents.iter().copied()).await?;
         let mut gone = parents;

@@ -745,34 +745,111 @@ async fn a_pass_keeps_nothing_of_a_source_forgotten_while_the_model_read_it() {
     assert!(memory.engram.facts().await.unwrap().is_empty());
 }
 
+/// A source that says what the forgotten one said, drawn from `parents`.
+fn says_fridays(parents: Vec<Id>) -> Node {
+    Node::new(
+        Detail::Source {
+            content: "Deploys happen on Fridays.".into(),
+            uri: None,
+        },
+        parents,
+    )
+}
+
 #[tokio::test]
 async fn a_step_written_before_the_forget_ends_goes_with_it() {
     let (memory, facts) = two_facts().await;
     let before = memory.held().await.unwrap();
     let doomed = Memory::matching(&before, FRIDAYS, false);
-    let source = doomed[0].node.unwrap();
-    let removed = memory
-        .trace
-        .delete_cascade(source)
+    let removed = memory.remove([doomed[0].node.unwrap()]).await.unwrap();
+    // One names the fact's node, and one a step that is gone by now too.
+    let step = before.facts[&facts[0]].node.unwrap();
+    let late = [says_fridays(vec![step]), says_fridays(vec![step])];
+    memory.append(Id::new(), &late).await.unwrap();
+    memory.engram.forget_episode(doomed[0].id).await.unwrap();
+
+    let after = memory.held().await.unwrap();
+    let gone = memory
+        .gone(&before, &after, &doomed, &removed)
         .await
-        .unwrap()
-        .into_iter()
-        .collect();
-    let late = Node::new(
-        Detail::Source {
-            content: "Deploys happen on Fridays.".into(),
-            uri: None,
-        },
-        before.facts[&facts[0]].node.into_iter().collect(),
-    );
+        .unwrap();
+    assert!(removed.is_subset(&gone));
+    assert_eq!(memory.remove(gone).await.unwrap().len(), 2);
+    assert!(!steps(&memory).await.contains("Fridays"));
+}
+
+#[tokio::test]
+async fn an_answer_whose_context_was_taken_before_it_was_written_goes_too() {
+    let (memory, facts) = two_facts().await;
+    let node = memory.engram.fact(facts[0]).await.unwrap().unwrap().node;
+    let trace = Id::new();
+    let context = says_fridays(node.into_iter().collect());
+    let answer = says_fridays(vec![context.id]);
     memory
-        .append(Id::new(), std::slice::from_ref(&late))
+        .append(trace, std::slice::from_ref(&context))
+        .await
+        .unwrap();
+    memory.forget(FRIDAYS, false, false).await.unwrap();
+    memory
+        .append(trace, std::slice::from_ref(&answer))
         .await
         .unwrap();
 
-    let swept = memory.sweep(&before, &doomed, &removed).await.unwrap();
-    assert_eq!(swept.into_iter().collect::<Vec<_>>(), [late.id]);
+    let removed = memory.forgotten(&[context, answer.clone()]).await.unwrap();
+    assert_eq!(removed, Some([answer.id].into()));
     assert!(!steps(&memory).await.contains("Fridays"));
+}
+
+/// Asks, and answers how many facts were placed.
+async fn placed(memory: &Memory) -> usize {
+    let read = [Scope::Personal];
+    let asking = asking(&read, false);
+    memory
+        .ask("When do deploys happen?", &answering(), None, &asking)
+        .await
+        .unwrap()
+        .facts
+        .len()
+}
+
+#[tokio::test]
+async fn an_answer_given_after_a_forget_stopped_goes_when_it_is_run_again() {
+    let (memory, _) = two_facts().await;
+    let held = memory.held().await.unwrap();
+    let doomed = Memory::matching(&held, FRIDAYS, false)[0].clone();
+    memory.remove(doomed.node).await.unwrap();
+    assert_eq!(placed(&memory).await, 2);
+
+    memory
+        .forget(&doomed.id.to_string(), false, false)
+        .await
+        .unwrap();
+    assert!(memory.answers().await.unwrap().is_empty());
+    assert!(!steps(&memory).await.contains("Fridays"));
+}
+
+#[tokio::test]
+async fn an_answer_from_a_fact_whose_node_was_never_written_goes_with_its_source() {
+    // The fact goes where it rests on the source alone, and stays where it
+    // rests on another too, with a node of its own at last.
+    for others in [0, 1] {
+        let (memory, facts) = two_facts().await;
+        let held = memory.held().await.unwrap();
+        let doomed = Memory::matching(&held, FRIDAYS, false)[0].id;
+        let other = held.facts[&facts[1]].derived_from[0];
+        let mut fact = Fact::new("Deploys happen before noon.", vec![doomed], 0.9);
+        fact.derived_from.extend(std::iter::repeat_n(other, others));
+        fact.node = Some(Id::new());
+        memory.engram.assert_fact(&fact, None).await.unwrap();
+        assert_eq!(placed(&memory).await, 3);
+
+        let forgot = memory.forget(FRIDAYS, false, false).await.unwrap();
+        assert!(memory.answers().await.unwrap().is_empty());
+        assert!(!steps(&memory).await.contains("noon"));
+        let left = memory.engram.fact(fact.id).await.unwrap();
+        assert_eq!(left.is_some(), others == 1);
+        assert_eq!(forgot.reanchored.contains(&fact.id), others == 1);
+    }
 }
 
 #[tokio::test]
