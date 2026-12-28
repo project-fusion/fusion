@@ -2,9 +2,9 @@
 //! Postgres.
 //!
 //! **A store holds many traces, each named by an id**, such as an agent
-//! session's. A node is appended once and never changed, which is what lets a
-//! trace serve as an event log: a loop that restarts loads its trace and
-//! continues from the last node.
+//! session's. A node is appended once, and a linked one never changes, which is
+//! what lets a trace serve as an event log: a loop that restarts loads its
+//! trace and continues from the last node.
 //!
 //! **Deletion crosses traces.** A session that read a node from another
 //! session's trace derives from it, so deleting that node removes what it fed
@@ -139,8 +139,8 @@ pub trait Store: Send + Sync {
     /// reaches.
     ///
     /// **Only a node with no link is written over**, so nothing a chain vouches
-    /// for ever changes. Its parents, its time, and its search entries stay as
-    /// they are.
+    /// for ever changes, **and only one a search does not find**, since its
+    /// entries would keep the words. Its parents and its time stay as they are.
     ///
     /// # Errors
     ///
@@ -409,7 +409,10 @@ impl Store for InMemory {
             return Ok(false);
         }
         let held = traces.values_mut().flatten().find(|one| one.id == node.id);
-        Ok(held.map(|held| held.detail = node.detail.clone()).is_some())
+        Ok(held
+            .filter(|held| crate::search::entries(&held.detail).is_empty())
+            .map(|held| held.detail = node.detail.clone())
+            .is_some())
     }
 
     async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {
@@ -1156,7 +1159,10 @@ mod sqlite {
         async fn amend(&self, node: &Node) -> Result<bool> {
             let written = sqlx::query(
                 "UPDATE nodes SET detail = ? WHERE id = ?
-                 AND NOT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id)",
+                 AND NOT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id)
+                 AND NOT EXISTS (
+                     SELECT 1 FROM search_entries AS entry WHERE entry.node = nodes.id
+                 )",
             )
             .bind(serde_json::to_string(&node.detail).map_err(storage)?)
             .bind(node.id.to_string())
@@ -1225,6 +1231,25 @@ pub(crate) mod conformance {
         )
     }
 
+    /// A trace's first three nodes: two a search finds, and one it does not.
+    pub(crate) fn three() -> [Node; 3] {
+        let (one, two) = (task("one"), task("two"));
+        let third = context(vec![one.id]);
+        [one, two, third]
+    }
+
+    /// `node` with other words, in a context no search finds.
+    fn reworded(node: &Node) -> Node {
+        let mut other = context(vec![]);
+        if let Detail::Context { strategy, .. } = &mut other.detail {
+            *strategy = "reworded".into();
+        }
+        Node {
+            detail: other.detail,
+            ..node.clone()
+        }
+    }
+
     fn sorted(mut ids: Vec<Id>) -> Vec<Id> {
         ids.sort();
         ids
@@ -1268,10 +1293,8 @@ pub(crate) mod conformance {
         for node in [&first, &second, &third] {
             store.append(trace, node).await.unwrap();
         }
-        // Nor is a linked one written over, by any words.
-        let mut other_words = task("other words");
-        other_words.id = first.id;
-        assert!(!store.amend(&other_words).await.unwrap());
+        // Nor is a linked one written over, though no search finds it.
+        assert!(!store.amend(&reworded(&second)).await.unwrap());
         // A node held already is refused, and leaves no link.
         assert!(store.append(trace, &first).await.is_err());
         let fed = context(vec![third.id]);
@@ -1324,14 +1347,17 @@ pub(crate) mod conformance {
         assert_eq!((record.links.len(), record.steps.len()), (0, 3));
         assert_eq!(record.check(&[]).unlinked.len(), 3);
 
-        // Until then one can be written over, and keeps its place.
-        let mut amended = older[2].clone();
-        amended.detail = task("amended").detail;
+        // Until then one can be written over, and keeps its place. One a
+        // search finds cannot, since its entries would keep the words.
+        let amended = reworded(&older[2]);
         assert!(store.amend(&amended).await.unwrap());
         let (kept, read) = store.node(amended.id).await.unwrap().unwrap();
-        assert_eq!((kept, &read.detail), (trace, &amended.detail));
+        assert_eq!(kept, trace);
         assert_eq!(read.derived_from, older[2].derived_from);
-        assert!(!store.amend(&task("never held")).await.unwrap());
+        let detail = |node: &Node| serde_json::to_value(&node.detail).unwrap();
+        assert_eq!(detail(&read), detail(&amended));
+        assert!(!store.amend(&reworded(&older[0])).await.unwrap());
+        assert!(!store.amend(&context(vec![])).await.unwrap());
 
         store
             .append(trace, &context(vec![older[1].id]))
@@ -1944,7 +1970,7 @@ mod tests {
     async fn a_sqlite_store_from_before_the_chain_links_its_nodes_late() {
         let store = Sqlite::in_memory().await.unwrap();
         let trace = Id::new();
-        let older = ["one", "two", "three"].map(super::conformance::task);
+        let older = super::conformance::three();
         for node in &older {
             store.append(trace, node).await.unwrap();
         }
@@ -1987,7 +2013,7 @@ mod tests {
         fusion_cortex_core::postgres::in_scratch_schema(|location| async move {
             let store = Postgres::connect(&location).await.unwrap();
             let trace = Id::new();
-            let older = ["one", "two", "three"].map(super::conformance::task);
+            let older = super::conformance::three();
             for node in &older {
                 store.append(trace, node).await.unwrap();
             }

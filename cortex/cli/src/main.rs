@@ -522,6 +522,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             dry_run,
         } => {
             let report = memory.forget(&target, prefix, dry_run).await?;
+            warn(&report.warnings, json);
             emit(&report, json, |report| render::forgot(report, paint));
             Ok(Code::Ok)
         }

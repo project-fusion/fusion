@@ -256,6 +256,21 @@ impl Memory {
         self.settle_pass(nodes).await
     }
 
+    /// Takes the words of known facts out of earlier passes' prompts, so what
+    /// was forgotten before the upgrade goes without another forget. A pass
+    /// goes on where it cannot, since the next one tries again, and the
+    /// pass's report, which starts here, says so.
+    async fn clean_known(&self) -> Consolidated {
+        let warnings = match self.take_out_known().await {
+            Ok(warnings) => warnings,
+            Err(failure) => vec![format!("{}: {}", failure.what, failure.why)],
+        };
+        Consolidated {
+            warnings,
+            ..Consolidated::default()
+        }
+    }
+
     /// Distills the pending episodes into facts, embeds them where an
     /// embedder is set, and appends the pass's nodes to a trace of its own.
     ///
@@ -267,9 +282,7 @@ impl Memory {
         provider: &dyn Provider,
         embedder: Option<&dyn Embedder>,
     ) -> Outcome<Consolidated> {
-        // So what was forgotten before the upgrade goes without another
-        // forget.
-        self.take_out_known().await?;
+        let mut report = self.clean_known().await;
         let mut pass = Consolidation::default();
         let done = consolidate_into(
             provider,
@@ -279,7 +292,6 @@ impl Memory {
             &mut pass,
         )
         .await;
-        let mut report = Consolidated::default();
         // Before the error, so a fact written ahead of it still names nodes
         // the trace holds.
         let recorded = if pass.nodes.is_empty() {
