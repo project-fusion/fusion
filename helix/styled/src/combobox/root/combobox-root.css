@@ -10,9 +10,6 @@
    control are `shared/field/field-frame`'s. What is here is what is particular
    to a combobox. */
 :host {
-  /* The field's gap, which the frame's sizing box takes back. */
-  --_field-gap: var(--helix-space-xs);
-
   position: relative;
 }
 
