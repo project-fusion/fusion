@@ -2,7 +2,9 @@ import { customElement, listsSeries, seriesIndex, seriesNames } from '@fusion.de
 import { HelixHeadlessBarChart } from '@fusion.dev/helix-headless/bar-chart'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
+import { styles as axisTitleStyles } from '../../shared/chart/axis-titles.css.js'
 import { styles as motionStyles } from '../../shared/chart/motion.css.js'
+import { styles as referenceStyles } from '../../shared/chart/references.css.js'
 import { styles as rescaleStyles } from '../../shared/chart/rescale.css.js'
 import { styles as seriesStyles } from '../../shared/chart/series.css.js'
 import { styles as sonifyStyles } from '../../shared/chart/sonify.css.js'
@@ -249,7 +251,9 @@ export class HelixBarChart extends HelixHeadlessBarChart {
   }
 
   static override styles: CSSResultGroup = [
+    axisTitleStyles,
     motionStyles,
+    referenceStyles,
     rescaleStyles,
     seriesStyles,
     statusStyles,

@@ -316,6 +316,12 @@ export { untilReactHydrated } from './helix-element/react-bridge.js'
 export { HelixFormElement } from './helix-form-element/helix-form-element.js'
 export { HelixFormElementBase } from './helix-form-element/helix-form-element-base.js'
 export {
+  CHART_REFERENCES,
+  MixinChartAxes,
+  type MixinChartAxesInterface,
+  type ReferenceScale,
+} from './mixins/mixin-chart-axes/mixin-chart-axes.js'
+export {
   CHART_ABOUT,
   CHART_KEYS,
   type ChartAbout,
@@ -749,6 +755,7 @@ export {
   mix,
   mixAxis,
 } from './utils/readings-motion/readings-motion.js'
+export type { ReferenceLine } from './utils/reference-lines/reference-lines.js'
 export {
   type ElementsProperty,
   linkDescription,

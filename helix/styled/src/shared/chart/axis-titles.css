@@ -1,0 +1,34 @@
+/* A title for each axis, `x-title` and `y-title`, shared by Line, Area, and Bar
+   Chart. Scatter Chart names its axes from its columns and lays them out in its
+   own grid. */
+
+/* **The title up the side reads straight across, over the start of its axis.**
+   Turned on its side it is slower to read, and it takes a column from the plot.
+   It stands in room the host keeps over the plot, which each family's own
+   sheet adds to its padding, so no row of its grid is renumbered. */
+:host([y-title]:not([y-title=""])) {
+  --_chart-title-room: calc(var(--helix-text-xs) * 1.5 + var(--helix-space-2xs));
+}
+
+[part="x-name"],
+[part="y-name"] {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-xs);
+  font-weight: var(--helix-weight-medium);
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[part="x-name"] {
+  grid-row: 3;
+  text-align: center;
+}
+
+[part="y-name"] {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  max-inline-size: 100%;
+  position: absolute;
+}

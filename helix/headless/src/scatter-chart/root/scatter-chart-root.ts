@@ -1,6 +1,7 @@
 import {
   CHART_KEYS,
   CHART_PLOT,
+  CHART_REFERENCES,
   customElement,
   drawTooltip,
   formatNumbers,
@@ -12,10 +13,12 @@ import {
   isRtl,
   levelsOf,
   linear,
+  MixinChartAxes,
   MixinChartSource,
   MixinChartStatus,
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  type ReferenceScale,
   type Row,
   repeat,
   rowValues,
@@ -276,6 +279,9 @@ const nice = ([low, high]: [number, number]): [number, number] => {
  * @csspart points - The points of one series that do not overlap one another, as a group of their `point-ring` and `point` paths. Its opacity is each point's, so where points overlap they darken. Carries its series color as `--chart-series`.
  * @csspart points-hidden - The `points` of a series a legend hid, kept where they were last drawn, with each path `visibility="hidden"`, so a stylesheet can fade them out while the others move to the new scale. Set alongside `points`.
  * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
+ * @csspart reference-label - One of the `reference-lines`' words, in `reference-label`, over the plot. It carries `data-side`, `above` or `below` a level line, or `before` or `after` an upright one.
+ * @csspart reference-line - The rule at one of the `reference-lines`, moved to its value with `translate`.
+ * @csspart references - The `reference-lines` in words, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The text that says how strongly the measures relate, for people who cannot see the points.
  * @csspart svg - The drawing surface the gridlines and the trend lines sit on.
@@ -299,11 +305,11 @@ const nice = ([low, high]: [number, number]): [number, number] => {
  * @csspart tooltip-value - A column's value inside the tooltip.
  * @csspart trend - One series' line of best fit, under `trend`. Carries its series color as `--chart-series`.
  * @csspart x-axis - The values along the horizontal axis, under the plot.
- * @csspart x-name - The name of the horizontal measure.
+ * @csspart x-name - The name of the horizontal measure: its column's heading, or `x-title`.
  * @csspart x-tick - One labeled value on the horizontal axis. Each axis has its own tick part, because `::part()` cannot tell which axis a tick is on. The one at the far edge carries `data-edge="end"`.
  * @csspart x-tick-leaving - A value the horizontal scale no longer has, kept `hidden` at its place on the new scale, held inside the plot, so a stylesheet can fade it out as it moves. Set together with `x-tick`.
  * @csspart y-axis - The values along the vertical axis, beside the plot.
- * @csspart y-name - The name of the vertical measure.
+ * @csspart y-name - The name of the vertical measure: its column's heading, or `y-title`.
  * @csspart y-tick - One labeled value on the vertical axis.
  * @csspart y-tick-leaving - A value the vertical scale no longer has, kept `hidden` at its place on the new scale, held inside the plot, so a stylesheet can fade it out as it moves. Set together with `y-tick`.
  *
@@ -318,7 +324,9 @@ const nice = ([low, high]: [number, number]): [number, number] => {
  * @cssstate loading - While the `loading` part stands in the plot.
  */
 @customElement('helix-headless-scatter-chart')
-export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource(HelixElement)) {
+export class HelixHeadlessScatterChart extends MixinChartAxes(
+  MixinChartStatus(MixinChartSource(HelixElement)),
+) {
   /**
    * The key this family's words are registered under, its styled tag:
    * `registerWords('de', { 'helix-scatter-chart': { seriesLabel: '…' } })`.
@@ -589,7 +597,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     const shown = ups.map((column) => this.showsSeries(name(column)))
     /* Held while the rows and what is read from them are the same, so a
        render the pointer asks for reads no row. */
-    const key = `${across} ${size} ${ups.join(',')} ${shown.join(',')} ${name(across)} ${ups.map(name).join(',')}`
+    const key = `${across} ${size} ${ups.join(',')} ${shown.join(',')} ${this.referenceKey('x')} ${this.referenceKey('y')} ${name(across)} ${ups.map(name).join(',')}`
     if (this.fielded?.rows === rows && this.fielded.key === key) {
       return this.fielded.field
     }
@@ -633,8 +641,8 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
           }
     })
     const any = left <= right
-    const x = nice(any ? [left, right] : [0, 0])
-    const y = nice(any ? [low, high] : [0, 0])
+    const x = nice(this.withReferences(any ? [left, right] : [0, 0], 'x'))
+    const y = nice(this.withReferences(any ? [low, high] : [0, 0]))
     /* By area, so a point twice the measure is twice the ink, to the nearest
        of `WEIGHTS` steps. */
     const weights =
@@ -735,10 +743,29 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
               >`,
           )}
         </div>
-        <span aria-hidden="true" dir="auto" part="x-name">${field.xName}</span>
-        <span aria-hidden="true" dir="auto" part="y-name">${field.yNames.join(', ')}</span>
+        <span aria-hidden="true" dir="auto" part="x-name">${this.xTitle || field.xName}</span>
+        <span aria-hidden="true" dir="auto" part="y-name">${this.yTitle || field.yNames.join(', ')}</span>
       </div>
-      ${this.renderSummary(field)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+      ${this.renderSummary(field)}${this.renderReferenceWords(...this.referenceScales(field, along, up))}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+  }
+
+  /** The two scales as `reference-lines` is drawn against them. */
+  private referenceScales(
+    field: ScatterField,
+    along: (value: number) => number,
+    up: (value: number) => number,
+  ): ReferenceScale[] {
+    const format = formatNumbers(wordsLocale(this))
+    return [
+      { domain: field.y, format, place: (value) => (up(value) / PLOT_HEIGHT) * 100 },
+      {
+        axis: 'x',
+        domain: field.x,
+        format,
+        place: (value) => (along(value) / PLOT_WIDTH) * 100,
+        upright: true,
+      },
+    ]
   }
 
   /** The rules and the points, behind a seam the styled tier can move. */
@@ -748,9 +775,14 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     up: (value: number) => number,
   ): TemplateResult {
     const at = this.pointer.at
+    const scales = this.referenceScales(field, along, up)
     return html`<div
       aria-describedby=${
-        [this.named ? 'helix-chart-summary' : '', this.keysLabel === '' ? '' : CHART_KEYS]
+        [
+          this.named ? 'helix-chart-summary' : '',
+          this.saysReferences(...scales) ? CHART_REFERENCES : '',
+          this.keysLabel === '' ? '' : CHART_KEYS,
+        ]
           .filter(Boolean)
           .join(' ') || nothing
       }
@@ -772,7 +804,9 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
         ${this.rulesY ? this.renderRules(field.y, this.upBefore, up, false) : nothing}
         ${this.renderTrends(field, along, up)}
         ${this.renderPoints(field)}
+        ${scales.map((scale) => this.renderReferences(scale))}
       </svg>
+      ${scales.map((scale) => this.renderReferenceLabels(scale))}
       ${(at < 0 ? [] : this.pointsIn(at)).map((point) => {
         const index = seriesIndex(point.depth)
         /* The row the reading rests on, drawn again over the others, which is

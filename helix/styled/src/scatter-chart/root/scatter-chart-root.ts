@@ -2,6 +2,7 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessScatterChart } from '@fusion.dev/helix-headless/scatter-chart'
 import type { CSSResultGroup } from 'lit'
 import { styles as motionStyles } from '../../shared/chart/motion.css.js'
+import { styles as referenceStyles } from '../../shared/chart/references.css.js'
 import { styles as rescaleStyles } from '../../shared/chart/rescale.css.js'
 import { styles as seriesStyles } from '../../shared/chart/series.css.js'
 import { styles as sonifyStyles } from '../../shared/chart/sonify.css.js'
@@ -71,6 +72,7 @@ export class HelixScatterChart extends HelixHeadlessScatterChart {
 
   static override styles: CSSResultGroup = [
     motionStyles,
+    referenceStyles,
     rescaleStyles,
     seriesStyles,
     statusStyles,

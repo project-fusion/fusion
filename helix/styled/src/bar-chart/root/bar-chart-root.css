@@ -10,6 +10,8 @@
   display: grid;
   position: relative;
   gap: var(--bar-chart-gap, var(--helix-space-2xs));
+  /* Room for the title over the axis, where `y-title` gives one. */
+  padding-block-start: var(--_chart-title-room, var(--helix-space-none));
 }
 
 /* The tooltip's containing block, and it has to be this one.
@@ -522,7 +524,11 @@ path[part~="bar"],
    height out of the chart's box without this. */
 :host(:not([value-axis="none"]):not([orientation="horizontal"])),
 :host([secondary]:not([orientation="horizontal"])) {
-  padding-block-start: calc(var(--helix-text-xs) / 2);
+  padding-block-start: calc(
+    var(--helix-text-xs) /
+    2 +
+    var(--_chart-title-room, var(--helix-space-none))
+  );
 }
 
 :host(:not([value-axis="none"]):not([secondary]):not([orientation="horizontal"]))
@@ -533,7 +539,10 @@ path[part~="bar"],
 }
 
 :host(:not([value-axis="none"]):not([secondary]):not([orientation="horizontal"])) [part="plot"],
-:host(:not([value-axis="none"]):not([secondary]):not([orientation="horizontal"])) [part="labels"] {
+:host(:not([value-axis="none"]):not([secondary]):not([orientation="horizontal"])) [part="labels"],
+:host(:not([value-axis="none"]):not([secondary]):not([orientation="horizontal"])) [part="x-name"],
+:host([secondary]) [part="x-name"],
+:host([orientation="horizontal"]) [part="x-name"] {
   grid-column: 2;
 }
 
@@ -545,6 +554,11 @@ path[part~="bar"],
   [part="axis"][data-axis="primary"] {
   grid-column: 2;
   grid-row: 2;
+}
+
+/* Under the second scale's row as well, which stands over the bars. */
+:host([orientation="horizontal"][secondary]) [part="x-name"] {
+  grid-row: 4;
 }
 
 /* Relative, so a tick's percentage resolves against the axis, which the grid

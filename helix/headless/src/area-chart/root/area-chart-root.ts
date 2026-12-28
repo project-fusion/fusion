@@ -4,6 +4,7 @@ import {
   CHART_ABOUT,
   CHART_KEYS,
   CHART_PLOT,
+  CHART_REFERENCES,
   type Curve,
   columnPoints,
   customElement,
@@ -21,6 +22,7 @@ import {
   linear,
   linePath,
   MIRROR_RULE,
+  MixinChartAxes,
   MixinChartSource,
   MixinChartStatus,
   overviewOf,
@@ -28,6 +30,7 @@ import {
   PLOT_WIDTH,
   PlotLevelsController,
   type Point,
+  type ReferenceScale,
   type Row,
   type RowCell,
   type RowHeading,
@@ -244,6 +247,9 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart overview - What each part came to, in `overview-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart plot - The drawing, which takes focus to be read by key. With nothing to draw, a group named as the chart is, holding the `empty` or `loading` part.
  * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
+ * @csspart reference-label - One of the `reference-lines`' words, in `reference-label`, over the plot. It carries `data-side`, `above` or `below` the line.
+ * @csspart reference-line - The rule at one of the `reference-lines`, moved to its value with `translate`.
+ * @csspart references - The `reference-lines` in words, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The total and each part's share at the latest reading, written as a sentence for screen readers.
  * @csspart svg - The drawing surface the bands sit on.
@@ -267,6 +273,8 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart tooltip-surface-right - The bubble while it is right of the reading, beside `tooltip-surface`.
  * @csspart tooltip-surface-top - The bubble while it is above the reading, beside `tooltip-surface`.
  * @csspart tooltip-value - A column's value inside the tooltip.
+ * @csspart x-name - The title of the axis along the bottom, from `x-title`.
+ * @csspart y-name - The title of the axis up the side, from `y-title`.
  *
  * @cssproperty --area-chart-axis - The width of the axis, in `ch`, set from the widest number on it. Written by the component on the axis.
  * @cssproperty --chart-label-size - How much of the row a reading's name has room for, as a percentage. Written by the component on each `label`.
@@ -278,7 +286,9 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @cssstate loading - While the `loading` part stands in the plot.
  */
 @customElement('helix-headless-area-chart')
-export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(HelixElement)) {
+export class HelixHeadlessAreaChart extends MixinChartAxes(
+  MixinChartStatus(MixinChartSource(HelixElement)),
+) {
   protected static override markRules = [MIRROR_RULE]
 
   /**
@@ -556,13 +566,17 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     const rows = this.sourceRows
     const stack = this.stack
     if (rows.length === 0 || stack.columns.length === 0) {
-      return html`${this.renderEmpty()}${LABELS_KEPT}`
+      return html`${this.renderEmpty()}${LABELS_KEPT}${this.renderTitles()}`
     }
     const top = this.topOf(stack)
     /* Room above the highest total wherever the scale is drawn, for the
        reason `LineChart` gives. A share fills the height by definition, and
        its top is 100 percent, already a level. */
-    const extent: [number, number] = [0, top > 0 ? top : 1]
+    /* Raised to the highest of the reference lines. The bands stand on zero,
+       so one below it is off the scale. */
+    const extent: [number, number] = this.share
+      ? [0, 1]
+      : [0, Math.max(top > 0 ? top : 1, this.withReferences([0, 0])[1])]
     const pad = (span: [number, number]): [number, number] =>
       !this.share && (this.drawsAxis || this.rulesValue) ? headroom(span, this.levels.count) : span
     /* A share is the whole, from 0 to 1, whatever `min` and `max` say. */
@@ -570,7 +584,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     const { x, y } = this.scalesOf(domain, rows.length)
     this.domainBefore = this.scaleBefore.before(domain)
     return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(stack, rows.length, x, y, domain)}
-      ${this.renderLabels(this.labelsOf(rows))} ${this.renderSummary(stack, rows)}${
+      ${this.renderLabels(this.labelsOf(rows))}${this.renderTitles()} ${this.renderSummary(stack, rows)}${
         /* A share's axis is the whole, which the summary already says. */
         this.share
           ? nothing
@@ -582,7 +596,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
               low: domain[0],
               series: stack.names.filter((name) => this.showsSeries(name)).length,
             })
-      }${this.renderOverview(stack, rows)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+      }${this.renderOverview(stack, rows)}${this.renderReferenceWords(this.referenceScale(y, domain))}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /** The highest edge of each stack, held by stack, since it is a walk over every reading. */
@@ -652,18 +666,36 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     return this.scales
   }
 
+  /** How a level of the scale is written: an amount, or a percentage under `share`. */
+  private get formatLevel(): (value: number) => string {
+    const locale = wordsLocale(this)
+    const percent = percentIn(locale)
+    return this.share ? (value) => percent.format(value) : formatNumbers(locale)
+  }
+
+  /** The value scale as `reference-lines` is drawn against it. */
+  private referenceScale(
+    y: (value: number) => number,
+    domain: readonly [number, number],
+  ): ReferenceScale {
+    return {
+      domain,
+      format: this.formatLevel,
+      place: (value) => (y(value) / PLOT_HEIGHT) * 100,
+      room: this.levels.lineRoom,
+    }
+  }
+
   /**
    * The scale's numbers beside the plot, unless `value-axis` is `none`: amounts written
    * in the chart's locale, or percentages under `share`. A seam, so a
    * subclass can write the numbers its own way, such as a currency.
    */
   protected renderAxis(y: (value: number) => number, domain: [number, number]): TemplateResult {
-    const locale = wordsLocale(this)
-    const percent = percentIn(locale)
     return drawValueAxis(
       domain,
       (value) => (y(value) / PLOT_HEIGHT) * 100,
-      this.share ? (value) => percent.format(value) : formatNumbers(locale),
+      this.formatLevel,
       (widest) => `--area-chart-axis: ${widest}ch`,
       this.domainBefore,
       this.levels.count,
@@ -692,6 +724,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
       this.named ? 'helix-chart-summary' : '',
       this.share ? '' : CHART_ABOUT,
       this.overviewWords(stack, this.sourceRows) === '' ? '' : CHART_OVERVIEW,
+      this.saysReferences(this.referenceScale(y, domain)) ? CHART_REFERENCES : '',
       this.keysLabel === '' ? '' : CHART_KEYS,
     ].filter(Boolean)
     return html`<div
@@ -722,8 +755,10 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
         )}
         ${this.renderGridlines(x, y, domain, count)}
         <line part="baseline" x1="0" x2=${PLOT_WIDTH} y1=${PLOT_HEIGHT} y2=${PLOT_HEIGHT} />
+        ${this.renderReferences(this.referenceScale(y, domain))}
         ${this.renderGuide(x)}
       </svg>
+      ${this.renderReferenceLabels(this.referenceScale(y, domain))}
       ${this.renderTooltip(stack, y)}
     </div>`
   }

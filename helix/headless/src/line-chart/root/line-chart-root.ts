@@ -5,6 +5,7 @@ import {
   CHART_ABOUT,
   CHART_KEYS,
   CHART_PLOT,
+  CHART_REFERENCES,
   type Curve,
   columnPoints,
   customElement,
@@ -22,6 +23,7 @@ import {
   linePath,
   listsSeries,
   MIRROR_RULE,
+  MixinChartAxes,
   MixinChartSource,
   MixinChartStatus,
   overviewOf,
@@ -29,6 +31,7 @@ import {
   PLOT_WIDTH,
   PlotLevelsController,
   type Point,
+  type ReferenceScale,
   repeat,
   rowLabels,
   ScaleMemory,
@@ -216,6 +219,9 @@ interface DrawnRun {
  * @csspart overview - What each series came to, in `overview-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart plot - The drawing, which takes focus to be read by key. With nothing to draw, a group named as the chart is, holding the `empty` or `loading` part.
  * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
+ * @csspart reference-label - One of the `reference-lines`' words, in `reference-label`, over the plot. It carries `data-side`, `above` or `below` the line.
+ * @csspart reference-line - The rule at one of the `reference-lines`, moved to its value with `translate`.
+ * @csspart references - The `reference-lines` in words, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The chart's name and each series' latest reading, written as a sentence for screen readers. Hide it visually.
  * @csspart svg - The drawing surface the lines and areas sit on.
@@ -241,6 +247,8 @@ interface DrawnRun {
  * @csspart tooltip-surface-right - The bubble while it is right of the reading, beside `tooltip-surface`.
  * @csspart tooltip-surface-top - The bubble while it is above the reading, beside `tooltip-surface`.
  * @csspart tooltip-value - A column's value inside the tooltip.
+ * @csspart x-name - The title of the axis along the bottom, from `x-title`.
+ * @csspart y-name - The title of the axis up the side, from `y-title`.
  *
  * @cssproperty --chart-label-size - How much of the row a reading's name has room for, as a percentage. Written by the component on each `label`.
  * @cssproperty --chart-label-start - Where a reading name's room starts along the row, as a percentage from the inline start. Written by the component on each `label`.
@@ -254,7 +262,9 @@ interface DrawnRun {
  * @cssstate loading - While the `loading` part stands in the plot.
  */
 @customElement('helix-headless-line-chart')
-export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(HelixElement)) {
+export class HelixHeadlessLineChart extends MixinChartAxes(
+  MixinChartStatus(MixinChartSource(HelixElement)),
+) {
   protected static override markRules = [MIRROR_RULE]
 
   /**
@@ -468,7 +478,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
   private range(series: Series[]): [number, number] {
     /* Over the series drawn, so hiding one from a legend fits the scale to
        the rest, which is what hiding a series in a chart is for. */
-    const key = `${this.zero} ${this.min} ${this.max} ${this.drawsAxis || this.rulesValue} ${this.levels.count} ${series.map((one) => (this.showsSeries(one) ? 1 : 0)).join('')}`
+    const key = `${this.zero} ${this.min} ${this.max} ${this.drawsAxis || this.rulesValue} ${this.levels.count} ${this.referenceKey()} ${series.map((one) => (this.showsSeries(one) ? 1 : 0)).join('')}`
     if (this.ranged?.series === series && this.ranged.key === key) {
       return this.ranged.domain
     }
@@ -485,7 +495,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
         high = Math.max(high, point.value)
       }
     }
-    const [floor, top] = low <= high ? [low, high] : [0, 0]
+    const [floor, top] = this.withReferences(low <= high ? [low, high] : [0, 0])
     const extent: [number, number] = this.zero
       ? [Math.min(0, floor), Math.max(0, top)]
       : [floor, top]
@@ -732,7 +742,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
        in it, which is also how the pointer and the tooltip count them. */
     const readings = series.length === 0 ? [] : rowLabels(this.sourceRows)
     if (readings.length === 0) {
-      return html`${this.renderEmpty()}${LABELS_KEPT}`
+      return html`${this.renderEmpty()}${LABELS_KEPT}${this.renderTitles()}`
     }
 
     const domain = this.range(series)
@@ -744,7 +754,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
       }
     }
 
-    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(series, x, y, domain)} ${this.renderLabels(readings)}${this.renderSummary(series)}${this.renderAbout(
+    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(series, x, y, domain)} ${this.renderLabels(readings)}${this.renderTitles()}${this.renderSummary(series)}${this.renderAbout(
       {
         count: readings.length,
         first: readings[0] ?? '',
@@ -753,7 +763,20 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
         low: domain[0],
         series: series.filter((one) => this.showsSeries(one)).length,
       },
-    )}${this.renderOverview(series)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+    )}${this.renderOverview(series)}${this.renderReferenceWords(this.referenceScale(y, domain))}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+  }
+
+  /** The value scale as `reference-lines` is drawn against it. */
+  private referenceScale(
+    y: (value: number) => number,
+    domain: readonly [number, number],
+  ): ReferenceScale {
+    return {
+      domain,
+      format: formatNumbers(wordsLocale(this)),
+      place: (value) => (y(value) / PLOT_HEIGHT) * 100,
+      room: this.levels.lineRoom,
+    }
   }
 
   /**
@@ -902,6 +925,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
       this.named ? 'helix-chart-summary' : '',
       CHART_ABOUT,
       this.overviewWords(series) === '' ? '' : CHART_OVERVIEW,
+      this.saysReferences(this.referenceScale(y, domain)) ? CHART_REFERENCES : '',
       this.keysLabel === '' ? '' : CHART_KEYS,
     ].filter(Boolean)
     return html`<div
@@ -939,7 +963,9 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
         }
         ${series.map((one, depth) => this.renderSeries(one, depth, x, y, 'line'))}
         ${this.renderMarkers(series, x, y)}
+        ${this.renderReferences(this.referenceScale(y, domain))}
       </svg>
+      ${this.renderReferenceLabels(this.referenceScale(y, domain))}
       ${this.renderTermini(ends)}
       ${this.renderTooltip()}
     </div>`
