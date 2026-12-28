@@ -34,6 +34,7 @@ describe('the comment naming a source map', () => {
 
 describe('a source map comment inside code', () => {
   test('is found in a string, where a CDN would cut the rest of its line', () => {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: this string is source text that holds a template literal.
     expect(holdsMapComment('const a = (m) => `//# sourceMappingURL=data:x,${m}`;\n')).toBe(true)
     expect(holdsMapComment('const a = "//@ sourceMappingURL=b.map";\nconst c = 1;\n')).toBe(true)
   })

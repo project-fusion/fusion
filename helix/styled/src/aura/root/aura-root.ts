@@ -1340,8 +1340,7 @@ export class HelixAura extends HelixElement {
        made it, which is the whole effect, and short enough that a page left
        alone settles rather than keeping a drawing nobody made. */
     for (let i = 2; i < this.trail.length; i += 3) {
-      const next = (this.trail[i] ?? 1) + delta / 2
-      this.trail[i] = next > 1 ? 1 : next
+      this.trail[i] = Math.min((this.trail[i] ?? 1) + delta / 2, 1)
     }
   }
 
@@ -1413,8 +1412,7 @@ export class HelixAura extends HelixElement {
       if (i === at + 2) {
         continue
       }
-      const next = (this.trail[i] ?? 1) + 1 / 7
-      this.trail[i] = next > 1 ? 1 : next
+      this.trail[i] = Math.min((this.trail[i] ?? 1) + 1 / 7, 1)
     }
   }
 

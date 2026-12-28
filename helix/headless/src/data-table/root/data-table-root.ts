@@ -118,6 +118,7 @@ import {
   withValue,
 } from '../edit.js'
 import {
+  type CellCommitDetail,
   HelixBeforeCellCommitEvent,
   HelixBeforeCellEditEvent,
   HelixBeforeColumnToggleEvent,
@@ -165,6 +166,9 @@ import {
   type ViewFilter,
   viewJson,
 } from '../view.js'
+
+/** A promise that holds a cell's save, as `waitUntil` takes it. */
+type CellCheck = Parameters<CellCommitDetail['waitUntil']>[0]
 
 /** One edit not yet in `rows`. */
 interface HeldEdit {
@@ -5059,7 +5063,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (problem) {
       return refuse(this.problemSaid(problem))
     }
-    const checks: PromiseLike<string | undefined | void>[] = []
+    const checks: CellCheck[] = []
     const own = column.validate?.(value, row)
     if (typeof own === 'string' && own) {
       return refuse(own)
@@ -5073,7 +5077,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       previous,
       row,
       value,
-      waitUntil: (check: PromiseLike<string | undefined | void>) => {
+      waitUntil: (check: CellCheck) => {
         checks.push(check)
       },
     }
@@ -5114,7 +5118,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     refocus,
     row,
   }: {
-    checks: PromiseLike<string | undefined | void>[]
+    checks: CellCheck[]
     edit: HeldEdit
     field: string
     refocus: boolean

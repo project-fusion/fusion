@@ -16,6 +16,7 @@ describe('renderSvelte', () => {
 
   test("leaves React's spellings out", () => {
     expect(text).toContain('| ReactOnly')
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: this is the text of a TypeScript template literal type.
     expect(text).toContain('`on${Uppercase<string>}${string}`')
   })
 })

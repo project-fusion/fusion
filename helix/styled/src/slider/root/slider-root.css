@@ -161,7 +161,6 @@
  *    so anything under it is under it. `pointer-events: none` is what keeps the
  *    drag the input's, since the marks now lie across the thing being dragged.
  */
-/* biome-ignore lint/style/noDescendingSpecificity: the rule above it places `control` and `markers` in the same grid cell in one selector list, which is one decision about one layout. Reordering to satisfy this would split that pair so a single-part rule could sit between them, and the pair is the thing worth keeping together. Specificity decides here either way. */
 [part="markers"] {
   align-self: center;
   block-size: var(--_slider-track);
@@ -220,7 +219,6 @@
  * still being painted, sized and positioned. `elementFromPoint` at a mark's
  * center returns the host.
  */
-/* biome-ignore lint/style/noDescendingSpecificity: the rule above it places `control` and `markers` in the same grid cell in one selector list, which is one decision about one layout. Reordering to satisfy this would split that pair so a single-part rule could sit between them, and the pair is the thing worth keeping together. Specificity decides here either way. */
 [part="markers"] {
   /* The hole is placed from the left, where the thumb is on a left-to-right
      page and not on a right-to-left one, and centered on the track rather

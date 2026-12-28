@@ -75,5 +75,6 @@ export interface CellCommitDetail extends CellEditDetail {
    * Resolve it to a message to refuse the value with that message, and the
    * cell stays open on it. Only on `helix-before-cell-commit`.
    */
+  // biome-ignore lint/suspicious/noConfusingVoidType: a check written with no return, which lets the value through, returns void.
   waitUntil: (check: PromiseLike<string | undefined | void>) => void
 }

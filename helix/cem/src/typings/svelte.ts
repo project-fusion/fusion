@@ -45,6 +45,7 @@ export const renderSvelte = (manifest: HelixManifest, packageName: string): stri
     '  [Key in keyof CustomElements[Tag] as Key extends',
     '    | keyof HTMLAttributes<ElementOf<Tag>>',
     '    | ReactOnly',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: this is the text of a TypeScript template literal type.
     '    | `on${Uppercase<string>}${string}`',
     '    ? never',
     '    : Key]: CustomElements[Tag][Key]',
