@@ -1,6 +1,6 @@
 const products = [
   { amount: 28, details: '2 colors, S to 2XL', name: 'Map Tee', photo: 'tee', was: 35 },
-  { amount: 18, details: '12 ounces', name: 'Camp Mug', photo: 'mug' },
+  { amount: 18, details: '12 ounces', name: 'Enamel Mug', photo: 'mug' },
   { amount: 42, details: 'One size', fit: 'contain', name: 'Beach Towel', photo: 'towel' },
 ] as const
 

@@ -17,8 +17,8 @@ const text = (host: HTMLElement, name: string): string | undefined =>
 
 describe('price', () => {
   test('is written as the locale writes its currency, with no decimals on a whole amount', async () => {
-    expect(text(await price('amount="3080" currency="USD" locale="en-US"'), 'amount')).toBe(
-      '$3,080',
+    expect(text(await price('amount="1450" currency="USD" locale="en-US"'), 'amount')).toBe(
+      '$1,450',
     )
     expect(text(await price('amount="19.5" currency="USD" locale="en-US"'), 'amount')).toBe(
       '$19.50',

@@ -11,7 +11,7 @@
   flex-wrap: wrap;
   font-family: var(--price-font-family, inherit);
   font-size: var(--price-size, inherit);
-  /* A face with old-style figures sets "$3,080" at uneven heights. */
+  /* A face with old-style figures sets "$1,450" at uneven heights. */
   font-variant-numeric: lining-nums;
 }
 
