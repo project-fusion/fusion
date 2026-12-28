@@ -724,6 +724,12 @@
   padding-block-end: var(--data-table-toolbar-gap, var(--helix-space-sm));
 }
 
+/* A search field alone over the table stops at a query's length, where it ran
+   the table's whole width. Your own `max-inline-size` on it wins. */
+::slotted(helix-input[slot="toolbar"]) {
+  max-inline-size: calc(var(--helix-size-field) * 2);
+}
+
 /* **A row across the table's width, not a block the controls sit at the left
    of.** The grid above spans the whole component, so a run of five page buttons
    in the bottom-left corner is a control with nothing under its far half and no
