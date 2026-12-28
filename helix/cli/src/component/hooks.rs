@@ -171,7 +171,8 @@ static TOUCH_SET: LazyLock<Regex> = LazyLock::new(|| {
 /// reads `--list-move-duration` to time its rows sliding into place, and a
 /// headless family ships no sheet at all.
 static TOUCH_GOT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("getPropertyValue\\(\\s*['\"`](--[a-z][a-z0-9-]*)").expect("a literal pattern compiles")
+    Regex::new("getPropertyValue\\(\\s*['\"`](--[a-z][a-z0-9-]*)")
+        .expect("a literal pattern compiles")
 });
 
 /// A family reached by interpolating its suffix, in a template or a `setProperty`.
