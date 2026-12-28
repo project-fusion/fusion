@@ -308,6 +308,15 @@ fn places(ranges: impl ExactSizeIterator<Item = RangeInclusive<u64>>) -> String 
 fn said(record: &Record, checked: &Checked, paint: Paint) -> String {
     let mut out = format!("{} {}\n", paint.bold("trace"), record.trace);
     let steps = |count: usize| plural(count, "step", "steps");
+    // First, since the lines after it read well with the end cut off.
+    if !checked.withheld.is_empty() {
+        let _ = writeln!(
+            out,
+            "Missing from the file, though the chain had it: {} (step {}).",
+            count(&checked.withheld),
+            places(checked.withheld.iter().cloned())
+        );
+    }
     if checked.since.is_empty() {
         out.push_str("No step is proven: no head that was witnessed covers one.\n");
     } else {
