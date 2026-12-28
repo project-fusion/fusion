@@ -14,7 +14,8 @@ use super::{
 
 impl Memory {
     /// The current fact that `fact` contests, where it contests one: the
-    /// more trusted fact it contradicted, which confirming it replaces.
+    /// more trusted fact it contradicted, or the one that has replaced that
+    /// since. Confirming `fact` replaces it.
     ///
     /// # Errors
     ///
@@ -23,12 +24,29 @@ impl Memory {
         let Some(old) = fact.contests else {
             return Ok(None);
         };
-        Ok(self
-            .engram
-            .fact(old)
-            .await
-            .map_err(|error| storage("cannot read memory", &error))?
-            .filter(Fact::is_current))
+        Ok(self.standing(old).await?.filter(|old| old.id != fact.id))
+    }
+
+    /// The current fact that the chain of `fact` ends in: itself, or what
+    /// replaced it. None where the store does not hold the whole chain.
+    pub(super) async fn standing(&self, fact: Id) -> Outcome<Option<Fact>> {
+        let mut seen = HashSet::new();
+        let mut next = fact;
+        while seen.insert(next) {
+            let Some(held) = self
+                .engram
+                .fact(next)
+                .await
+                .map_err(|error| storage("cannot read memory", &error))?
+            else {
+                return Ok(None);
+            };
+            match held.superseded_by {
+                Some(newer) => next = newer,
+                None => return Ok(Some(held)),
+            }
+        }
+        Ok(None)
     }
 
     /// Records that `person` confirmed the fact `fact`: a source node in a
