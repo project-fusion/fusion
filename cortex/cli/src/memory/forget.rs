@@ -159,7 +159,7 @@ impl Memory {
     /// **Then what the cascade could not reach goes.** An answer or a pass
     /// reads its facts first and writes its steps last, so its steps can land
     /// after the cascade they belong to. This takes the ones written before
-    /// it, and [`Memory::forgotten`] the ones written after it.
+    /// it, and [`Memory::missing`] finds the ones written after it.
     async fn settle(
         &self,
         before: &Held,
@@ -227,8 +227,7 @@ impl Memory {
         Ok(removed)
     }
 
-    /// Whether something `written` draws on was forgotten before it was
-    /// written, and then the steps this removed again.
+    /// The steps `written` draws on that were forgotten before it was written.
     ///
     /// **Call it right after writing steps that draw on what was read
     /// earlier.** A forget that ran in between has already removed what
@@ -239,16 +238,15 @@ impl Memory {
     ///
     /// A step of `written` can be such a parent: each is written alone, so a
     /// cascade can take a context before the answer to it is written.
-    pub(super) async fn forgotten(&self, written: &[Node]) -> Outcome<Option<HashSet<Id>>> {
-        let parents: HashSet<Id> = written
+    async fn missing(&self, written: &[Node]) -> Outcome<HashSet<Id>> {
+        let mut gone: HashSet<Id> = written
             .iter()
             .flat_map(|node| node.derived_from.iter().copied())
             .collect();
-        let found = self.nodes(parents.iter().copied()).await?;
-        let mut gone = parents;
+        let found = self.nodes(gone.iter().copied()).await?;
         gone.retain(|parent| !found.contains_key(parent));
         if gone.is_empty() {
-            return Ok(None);
+            return Ok(gone);
         }
         let held = self.held().await?;
         for node in held
@@ -259,11 +257,19 @@ impl Memory {
         {
             gone.remove(&node);
         }
+        Ok(gone)
+    }
+
+    /// Whether an answer's steps, just `written`, draw on something forgotten
+    /// meanwhile. Those that do are removed again.
+    ///
+    /// Only what was just written goes. An older step can name the missing
+    /// one too, as a pass that restates an old fact does, and it stays.
+    pub(super) async fn taken_back(&self, written: &[Node]) -> Outcome<bool> {
+        let gone = self.missing(written).await?;
         if gone.is_empty() {
-            return Ok(None);
+            return Ok(false);
         }
-        // Only what was just written goes. Another step can name the missing
-        // parent too, as a pass that restates an old fact does, and it stays.
         let mut drawn = HashSet::new();
         loop {
             let more: Vec<Id> = written
@@ -280,7 +286,25 @@ impl Memory {
             }
             drawn.extend(more);
         }
-        Ok(Some(self.remove(drawn).await?))
+        self.remove(drawn).await?;
+        Ok(true)
+    }
+
+    /// Settles a pass whose steps were just `written`. Where they draw on
+    /// something forgotten meanwhile, everything that draws on it goes, and
+    /// each fact whose node went is recorded again.
+    ///
+    /// **Older steps go too, unlike an answer's.** A fact this pass restated
+    /// names its new node from now on, so no later forget would know of the
+    /// missing one, nor find an answer that names it.
+    pub(super) async fn settle_pass(&self, written: &[Node]) -> Outcome<()> {
+        let gone = self.missing(written).await?;
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let removed = self.remove(gone).await?;
+        self.reanchor(&self.held().await?, &removed).await?;
+        Ok(())
     }
 
     /// What forgetting `doomed` would remove from `before`, with nothing

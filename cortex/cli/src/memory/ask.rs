@@ -214,7 +214,7 @@ impl Memory {
         nodes.extend(shared_nodes.into_values());
         nodes.extend([shown, output]);
         self.append(trace, &nodes).await?;
-        if self.forgotten(&nodes).await?.is_some() {
+        if self.taken_back(&nodes).await? {
             return Err(Failure::input(
                 "the answer is gone",
                 "something it drew on was forgotten while the model answered",

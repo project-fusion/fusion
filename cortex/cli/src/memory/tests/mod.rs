@@ -795,8 +795,7 @@ async fn an_answer_whose_context_was_taken_before_it_was_written_goes_too() {
         .await
         .unwrap();
 
-    let removed = memory.forgotten(&[context, answer.clone()]).await.unwrap();
-    assert_eq!(removed, Some([answer.id].into()));
+    assert!(memory.taken_back(&[context, answer]).await.unwrap());
     assert!(!steps(&memory).await.contains("Fridays"));
 }
 
@@ -815,13 +814,12 @@ async fn an_older_step_that_names_a_missing_one_stays() {
         .await
         .unwrap();
 
-    let removed = memory.forgotten(std::slice::from_ref(&late)).await.unwrap();
-    assert_eq!(removed, Some([late.id].into()));
     assert!(memory
-        .nodes([older.id])
+        .taken_back(std::slice::from_ref(&late))
         .await
-        .unwrap()
-        .contains_key(&older.id));
+        .unwrap());
+    let left = memory.nodes([older.id, late.id]).await.unwrap();
+    assert!(left.contains_key(&older.id) && !left.contains_key(&late.id));
 }
 
 /// Asks, and answers how many facts were placed.
@@ -874,6 +872,52 @@ async fn an_answer_from_a_fact_whose_node_was_never_written_goes_with_its_source
         assert_eq!(left.is_some(), others == 1);
         assert_eq!(forgot.reanchored.contains(&fact.id), others == 1);
     }
+}
+
+#[tokio::test]
+async fn an_answer_from_a_fact_restated_since_goes_with_its_sources() {
+    let (memory, _) = two_facts().await;
+    let held = memory.held().await.unwrap();
+    let first = Memory::matching(&held, FRIDAYS, false)[0].id;
+    let read: Vec<Id> = held.episodes.keys().copied().collect();
+    memory.engram.mark_consolidated(&read).await.unwrap();
+    let mut fact = Fact::new("Deploys happen before noon.", vec![first], 0.9);
+    let missing = Id::new();
+    fact.node = Some(missing);
+    memory.engram.assert_fact(&fact, None).await.unwrap();
+    assert_eq!(placed(&memory).await, 3);
+
+    // Another source says it too, and a pass restates it.
+    let second = super::Note {
+        author: "file:///second.md".to_owned(),
+        source: "file:///second.md".to_owned(),
+        text: "Deploys happen before noon.".to_owned(),
+        trust: Trust::Workspace,
+    };
+    memory
+        .ingest(vec![second], &Scope::Personal, None)
+        .await
+        .unwrap();
+    let script: Script = serde_json::from_str(
+        r#"{"replies":[{"when":[],"reply":{"facts":[
+            {"statement":"Deploys happen before noon.","confidence":0.9,"episodes":[1]}
+        ]}}]}"#,
+    )
+    .unwrap();
+    memory
+        .consolidate(&script.provider("scripted"), None)
+        .await
+        .unwrap();
+    let restated = memory.engram.fact(fact.id).await.unwrap().unwrap();
+    assert_eq!(restated.derived_from.len(), 2);
+    assert_ne!(restated.node, Some(missing));
+
+    for source in [FRIDAYS, "file:///second.md"] {
+        memory.forget(source, false, false).await.unwrap();
+    }
+    assert!(memory.engram.fact(fact.id).await.unwrap().is_none());
+    let left = steps(&memory).await;
+    assert!(!left.contains("noon"), "{left}");
 }
 
 #[tokio::test]
