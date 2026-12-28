@@ -391,6 +391,10 @@ describe('radialDriver', () => {
     expect(y('border')).toBeGreaterThan(Math.max(y('trust'), y('hosted')))
     expect(layer('names').textContent).toContain('Light borders')
     expect(layer('links').querySelectorAll('path').length).toBeGreaterThan(0)
+    /* The links are the only lines while they are drawn, and the spokes come back without them. */
+    expect(layer('spokes').querySelectorAll('line')).toHaveLength(0)
+    driver.look(looksOf({}))
+    expect(layer('spokes').querySelectorAll('line').length).toBeGreaterThan(0)
   })
 
   test('on a phone with more groups than its ring draws, leaves rest to the list, and a long opened group to it too', () => {
