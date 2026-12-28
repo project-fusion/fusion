@@ -68,6 +68,21 @@ describe('bar chart', () => {
     expect(named()).toEqual(['group', 'group group-active', 'group'])
   })
 
+  /* A stylesheet scales a category's columns about their middle, so the two
+     numbers have to say where the columns are drawn. */
+  test('the drawing says how thick a column is, and each group where its middle is', async () => {
+    const host = await chart(REVENUE, `for="revenue" ${BARE}`)
+    const drawing = part(host, 'svg') as SVGElement
+    const groups = [...(host.shadowRoot?.querySelectorAll('[part~="group"]') ?? [])]
+    bars(host).forEach((bar, at) => {
+      const x = Number(bar.getAttribute('x'))
+      const width = Number(bar.getAttribute('width'))
+      const middle = (groups[at] as SVGElement).style.getPropertyValue('--bar-chart-group-middle')
+      expect(x + width / 2).toBeCloseTo(Number(middle), 3)
+      expect(Number(drawing.style.getPropertyValue('--bar-chart-bar-share'))).toBeCloseTo(width, 3)
+    })
+  })
+
   test('a column per category, named by the row headers', async () => {
     const host = await chart(REVENUE, 'for="revenue"')
     expect(bars(host)).toHaveLength(3)

@@ -32,6 +32,10 @@
   inline-size: 100%;
   inset: 0;
   position: absolute;
+  /* Measured by the columns below, whose corner and widest size are pixels in
+     a drawing that is stretched to this box. It fills the plot whatever it
+     draws, so nothing here sizes it. */
+  container-type: size;
   /* The baseline is a stroke and sits astride its own line, so half of it falls
      outside the box. Visible rather than an inset, for the reason the sparkline
      gives: an inset costs amplitude and grows with the box. */
@@ -62,21 +66,43 @@
   /* Half the small corner, 2 pixels at the default seed, so a theme that
      squares its controls squares its bars with them. */
   --_bar-chart-radius: var(--bar-chart-bar-radius, calc(var(--helix-radii-sm) / 2));
-  --_bar-chart-corners: var(--_bar-chart-radius) var(--_bar-chart-radius) 0 0;
-  --_bar-chart-base: 0 0 calc(var(--bar-chart-bar-stroke, var(--helix-border-thick)) / 2) 0;
+  /* **A length in a stretched drawing is a different one along each axis.**
+     Its box is 100 by 100 whatever the chart's size, so 2 pixels written here
+     were 50 across and 4 down on a chart 2,512 pixels wide, and the round
+     corner looked bent. `tan` of `atan2` divides one length by another, which
+     gives the units that many pixels are, along the width and the height the
+     drawing has. The scale that keeps a column from growing too wide, below,
+     comes off the axis it is on. */
+  --_bar-chart-round-x: calc(
+    tan(atan2(var(--_bar-chart-radius), 100cqw)) *
+    100px /
+    var(--_bar-chart-fit-x, 1)
+  );
+  --_bar-chart-round-y: calc(
+    tan(atan2(var(--_bar-chart-radius), 100cqh)) *
+    100px /
+    var(--_bar-chart-fit-y, 1)
+  );
+  --_bar-chart-half-stroke: calc(var(--bar-chart-bar-stroke, var(--helix-border-thick)) / 2);
+  --_bar-chart-open-x: calc(tan(atan2(var(--_bar-chart-half-stroke), 100cqw)) * 100px);
+  --_bar-chart-open-y: calc(tan(atan2(var(--_bar-chart-half-stroke), 100cqh)) * 100px);
+  --_bar-chart-corners:
+    var(--_bar-chart-round-x) var(--_bar-chart-round-x) 0 0 / var(--_bar-chart-round-y)
+    var(--_bar-chart-round-y) 0 0;
+  --_bar-chart-base: 0 0 var(--_bar-chart-open-y) 0;
   /* **Measured from the fill**, `fill-box`, which is what the insets below
      are written against. Left to the default, Chromium measured from a stroke
      box it widened by the stroke, so an outlined bar drew its line across the
      base and square corners, where WebKit drew the open base and the rounding
-     (November 3, 2026). Clipped outside the fill, the rounding is lost: the
-     drawing is stretched across, so a pixel of inset is five or more. */
+     (November 3, 2026). */
   clip-path: inset(var(--_bar-chart-foot, 0) round var(--_bar-chart-corners)) fill-box;
   fill: var(--_bar-chart-series);
 }
 
 :host([orientation="horizontal"]) [part~="bar"] {
-  --_bar-chart-corners: 0 var(--_bar-chart-radius) var(--_bar-chart-radius) 0;
-  --_bar-chart-base: 0 0 0 calc(var(--bar-chart-bar-stroke, var(--helix-border-thick)) / 2);
+  --_bar-chart-corners: 0 var(--_bar-chart-round-x) var(--_bar-chart-round-x) 0 / 0
+    var(--_bar-chart-round-y) var(--_bar-chart-round-y) 0;
+  --_bar-chart-base: 0 0 0 var(--_bar-chart-open-x);
 }
 
 /*
@@ -111,11 +137,15 @@ path[part~="bar"],
  * stack. A right-to-left page mirrors the whole drawing, and the clip with it.
  */
 [part~="bar-end-negative"] {
-  --_bar-chart-corners: 0 0 var(--_bar-chart-radius) var(--_bar-chart-radius);
+  --_bar-chart-corners:
+    0 0 var(--_bar-chart-round-x) var(--_bar-chart-round-x) / 0 0 var(--_bar-chart-round-y)
+    var(--_bar-chart-round-y);
 }
 
 :host([orientation="horizontal"]) [part~="bar-end-negative"] {
-  --_bar-chart-corners: var(--_bar-chart-radius) 0 0 var(--_bar-chart-radius);
+  --_bar-chart-corners:
+    var(--_bar-chart-round-x) 0 0 var(--_bar-chart-round-x) / var(--_bar-chart-round-y) 0 0
+    var(--_bar-chart-round-y);
 }
 
 /*
@@ -129,11 +159,11 @@ path[part~="bar"],
  * segments is drawn once.
  */
 [part~="bar-negative"] {
-  --_bar-chart-base: calc(var(--bar-chart-bar-stroke, var(--helix-border-thick)) / 2) 0 0 0;
+  --_bar-chart-base: var(--_bar-chart-open-y) 0 0 0;
 }
 
 :host([orientation="horizontal"]) [part~="bar-negative"] {
-  --_bar-chart-base: 0 calc(var(--bar-chart-bar-stroke, var(--helix-border-thick)) / 2) 0 0;
+  --_bar-chart-base: 0 var(--_bar-chart-open-x) 0 0;
 }
 
 /* One cell every name stands in, each placed by the room the tier below
@@ -240,6 +270,37 @@ path[part~="bar"],
  */
 [part="plot"]:has([data-active]) [part~="group"]:not([data-active]) {
   opacity: 0.45;
+}
+
+/*
+ *  A column stops growing at `--bar-chart-bar-max-size`.
+ *
+ * Four categories on a chart 2,560 pixels wide drew columns 450 wide and 110
+ * tall, which read as panels. Each category's columns are scaled together
+ * about the middle of its slot, so they stay side by side over its name. In
+ * the stylesheet, so a server's chart is drawn at its size before any script
+ * runs and follows a resize with none.
+ */
+[part~="group"] {
+  --_bar-chart-fit: min(
+    1,
+    tan(atan2(var(--bar-chart-bar-max-size, 7.5rem) * 100 / var(--bar-chart-bar-share, 1), 100cqw))
+  );
+  --_bar-chart-fit-x: var(--_bar-chart-fit);
+  transform: scaleX(var(--_bar-chart-fit));
+  transform-box: view-box;
+  transform-origin: calc(var(--bar-chart-group-middle, 0) * 1px) 0;
+}
+
+:host([orientation="horizontal"]) [part~="group"] {
+  --_bar-chart-fit: min(
+    1,
+    tan(atan2(var(--bar-chart-bar-max-size, 7.5rem) * 100 / var(--bar-chart-bar-share, 1), 100cqh))
+  );
+  --_bar-chart-fit-x: 1;
+  --_bar-chart-fit-y: var(--_bar-chart-fit);
+  transform: scaleY(var(--_bar-chart-fit));
+  transform-origin: 0 calc(var(--bar-chart-group-middle, 0) * 1px);
 }
 
 [part~="group"] {

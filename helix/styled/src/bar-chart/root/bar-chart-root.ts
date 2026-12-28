@@ -39,10 +39,11 @@ import '../../tooltip/index.js'
  * @documentation https://fusion.dev/design/components/bar-chart
  *
  * @cssproperty --bar-chart-band-color - Fill of the category band under the pointer.
+ * @cssproperty --bar-chart-bar-max-size - How thick a column grows at most, where a wide chart has few categories. 7.5rem by default.
  * @cssproperty --bar-chart-bar-radius - Corner radius at the far end of a column.
  * @cssproperty --bar-chart-bar-stroke - Width of the edge an `outlined` or `subtle`
  *   column is drawn with.
- * @cssproperty --bar-chart-block-size - Height of the drawing.
+ * @cssproperty --bar-chart-block-size - Height of the drawing. 12em by default, whatever the width, so give a chart that fills a wide page more.
  * @cssproperty --bar-chart-gap - Space between the drawing and its labels.
  * @cssproperty --bar-chart-gridline-color - Color of the gridlines drawn across the plot.
  * @cssproperty --bar-chart-line-color - Color of a `lines` series. Overrides its series color.
