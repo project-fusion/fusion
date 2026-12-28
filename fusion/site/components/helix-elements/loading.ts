@@ -1,4 +1,5 @@
 import { FAMILIES, familyOf } from './families'
+import { untilQuiet } from './until-quiet'
 
 /**
  * The page a visit began on, which the server drew. Read as this module loads,
@@ -34,16 +35,11 @@ export function loadUndefined(): Promise<void> {
   return loadFamilies(new Set(tags.map(familyOf).filter((family) => family !== undefined)))
 }
 
-/** How long the page's families wait for the header's, at most, in milliseconds. */
-const HEADER_PATIENCE = 5000
-
 /**
- * Loads the header's families, and settles once they are in, or after five
- * seconds, so that one stalled file does not hold back the page.
+ * Loads the header's families, and settles once they are in, or once no script
+ * has arrived for a second, so that one stalled file does not hold back the
+ * page.
  */
 export function loadHeader(families: Iterable<string>): Promise<void> {
-  return Promise.race([
-    loadFamilies(families),
-    new Promise<void>((settle) => setTimeout(settle, HEADER_PATIENCE)),
-  ])
+  return untilQuiet(loadFamilies(families))
 }
