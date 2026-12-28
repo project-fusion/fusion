@@ -192,14 +192,16 @@ impl Postgres {
     }
 
     /// Whether the facts `a` and `b` are in contest, either way, in a
-    /// column or a row.
+    /// column or a row, as [`Postgres::contest`] asks before it records one:
+    /// a contest made of an older version of either is the same contest.
     ///
     /// # Errors
     ///
     /// [`Error::Storage`] if the database fails.
     pub async fn contested_pair(&self, a: Id, b: Id) -> Result<bool> {
         let mut transaction = self.database.begin().await?;
-        let found = self.in_contest(&mut transaction, a.0, b.0).await?;
+        let found = self.in_contest(&mut transaction, a.0, b.0).await?
+            || self.in_contest_by_heads(&mut transaction, a.0, b.0).await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(found)
     }

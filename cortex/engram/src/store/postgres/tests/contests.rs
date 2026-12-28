@@ -343,6 +343,10 @@ async fn contests_of_follows_a_replaced_fact_to_the_one_that_stands() {
         assert_eq!(of_x, newest, "each contest names what stands");
         for standing in newest {
             assert_eq!(found[&standing], vec![x]);
+            // A check that finds the pair again finds it in contest already.
+            assert!(!store.contest(standing, x).await.unwrap());
+            assert!(store.contested_pair(standing, x).await.unwrap());
+            assert!(store.contested_pair(x, standing).await.unwrap());
         }
         assert!(!found.contains_key(&y), "a replaced fact is in no contest");
     })
