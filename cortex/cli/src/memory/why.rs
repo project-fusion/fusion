@@ -6,6 +6,7 @@ use fusion_cortex_core::{provider::Provider, Id};
 use fusion_cortex_engram::Fact;
 use fusion_cortex_recall::Part;
 use fusion_cortex_trace::{
+    chain::Record,
     replay::{Exact, Verdict},
     Detail, Graph, Node, NodeKind, Placed,
 };
@@ -51,6 +52,18 @@ impl Memory {
             .into_iter()
             .map(|(_, node)| (node.id, node))
             .collect())
+    }
+
+    /// `trace`'s links and steps as they are stored.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if the trace store fails.
+    pub async fn record(&self, trace: Id) -> Outcome<Record> {
+        self.trace
+            .record(trace)
+            .await
+            .map_err(|error| storage("cannot read the trace", &error))
     }
 
     pub(super) async fn sources(&self) -> Outcome<HashMap<Id, Option<String>>> {

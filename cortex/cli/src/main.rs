@@ -49,6 +49,7 @@ mod memory;
 mod models;
 mod patient;
 mod recall;
+mod record;
 mod render;
 mod script;
 mod search;
@@ -437,6 +438,9 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         Verb::Defense(ask) => return defend(ask, &settings, json, paint).await,
         Verb::Contests(ask) => return check_contests(&ask, &settings, json).await,
         Verb::Measure(ask) => return measure(ask, &settings, json, paint).await,
+        Verb::Trace(record::Ask {
+            what: record::What::Verify { file, heads },
+        }) => return record::verify(&file, heads.as_deref(), json, paint),
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;
@@ -497,6 +501,9 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             emit(&report, json, |report| render::why(report, paint));
             Ok(Code::Ok)
         }
+        Verb::Trace(record::Ask {
+            what: record::What::Export { trace },
+        }) => record::export(&memory, &trace).await,
         Verb::Forget {
             target,
             prefix,

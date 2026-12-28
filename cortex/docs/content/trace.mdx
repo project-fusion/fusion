@@ -82,6 +82,49 @@ loop that restarts loads its trace and continues from the last node.
 Deleting a node removes everything derived from it, in every trace the store
 holds.
 
+## Showing That a Trace Was Not Changed
+
+Each step is linked to the one before it by a SHA-256 hash, written with the
+step. Changing a step, or taking one out, changes every hash after it. The
+latest hash is the trace's head.
+
+**The chain alone proves nothing against the person who holds the store.** They
+could write all of it again. It proves something once someone else holds a head
+from the time of the work:
+
+- **`cortex trace export <trace>`** prints the steps and their links, for
+  someone else to check. The file holds the whole text of every step.
+- **`cortex trace verify <file> --heads <heads>`** checks that file on the
+  reviewer's own computer. `<heads>` is a JSON list of the heads that were
+  witnessed, each with its `trace`, `seq`, `head`, and `at`. Take it from
+  whoever kept them, never from the person under review.
+
+**What it shows:** steps present at a witnessed head are unchanged since then,
+and missing ones are counted. Each step is shown with the day it was first
+witnessed, beside the day it says it was written.
+
+**What it does not show:**
+
+- Whether a step was true when it was written. A changed program can record
+  something that did not happen.
+- Why a step is missing. A forgotten step and one left out of the file look the
+  same.
+- Anything about steps after the last witnessed head. A step written before the
+  trace had a chain is linked later and marked so, and is proven only from the
+  head that was witnessed after that.
+- Who is at fault where a head differs. Someone who restores a backup, or goes on
+  from two copies of one store, gets the same answer as someone who wrote the
+  chain again.
+
+Forgetting still removes a step's text and everything derived from it. Its
+link stays, without the step's id or the random salt in its hash, so nobody can
+test a guess of the text against it. A file exported before that, or a backup,
+still holds both.
+
+A Postgres store opened by this release is no longer opened by an earlier one.
+A SQLite store still is, and a step an earlier release writes is linked at this
+release's next write to that trace.
+
 ## why()
 
 `why()` returns every node an output was derived from.

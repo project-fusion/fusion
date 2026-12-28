@@ -23,7 +23,7 @@ pub(crate) fn date(time: DateTime<Utc>) -> String {
     time.with_timezone(&Local).format("%B %-d, %Y").to_string()
 }
 
-fn plural(count: usize, one: &str, many: &str) -> String {
+pub(crate) fn plural(count: usize, one: &str, many: &str) -> String {
     if count == 1 {
         format!("{count} {one}")
     } else {

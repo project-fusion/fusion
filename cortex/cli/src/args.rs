@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
-use super::{contests, context, counted, defense, measure, recall, score, shipped};
+use super::{contests, context, counted, defense, measure, recall, record, score, shipped};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -361,6 +361,13 @@ pub(super) enum Verb {
         /// Defaults to the latest answer.
         target: Option<String>,
     },
+    /// Print a trace for someone else to check, or check one you were given.
+    ///
+    /// Each step of a trace is linked to the one before it by a hash.
+    /// `export` prints the steps and the links. `verify` checks such a file
+    /// against heads that were witnessed as the work happened, and says which
+    /// steps are unchanged since.
+    Trace(record::Ask),
     /// Print what a session starts from: an item's latest handover and
     /// notes from Hartley's backlog, and the decisions that name it.
     ///
