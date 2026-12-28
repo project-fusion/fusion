@@ -10,6 +10,10 @@
 //! session's trace derives from it, so deleting that node removes what it fed
 //! in both.
 //!
+//! **Each append also links the node into its trace's chain**, in the same
+//! write, and a delete clears the links of what it removes. [`crate::chain`]
+//! says what that proves.
+//!
 //! [`InMemory`] is the reference, and every backend passes the same
 //! conformance suite. [`open`] picks a backend by its connection string.
 
@@ -23,6 +27,7 @@ use chrono::{DateTime, Utc};
 use fusion_cortex_core::{Error, Id, Result};
 
 use crate::{
+    chain::{Link, Record, Sealed, Step},
     search::{Entry, Kind, Page, Scored, Search},
     Graph, Node, NodeKind,
 };
@@ -116,8 +121,22 @@ pub trait Store: Send + Sync {
     /// [`Error::Storage`] if the backend fails.
     async fn title(&self, trace: Id, title: Option<&str>) -> Result<()>;
 
+    /// The links and the steps of `trace` as they are stored, read at one
+    /// moment, for someone else to check. A trace the store never held gives
+    /// a record with neither, and one that was forgotten keeps its links.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the backend fails, or keeps no chain.
+    async fn record(&self, trace: Id) -> Result<Record> {
+        Err(Error::Storage(format!(
+            "this store keeps no chain for trace {trace}"
+        )))
+    }
+
     /// Deletes `id` and every node derived from it, in any trace, and returns
-    /// the ids removed.
+    /// the ids removed. Each one's link stays, with its salt and the node's id
+    /// cleared.
     ///
     /// # Errors
     ///
@@ -151,6 +170,8 @@ type Titles = HashMap<Id, (DateTime<Utc>, String)>;
 /// The reference store, held in memory.
 #[derive(Debug, Default)]
 pub struct InMemory {
+    /// Each trace's links. Taken after `traces`, where both are.
+    links: Mutex<HashMap<Id, Vec<Link>>>,
     traces: Mutex<HashMap<Id, Vec<Node>>>,
     titles: Mutex<Titles>,
 }
@@ -163,6 +184,12 @@ impl InMemory {
 
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, HashMap<Id, Vec<Node>>>> {
         self.traces
+            .lock()
+            .map_err(|_| Error::Storage("a thread panicked while it held the store".into()))
+    }
+
+    fn links(&self) -> Result<std::sync::MutexGuard<'_, HashMap<Id, Vec<Link>>>> {
+        self.links
             .lock()
             .map_err(|_| Error::Storage("a thread panicked while it held the store".into()))
     }
@@ -213,15 +240,43 @@ impl InMemory {
     }
 }
 
+/// `node` as the reference store would write it.
+fn step(node: &Node) -> Result<Step> {
+    let detail =
+        serde_json::to_string(&node.detail).map_err(|error| Error::Storage(error.to_string()))?;
+    Ok(Step::of(node, detail))
+}
+
 #[async_trait]
 impl Store for InMemory {
     async fn append(&self, trace: Id, node: &Node) -> Result<()> {
+        let sealed = Sealed::new(&step(node)?)?;
         let mut traces = self.lock()?;
         if traces.values().flatten().any(|held| held.id == node.id) {
             return Err(Error::Storage(format!("node {} is already held", node.id)));
         }
+        let mut links = self.links()?;
+        let links = links.entry(trace).or_default();
+        let last = links.last().map(|link| (link.seq, link.head));
+        links.push(sealed.after(trace, last, false));
         traces.entry(trace).or_default().push(node.clone());
         Ok(())
+    }
+
+    async fn record(&self, trace: Id) -> Result<Record> {
+        let traces = self.lock()?;
+        let mut steps = traces
+            .get(&trace)
+            .into_iter()
+            .flatten()
+            .map(step)
+            .collect::<Result<Vec<Step>>>()?;
+        steps.sort_by_key(|step| step.id);
+        Ok(Record {
+            links: self.links()?.get(&trace).cloned().unwrap_or_default(),
+            steps,
+            trace,
+        })
     }
 
     async fn load(&self, trace: Id) -> Result<Graph> {
@@ -343,6 +398,12 @@ impl Store for InMemory {
         }
         traces.retain(|_, nodes| !nodes.is_empty());
         self.titles()?.retain(|trace, _| traces.contains_key(trace));
+        for link in self.links()?.values_mut().flatten() {
+            if link.node.is_some_and(|node| gone.contains(&node)) {
+                link.node = None;
+                link.salt = None;
+            }
+        }
         Ok(removed)
     }
 }
@@ -401,7 +462,11 @@ pub use sqlite::Sqlite;
 
 #[cfg(feature = "sqlite")]
 mod sqlite {
-    use std::{collections::HashSet, path::Path, str::FromStr};
+    use std::{
+        collections::{HashMap, HashSet},
+        path::Path,
+        str::FromStr,
+    };
 
     use async_trait::async_trait;
     use chrono::{DateTime, Utc};
@@ -413,6 +478,7 @@ mod sqlite {
 
     use super::{Store, Summary};
     use crate::{
+        chain::{Hash, Link, Record, Sealed, Step},
         search::{Page, Search},
         Detail, Graph, Node, NodeKind,
     };
@@ -438,6 +504,22 @@ mod sqlite {
             PRIMARY KEY (child, position)
         );
         CREATE INDEX IF NOT EXISTS edges_by_parent ON edges (parent);
+        CREATE TABLE IF NOT EXISTS links (
+            trace TEXT NOT NULL,
+            seq INTEGER NOT NULL,
+            node TEXT,
+            salt BLOB,
+            digest BLOB NOT NULL,
+            late INTEGER NOT NULL,
+            head BLOB NOT NULL,
+            PRIMARY KEY (trace, seq)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS links_by_node ON links (node);
+        -- In the database, so a release from before the chain, which can
+        -- still open this file, clears the link of a node it deletes too.
+        CREATE TRIGGER IF NOT EXISTS links_forget AFTER DELETE ON nodes BEGIN
+            UPDATE links SET node = NULL, salt = NULL WHERE node = OLD.id;
+        END;
     ";
 
     /// Traces in a `SQLite` database.
@@ -540,6 +622,11 @@ mod sqlite {
             Self::ready(pool).await
         }
 
+        #[cfg(test)]
+        pub(crate) fn pool(&self) -> &SqlitePool {
+            &self.pool
+        }
+
         async fn ready(pool: SqlitePool) -> Result<Self> {
             sqlx::raw_sql(SCHEMA)
                 .execute(&pool)
@@ -568,6 +655,110 @@ mod sqlite {
 
     fn parse(id: &str) -> Result<Id> {
         uuid::Uuid::parse_str(id).map(Id).map_err(storage)
+    }
+
+    /// The node in `row` as its text is stored.
+    fn step(row: &sqlx::sqlite::SqliteRow, derived_from: Vec<Id>) -> Result<Step> {
+        let id: String = row.try_get("id").map_err(storage)?;
+        let created_at: String = row.try_get("created_at").map_err(storage)?;
+        Ok(Step {
+            created_at: DateTime::parse_from_rfc3339(&created_at)
+                .map_err(storage)?
+                .with_timezone(&Utc),
+            derived_from,
+            detail: row.try_get("detail").map_err(storage)?,
+            id: parse(&id)?,
+        }
+        .exact())
+    }
+
+    fn hash(row: &sqlx::sqlite::SqliteRow, column: &str) -> Result<Hash> {
+        let bytes: &[u8] = row.try_get(column).map_err(storage)?;
+        Hash::try_from(bytes)
+    }
+
+    async fn write_link(
+        connection: &mut sqlx::SqliteConnection,
+        trace: &str,
+        link: &Link,
+    ) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO links (trace, seq, node, salt, digest, late, head)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(trace)
+        .bind(i64::try_from(link.seq).map_err(storage)?)
+        .bind(link.node.map(|node| node.to_string()))
+        .bind(link.salt.as_ref().map(Hash::as_bytes))
+        .bind(link.digest.as_bytes())
+        .bind(link.late)
+        .bind(link.head.as_bytes())
+        .execute(connection)
+        .await
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    /// The place and head of `trace`'s last link. Where the newest node it
+    /// holds but `new` has none, a release from before the chain wrote it, and
+    /// each node with no link is linked first, late, one read at a time: a
+    /// node can hold a whole file.
+    async fn last_link(
+        connection: &mut sqlx::SqliteConnection,
+        trace: Id,
+        new: Id,
+    ) -> Result<Option<(u64, Hash)>> {
+        let named = trace.to_string();
+        let row =
+            sqlx::query("SELECT seq, head FROM links WHERE trace = ? ORDER BY seq DESC LIMIT 1")
+                .bind(&named)
+                .fetch_optional(&mut *connection)
+                .await
+                .map_err(storage)?;
+        let mut last = None;
+        if let Some(row) = row {
+            let seq: i64 = row.try_get("seq").map_err(storage)?;
+            last = Some((u64::try_from(seq).map_err(storage)?, hash(&row, "head")?));
+        }
+        let linked: Option<bool> = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id)
+             FROM nodes WHERE trace = ? AND id <> ? ORDER BY id DESC LIMIT 1",
+        )
+        .bind(&named)
+        .bind(new.to_string())
+        .fetch_optional(&mut *connection)
+        .await
+        .map_err(storage)?;
+        if linked != Some(false) {
+            return Ok(last);
+        }
+        let older: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM nodes WHERE trace = ? AND id <> ?
+             AND NOT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id) ORDER BY id",
+        )
+        .bind(&named)
+        .bind(new.to_string())
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(storage)?;
+        for id in older {
+            let parents: Vec<String> =
+                sqlx::query_scalar("SELECT parent FROM edges WHERE child = ? ORDER BY position")
+                    .bind(&id)
+                    .fetch_all(&mut *connection)
+                    .await
+                    .map_err(storage)?;
+            let parents = parents.iter().map(|id| parse(id)).collect::<Result<_>>()?;
+            let row = sqlx::query("SELECT id, created_at, detail FROM nodes WHERE id = ?")
+                .bind(&id)
+                .fetch_one(&mut *connection)
+                .await
+                .map_err(storage)?;
+            let link = Sealed::new(&step(&row, parents)?)?.after(trace, last, true);
+            write_link(connection, &named, &link).await?;
+            last = Some((link.seq, link.head));
+        }
+        Ok(last)
     }
 
     impl Sqlite {
@@ -634,7 +825,8 @@ mod sqlite {
     #[async_trait]
     impl Store for Sqlite {
         async fn append(&self, trace: Id, node: &Node) -> Result<()> {
-            let detail = serde_json::to_string(&node.detail).map_err(storage)?;
+            let step = Step::of(node, serde_json::to_string(&node.detail).map_err(storage)?);
+            let sealed = Sealed::new(&step)?;
             // Immediate, so the write lock is taken first and the busy
             // timeout waits for it. A deferred transaction that another
             // process's write gets ahead of is refused at once with
@@ -647,8 +839,8 @@ mod sqlite {
             sqlx::query("INSERT INTO nodes (id, trace, created_at, detail) VALUES (?, ?, ?, ?)")
                 .bind(node.id.to_string())
                 .bind(trace.to_string())
-                .bind(node.created_at.to_rfc3339())
-                .bind(detail)
+                .bind(step.created_at.to_rfc3339())
+                .bind(step.detail)
                 .execute(&mut *transaction)
                 .await
                 .map_err(|error| match error {
@@ -666,7 +858,68 @@ mod sqlite {
                     .await
                     .map_err(storage)?;
             }
+            let last = last_link(&mut transaction, trace, node.id).await?;
+            let link = sealed.after(trace, last, false);
+            write_link(&mut transaction, &trace.to_string(), &link).await?;
             transaction.commit().await.map_err(storage)
+        }
+
+        async fn record(&self, trace: Id) -> Result<Record> {
+            let named = trace.to_string();
+            // One transaction, so all three reads are of one moment.
+            let mut transaction = self.pool.begin().await.map_err(storage)?;
+            let rows = sqlx::query(
+                "SELECT seq, node, salt, digest, late, head FROM links WHERE trace = ? ORDER BY seq",
+            )
+            .bind(&named)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage)?;
+            let mut links = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let seq: i64 = row.try_get("seq").map_err(storage)?;
+                let node: Option<String> = row.try_get("node").map_err(storage)?;
+                let salt: Option<&[u8]> = row.try_get("salt").map_err(storage)?;
+                links.push(Link {
+                    digest: hash(row, "digest")?,
+                    head: hash(row, "head")?,
+                    late: row.try_get("late").map_err(storage)?,
+                    node: node.as_deref().map(parse).transpose()?,
+                    salt: salt.map(Hash::try_from).transpose()?,
+                    seq: u64::try_from(seq).map_err(storage)?,
+                });
+            }
+            let edges: Vec<(String, String)> = sqlx::query_as(
+                "SELECT edges.child, edges.parent FROM edges
+                 JOIN nodes ON nodes.id = edges.child
+                 WHERE nodes.trace = ? ORDER BY edges.child, edges.position",
+            )
+            .bind(&named)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage)?;
+            let mut parents: HashMap<String, Vec<Id>> = HashMap::new();
+            for (child, parent) in edges {
+                parents.entry(child).or_default().push(parse(&parent)?);
+            }
+            let rows =
+                sqlx::query("SELECT id, created_at, detail FROM nodes WHERE trace = ? ORDER BY id")
+                    .bind(&named)
+                    .fetch_all(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+            let steps = rows
+                .iter()
+                .map(|row| {
+                    let id: String = row.try_get("id").map_err(storage)?;
+                    step(row, parents.remove(&id).unwrap_or_default())
+                })
+                .collect::<Result<_>>()?;
+            Ok(Record {
+                trace,
+                links,
+                steps,
+            })
         }
 
         async fn load(&self, trace: Id) -> Result<Graph> {
@@ -881,13 +1134,17 @@ mod sqlite {
 
 /// The behavior every backend must match, run against each one.
 #[cfg(test)]
+#[allow(
+    clippy::single_range_in_vec_init,
+    reason = "a list of one gap is a list of one range"
+)]
 pub(crate) mod conformance {
     use fusion_cortex_core::{provider::Message, Id};
 
     use super::Store;
     use crate::{Detail, Node, NodeKind};
 
-    fn task(goal: &str) -> Node {
+    pub(crate) fn task(goal: &str) -> Node {
         Node::new(
             Detail::Task {
                 checks: vec!["bun test".into()],
@@ -899,7 +1156,7 @@ pub(crate) mod conformance {
         )
     }
 
-    fn context(parents: Vec<Id>) -> Node {
+    pub(crate) fn context(parents: Vec<Id>) -> Node {
         Node::new(
             Detail::Context {
                 dropped: vec![],
@@ -932,7 +1189,101 @@ pub(crate) mod conformance {
         nodes_of_a_kind_come_from_every_trace_from_a_time(store).await;
         a_node_reads_alone_with_its_parents_and_trace(store).await;
         nodes_read_by_id_in_one_call(store).await;
+        a_trace_keeps_a_chain_that_forgetting_leaves_whole(store).await;
         crate::search::conformance::run(store).await;
+    }
+
+    /// The head of `trace`'s last link, as someone else would hold it.
+    pub(crate) async fn witness(store: &dyn Store, trace: Id) -> crate::chain::Witnessed {
+        let record = store.record(trace).await.unwrap();
+        let last = record.links.last().unwrap();
+        crate::chain::Witnessed {
+            at: chrono::Utc::now(),
+            head: last.head,
+            seq: last.seq,
+            trace,
+        }
+    }
+
+    async fn a_trace_keeps_a_chain_that_forgetting_leaves_whole(store: &dyn Store) {
+        let (trace, other) = (Id::new(), Id::new());
+        assert!(store.record(trace).await.unwrap().links.is_empty());
+        let mut first = task("one");
+        // Finer than a digest covers, as Linux's clock reads.
+        first.created_at = chrono::DateTime::from_timestamp_nanos(1_798_459_200_123_456_789);
+        let second = context(vec![first.id]);
+        let third = task("three");
+        for node in [&first, &second, &third] {
+            store.append(trace, node).await.unwrap();
+        }
+        // A node held already is refused, and leaves no link.
+        assert!(store.append(trace, &first).await.is_err());
+        let fed = context(vec![third.id]);
+        store.append(other, &fed).await.unwrap();
+
+        let record = store.record(trace).await.unwrap();
+        let places: Vec<u64> = record.links.iter().map(|link| link.seq).collect();
+        assert_eq!(places, [1, 2, 3]);
+        assert_eq!(record.steps[1].derived_from, [first.id]);
+        assert_eq!(
+            record.steps[0].created_at.timestamp_subsec_nanos(),
+            123_456_000,
+            "a step's time is what its digest covers"
+        );
+        let mut witnessed = vec![witness(store, trace).await];
+        assert_eq!(record.check(&witnessed).proven, 3);
+        let read = crate::chain::Record::from_lines(&record.to_lines().unwrap()).unwrap();
+        assert_eq!(read.check(&witnessed), record.check(&witnessed));
+
+        // A forgotten node's link stays, here and in the trace it fed, and
+        // says nothing of the node.
+        store.delete_cascade(third.id).await.unwrap();
+        for (trace, seq) in [(trace, 3), (other, 1)] {
+            let link = &store.record(trace).await.unwrap().links[seq - 1];
+            assert_eq!((link.node, link.salt), (None, None));
+        }
+        let record = store.record(trace).await.unwrap();
+        let checked = record.check(&witnessed);
+        assert_eq!((checked.proven, checked.contradicted()), (2, false));
+        assert_eq!(checked.absent, [3..=3]);
+
+        // A trace that goes on after it was forgotten goes on from its place.
+        store.forget(trace).await.unwrap();
+        store.append(trace, &task("four")).await.unwrap();
+        witnessed.push(witness(store, trace).await);
+        let checked = store.record(trace).await.unwrap().check(&witnessed);
+        assert_eq!((checked.proven, checked.contradicted()), (1, false));
+        assert_eq!(checked.absent, [1..=3]);
+        store.forget(trace).await.unwrap();
+    }
+
+    /// `store`, whose `trace` holds three nodes and no link, as one from
+    /// before the chain does, links them once it is written to.
+    pub(crate) async fn older_nodes_are_linked_late(
+        store: &dyn Store,
+        trace: Id,
+        older: &[Node; 3],
+    ) {
+        let record = store.record(trace).await.unwrap();
+        assert_eq!((record.links.len(), record.steps.len()), (0, 3));
+        assert_eq!(record.check(&[]).unlinked.len(), 3);
+
+        store
+            .append(trace, &context(vec![older[1].id]))
+            .await
+            .unwrap();
+        let record = store.record(trace).await.unwrap();
+        let late: Vec<bool> = record.links.iter().map(|link| link.late).collect();
+        assert_eq!(late, [true, true, true, false]);
+        let witnessed = [witness(store, trace).await];
+        let checked = record.check(&witnessed);
+        assert_eq!((checked.proven, checked.late), (4, 3));
+
+        // Each has a salt of its own, so forgetting one leaves the rest.
+        store.delete_cascade(older[2].id).await.unwrap();
+        let checked = store.record(trace).await.unwrap().check(&witnessed);
+        assert_eq!((checked.proven, checked.contradicted()), (3, false));
+        assert_eq!(checked.absent, [3..=3]);
     }
 
     async fn nodes_read_by_id_in_one_call(store: &dyn Store) {
@@ -1522,6 +1873,71 @@ mod tests {
                 .windows(trigram.len())
                 .any(|bytes| bytes == trigram.as_bytes())
         })
+    }
+
+    #[tokio::test]
+    async fn a_sqlite_store_from_before_the_chain_links_its_nodes_late() {
+        let store = Sqlite::in_memory().await.unwrap();
+        let trace = Id::new();
+        let older = ["one", "two", "three"].map(super::conformance::task);
+        for node in &older {
+            store.append(trace, node).await.unwrap();
+        }
+        sqlx::query("DELETE FROM links")
+            .execute(store.pool())
+            .await
+            .unwrap();
+        super::conformance::older_nodes_are_linked_late(&store, trace, &older).await;
+
+        // A release from before the chain deletes with SQL of its own.
+        sqlx::query("DELETE FROM nodes WHERE id = ?")
+            .bind(older[0].id.to_string())
+            .execute(store.pool())
+            .await
+            .unwrap();
+        let link = store.record(trace).await.unwrap().links[0].clone();
+        assert_eq!((link.node, link.salt), (None, None));
+
+        // It also writes a node with no link, which the next append links.
+        let theirs = super::conformance::task("four");
+        store.append(trace, &theirs).await.unwrap();
+        sqlx::query("DELETE FROM links WHERE node = ?")
+            .bind(theirs.id.to_string())
+            .execute(store.pool())
+            .await
+            .unwrap();
+        store
+            .append(trace, &super::conformance::task("five"))
+            .await
+            .unwrap();
+        let record = store.record(trace).await.unwrap();
+        assert!(record.check(&[]).unlinked.is_empty());
+        let late: Vec<bool> = record.links.iter().map(|link| link.late).collect();
+        assert_eq!(late, [true, true, true, false, true, false]);
+    }
+
+    #[cfg(feature = "postgres")]
+    #[tokio::test]
+    async fn a_postgres_store_from_before_the_chain_links_its_nodes_late() {
+        fusion_cortex_core::postgres::in_scratch_schema(|location| async move {
+            let store = Postgres::connect(&location).await.unwrap();
+            let trace = Id::new();
+            let older = ["one", "two", "three"].map(super::conformance::task);
+            for node in &older {
+                store.append(trace, node).await.unwrap();
+            }
+            let database = fusion_cortex_core::postgres::Database::connect(&location)
+                .await
+                .unwrap();
+            let mut writing = database.begin().await.unwrap();
+            sqlx::query("DELETE FROM links")
+                .execute(&mut *writing)
+                .await
+                .unwrap();
+            writing.commit().await.unwrap();
+            super::conformance::older_nodes_are_linked_late(&store, trace, &older).await;
+        })
+        .await;
     }
 
     #[tokio::test]

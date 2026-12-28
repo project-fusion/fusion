@@ -9,6 +9,7 @@ use sqlx::{postgres::PgRow, Row};
 
 use super::{Store, Summary};
 use crate::{
+    chain::{Hash, Link, Record, Sealed, Step},
     search::{Page, Search},
     Detail, Graph, Node, NodeKind,
 };
@@ -40,9 +41,35 @@ const NODES: &str = "
     CREATE INDEX IF NOT EXISTS edges_by_parent ON edges (parent);
 ";
 
+/// Each trace's chain. A deleted node's link loses its salt and the node's id
+/// in the database itself, as in `SQLite`, whatever statement deletes it.
+const LINKS: &str = "
+    CREATE TABLE IF NOT EXISTS links (
+        trace UUID NOT NULL,
+        seq BIGINT NOT NULL,
+        node UUID,
+        salt BYTEA,
+        digest BYTEA NOT NULL,
+        late BOOLEAN NOT NULL,
+        head BYTEA NOT NULL,
+        PRIMARY KEY (trace, seq)
+    );
+    CREATE INDEX IF NOT EXISTS links_by_node ON links (node);
+    CREATE OR REPLACE FUNCTION links_forget() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+        UPDATE links SET node = NULL, salt = NULL FROM gone WHERE links.node = gone.id;
+        RETURN NULL;
+    END
+    $$;
+    DROP TRIGGER IF EXISTS links_forget ON nodes;
+    CREATE TRIGGER links_forget AFTER DELETE ON nodes
+        REFERENCING OLD TABLE AS gone
+        FOR EACH STATEMENT EXECUTE FUNCTION links_forget();
+";
+
 /// The schema, a step at a time. A released step is never edited, and a
 /// change is a new step at the end.
-const STEPS: &[&str] = &[NODES, crate::search::postgres::SCHEMA];
+const STEPS: &[&str] = &[NODES, crate::search::postgres::SCHEMA, LINKS];
 
 /// The ids a delete reaches, as a common table expression named `doomed`: those
 /// bound first, every node of the trace bound second, and all that derive
@@ -266,10 +293,121 @@ async fn hold(database: &Database, transaction: &mut sqlx::PgConnection, trace: 
     Ok(())
 }
 
+/// The node in `row` as its text is stored.
+fn step(row: &PgRow, derived_from: Vec<Id>) -> Result<Step> {
+    Ok(Step {
+        created_at: row.try_get("created_at").map_err(storage_error)?,
+        derived_from,
+        detail: row.try_get("detail").map_err(storage_error)?,
+        id: Id(row.try_get("id").map_err(storage_error)?),
+    })
+}
+
+fn hash(row: &PgRow, column: &str) -> Result<Hash> {
+    let bytes: &[u8] = row.try_get(column).map_err(storage_error)?;
+    Hash::try_from(bytes)
+}
+
+async fn write_link(
+    database: &Database,
+    connection: &mut sqlx::PgConnection,
+    trace: Id,
+    link: &Link,
+) -> Result<()> {
+    database
+        .query(
+            "INSERT INTO links (trace, seq, node, salt, digest, late, head)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        )
+        .bind(trace.0)
+        .bind(i64::try_from(link.seq).map_err(storage_error)?)
+        .bind(link.node.map(|node| node.0))
+        .bind(link.salt.as_ref().map(Hash::as_bytes))
+        .bind(link.digest.as_bytes())
+        .bind(link.late)
+        .bind(link.head.as_bytes())
+        .execute(connection)
+        .await
+        .map_err(storage_error)?;
+    Ok(())
+}
+
+/// The place and head of `trace`'s last link, under the lock its appends
+/// hold. Where the newest node it holds but `new` has none, a release from
+/// before the chain wrote it, and each node with no link is linked first,
+/// late, one read at a time: a node can hold a whole file.
+async fn last_link(
+    database: &Database,
+    connection: &mut sqlx::PgConnection,
+    trace: Id,
+    new: Id,
+) -> Result<Option<(u64, Hash)>> {
+    let row = database
+        .query("SELECT seq, head FROM links WHERE trace = $1 ORDER BY seq DESC LIMIT 1")
+        .bind(trace.0)
+        .fetch_optional(&mut *connection)
+        .await
+        .map_err(storage_error)?;
+    let mut last = None;
+    if let Some(row) = row {
+        let seq: i64 = row.try_get("seq").map_err(storage_error)?;
+        last = Some((
+            u64::try_from(seq).map_err(storage_error)?,
+            hash(&row, "head")?,
+        ));
+    }
+    let linked: Option<bool> = database
+        .scalar(
+            "SELECT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id)
+             FROM nodes WHERE trace = $1 AND id <> $2 ORDER BY id DESC LIMIT 1",
+        )
+        .bind(trace.0)
+        .bind(new.0)
+        .fetch_optional(&mut *connection)
+        .await
+        .map_err(storage_error)?;
+    if linked != Some(false) {
+        return Ok(last);
+    }
+    let older: Vec<uuid::Uuid> = database
+        .scalar(
+            "SELECT id FROM nodes WHERE trace = $1 AND id <> $2
+             AND NOT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id) ORDER BY id",
+        )
+        .bind(trace.0)
+        .bind(new.0)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(storage_error)?;
+    for id in older {
+        let row = database
+            .query(
+                "SELECT id, created_at, detail, ARRAY(
+                     SELECT parent FROM edges WHERE child = nodes.id ORDER BY position
+                 ) AS parents
+                 FROM nodes WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_one(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        let parents: Vec<uuid::Uuid> = row.try_get("parents").map_err(storage_error)?;
+        let step = step(&row, parents.into_iter().map(Id).collect())?;
+        let link = Sealed::new(&step)?.after(trace, last, true);
+        write_link(database, connection, trace, &link).await?;
+        last = Some((link.seq, link.head));
+    }
+    Ok(last)
+}
+
 #[async_trait]
 impl Store for Postgres {
     async fn append(&self, trace: Id, node: &Node) -> Result<()> {
-        let detail = serde_json::to_string(&node.detail).map_err(storage_error)?;
+        let step = Step::of(
+            node,
+            serde_json::to_string(&node.detail).map_err(storage_error)?,
+        );
+        let sealed = Sealed::new(&step)?;
         let database = &self.database;
         let mut transaction = database.begin().await?;
         database
@@ -286,8 +424,8 @@ impl Store for Postgres {
             .bind(node.id.0)
             .bind(trace.0)
             .bind(named(node.kind())?)
-            .bind(node.created_at)
-            .bind(detail)
+            .bind(step.created_at)
+            .bind(step.detail)
             .execute(&mut *transaction)
             .await
             .map_err(|error| match error {
@@ -309,6 +447,14 @@ impl Store for Postgres {
             .await
             .map_err(storage_error)?;
         crate::search::postgres::index(database, &mut transaction, trace, node).await?;
+        let last = last_link(database, &mut transaction, trace, node.id).await?;
+        write_link(
+            database,
+            &mut transaction,
+            trace,
+            &sealed.after(trace, last, false),
+        )
+        .await?;
         transaction.commit().await.map_err(storage_error)
     }
 
@@ -488,6 +634,60 @@ impl Store for Postgres {
 
     async fn title(&self, trace: Id, title: Option<&str>) -> Result<()> {
         crate::search::postgres::title(&self.database, trace, title).await
+    }
+
+    /// Read under the lock the trace's appends and deletes take, so its links
+    /// and its nodes are of one moment.
+    async fn record(&self, trace: Id) -> Result<Record> {
+        let database = &self.database;
+        let mut transaction = database.begin().await?;
+        hold(database, &mut transaction, trace).await?;
+        let rows = database
+            .query(
+                "SELECT seq, node, salt, digest, late, head FROM links
+                 WHERE trace = $1 ORDER BY seq",
+            )
+            .bind(trace.0)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let mut links = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let seq: i64 = row.try_get("seq").map_err(storage_error)?;
+            let node: Option<uuid::Uuid> = row.try_get("node").map_err(storage_error)?;
+            let salt: Option<&[u8]> = row.try_get("salt").map_err(storage_error)?;
+            links.push(Link {
+                digest: hash(row, "digest")?,
+                head: hash(row, "head")?,
+                late: row.try_get("late").map_err(storage_error)?,
+                node: node.map(Id),
+                salt: salt.map(Hash::try_from).transpose()?,
+                seq: u64::try_from(seq).map_err(storage_error)?,
+            });
+        }
+        let rows = database
+            .query(
+                "SELECT id, created_at, detail, ARRAY(
+                     SELECT parent FROM edges WHERE child = nodes.id ORDER BY position
+                 ) AS parents
+                 FROM nodes WHERE trace = $1 ORDER BY id",
+            )
+            .bind(trace.0)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let steps = rows
+            .iter()
+            .map(|row| {
+                let parents: Vec<uuid::Uuid> = row.try_get("parents").map_err(storage_error)?;
+                step(row, parents.into_iter().map(Id).collect())
+            })
+            .collect::<Result<_>>()?;
+        Ok(Record {
+            trace,
+            links,
+            steps,
+        })
     }
 
     async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {

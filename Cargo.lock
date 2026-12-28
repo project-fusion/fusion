@@ -1290,6 +1290,7 @@ name = "fusion-cortex-trace"
 version = "0.0.0-dev"
 dependencies = [
  "async-trait",
+ "aws-lc-rs",
  "chrono",
  "fusion-cortex-core",
  "fusion-cortex-engram",
