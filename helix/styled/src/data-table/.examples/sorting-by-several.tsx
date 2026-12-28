@@ -11,7 +11,7 @@ export function Example() {
     <helix-data-table
       default-sort="status:asc,due:desc"
       label="Work"
-      multi-sort
+      multiple-sort
       row-key="task"
       rows={WORK}
     >

@@ -250,7 +250,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * | Escape in an open cell | Puts the old value back and closes the cell. |
  * * | Space, Enter on an editable boolean cell | Toggles its checkbox in place. |
  * | Enter, Space on a sortable heading | Sorts by the column. |
- * | Shift with Enter or Space on a sortable heading | With `multi-sort`, adds the column to the sort, turns it, and then takes it out. |
+ * | Shift with Enter or Space on a sortable heading | With `multiple-sort`, adds the column to the sort, turns it, and then takes it out. |
  * | Enter, Space on the `load-more` row | Sends `helix-load-more`. |
  * | Space on a row | Selects the row, in a `selectable` table. Under `selection-behavior="replace"`, selects it alone, and Control or Command with Space adds or takes out the row. |
  * | Down, Up, Page Down, Page Up under `selection-behavior="replace"` | Selects the row it moves to alone. Control or Command with the key moves without selecting. |
@@ -1038,8 +1038,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * does not have. `helix-before-sort` and `helix-sort` then carry a list, so a
    * server that sorts has to read one. `sort` takes a list with or without this.
    */
-  @property({ attribute: 'multi-sort', type: Boolean })
-  multiSort = false
+  @property({ attribute: 'multiple-sort', type: Boolean })
+  multipleSort = false
 
   /** The built-in pagination's name for the button that moves forward a page. */
   @words
@@ -3469,7 +3469,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * same reason `search` is: a consumer's own heading UI needs a way to ask.
    *
    * With `add`, the column joins the ones the table sorts by already, turns, and
-   * then leaves them, as a press with Shift does under `multi-sort`.
+   * then leaves them, as a press with Shift does under `multiple-sort`.
    */
   toggleSort(field: string, add = false): boolean {
     const { sorts } = this
@@ -3486,7 +3486,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** A press with Shift on a heading selects no text on its way to the sort. */
   private readonly keepText = (event: MouseEvent): void => {
-    if (this.multiSort && event.shiftKey && this.columnFrom(event)?.canSort) {
+    if (this.multipleSort && event.shiftKey && this.columnFrom(event)?.canSort) {
       event.preventDefault()
     }
   }
@@ -3911,7 +3911,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         const direction = value === 'ascending' ? 'asc' : 'desc'
         const { sorts } = this
         const held = sorts.find((sort) => sort.field === field)
-        const next = !this.multiSort
+        const next = !this.multipleSort
           ? [{ direction, field } as const]
           : held?.direction === direction
             ? sorts.filter((sort) => sort !== held)
@@ -6116,7 +6116,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     const column = this.columnFrom(event)
     if (column?.canSort) {
-      this.toggleSort(column.field, this.multiSort && event.shiftKey)
+      this.toggleSort(column.field, this.multipleSort && event.shiftKey)
     }
   }
 
@@ -6560,7 +6560,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (event.key !== 'F2') {
       if (heading?.canSort) {
         event.preventDefault()
-        this.toggleSort(heading.field, this.multiSort && event.shiftKey)
+        this.toggleSort(heading.field, this.multipleSort && event.shiftKey)
         return
       }
       if (this.selectable && place.column === this.selectAt && place.row === -1) {

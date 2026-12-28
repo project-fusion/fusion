@@ -140,8 +140,8 @@ const SUMMARIES: readonly ColumnSummaryName[] = ['average', 'count', 'max', 'min
  * @csspart resizer - The edge that is dragged to change the width, when the column is resizable.
  * @csspart sort - The button that a sortable heading renders as.
  * @csspart sort-down - The lower chevron of `sort-mark`, which shows a descending sort.
- * @csspart sort-order - The heading's place in the order, while the table sorts by several columns.
  * @csspart sort-mark - The two chevrons on a sortable heading. To remove them, set `display: none` on this part.
+ * @csspart sort-order - The heading's place in the order, while the table sorts by several columns.
  * @csspart sort-up - The upper chevron of `sort-mark`, which shows an ascending sort.
  *
  * @cssproperty --table-column-pin-offset - How far a pinned column's heading stays from its end of the row, in pixels: the width of the pinned columns before it. The column writes it on `column` while a `DataTable` pins it.
@@ -928,7 +928,7 @@ export class HelixHeadlessTableColumn extends HelixElement {
       role=${grid ? 'columnheader' : nothing}
       data-edge=${this.edge || nothing}
       tabindex=${grid ? (this.tabStop ? '0' : '-1') : nothing}
-      aria-sort=${grid && this.canSort ? ((this.sortOrder > 1 ? undefined : this.sorted) ?? 'none') : nothing}
+      aria-sort=${grid && this.canSort && this.sortOrder < 2 ? (this.sorted ?? 'none') : nothing}
       aria-description=${this.orderWords || nothing}
       aria-label=${grid && (this.movable || this.resizable || hasMenu) && name ? name : nothing}
     >${
