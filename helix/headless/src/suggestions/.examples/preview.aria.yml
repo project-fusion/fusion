@@ -1,0 +1,8 @@
+- textbox "Message":
+  - /placeholder: ""
+  - text: Can you review this, @
+- button "Send"
+- text: People
+- listbox "People": Dana Reyes Design Daniel Cho Engineering Mira Patel Support
+- status
+- status: 3 results
