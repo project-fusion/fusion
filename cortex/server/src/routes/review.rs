@@ -451,7 +451,9 @@ impl Server {
     /// source's text supports after. A fact a person vouched for is not
     /// held, and refuses them all, as does a source episode that also supports
     /// a fact not chosen. The source keeps each item's key, so the same text
-    /// sent again is skipped and stays forgotten. The checks and the forget
+    /// sent again is skipped and stays forgotten. More than one needs a
+    /// sign-in in the last ten minutes, as every forget of more than one item
+    /// does. The checks and the forget
     /// take no lock: a fact consolidation draws from those episodes in
     /// between goes with them, as with one episode's forget.
     pub(super) async fn forget_many(on: &On<'_>) -> Answered {
@@ -461,6 +463,9 @@ impl Server {
             ));
         }
         let facts = Self::many(on).await?;
+        if facts.len() > 1 {
+            super::forget::recent(on, "Forgetting facts together")?;
+        }
         if facts.iter().any(|fact| fact.trust >= Trust::Tool) {
             return Err(Refusal::new(
                 409,

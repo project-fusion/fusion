@@ -37,7 +37,7 @@ pub(super) fn drop_summaries(why: &mut Value) {
 
 /// Refuses `what`, which takes more than one item and cannot be undone, to a
 /// caller who signed in longer ago than [`CONFIRM_WITHIN`].
-fn recent(on: &On<'_>, what: &str) -> Result<(), Refusal> {
+pub(super) fn recent(on: &On<'_>, what: &str) -> Result<(), Refusal> {
     if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
         return Err(Refusal::new(
             403,
