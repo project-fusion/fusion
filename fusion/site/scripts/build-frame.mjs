@@ -437,6 +437,7 @@ const boot = `(${bootstrap})(${JSON.stringify({
   script: `./frame.js?v=${stamp(script)}`,
   scriptPatience: 60000,
   styles: `./frame.css?v=${stamp(styles)}`,
+  stylesPatience: 3000,
 })})`.replaceAll('</', '<\\/')
 /* **Two documents, alike but for one attribute.** `restricted.html` is served
    with a stricter policy, for an example that is not ours, and the attribute
