@@ -789,7 +789,11 @@ async fn an_answer_whose_context_was_taken_before_it_was_written_goes_too() {
         .append(trace, std::slice::from_ref(&context))
         .await
         .unwrap();
-    memory.forget(FRIDAYS, false, false).await.unwrap();
+    // The forget has cut the trace, and the fact still names its node.
+    let held = memory.held().await.unwrap();
+    let doomed = Memory::matching(&held, FRIDAYS, false)[0];
+    memory.remove(doomed.node).await.unwrap();
+    assert!(memory.engram.fact(facts[0]).await.unwrap().is_some());
     memory
         .append(trace, std::slice::from_ref(&answer))
         .await
@@ -850,22 +854,46 @@ async fn an_answer_given_after_a_forget_stopped_goes_when_it_is_run_again() {
     assert!(!steps(&memory).await.contains("Fridays"));
 }
 
+const NOON: &str = "file:///noon.md";
+
+/// Two facts whose nodes the trace holds, and one from a source of its own,
+/// and `others`, whose node was never written, with an answer from all three.
+async fn unwritten(others: usize) -> (Memory, Fact) {
+    let (memory, facts) = two_facts().await;
+    says_noon(&memory, NOON).await;
+    let held = memory.held().await.unwrap();
+    let source = Memory::matching(&held, NOON, false)[0].id;
+    let other = held.facts[&facts[1]].derived_from[0];
+    let read: Vec<Id> = held.episodes.keys().copied().collect();
+    memory.engram.mark_consolidated(&read).await.unwrap();
+    let mut fact = Fact::new("Deploys happen before noon.", vec![source], 0.9);
+    fact.derived_from.extend(std::iter::repeat_n(other, others));
+    fact.node = Some(Id::new());
+    memory.engram.assert_fact(&fact, None).await.unwrap();
+    assert_eq!(placed(&memory).await, 3);
+    (memory, fact)
+}
+
+async fn says_noon(memory: &Memory, source: &str) {
+    let note = super::Note {
+        author: source.to_owned(),
+        source: source.to_owned(),
+        text: "Deploys happen before noon.".to_owned(),
+        trust: Trust::Workspace,
+    };
+    memory
+        .ingest(vec![note], &Scope::Personal, None)
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn an_answer_from_a_fact_whose_node_was_never_written_goes_with_its_source() {
     // The fact goes where it rests on the source alone, and stays where it
     // rests on another too, with a node of its own at last.
     for others in [0, 1] {
-        let (memory, facts) = two_facts().await;
-        let held = memory.held().await.unwrap();
-        let doomed = Memory::matching(&held, FRIDAYS, false)[0].id;
-        let other = held.facts[&facts[1]].derived_from[0];
-        let mut fact = Fact::new("Deploys happen before noon.", vec![doomed], 0.9);
-        fact.derived_from.extend(std::iter::repeat_n(other, others));
-        fact.node = Some(Id::new());
-        memory.engram.assert_fact(&fact, None).await.unwrap();
-        assert_eq!(placed(&memory).await, 3);
-
-        let forgot = memory.forget(FRIDAYS, false, false).await.unwrap();
+        let (memory, fact) = unwritten(others).await;
+        let forgot = memory.forget(NOON, false, false).await.unwrap();
         assert!(memory.answers().await.unwrap().is_empty());
         assert!(!steps(&memory).await.contains("noon"));
         let left = memory.engram.fact(fact.id).await.unwrap();
@@ -876,28 +904,10 @@ async fn an_answer_from_a_fact_whose_node_was_never_written_goes_with_its_source
 
 #[tokio::test]
 async fn an_answer_from_a_fact_restated_since_goes_with_its_sources() {
-    let (memory, _) = two_facts().await;
-    let held = memory.held().await.unwrap();
-    let first = Memory::matching(&held, FRIDAYS, false)[0].id;
-    let read: Vec<Id> = held.episodes.keys().copied().collect();
-    memory.engram.mark_consolidated(&read).await.unwrap();
-    let mut fact = Fact::new("Deploys happen before noon.", vec![first], 0.9);
-    let missing = Id::new();
-    fact.node = Some(missing);
-    memory.engram.assert_fact(&fact, None).await.unwrap();
-    assert_eq!(placed(&memory).await, 3);
+    let (memory, fact) = unwritten(0).await;
 
     // Another source says it too, and a pass restates it.
-    let second = super::Note {
-        author: "file:///second.md".to_owned(),
-        source: "file:///second.md".to_owned(),
-        text: "Deploys happen before noon.".to_owned(),
-        trust: Trust::Workspace,
-    };
-    memory
-        .ingest(vec![second], &Scope::Personal, None)
-        .await
-        .unwrap();
+    says_noon(&memory, "file:///second.md").await;
     let script: Script = serde_json::from_str(
         r#"{"replies":[{"when":[],"reply":{"facts":[
             {"statement":"Deploys happen before noon.","confidence":0.9,"episodes":[1]}
@@ -910,9 +920,9 @@ async fn an_answer_from_a_fact_restated_since_goes_with_its_sources() {
         .unwrap();
     let restated = memory.engram.fact(fact.id).await.unwrap().unwrap();
     assert_eq!(restated.derived_from.len(), 2);
-    assert_ne!(restated.node, Some(missing));
+    assert_ne!(restated.node, fact.node);
 
-    for source in [FRIDAYS, "file:///second.md"] {
+    for source in [NOON, "file:///second.md"] {
         memory.forget(source, false, false).await.unwrap();
     }
     assert!(memory.engram.fact(fact.id).await.unwrap().is_none());
