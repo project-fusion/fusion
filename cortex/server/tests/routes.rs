@@ -2826,10 +2826,31 @@ async fn an_owner_or_admin_answers_many_held_facts_at_once_or_none() {
             )
             .await;
         assert_eq!(
+            (status, answer["error"]["code"].clone()),
+            (StatusCode::FORBIDDEN, json!("step_up")),
+            "forgetting several needs a fresh sign-in: {answer}"
+        );
+        assert!(
+            store.fact(three).await.unwrap().is_some(),
+            "a refused batch forgets none of it"
+        );
+        let (status, answer) = world
+            .call(
+                "old-carol",
+                Method::POST,
+                "facts/forget",
+                ids(&[three, three]),
+            )
+            .await;
+        assert_eq!(
             status,
             StatusCode::OK,
-            "a no needs no fresh sign-in: {answer}"
+            "forgetting one, named twice, needs no fresh sign-in: {answer}"
         );
+        let (status, answer) = world
+            .call("page-carol", Method::POST, "facts/forget", ids(&[rumor.id]))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
         assert!(
             store.fact(three).await.unwrap().is_none(),
             "the held fact goes"
