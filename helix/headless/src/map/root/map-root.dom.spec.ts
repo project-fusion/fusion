@@ -128,6 +128,67 @@ describe('map frame, gestures', () => {
     expect(host.gestureMode).toBe('off')
     expect(hasState(host, 'using')).toBe(false)
   })
+
+  test('activate: a press on a button, a link, or a field in the map leaves the scroll with the page', async () => {
+    const host = (await map('gestures="activate"')) as Gestured
+    const over = document.createElement('div')
+    over.innerHTML = `<button type="button"><span>Pause</span></button>
+      <a href="#legend">Legend</a>
+      <input aria-label="Street" />
+      <helix-headless-icon-button label="Recenter">+</helix-headless-icon-button>
+      <p tabindex="0">Edinburgh</p>`
+    host.append(over)
+    await host.updateComplete
+    /* A Helix button's own `<button>` is in its shadow root, so the press is
+       followed there, where the map sees the host alone. */
+    const recenter = (await inner(over.querySelector('helix-headless-icon-button'))) as HTMLElement
+    expect(recenter).not.toBeNull()
+    const controls = [
+      over.querySelector('button span'),
+      over.querySelector('a'),
+      over.querySelector('input'),
+      recenter,
+    ] as HTMLElement[]
+    for (const one of controls) {
+      for (const pointerType of ['mouse', 'touch', 'pen']) {
+        press(one, 'pointerdown', pointerType)
+        await host.updateComplete
+        expect([one.localName, pointerType, host.gestureMode]).toEqual([
+          one.localName,
+          pointerType,
+          'off',
+        ])
+      }
+      /* Enter and Space on a control: the key, then the click it makes. */
+      for (const key of ['Enter', ' ']) {
+        one.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, composed: true, key }))
+        one.click()
+        await host.updateComplete
+        expect(host.gestureMode).toBe('off')
+      }
+    }
+    expect(control(host, 'gesture-status')?.hidden).toBe(true)
+
+    /* What is only text there is the map, and so is the map itself. */
+    press(over.querySelector('p') as HTMLElement, 'pointerdown', 'touch')
+    await host.updateComplete
+    expect(host.gestureMode).toBe('free')
+    /* A control pressed while the map has the scroll does not take it away. */
+    press(recenter)
+    await host.updateComplete
+    expect(host.gestureMode).toBe('free')
+  })
+
+  test('activate: a press on a marker is a press on the map', async () => {
+    const host = (await map('gestures="activate"')) as Gestured
+    const marker = document.createElement('helix-headless-map-marker')
+    marker.setAttribute('label', 'Castle')
+    host.append(marker)
+    await (marker as Map).updateComplete
+    press(marker.shadowRoot?.querySelector('[part="marker"]') as HTMLElement)
+    await host.updateComplete
+    expect(host.gestureMode).toBe('free')
+  })
 })
 
 describe('map frame, drawn', () => {
