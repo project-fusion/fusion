@@ -8,6 +8,7 @@ const CONFIG = {
   script: './frame.js?v=1',
   scriptPatience: 60_000,
   styles: './frame.css?v=1',
+  stylesPatience: 3000,
 }
 
 interface Asked {
@@ -146,12 +147,17 @@ describe('the preview document’s script', () => {
     said.mockRestore()
   })
 
-  test('runs after fifteen seconds of a stylesheet that never ends', async () => {
+  test('waits three seconds for the stylesheet, counted from when it is ready', async () => {
     const page = frame({ styled: false })
     page.answer(0, { ok: false })
     await settle()
+    jest.advanceTimersByTime(10_000)
     page.answer(1, SCRIPT)
-    jest.advanceTimersByTime(CONFIG.patience)
+    await settle()
+    jest.advanceTimersByTime(CONFIG.stylesPatience - 1)
+    await settle()
+    expect(page.ran()).toEqual([])
+    jest.advanceTimersByTime(1)
     await settle()
     expect(page.ran()).toHaveLength(1)
   })

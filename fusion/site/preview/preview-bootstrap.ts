@@ -47,6 +47,12 @@ export interface PreviewBootstrap {
    * Longer, since giving up on a slow line starts the download again.
    */
   scriptPatience: number
+  /**
+   * How long a script that is ready to run waits for the stylesheet. Short,
+   * since the stylesheet is asked for first and is 37 times smaller: one that
+   * is not here by then is stuck.
+   */
+  stylesPatience: number
   /** The frame's script, stamped. */
   script: string
   /** The frame's stylesheet, stamped. */
@@ -166,7 +172,7 @@ export function bootstrap(config: PreviewBootstrap): void {
         if (!/^(?:text|application)\/(?:x-)?javascript\s*(?:;|$)/.test(contentType)) {
           throw new Error(`${src} is not a script`)
         }
-        await styled
+        await dressed()
         const script = document.createElement('script')
         script.textContent = `${String(body)}\n//# sourceURL=${new URL(src, location.href).pathname}`
         document.head.append(script)
@@ -175,7 +181,7 @@ export function bootstrap(config: PreviewBootstrap): void {
         script.remove()
       })
     const directly = async (): Promise<void> => {
-      await styled
+      await dressed()
       return new Promise<void>((resolve, reject) => {
         const script = document.createElement('script')
         script.src = src
@@ -199,7 +205,6 @@ export function bootstrap(config: PreviewBootstrap): void {
    * example with no styles is more use than none.
    */
   const loadStyles = (href: string, done: () => void): void => {
-    window.setTimeout(done, config.patience)
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     link.href = href
@@ -236,6 +241,15 @@ export function bootstrap(config: PreviewBootstrap): void {
   }
 
   const styled = new Promise<void>((resolve) => loadStyles(config.styles, resolve))
+
+  /** Resolves once the stylesheet is here, or has kept a ready script waiting too long. */
+  const dressed = (): Promise<void> =>
+    Promise.race([
+      styled,
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, config.stylesPatience)
+      }),
+    ])
 
   /**
    * `fetch`, falling back to the page for a file on this site that fails, such
