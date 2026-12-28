@@ -1,6 +1,5 @@
 import {
   AriaForwardController,
-  auditName,
   autofocusTarget,
   BackdropPress,
   CommandController,
@@ -13,7 +12,6 @@ import {
   FocusScopeController,
   focusAs,
   HelixElement,
-  headingsIn,
   hostAria,
   internalsOf,
   KeyboardLiftController,
@@ -22,7 +20,6 @@ import {
   OpenPhaseController,
   openingFocus,
   raiseAbove,
-  reflectElements,
   refocusWithin,
   scrollHolders,
   unlockScroll,
@@ -30,8 +27,8 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { wordsIn } from '../description.js'
 import { closeOnDialogSubmit, commandValue } from '../form-method.js'
+import { DialogSpoken } from '../spoken.js'
 
 /** Whether `outer` contains `inner`, across shadow roots. */
 const holds = (outer: Element, inner: Element): boolean => {
@@ -357,30 +354,8 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
     closeOnDialogSubmit(event, (value) => this.close(value))
   }
 
-  /** Whether the `header` slot's heading is what currently names the dialog. */
-  private namedByHeader = false
-
-  /**
-   * Names the dialog by its heading, where nothing else names it.
-   *
-   * An element reference, because the heading is in the light DOM and the
-   * `<dialog>` is in this shadow root, which an IDREF cannot cross. `label` and
-   * an `aria-labelledby` on the host come first, so this steps aside for
-   * either. A browser without element reflection keeps the fallback name.
-   */
-  private nameByHeader(): void {
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="header"]')
-    const heading =
-      this.label || this.hasAttribute('aria-labelledby')
-        ? []
-        : headingsIn(slot?.assignedElements({ flatten: true }) ?? [])
-    this.namedByHeader = reflectElements(
-      this.dialog,
-      'ariaLabelledByElements',
-      heading,
-      this.namedByHeader,
-    )
-  }
+  /** What a screen reader says of it: its name and its description. */
+  private readonly spoken = new DialogSpoken(this, () => this.dialog)
 
   /* `Tab` from the last control goes to the first, and `Shift+Tab` from the
      first to the last. A native modal lets `Tab` past its last control out to
@@ -400,30 +375,6 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
     surface: () => this.dialog,
   })
 
-  /** Whether the body's words are what currently describe the dialog. */
-  private describedByBody = false
-
-  /**
-   * Describes the dialog by the words at the start of its body, where nothing
-   * else describes it.
-   *
-   * An element reference, for the reason `nameByHeader` gives. Only the leading
-   * run of elements that hold no control, so a dialog asking a question above a
-   * form is described by the question: a description that read out every field
-   * label would repeat what a reader hears again as they reach each field. An
-   * `aria-describedby` on the host comes first.
-   */
-  private describeByBody(): void {
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')
-    const said = this.hasAttribute('aria-describedby') ? [] : wordsIn(slot)
-    this.describedByBody = reflectElements(
-      this.dialog,
-      'ariaDescribedByElements',
-      said,
-      this.describedByBody,
-    )
-  }
-
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed)
     hostAria(internalsOf(this), { label: this.label })
@@ -442,8 +393,8 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed)
-    this.nameByHeader()
-    this.describeByBody()
+    this.spoken.name()
+    this.spoken.describe()
     if (this.open) {
       lockScroll(this)
     } else {
@@ -460,19 +411,7 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
     if (this.open && !dialog.open) {
       /* Asked once the dialog first opens, since a closed dialog is no one's
          to hear: a modal with no name is announced as "dialog" alone. */
-      auditName(
-        this,
-        () => null,
-        'dialog',
-        () =>
-          this.label !== '' ||
-          this.namedByHeader ||
-          headingsIn(
-            this.renderRoot
-              .querySelector<HTMLSlotElement>('slot[name="header"]')
-              ?.assignedElements({ flatten: true }) ?? [],
-          ).length > 0,
-      )
+      this.spoken.audit()
       /* **After the slotted elements have rendered, or the modal focuses
          itself.** `showModal()` moves focus to the first focusable descendant,
          and a custom element that has not rendered its shadow yet has none: the
@@ -644,8 +583,8 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
       @pointerdown=${this.press}
     >
       <slot name="icon"></slot>
-      <slot name="header" part="header" @slotchange=${this.nameByHeader}></slot>
-      <slot part="body" @slotchange=${this.describeByBody}></slot>
+      <slot name="header" part="header" @slotchange=${() => this.spoken.name()}></slot>
+      <slot part="body" @slotchange=${() => this.spoken.describe()}></slot>
       <slot name="footer" part="footer"></slot>
       ${
         this.dismissible
