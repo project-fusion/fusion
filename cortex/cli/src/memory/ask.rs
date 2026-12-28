@@ -17,7 +17,7 @@ use fusion_cortex_recall::{
     Selection, Vector, Weighted, Window, STRATEGY,
 };
 use fusion_cortex_trace::{Call, Detail, Graph, Node, NodeKind};
-use fusion_rules::error::Outcome;
+use fusion_rules::error::{Failure, Outcome};
 
 use super::{
     copies::{shared_held, shared_message, shared_source, shared_sources, SHARED_URI},
@@ -214,6 +214,13 @@ impl Memory {
         nodes.extend(shared_nodes.into_values());
         nodes.extend([shown, output]);
         self.append(trace, &nodes).await?;
+        if self.forgotten(&nodes).await?.is_some() {
+            return Err(Failure::input(
+                "the answer is gone",
+                "something it drew on was forgotten while the model answered",
+            )
+            .hint("ask again, for an answer from what is left"));
+        }
         self.trace
             .title(trace, Some(question))
             .await
