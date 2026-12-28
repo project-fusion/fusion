@@ -171,7 +171,12 @@ export function intentFrom(settings: Settings, site: 'dark' | 'light' = 'light')
     radius: radius / 100,
     scheme: scheme === 'site' ? site : scheme,
     separation: { floating: floating as 'border' | 'fill' | 'shadow', surface },
-    status: { allowance, harmony: harmony / 100 },
+    /* Left out until the slider moves: the engine's own default turns further
+       where a status keeps its meaning, and a number is held to. */
+    status: {
+      ...(allowance === INITIAL.allowance ? {} : { allowance }),
+      harmony: harmony / 100,
+    },
   }
 }
 
