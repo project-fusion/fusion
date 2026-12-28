@@ -235,26 +235,29 @@
 /* **Zoom in and out are one piece**, square where they meet, through the
    corner hooks a group stacking down hands a button, and the edge between
    them is zoom in's: zoom out takes the floating edge on its other three
-   sides, and the lift the pair shares. */
-[part="controls"] [part="zoom-in"] {
-  --button-radius-end-end: var(--helix-radii-none);
-  --button-radius-end-start: var(--helix-radii-none);
-}
-[part="controls"] [part="zoom-out"] {
-  --button-radius-start-end: var(--helix-radii-none);
-  --button-radius-start-start: var(--helix-radii-none);
-  --icon-button-border-width: 0 var(--helix-border-floating) var(--helix-border-floating);
-  --icon-button-shadow: var(--helix-shadow-floating);
-  --_map-zoom-out-edge: var(--helix-border-floating);
+   sides, and the lift the pair shares. **On a touch screen they part**, since
+   each one's press reaches past its box and two that meet share it. */
+@media not (pointer: coarse) {
+  [part="controls"] [part="zoom-in"] {
+    --button-radius-end-end: var(--helix-radii-none);
+    --button-radius-end-start: var(--helix-radii-none);
+  }
+  [part="controls"] [part="zoom-out"] {
+    --button-radius-start-end: var(--helix-radii-none);
+    --button-radius-start-start: var(--helix-radii-none);
+    --icon-button-border-width: 0 var(--helix-border-floating) var(--helix-border-floating);
+    --icon-button-shadow: var(--helix-shadow-floating);
+    --_map-zoom-out-edge: var(--helix-border-floating);
 
-  margin-block-start: calc(-1 * var(--helix-space-2xs));
-}
+    margin-block-start: calc(-1 * var(--helix-space-2xs));
+  }
 
-/* With no edge on top, zoom out's box is a pixel shorter above its glyph than
-   below it, and the minus sat half a pixel high: 7.5 from the top of a 32
-   pixel button. A margin of the missing edge puts it back on the middle. */
-[part="controls"] [part="zoom-out"] [data-glyph] {
-  margin-block-start: var(--_map-zoom-out-edge);
+  /* With no edge on top, zoom out's box is a pixel shorter above its glyph than
+     below it, and the minus sat half a pixel high: 7.5 from the top of a 32
+     pixel button. A margin of the missing edge puts it back on the middle. */
+  [part="controls"] [part="zoom-out"] [data-glyph] {
+    margin-block-start: var(--_map-zoom-out-edge);
+  }
 }
 
 /* **The compass's own icon is the needle's size**, where the shared sheet

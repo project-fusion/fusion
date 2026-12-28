@@ -265,6 +265,14 @@
   gap: var(--helix-space-none);
 }
 
+/* **On a touch screen each button in the column grows to the target**, since
+   they meet in one surface and a press past one is on the next. */
+@media (pointer: coarse) {
+  :host(:not([material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) {
+    --icon-button-size: max(var(--helix-size-control-tight), var(--helix-size-target));
+  }
+}
+
 :host(:not([material="transparent"]))
   [part="controls"]:not(:has([part="pan-up"]))
   > [part]
