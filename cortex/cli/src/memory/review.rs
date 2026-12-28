@@ -29,7 +29,7 @@ impl Memory {
 
     /// The current fact that the chain of `fact` ends in: itself, or what
     /// replaced it. None where the store does not hold the whole chain.
-    pub(super) async fn standing(&self, fact: Id) -> Outcome<Option<Fact>> {
+    async fn standing(&self, fact: Id) -> Outcome<Option<Fact>> {
         let mut seen = HashSet::new();
         let mut next = fact;
         while seen.insert(next) {
