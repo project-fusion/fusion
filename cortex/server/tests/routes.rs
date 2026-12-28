@@ -5382,9 +5382,19 @@ async fn a_policy_raises_only_a_checked_fact_and_a_later_contest_lowers_it() {
             .trusted(Trust::Workspace)
             .by("account:alice");
         store.record(&said).await.unwrap();
-        let monday = Fact::new("The map ships on Monday.", vec![said.id], 0.9).within(scope);
+        let monday = Fact::new("The map ships on Monday.", vec![said.id], 0.9).within(scope.clone());
         store.assert_fact(&monday, None).await.unwrap();
         assert!(store.contest(ships.id, monday.id).await.unwrap());
+        // Alice says it more exactly: the contest is with what stands.
+        let said = Episode::new("The map ships on Monday at noon.", Id::new())
+            .within(scope.clone())
+            .trusted(Trust::Workspace)
+            .by("account:alice");
+        store.record(&said).await.unwrap();
+        let noon = Fact::new("The map ships on Monday at noon.", vec![said.id], 0.9).within(scope);
+        store.assert_fact(&noon, Some(monday.id)).await.unwrap();
+        let replaced = store.fact(monday.id).await.unwrap().unwrap();
+        assert_eq!(replaced.superseded_by, Some(noon.id));
         let lowered = again().await;
         assert_eq!((lowered.lowered, lowered.left), (1, Some(0)));
         assert_eq!(trust().await, Trust::Untrusted, "a person says otherwise");

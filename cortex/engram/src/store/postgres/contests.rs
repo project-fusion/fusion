@@ -13,6 +13,52 @@ use super::{
 };
 use crate::{Fact, Scope, Trust};
 
+/// Every open contest of the current facts whose ids the SQL `asked`
+/// selects, made by them or against them, as rows of `fact`, which contests,
+/// and `contested`. A contest counts only where the fact that makes it is
+/// current, and follows the contested fact's chain, as
+/// [`Postgres::facts_in_contest`] reads it: one of a replaced fact is of the
+/// fact that stands in its place. It is a `SELECT` over `facts` and
+/// `fact_contests`, which readers of a shared store use too.
+#[must_use]
+pub fn open_contests(asked: &'static str) -> String {
+    // Back from each fact to all it replaced, for the contests against it,
+    // and on from each fact it contests to the one that stands. `UNION` ends
+    // a cycle. One that ends nowhere keeps the fact it names, so what
+    // contests it never reads as settled.
+    format!(
+        "WITH RECURSIVE mine AS (
+             SELECT id, contests FROM facts WHERE superseded_by IS NULL AND id IN ({asked})
+         ),
+         back (start, id) AS (
+             SELECT id, id FROM mine
+             UNION SELECT back.start, older.id
+                 FROM back JOIN facts older ON older.superseded_by = back.id
+         ),
+         made (fact, contested) AS (
+             SELECT id, contests FROM mine WHERE contests IS NOT NULL
+             UNION SELECT fc.fact, fc.contested FROM fact_contests fc JOIN mine ON mine.id = fc.fact
+         ),
+         walk (start, id, next) AS (
+             SELECT id, id, superseded_by FROM facts WHERE id IN (SELECT contested FROM made)
+             UNION SELECT walk.start, newer.id, newer.superseded_by
+                 FROM walk JOIN facts newer ON newer.id = walk.next
+         ),
+         named (fact, contested) AS (
+             SELECT made.fact, COALESCE(walk.id, made.contested)
+                 FROM made LEFT JOIN walk ON walk.start = made.contested AND walk.next IS NULL
+             UNION SELECT rival.id, back.start
+                 FROM back JOIN facts rival ON rival.contests = back.id
+                 WHERE rival.superseded_by IS NULL
+             UNION SELECT rival.id, back.start
+                 FROM back JOIN fact_contests fc ON fc.contested = back.id
+                     JOIN facts rival ON rival.id = fc.fact
+                 WHERE rival.superseded_by IS NULL
+         )
+         SELECT fact, contested FROM named WHERE fact <> contested"
+    )
+}
+
 impl Postgres {
     /// Each contest past a fact's first: the fact, and the fact it
     /// contests.
@@ -106,8 +152,9 @@ impl Postgres {
     /// For each of `facts`, the facts on the other side of its open
     /// contests: those it contests and those that contest it, in a column or
     /// a row. A contest counts only where the fact that makes it is current,
-    /// as [`Postgres::facts_in_contest`] counts it. A fact in no contest is
-    /// not in the map.
+    /// and one of a replaced fact is of the fact that stands in its place, as
+    /// [`Postgres::facts_in_contest`] reads it. A replaced fact, or one in no
+    /// contest, is not in the map.
     ///
     /// # Errors
     ///
@@ -121,16 +168,9 @@ impl Postgres {
         let mut transaction = self.database.begin().await?;
         let rows = self
             .database
-            .query(
-                "SELECT f.id AS fact, f.contests AS contested FROM facts f
-                     WHERE f.superseded_by IS NULL AND f.contests IS NOT NULL
-                       AND (f.id = ANY($1::uuid[]) OR f.contests = ANY($1::uuid[]))
-                 UNION
-                 SELECT fc.fact, fc.contested FROM fact_contests fc
-                     JOIN facts f ON f.id = fc.fact
-                     WHERE f.superseded_by IS NULL
-                       AND (fc.fact = ANY($1::uuid[]) OR fc.contested = ANY($1::uuid[]))",
-            )
+            .query(sqlx::AssertSqlSafe(open_contests(
+                "SELECT unnest($1::uuid[])",
+            )))
             .bind(&ids)
             .fetch_all(&mut *transaction)
             .await
