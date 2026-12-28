@@ -621,6 +621,12 @@
   background-color: var(--data-table-selected-background-color, var(--helix-color-primary-subtle));
 }
 
+/* The selected range of cells, in the color a selected row takes, over the
+   hover of the row it is in. */
+[part~="row"][part] > [part~="cell"][part~="cell-ranged"] {
+  background-color: var(--data-table-selected-background-color, var(--helix-color-primary-subtle));
+}
+
 /* A row's grip, with `reorderable-rows`: quiet until held, as a column's grip
    is. `touch-action: none` so a drag on a phone moves the row and does not
    scroll the table. While a sort decides the order, it does nothing and says so. */

@@ -125,6 +125,7 @@ import {
   HelixBeforeViewChangeEvent,
   HelixCellCommitEvent,
   HelixCellEditEvent,
+  HelixCellSelectEvent,
   HelixColumnToggleEvent,
   HelixExportEvent,
   HelixFollowEvent,
@@ -173,6 +174,15 @@ interface HeldEdit {
   under?: HeldEdit | undefined
   value: unknown
 }
+
+/** A corner of a range of cells, by what stays with the cell as rows come and go. */
+interface CellPoint {
+  column: HelixHeadlessTableColumn
+  key: string
+}
+
+const samePoint = (one: CellPoint, other: CellPoint): boolean =>
+  one.column === other.column && one.key === other.key
 
 /** What a column holds, for its filters: its `type` where it has one, and text otherwise. */
 const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.type ?? 'text'
@@ -258,8 +268,10 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * | Down, Up, Page Down, Page Up under `selection-behavior="replace"` | Selects the row it moves to alone. Control or Command with the key moves without selecting. |
  * | Shift with Down or Up | Selects the rows it moves across, in a `selectable` table. |
  * | Shift with Space | Selects every row from the one last chosen, in a `selectable` table. |
- * | Control or Command with A | Selects every row, in a `selectable` table. |
- * | Control or Command with C | Copies the selected rows as TSV under their headings, or the value in the cell with focus, a total included, where no row is selected. |
+ * | Shift with an arrow key, Home, End, Page Up or Page Down | With `selectable-cells`, selects the cells from the one it began on. |
+ * | Control or Command with A | Selects every row in a `selectable` table, and every cell on the page with `selectable-cells`. |
+ * | Escape | Clears the selected range of cells. |
+ * | Control or Command with C | Copies the selected range of cells as TSV, or the selected rows as TSV under their headings, or the value in the cell with focus, a total included, where no row is selected. |
  * | Right on a row header in a tree grid | Opens a closed row, and moves one cell along an open one. |
  * | Left on a row header in a tree grid | Closes an open row, and moves to the parent of a closed one. |
  * | A letter or a word | Moves to the next row whose row header starts with what you typed. |
@@ -499,6 +511,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @event {HelixBeforeViewChangeEvent} helix-before-view-change - The view is about to change, with the whole view it would leave in `detail.view` and as JSON in `detail.value`. Sent before the event for the part that changes. Cancelable: cancel it to keep the view, and set `view`, `rows` and `total` from your server.
  * @event {HelixCellCommitEvent} helix-cell-commit - Fired after a cell's new value is saved into a copy of its row in `rows`.
  * @event {HelixCellEditEvent} helix-cell-edit - Fired after a cell opens for an edit.
+ * @event {HelixCellSelectEvent} helix-cell-select - Fired after the selected range of cells changes, with the `fields` and the row `keys` it covers. Both are empty where the range is cleared.
  * @event {HelixColumnToggleEvent} helix-column-toggle - Fired after a column is hidden or shown, with its `field` and `hidden`.
  * @event {HelixExpandEvent} helix-expand - Fired after a row opens or closes, with every open row's key, separated by commas, which `expanded` also holds.
  * @event {HelixExportEvent} helix-export - Fired as the browser saves a file of the rows, with the same detail.
@@ -528,6 +541,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @csspart cell-message - The message for a value a rule refuses, inside the open cell. The field names it as its description.
  * @csspart cell-pinned-end - Added to `cell` in a column the view pins to the end of the row.
  * @csspart cell-pinned-start - Added to `cell` in a column the view pins to the start of the row.
+ * @csspart cell-ranged - Added to `cell` in the selected range, with `selectable-cells`.
  * @csspart cell-saving - Added to `cell` while a check the page passed to `waitUntil` is under way.
  * @csspart cell-saving-mark - Says a cell is saving, inside it. Read by a screen reader, and drawn as a mark in the styled tier.
  * @csspart cell-selected - Added to `cell` in a selected row.
@@ -1342,6 +1356,19 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    */
   @property({ reflect: true, type: Boolean })
   selectable = false
+
+  /**
+   * Whether a reader can select a range of cells and copy it.
+   *
+   * Shift with an arrow key, a drag with a mouse, or Shift with a press selects
+   * the cells between the two, and Control or Command with C copies them as
+   * TSV, which a spreadsheet pastes into its own cells. A plain move or Escape
+   * clears the range. It covers the rows on the page, and
+   * `helix-cell-select` says which. A `selectable` table selects rows, and does
+   * not read this.
+   */
+  @property({ attribute: 'selectable-cells', type: Boolean })
+  selectableCells = false
 
   /** The name of the checkbox in the heading that selects every row. */
   @words
@@ -2277,6 +2304,161 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** Whether the tab stop is on the open detail of its row, under the row's own cells. */
   private inDetail = false
+
+  /** The two corners of the selected range: where it began, and where it reaches. */
+  @state()
+  private range: { from: CellPoint; order: string; to: CellPoint } | undefined = undefined
+
+  /** The cell a drag began in, and nothing while none is under way. */
+  private dragged: { column: number; row: number } | undefined
+
+  /** Whether cells can be selected here. A `selectable` table selects rows. */
+  private get selectsCells(): boolean {
+    return this.selectableCells && !this.selectable
+  }
+
+  /** What puts the rows and the columns in order, which a range is drawn across. */
+  private get cellOrder(): string {
+    return [this.placement, this.shownColumns.map((column) => column.field).join(' ')].join(
+      '\u0000',
+    )
+  }
+
+  /** Whether a place holds a value of the data: not a heading, a lead cell, a total, or a detail. */
+  private isData(place: { column: number; row: number }): boolean {
+    return place.row >= 0 && place.row < this.drawnPage.length && place.column >= this.lead
+  }
+
+  /** Where a corner of the range is now, or nothing where its row or its column has gone. */
+  private placeAt({ column, key }: CellPoint): { column: number; row: number } | undefined {
+    const row = this.drawnPage.findIndex((one, index) => this.rowKeyOf(one, index) === key)
+    const at = this.shownColumns.indexOf(column)
+    return row < 0 || at < 0 ? undefined : { column: at + this.lead, row }
+  }
+
+  /** The range as the rows and the columns it covers, first and last. */
+  private get ranged(): { bottom: number; left: number; right: number; top: number } | undefined {
+    const { range } = this
+    const from = range && this.selectsCells ? this.placeAt(range.from) : undefined
+    const to = range && this.selectsCells ? this.placeAt(range.to) : undefined
+    return (
+      from &&
+      to && {
+        bottom: Math.max(from.row, to.row),
+        left: Math.min(from.column, to.column),
+        right: Math.max(from.column, to.column),
+        top: Math.min(from.row, to.row),
+      }
+    )
+  }
+
+  /** The columns and the rows of the range, in the order on screen. */
+  private get rangeCells(): { columns: HelixHeadlessTableColumn[]; rows: DataRow[]; top: number } {
+    const { ranged } = this
+    return ranged
+      ? {
+          columns: this.shownColumns.slice(ranged.left - this.lead, ranged.right - this.lead + 1),
+          rows: this.drawnPage.slice(ranged.top, ranged.bottom + 1),
+          top: ranged.top,
+        }
+      : { columns: [], rows: [], top: 0 }
+  }
+
+  /** Selects the cells between two places, or none, and says so where that changed. */
+  private selectCells(
+    from?: { column: number; row: number },
+    to?: { column: number; row: number },
+  ): void {
+    const pointAt = (place: { column: number; row: number }): CellPoint | undefined => {
+      const column = this.shownColumns[place.column - this.lead]
+      const row = this.drawnPage[place.row]
+      return column && row ? { column, key: this.rowKeyOf(row, place.row) } : undefined
+    }
+    const start = from && pointAt(from)
+    const end = to && pointAt(to)
+    const was = this.range
+    if (
+      start && end ? was && samePoint(was.from, start) && samePoint(was.to, end) : was === undefined
+    ) {
+      return
+    }
+    this.range = start && end ? { from: start, order: this.cellOrder, to: end } : undefined
+    this.sayCells()
+  }
+
+  private sayCells(): void {
+    const { columns, rows, top } = this.rangeCells
+    this.dispatchEvent(
+      new HelixCellSelectEvent({
+        fields: columns.map((column) => column.field),
+        keys: rows.map((row, index) => this.rowKeyOf(row, top + index)),
+      }),
+    )
+  }
+
+  /** Drops a range whose cells are no longer the ones a reader chose: a new order, or a row gone. */
+  private checkRange(): void {
+    const { range } = this
+    if (range && (range.order !== this.cellOrder || !this.ranged)) {
+      this.range = undefined
+      queueMicrotask(() => this.sayCells())
+    }
+  }
+
+  /**
+   * A press on a cell: the start of a drag, or with Shift the far corner.
+   *
+   * A finger scrolls, so only a mouse and a pen drag, and a press on a control
+   * in a cell is the control's.
+   */
+  private readonly handleCellPress = (event: PointerEvent): void => {
+    if (!this.selectsCells || event.button !== 0 || event.pointerType === 'touch') {
+      return
+    }
+    const place = this.placeOf(event)
+    const at = event.composedPath()[0]
+    if (!place || !this.isData(place) || (at instanceof Node && this.onControl(place, at))) {
+      return
+    }
+    if (event.shiftKey && this.activeRow !== undefined) {
+      const from = this.range
+        ? this.placeAt(this.range.from)
+        : { column: this.currentColumn, row: this.currentRow(this.drawnPage) }
+      if (from && this.isData(from)) {
+        this.selectCells(from, place)
+        return
+      }
+    }
+    this.selectCells()
+    this.dragged = { column: place.column, row: place.row }
+    const { ownerDocument } = this
+    const end = (): void => {
+      this.dragged = undefined
+      this.partNamed('table')?.style.removeProperty('user-select')
+      this.partNamed('table')?.style.removeProperty('-webkit-user-select')
+      ownerDocument.removeEventListener('pointerup', end)
+      ownerDocument.removeEventListener('pointercancel', end)
+    }
+    ownerDocument.addEventListener('pointerup', end)
+    ownerDocument.addEventListener('pointercancel', end)
+  }
+
+  /** A drag over the cells. It selects words until it reaches a second cell, and cells from there. */
+  private readonly handleCellDrag = (event: PointerEvent): void => {
+    const { dragged } = this
+    const place = dragged && this.placeOf(event)
+    if (!dragged || !place || !this.isData(place)) {
+      return
+    }
+    if (!this.range && place.row === dragged.row && place.column === dragged.column) {
+      return
+    }
+    const table = this.partNamed('table')
+    table?.style.setProperty('user-select', 'none')
+    table?.style.setProperty('-webkit-user-select', 'none')
+    this.ownerDocument.getSelection?.()?.removeAllRanges()
+    this.selectCells(dragged, place)
+  }
 
   /** The cell a row's open detail is drawn in. */
   private detailCell(row: number): HTMLElement | null {
@@ -3278,13 +3460,21 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   }
 
   /**
-   * Copies to the clipboard: the selected rows as TSV under their headings,
-   * where some are selected, and otherwise the value in the cell that holds
+   * Copies to the clipboard: the selected range of cells as TSV, or the
+   * selected rows as TSV under their headings, where some are selected, and otherwise the value in the cell that holds
    * focus. Control or Command with C in the grid does this.
    */
   private copyCells(place: { cell: HTMLElement; column: number; row: number }): void {
     let text: string
-    if (this.chosen.size > 0) {
+    const { columns, rows } = this.rangeCells
+    if (columns.length > 0) {
+      const values = rows.map((row) => columns.map((column) => this.shownOf(column, row)))
+      const none = columns.map(() => '')
+      text = exportText({ fields: none, headings: none, rows: values }, 'tsv')
+        .split('\r\n')
+        .slice(1)
+        .join('\r\n')
+    } else if (this.chosen.size > 0) {
       text = this.exportRows({ format: 'tsv', rows: 'selected' })
     } else {
       const column = this.shownColumns[place.column - this.lead]
@@ -3631,9 +3821,13 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     return parseSorts(this.sort)
   }
 
-  /** A press with Shift on a heading selects no text on its way to the sort. */
+  /** A press with Shift on a heading or a cell selects no text on its way to the sort or the range. */
   private readonly keepText = (event: MouseEvent): void => {
-    if (this.multipleSort && event.shiftKey && this.columnFrom(event)?.canSort) {
+    if (!event.shiftKey) {
+      return
+    }
+    const place = this.selectsCells ? this.placeOf(event) : undefined
+    if ((place && this.isData(place)) || (this.multipleSort && this.columnFrom(event)?.canSort)) {
       event.preventDefault()
     }
   }
@@ -3783,7 +3977,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       label: this.label || 'Table',
       role: this.childField ? 'treegrid' : 'grid',
     })
-    internalsOf(this).ariaMultiSelectable = this.selectable ? 'true' : null
+    internalsOf(this).ariaMultiSelectable = this.selectable || this.selectsCells ? 'true' : null
+    this.checkRange()
     /* **Anything that changes which row sits at which index**, and not just a
        new array. Heights are recorded against a position in the drawn set, so a
        sort, a filter, a page or a switch to `server` all leave measurements
@@ -4161,6 +4356,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     column: HelixHeadlessTableColumn,
     row: DataRow,
     picked: boolean,
+    ranged: boolean | undefined,
     place: number,
     stop: boolean,
     header: boolean,
@@ -4192,9 +4388,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       .filter(Boolean)
       .join('; ')
     return html`<span
-      part="cell${picked ? ' cell-selected' : ''}${header ? ' cell-header' : ''}${pinnedStart ? ' cell-pinned-start' : ''}${pinnedEnd ? ' cell-pinned-end' : ''}${editable ? ' cell-editable' : ''}${fielded ? ' cell-field' : ''}${toggles ? ' cell-boolean' : ''}${open ? ' cell-editing' : ''}${message ? ' cell-invalid' : ''}${saving ? ' cell-saving' : ''}${unsaved ? ' cell-unsaved' : ''}"
+      part="cell${picked ? ' cell-selected' : ''}${ranged ? ' cell-ranged' : ''}${header ? ' cell-header' : ''}${pinnedStart ? ' cell-pinned-start' : ''}${pinnedEnd ? ' cell-pinned-end' : ''}${editable ? ' cell-editable' : ''}${fielded ? ' cell-field' : ''}${toggles ? ' cell-boolean' : ''}${open ? ' cell-editing' : ''}${message ? ' cell-invalid' : ''}${saving ? ' cell-saving' : ''}${unsaved ? ' cell-unsaved' : ''}"
       role=${header ? 'rowheader' : 'gridcell'}
       id=${id ?? nothing}
+      aria-selected=${ranged === undefined ? nothing : String(ranged)}
       tabindex=${stop ? '0' : '-1'}
       data-column=${place}
       style=${style || nothing}
@@ -5317,6 +5514,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const offset = this.lead
     const grips = this.rowGrips
     const opened = this.hasDetails ? this.opened : new Set<string>()
+    const ranges = this.selectsCells
+    const ranged = this.ranged
     if (this.hasDetails) {
       this.warnUnopened()
     }
@@ -5391,6 +5590,13 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
               column,
               row,
               picked,
+              ranges
+                ? ranged !== undefined &&
+                    index >= ranged.top &&
+                    index <= ranged.bottom &&
+                    place + offset >= ranged.left &&
+                    place + offset <= ranged.right
+                : undefined,
               place + offset,
               stop(place + offset),
               column === named,
@@ -6035,6 +6241,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     )
     this.addEventListener('click', this.handleHeadClick)
     this.addEventListener('mousedown', this.keepText)
+    this.addEventListener('pointerdown', this.handleCellPress)
+    this.addEventListener('pointermove', this.handleCellDrag)
     this.addEventListener('click', this.handleRowClick)
     this.addEventListener('click', this.handleRowLink)
     this.addEventListener('click', this.handleFollow)
@@ -6109,6 +6317,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     super.disconnectedCallback()
     this.removeEventListener('click', this.handleHeadClick)
     this.removeEventListener('mousedown', this.keepText)
+    this.removeEventListener('pointerdown', this.handleCellPress)
+    this.removeEventListener('pointermove', this.handleCellDrag)
     this.removeEventListener('click', this.handleRowClick)
     this.removeEventListener('click', this.handleRowLink)
     this.removeEventListener('click', this.handleFollow)
@@ -6677,11 +6887,24 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const last = this.drawnPage.length - 1 + this.tail
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'c') {
       /* Text the reader selected in the cell is the browser's to copy. */
-      if (this.selectedIn(place.cell)) {
+      if (!this.range && this.selectedIn(place.cell)) {
         return
       }
       event.preventDefault()
       this.copyCells(place)
+      return
+    }
+    if (event.key === 'Escape' && this.range) {
+      event.preventDefault()
+      this.selectCells()
+      return
+    }
+    if (!event.shiftKey && selectsAll(event) && this.selectsCells && this.drawnPage.length > 0) {
+      event.preventDefault()
+      this.selectCells(
+        { column: this.lead, row: 0 },
+        { column: this.cellCount - 1, row: this.drawnPage.length - 1 },
+      )
       return
     }
     if (!event.shiftKey && selectsAll(event) && this.selectable) {
@@ -6729,12 +6952,15 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     /* The map Table's `grid` reads, with the row of headings always on top. */
     const across = Number(place.cell.getAttribute('aria-colspan')) || 1
+    /* A range grows from where it reaches, which is where focus is, but for
+       one a drag made, whose focus stayed where it began. */
+    const reaches = event.shiftKey && this.range ? this.placeAt(this.range.to) : undefined
     const to = gridMove(
       event.key,
       /* Forward out of the summary row's name is past every column it covers. */
       place.row === this.summaryAt && inlineStep(this, event.key) > 0
         ? { ...place, column: place.column + across - 1 }
-        : place,
+        : (reaches ?? place),
       { last, top: -1, width: this.cellCount },
       {
         control: event.ctrlKey || event.metaKey,
@@ -6747,6 +6973,16 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     const { column, row } = to
     event.preventDefault()
+    if (event.shiftKey && this.selectsCells && this.isData(place)) {
+      const end = {
+        column: Math.max(this.lead, column),
+        row: Math.max(0, Math.min(row, this.drawnPage.length - 1)),
+      }
+      this.selectCells((this.range && this.placeAt(this.range.from)) ?? place, end)
+      this.moveTo(end.row, end.column)
+      return
+    }
+    this.selectCells()
     /* Shift with Up or Down takes the rows it crosses into the selection.
        Under `replace` a move to another row selects it alone, and Control or
        Command keeps the selection where it was. */

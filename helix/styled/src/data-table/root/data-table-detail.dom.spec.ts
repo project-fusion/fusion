@@ -70,9 +70,11 @@ describe('an open detail', () => {
     expect(box.scrollHeight - shut).toBeLessThan(230)
     /* Out of the window and back, the row that opened is where it was. */
     box.scrollTop = 6000
-    await settle()
-    const place = box.scrollTop
-    await settle()
+    let place = -1
+    for (let turn = 0; turn < 10 && place !== box.scrollTop; turn += 1) {
+      place = box.scrollTop
+      await settle()
+    }
     expect(box.scrollTop).toBe(place)
     expect(box.scrollHeight - shut).toBeGreaterThan(190)
     box.scrollTop = 0

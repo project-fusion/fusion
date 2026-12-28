@@ -1,0 +1,33 @@
+<!-- @summary A range of cells, selected with Shift and the arrow keys or a drag, and copied for a spreadsheet. -->
+
+<helix-data-table
+  id="signups"
+  label="Signups"
+  row-key="plan"
+  selectable-cells
+>
+  <helix-table-column
+    field="plan"
+  >Plan</helix-table-column>
+  <helix-table-column
+    field="jan"
+    text-align="end"
+  >January</helix-table-column>
+  <helix-table-column
+    field="feb"
+    text-align="end"
+  >February</helix-table-column>
+  <helix-table-column
+    field="mar"
+    text-align="end"
+  >March</helix-table-column>
+</helix-data-table>
+
+<script>
+  document.getElementById('signups').rows = [
+    { feb: 212, jan: 184, mar: 240, plan: 'Free' },
+    { feb: 61, jan: 48, mar: 73, plan: 'Team' },
+    { feb: 18, jan: 15, mar: 22, plan: 'Business' },
+    { feb: 4, jan: 2, mar: 5, plan: 'Enterprise' },
+  ]
+</script>

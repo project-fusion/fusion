@@ -58,6 +58,14 @@ export interface CellEditDetail {
   value: unknown
 }
 
+/** Detail carried by `helix-cell-select`. */
+export interface CellSelectDetail {
+  /** The `field` of each column in the range, in the order on screen. */
+  fields: readonly string[]
+  /** The key of each row in the range, from the top. Empty, as `fields` is, where no range is selected. */
+  keys: readonly string[]
+}
+
 /** Detail carried by `helix-before-cell-commit` and `helix-cell-commit`. */
 export interface CellCommitDetail extends CellEditDetail {
   /** The value the cell held before the edit. */
