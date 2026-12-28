@@ -36,6 +36,7 @@ import { styles } from './carousel-root.css.js'
  * shadow, border, or focus ring. The default leaves room for `--helix-shadow-md`, which
  * reaches 16px below its box. A slide with `--helix-shadow-lg` reaches 44px and needs more.
  * @cssproperty --carousel-block-size - Height of a vertical track.
+ * @cssproperty --carousel-overlay-shadow - The shadow under the arrows and the dots drawn over the slides. Defaults to `--helix-shadow-raised`.
  */
 @customElement('helix-carousel')
 export class HelixCarousel extends HelixHeadlessCarousel {

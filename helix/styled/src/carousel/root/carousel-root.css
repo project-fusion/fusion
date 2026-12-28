@@ -617,8 +617,11 @@
 :host([controls-placement="overlay"]) [part="next"],
 :host([controls-placement="overlay"]) [part="rotation"] {
   background-color: var(--helix-color-surface-overlay);
-  border-color: transparent;
-  box-shadow: var(--helix-shadow-raised);
+  /* The edge a floating panel has, as a Speed Dial's actions do: a theme that
+     separates without shadows takes the lift off, and with no edge either a
+     white arrow is lost on a white slide. */
+  border: var(--helix-border-floating) solid var(--helix-color-border-floating);
+  box-shadow: var(--carousel-overlay-shadow, var(--helix-shadow-raised));
   pointer-events: auto;
 }
 
@@ -644,8 +647,9 @@
    the track's own inset. */
 :host([indicator-placement="overlay"]) [part="indicators"] {
   background-color: var(--helix-color-surface-overlay);
+  border: var(--helix-border-floating) solid var(--helix-color-border-floating);
   border-radius: var(--helix-radii-full);
-  box-shadow: var(--helix-shadow-raised);
+  box-shadow: var(--carousel-overlay-shadow, var(--helix-shadow-raised));
   margin-block-end: calc(var(--_carousel-bleed) + var(--helix-space-md));
   padding-block: var(--helix-space-2xs);
   padding-inline: var(--helix-space-xs);
