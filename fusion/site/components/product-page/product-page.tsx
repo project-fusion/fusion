@@ -141,7 +141,7 @@ export function ProductPage({
                 folder={folder}
                 motion="tilt"
                 shot={shot}
-                sizes="(min-width: 75rem) 70rem, 100vw"
+                sizes="hero"
               />
             )}
           </helix-flex>
@@ -206,11 +206,7 @@ export function ProductPage({
                         folder={folder}
                         key={one.name}
                         shot={one}
-                        sizes={
-                          pair
-                            ? '(min-width: 60rem) 34rem, 100vw'
-                            : '(min-width: 60rem) 44rem, 100vw'
-                        }
+                        sizes={pair ? 'pair' : 'split'}
                       />
                     ))}
                   </div>
