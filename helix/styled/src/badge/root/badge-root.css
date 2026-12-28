@@ -117,9 +117,13 @@ slot[name="icon"]::slotted(*) {
 
 /* One character, so the mark is a circle. `min-inline-size` alone does not get
    there: the inline padding pushes a wide glyph past the block size, and a 9
-   renders 1.2px wider than it is tall where a 1 does not. */
-[part="indicator"][data-single] {
-  padding-inline: var(--helix-space-none);
+   renders 1.2px wider than it is tall where a 1 does not. So the inset is what
+   the widest digit leaves of the circle, which keeps an icon beside the digit
+   off the ends of the mark: at none, the icon met the fill's edge. */
+[part="indicator"][data-single]:not([data-dot]) {
+  --_badge-glyph: 0.8em;
+
+  padding-inline: max(var(--helix-space-none), (var(--_badge-size) - var(--_badge-glyph)) / 2);
 }
 
 /* Arriving. The mark stays mounted with nothing to show, so this is a state
