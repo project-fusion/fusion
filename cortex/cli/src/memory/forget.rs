@@ -258,7 +258,25 @@ impl Memory {
         if gone.is_empty() {
             return Ok(None);
         }
-        Ok(Some(self.remove(gone).await?))
+        // Only what was just written goes. Another step can name the missing
+        // parent too, as a pass that restates an old fact does, and it stays.
+        let mut drawn = HashSet::new();
+        loop {
+            let more: Vec<Id> = written
+                .iter()
+                .filter(|node| !drawn.contains(&node.id))
+                .filter(|node| {
+                    let mut parents = node.derived_from.iter();
+                    parents.any(|parent| gone.contains(parent) || drawn.contains(parent))
+                })
+                .map(|node| node.id)
+                .collect();
+            if more.is_empty() {
+                break;
+            }
+            drawn.extend(more);
+        }
+        Ok(Some(self.remove(drawn).await?))
     }
 
     /// What forgetting `doomed` would remove from `before`, with nothing
