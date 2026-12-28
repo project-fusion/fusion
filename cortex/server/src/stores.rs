@@ -105,6 +105,7 @@ impl Stores {
         crate::trusted::prepare(&held).await?;
         crate::sources::prepare(&held).await?;
         crate::unread::prepare(&held).await?;
+        crate::witness::prepare(&held).await?;
         if let Err(refusal) = crate::sources::mend(&held).await {
             // Tried again when the store is next opened.
             crate::logged::line(&refusal.message);
@@ -268,7 +269,8 @@ impl Stores {
     /// `organization`'s memory, once the platform deleted it: its requests
     /// are withdrawn and lose their text, and what it shared stays the
     /// organization's under that name, as does each record of what it read,
-    /// approved, or set. A trust policy it turned on ends, as one does whose
+    /// approved, or set. The heads of its traces go, since they say when the
+    /// person worked. A trust policy it turned on ends, as one does whose
     /// person left. An account that never wrote here
     /// changes nothing, and so does relabeling again.
     ///
@@ -298,6 +300,9 @@ impl Stores {
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
         relabel_records(&self.held(organization)?, &author, DELETED_ACCOUNT).await?;
+        crate::witness::forget(&self.held(organization)?, account)
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
         store.relabel(&author, DELETED_ACCOUNT).await?;
         // A relabel writes outside the store's change log, so its readers
         // are told here: a service keeping the graph lets it go.

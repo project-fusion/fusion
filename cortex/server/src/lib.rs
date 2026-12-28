@@ -38,6 +38,7 @@ mod tokens;
 pub mod trusted;
 pub mod unread;
 mod wake;
+pub mod witness;
 mod worker;
 
 pub use accounts::STREAMS;

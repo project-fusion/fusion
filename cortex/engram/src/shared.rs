@@ -117,6 +117,21 @@ pub struct Recall {
     pub facts: Vec<Recalled>,
 }
 
+/// A head of a trace that the service holds.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Head {
+    /// Whose sign-in gave it.
+    pub account: String,
+    pub trace: Id,
+    pub seq: u64,
+    pub head: String,
+    /// When its person said the session ended there.
+    #[serde(default)]
+    pub closed_at: Option<DateTime<Utc>>,
+    /// When the service was first given it, by the service's own clock.
+    pub at: DateTime<Utc>,
+}
+
 /// How a client signs in to a service, and where a person approves, as the
 /// service itself says it.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
@@ -587,6 +602,61 @@ impl Shared {
     pub async fn why(&self, fact: Id) -> Result<Value> {
         self.organization_call(reqwest::Method::GET, &format!("facts/{}/why", fact.0), None)
             .await
+    }
+
+    /// Gives the service the `head` of this person's `trace` at the place
+    /// `seq`, to hold where they cannot change it, and answers when it was
+    /// first given. `closing` says the session ended there.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers: a conflict where it holds another head for
+    /// that place, and a refusal where the organization holds none.
+    pub async fn give_head(
+        &self,
+        trace: Id,
+        seq: u64,
+        head: &str,
+        closing: bool,
+    ) -> Result<DateTime<Utc>> {
+        let answer = self
+            .organization_call(
+                reqwest::Method::POST,
+                "traces/heads",
+                Some(json!({ "trace": trace, "seq": seq, "head": head, "closing": closing })),
+            )
+            .await?;
+        serde_json::from_value(answer["at"].clone())
+            .map_err(|error| Error::Storage(format!("the service's time did not read: {error}")))
+    }
+
+    /// Every head the service holds of `trace`, in order: this person's own,
+    /// or, for an owner or admin, everyone's.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn heads(&self, trace: Id) -> Result<Vec<Head>> {
+        let mut heads: Vec<Head> = Vec::new();
+        let mut after = 0;
+        loop {
+            let answer = self
+                .organization_call(
+                    reqwest::Method::GET,
+                    &format!("traces/heads?trace={}&after={after}", trace.0),
+                    None,
+                )
+                .await?;
+            let page: Vec<Head> =
+                serde_json::from_value(answer["heads"].clone()).map_err(|error| {
+                    Error::Storage(format!("the service's heads did not read: {error}"))
+                })?;
+            heads.extend(page);
+            match answer["next"].as_u64() {
+                Some(next) if next > after => after = next,
+                _ => return Ok(heads),
+            }
+        }
     }
 
     /// The sources approved to write into the organization's shared memory.

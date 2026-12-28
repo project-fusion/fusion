@@ -96,6 +96,11 @@ impl Server {
         let author = format!("account:{account}");
         // Their waiting requests first, so nothing of theirs is written after.
         requests::withdraw_all(&on.held, &author).await?;
+        // An owner or admin who forgets themselves keeps the heads they gave:
+        // nobody takes back what was held of their own trace.
+        if account != on.caller.account {
+            crate::witness::forget(&on.held, account).await?;
+        }
         let mut gone = Vec::new();
         // What any source wrote from them, such as their pull requests.
         let (_, written) = Self::forget_written(on, sources::Which::Principal(&author)).await?;
