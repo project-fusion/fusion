@@ -54,7 +54,7 @@ export const LANDING: PageCopy = {
       title: PROBLEM.title,
     },
     {
-      body: ['You enter one brand color, and Helix computes every token from it.'],
+      body: ['One theme sets the color, spacing, and corners of every component.'],
       kicker: 'Theming',
       title: 'Every Pair Helix Solves, Checked for Contrast',
     },
