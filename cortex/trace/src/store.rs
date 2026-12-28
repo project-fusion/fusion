@@ -1225,6 +1225,58 @@ mod tests {
 
     #[cfg(feature = "postgres")]
     #[tokio::test]
+    async fn a_node_written_while_its_parent_is_forgotten_never_loses_its_edge() {
+        fusion_cortex_core::postgres::in_scratch_schema(|location| async move {
+            let source = |content: &str, parents| {
+                let detail = crate::Detail::Source {
+                    content: content.into(),
+                    uri: None,
+                };
+                Node::new(detail, parents)
+            };
+            let store = Postgres::connect(&location).await.unwrap();
+            let parent = source("forgotten", vec![]);
+            store.append(Id::new(), &parent).await.unwrap();
+
+            // The delete waits at the parent's row, which a reader holds, and
+            // meanwhile another trace derives a node from it.
+            let database = fusion_cortex_core::postgres::Database::connect(&location)
+                .await
+                .unwrap();
+            let mut reader = database.begin().await.unwrap();
+            sqlx::query("SELECT 1 FROM nodes WHERE id = $1 FOR KEY SHARE")
+                .bind(parent.id.0)
+                .execute(&mut *reader)
+                .await
+                .unwrap();
+            let pause = || tokio::time::sleep(std::time::Duration::from_millis(500));
+            let deleting = tokio::spawn({
+                let (store, id) = (store.clone(), parent.id);
+                async move { store.delete_cascade(id).await }
+            });
+            pause().await;
+            let (other, child) = (Id::new(), source("derived", vec![parent.id]));
+            let writing = tokio::spawn({
+                let (store, child) = (store.clone(), child.clone());
+                async move { store.append(other, &child).await }
+            });
+            pause().await;
+            reader.rollback().await.unwrap();
+            deleting.await.unwrap().unwrap();
+            writing.await.unwrap().unwrap();
+
+            // Written after the forget, it still names what it came from, so
+            // forgetting that again reaches it.
+            let kept = store.load(other).await.unwrap();
+            assert_eq!(kept.get(child.id).unwrap().derived_from, [parent.id]);
+            store.delete_cascade(parent.id).await.unwrap();
+            assert!(store.load(other).await.unwrap().is_empty());
+        })
+        .await;
+    }
+
+    #[cfg(feature = "postgres")]
+    #[tokio::test]
     async fn a_nul_is_kept_in_a_postgres_node_and_indexed_as_a_space() {
         use crate::search::{Query, Search};
         fusion_cortex_core::postgres::in_scratch_schema(|location| async move {

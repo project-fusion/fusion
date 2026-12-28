@@ -153,13 +153,22 @@ impl Postgres {
 
     /// Deletes the nodes `ids` names, and every node of `trace` where one is
     /// named, with every node derived from them in any trace, though the node
-    /// itself is gone already, in one transaction. Each trace is read under
-    /// the lock its appends take, so none lands between the read and the
-    /// delete, and the locks are taken in one order, so two deletes that reach
-    /// the same traces wait for each other in turn.
+    /// itself is gone already, in one transaction.
+    ///
+    /// **No append runs beside it**, in any trace ([`FORGETTING`]): one that
+    /// derives from a node going now would otherwise land after its trace was
+    /// passed over, and stay with its edge taken away. Each trace is read
+    /// under the lock its appends take too, for a process from before that
+    /// lock, and those are taken in one order, so two deletes that reach the
+    /// same traces wait for each other in turn.
     async fn remove(&self, ids: &[uuid::Uuid], trace: Option<Id>) -> Result<Vec<Id>> {
         let database = &self.database;
         let mut transaction = database.begin().await?;
+        database
+            .query(FORGETTING)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         let reached: Vec<uuid::Uuid> = database
             .scalar(concat!(
                 doomed!(),
@@ -231,6 +240,16 @@ impl Postgres {
     }
 }
 
+/// Taken first by a delete, until its transaction ends: it waits for every
+/// append in the schema, and they wait for it. The two-part key is in a space
+/// of its own, apart from the traces' locks.
+const FORGETTING: &str =
+    "SELECT pg_advisory_xact_lock(hashtext('trace forgetting'), hashtext(current_schema()))";
+
+/// Taken first by an append, beside every other append: see [`FORGETTING`].
+const APPENDING: &str =
+    "SELECT pg_advisory_xact_lock_shared(hashtext('trace forgetting'), hashtext(current_schema()))";
+
 /// Takes the lock an append to `trace` takes, until `transaction` ends.
 async fn hold(database: &Database, transaction: &mut sqlx::PgConnection, trace: Id) -> Result<()> {
     database
@@ -253,6 +272,11 @@ impl Store for Postgres {
         let detail = serde_json::to_string(&node.detail).map_err(storage_error)?;
         let database = &self.database;
         let mut transaction = database.begin().await?;
+        database
+            .query(APPENDING)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         hold(database, &mut transaction, trace).await?;
         database
             .query(
