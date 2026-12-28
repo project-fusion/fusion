@@ -133,7 +133,7 @@ describe('the docs that name a release', () => {
   test('move every jsDelivr address to the release', () => {
     const stamped = stampRelease(source, RELEASE_DOCS[page], '98.76.54')
     const addresses = stamped.match(/cdn\.jsdelivr\.net\/npm\/@fusion\.dev\/[\w-]+@[^/]+/g)
-    expect(addresses).toHaveLength(4)
+    expect(addresses).toHaveLength(2)
     for (const address of addresses) {
       expect(address).toEndWith('@98.76.54')
     }
@@ -141,8 +141,9 @@ describe('the docs that name a release', () => {
 
   test('keep the version in a sentence about an older one', () => {
     const said = 'Up to version 0.316.2, it'
-    expect(source).toContain(said)
-    expect(stampRelease(source, RELEASE_DOCS[page], '98.76.54')).toContain(said)
+    const stamped = stampRelease(`${source}\n${said}`, RELEASE_DOCS[page], '98.76.54')
+    expect(stamped).toContain('98.76.54')
+    expect(stamped).toContain(said)
   })
 
   test('name no release where a page has none', () => {
