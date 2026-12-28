@@ -782,6 +782,10 @@ helix-code-block .tok-bool {
 
 /* The light can pass behind the code. On its light-mode blue, the library's own
    steps measure from 3.8:1, and 0.06 darker measures from 4.9:1. */
+helix-code-block {
+  --helix-syntax-shift-light: -0.06;
+}
+
 helix-code-block
   :is(
     .tok-keyword,
@@ -795,8 +799,14 @@ helix-code-block
     .tok-bool
   ) {
   color: light-dark(
-    oklch(from var(--code-ink, var(--helix-color-foreground)) calc(l - 0.06) c h),
-    var(--code-ink, var(--helix-color-foreground))
+    oklab(
+      from var(--code-ink, var(--helix-color-foreground)) calc(l + var(--helix-syntax-shift-light))
+        a b
+    ),
+    oklab(
+      from var(--code-ink, var(--helix-color-foreground)) calc(l + var(--helix-syntax-shift-dark)) a
+        b
+    )
   );
 }
 
