@@ -26,6 +26,12 @@
   text-align: center;
 }
 
+/* No numbers are along the bottom here, so the title takes their row. A Listen
+   button or a summary would otherwise be placed between the bars and it. */
+:host([orientation="horizontal"][value-axis="none"]:not([secondary])) [part="x-name"] {
+  grid-row: 2;
+}
+
 [part="y-name"] {
   inset-block-start: 0;
   inset-inline-start: 0;

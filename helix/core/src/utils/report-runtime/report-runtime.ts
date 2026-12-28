@@ -125,6 +125,8 @@ export type RuntimeKind =
   | 'too-many-words'
   /** A chart was asked to space its readings by time, and one has no time or is out of order. Development builds only. */
   | 'unplaced-times'
+  /** A chart's `reference-lines` has an entry that does not start with a number. Development builds only. */
+  | 'unread-reference-line'
   /** A filter field marks more than one operator as its default. */
   | 'two-default-operators'
   /** A Quote's text starts or ends with a quotation mark, so the browser's marks double it. */

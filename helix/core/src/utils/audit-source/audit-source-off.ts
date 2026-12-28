@@ -15,3 +15,6 @@ export const auditData: typeof auditShape = () => {}
 
 /** The time axis warning in a production build: nothing. See `audit-source.ts`. */
 export const auditTimes = (_host: HTMLElement): void => {}
+
+/** The unread reference line warning in a production build: nothing. See `audit-source.ts`. */
+export const auditReferences = (_host: HTMLElement, _entry: string): void => {}

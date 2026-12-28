@@ -1,4 +1,10 @@
-import { customElement, PLOT_WIDTH, reducedMotion, rowLabels } from '@fusion.dev/helix-core'
+import {
+  type AxisPlaces,
+  customElement,
+  PLOT_WIDTH,
+  reducedMotion,
+  rowLabels,
+} from '@fusion.dev/helix-core'
 import { HelixHeadlessLineChart } from '@fusion.dev/helix-headless/line-chart'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
@@ -161,6 +167,12 @@ export class HelixLineChart extends HelixHeadlessLineChart {
   /** The readings' names at the last render, to tell a window that moved along from new data. */
   private namesBefore: string[] | undefined
 
+  /** The headless tier's own, which it keeps out of its published types. */
+  declare private readonly axisPlaces: AxisPlaces
+
+  /** Where the readings stood at the last render, which the slide starts from. */
+  private placesBefore: AxisPlaces | undefined
+
   /**
    * **A window of readings that moves along slides.** Where the new readings
    * are the old ones less the first one, two or three, with as many new ones
@@ -175,7 +187,16 @@ export class HelixLineChart extends HelixHeadlessLineChart {
     const names = rowLabels(this.sourceRows)
     const before = this.namesBefore
     this.namesBefore = names
-    if (!before || before.length !== names.length || names.length < 3 || reducedMotion()) {
+    const stood = this.placesBefore
+    const places = this.axisPlaces
+    this.placesBefore = places
+    if (
+      !before ||
+      !stood ||
+      before.length !== names.length ||
+      names.length < 3 ||
+      reducedMotion()
+    ) {
       return
     }
     let moved = 0
@@ -186,6 +207,15 @@ export class HelixLineChart extends HelixHeadlessLineChart {
     }
     if (moved === 0) {
       return
+    }
+    /* By as far as the readings kept have moved. Under `category-scale="time"`
+       a new gap can stretch or squeeze the axis, and then they have not moved
+       as one and there is no slide that is true. */
+    const shift = stood.center(moved) - places.center(0)
+    for (let at = 1; at + moved < names.length; at += 1) {
+      if (Math.abs(stood.center(at + moved) - places.center(at) - shift) > 0.5) {
+        return
+      }
     }
     /* Timed by `--chart-move-duration` and `--chart-move-easing` where the
        page sets them. Where the page sets no curve, the slide keeps
@@ -200,8 +230,6 @@ export class HelixLineChart extends HelixHeadlessLineChart {
     if (!(duration >= 1)) {
       return
     }
-    const slot = PLOT_WIDTH / names.length
-    const step = (PLOT_WIDTH - slot) / (names.length - 1)
     const easing =
       style.getPropertyValue('--chart-move-easing').trim() ||
       style.getPropertyValue('--helix-easing-standard').trim() ||
@@ -213,7 +241,7 @@ export class HelixLineChart extends HelixHeadlessLineChart {
          run its own transition under the slide. */
       one.style.transition = 'none'
       const slide = one.animate?.(
-        [{ transform: `translateX(${step * moved}px)` }, { transform: 'none' }],
+        [{ transform: `translateX(${(shift / 100) * PLOT_WIDTH}px)` }, { transform: 'none' }],
         { duration, easing },
       )
       const done = (): void => {

@@ -14,6 +14,13 @@ describe('referenceLinesOf', () => {
     expect(referenceLinesOf('Target; ;12 Goal;')).toEqual([{ label: 'Goal', value: 12 }])
     expect(referenceLinesOf([{ value: Number.NaN }, { value: 3 }])).toEqual([{ value: 3 }])
     expect(referenceLinesOf(undefined)).toEqual([])
+    expect(referenceLinesOf('1,000 Target; 50% Half')).toEqual([])
+  })
+
+  test('takes what a page that is not typed can pass', () => {
+    expect(referenceLinesOf(500 as never)).toEqual([{ label: '', value: 500 }])
+    expect(referenceLinesOf([null] as never)).toEqual([])
+    expect(referenceLinesOf({ value: 3 } as never)).toEqual([])
   })
 })
 
@@ -32,6 +39,23 @@ describe('placeReferences', () => {
       { at: 50, side: 'below' },
     ])
   })
+})
+
+test('placeReferences stacks words above the lines at the bottom of the plot', () => {
+  expect(placeReferences([99, 100], 10)).toEqual([
+    { at: 89, side: 'above' },
+    { at: 99, side: 'above' },
+  ])
+  expect(placeReferences([20, 100, 98], 10)).toEqual([
+    { at: 20, side: 'above' },
+    { at: 98, side: 'above' },
+    { at: 88, side: 'above' },
+  ])
+})
+
+test('rowReferences keeps words that face each other across the middle apart', () => {
+  expect(rowReferences([40, 72])).toEqual([0, 1])
+  expect(rowReferences([15, 80])).toEqual([0, 0])
 })
 
 test('rowReferences stands the words of upright lines close together in rows', () => {

@@ -1,5 +1,6 @@
 import { html, nothing, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
+import { auditReferences } from '#audit-source'
 import type { HelixElement } from '../../helix-element/helix-element.js'
 import {
   placeReferences,
@@ -107,8 +108,9 @@ export const MixinChartAxes = <T extends Constructor<HelixElement>>(
     /**
      * Lines across the plot at values to measure the readings against, such
      * as a target: `reference-lines="500 Target; 320 Last year"`. Each is a
-     * value, a space, and its name, with `;` between two. As a property, it
-     * also takes a list of `{ value, label }`.
+     * value, a space, and its name, with `;` between two. Write the value as
+     * `1000`, since an entry that does not start with a number is left out. As
+     * a property, it also takes a list of `{ value, label }`.
      *
      * The scale stretches to hold every line, unless `min` or `max` sets its
      * end, and a line past a set end is left out. Each is named beside it and
@@ -138,9 +140,15 @@ export const MixinChartAxes = <T extends Constructor<HelixElement>>(
 
     protected referencesOn(axis: 'x' | 'y' = 'y'): ReferenceLine[] {
       if (this.readLines === undefined || this.readLines.written !== this.referenceLines) {
-        this.readLines = {
-          lines: referenceLinesOf(this.referenceLines),
-          written: this.referenceLines,
+        const written = this.referenceLines
+        this.readLines = { lines: referenceLinesOf(written), written }
+        if (typeof written === 'string') {
+          const missed = written
+            .split(';')
+            .find((entry) => entry.trim() !== '' && referenceLinesOf(entry).length === 0)
+          if (missed !== undefined) {
+            auditReferences(this, missed.trim())
+          }
         }
       }
       return this.readLines.lines.filter((one) => (one.axis ?? 'y') === axis)
