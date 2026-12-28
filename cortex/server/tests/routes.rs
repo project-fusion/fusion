@@ -5724,3 +5724,49 @@ async fn forgetting_a_person_or_a_call_needs_a_recent_sign_in() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_forgotten_persons_items_stay_forgotten_when_their_source_sends_them_again() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(100).await;
+        let from = |key: &str, text: &str, who: &str| item(key, "pr", "helix", text, who);
+        let both = json!([
+            from("pr:1", "Dana wrote one.", "github:dana"),
+            from("pr:2", "Bob wrote two.", "github:bob"),
+        ]);
+        let (status, answer) = world.sends(&token, both.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let dana = "principals/github%3Adana";
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, dana, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+
+        // The same text, then an edit of it: neither returns.
+        let (_, answer) = world.sends(&token, both).await;
+        assert_eq!(answer["written"], json!(0), "{answer}");
+        assert_eq!(answer["skipped"], json!(2), "{answer}");
+        let edited = json!([from("pr:1", "Dana wrote one, edited.", "github:dana")]);
+        let (_, answer) = world.sends(&token, edited).await;
+        assert_eq!(answer["skipped"], json!(1), "{answer}");
+        assert_eq!(store.authored("source:feed").await.unwrap().len(), 1);
+        let named = "SELECT COUNT(*) FROM forgotten_items
+                     WHERE forgotten_items::text LIKE '%dana%' OR key_hash LIKE '%pr:1%'";
+        assert_eq!(world.number(named).await, 0, "neither is named");
+
+        // What they write from then on is new, and is written.
+        let later = json!([from("pr:3", "Dana wrote three.", "github:dana")]);
+        let (_, answer) = world.sends(&token, later.clone()).await;
+        assert_eq!(answer["written"], json!(1), "{answer}");
+
+        // An item its source removed may return.
+        let removed = json!({ "keys": ["pr:3"] });
+        world
+            .call_with(&token, Method::POST, "sources/feed/removals", removed)
+            .await;
+        let (_, answer) = world.sends(&token, later).await;
+        assert_eq!(answer["written"], json!(1), "{answer}");
+    })
+    .await;
+}

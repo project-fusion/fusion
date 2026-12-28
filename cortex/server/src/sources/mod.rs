@@ -15,8 +15,10 @@
 //! forgotten once the new one is consolidated, so confirmations are carried
 //! over first (the worker's `settle`). Each call is a batch, which an owner
 //! or admin can forget whole, and each item records the person it came
-//! from, its principal, so forgetting that person forgets it too.
+//! from, its principal, so forgetting that person forgets it too, and it
+//! stays forgotten when the source sends it again.
 
+mod forgotten;
 mod grants;
 mod items;
 mod origins;
@@ -28,6 +30,8 @@ use fusion_cortex_engram::Trust;
 
 use crate::Refusal;
 
+use forgotten::FORGOTTEN;
+pub(crate) use forgotten::{forget_for_good, stay};
 pub use grants::{approve, grant, listed, Approval, Grant, Writer};
 pub(crate) use grants::{drop_grant, grant_in, grant_of, write_grant};
 pub use items::{
@@ -124,14 +128,14 @@ pub(crate) const KIND_STEP: &str = "
 /// The trust every source item is written at.
 pub const TRUST: Trust = Trust::Untrusted;
 
-/// Adds [`REPLACED`]'s column where a store has none, each time one is
-/// opened. As with [`crate::trusted::prepare`] it is no step of the schema's
+/// Adds [`REPLACED`]'s column and [`FORGOTTEN`]'s table where a store has
+/// none, each time one is opened. As with [`crate::trusted::prepare`] it is no step of the schema's
 /// version, so an earlier release still opens the store, and never reads
 /// it.
 ///
 /// # Errors
 ///
-/// [`Error::Storage`] where the column cannot be added.
+/// [`Error::Storage`] where either cannot be added.
 ///
 /// [`Error::Storage`]: fusion_cortex_core::Error::Storage
 pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
@@ -149,6 +153,23 @@ pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
     .map_err(storage)?;
     if !made {
         sqlx::raw_sql(REPLACED)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+    }
+    let made: bool = sqlx::query_scalar("SELECT to_regclass('forgotten_items') IS NOT NULL")
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(storage)?;
+    if !made {
+        // Two services that open the store at once make it in turn.
+        sqlx::query(
+            "SELECT pg_advisory_xact_lock(hashtext('forgotten_items:' || current_schema()))",
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(storage)?;
+        sqlx::raw_sql(FORGOTTEN)
             .execute(&mut *tx)
             .await
             .map_err(storage)?;

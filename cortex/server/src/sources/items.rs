@@ -427,14 +427,18 @@ pub fn content(item: &Item) -> String {
 /// item sent again is skipped.
 #[must_use]
 pub fn hash(item: &Item) -> String {
+    digest(&[&item.scope, &item.kind, &item.author, &content(item)])
+}
+
+/// The SHA-256 of `parts`, with a zero byte between each, in hexadecimal.
+pub(super) fn digest(parts: &[&str]) -> String {
     let mut digest = aws_lc_rs::digest::Context::new(&aws_lc_rs::digest::SHA256);
-    digest.update(item.scope.as_bytes());
-    digest.update(&[0]);
-    digest.update(item.kind.as_bytes());
-    digest.update(&[0]);
-    digest.update(item.author.as_bytes());
-    digest.update(&[0]);
-    digest.update(content(item).as_bytes());
+    for (at, part) in parts.iter().enumerate() {
+        if at > 0 {
+            digest.update(&[0]);
+        }
+        digest.update(part.as_bytes());
+    }
     digest
         .finish()
         .as_ref()

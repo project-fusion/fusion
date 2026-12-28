@@ -170,6 +170,9 @@ impl Server {
                 .collect();
             episodes.extend(&replaced);
             gone.extend(write.forget_quoted(&episodes).await.map_err(stored)?);
+            if matches!(which, sources::Which::Principal(_)) {
+                sources::forget_for_good(&mut write, &items).await?;
+            }
             sources::unkeep(&mut write, &items).await?;
             write.finish().await.map_err(stored)?;
             forgotten += items.len();
@@ -181,6 +184,7 @@ impl Server {
 
     /// `DELETE principals/{principal}`: forgets what every source wrote from
     /// one principal, such as `github:<login>`, who has no account here.
+    /// Those items stay forgotten when their source sends them again.
     pub(super) async fn forget_principal(on: &On<'_>, principal: &str) -> Answered {
         if !on.caller.role.decides() {
             return Err(Refusal::forbidden(

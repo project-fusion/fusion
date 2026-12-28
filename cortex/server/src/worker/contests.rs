@@ -299,7 +299,7 @@ impl Worker {
         if crate::sources::take(&mut write, source).await.is_err() {
             return Ok(());
         }
-        let storage = |refusal: crate::Refusal| Error::Storage(refusal.message);
+        let storage = |refusal: Refusal| Error::Storage(refusal.message);
         crate::trusted::edited(&mut write, old, episode)
             .await
             .map_err(storage)?;
