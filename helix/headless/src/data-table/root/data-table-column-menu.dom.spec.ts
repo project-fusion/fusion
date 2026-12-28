@@ -257,7 +257,7 @@ describe('a column menu', () => {
 })
 
 describe('a sort by several columns', () => {
-  const several = async (attrs = 'multi-sort'): Promise<Table> => {
+  const several = async (attrs = 'multiple-sort'): Promise<Table> => {
     const element = (await mountMarkup(`<helix-headless-data-table ${attrs} label="Assets">
       <helix-headless-table-column field="name" menu sortable>Name</helix-headless-table-column>
       <helix-headless-table-column field="size" menu sortable>Size</helix-headless-table-column>
@@ -285,14 +285,14 @@ describe('a sort by several columns', () => {
     expect(await press(element, 'name')).toBe('name:asc')
   })
 
-  test('Shift changes nothing without `multi-sort`', async () => {
+  test('Shift changes nothing without `multiple-sort`', async () => {
     const element = await several('')
     await press(element, 'kind')
     expect(await press(element, 'size', true)).toBe('size:asc')
   })
 
   test('the menu adds, turns, and takes out a column', async () => {
-    const element = await several('multi-sort default-sort="kind:asc"')
+    const element = await several('multiple-sort default-sort="kind:asc"')
     await choose(element, 'size', 'descending')
     expect(element.sort).toBe('kind:asc,size:desc')
     await choose(element, 'size', 'ascending')
@@ -302,7 +302,7 @@ describe('a sort by several columns', () => {
   })
 
   test('each heading shows its place, and `aria-sort` stays on the first', async () => {
-    const element = await several('multi-sort sort="kind:asc,size:desc"')
+    const element = await several('multiple-sort sort="kind:asc,size:desc"')
     const cell = (field: string): Element | null | undefined =>
       column(element, field).shadowRoot?.querySelector('[part~="column"]')
     const place = (field: string): string | undefined =>
@@ -310,7 +310,8 @@ describe('a sort by several columns', () => {
       undefined
     expect([place('kind'), place('size'), place('name')]).toEqual(['1', '2', undefined])
     expect(cell('kind')?.getAttribute('aria-sort')).toBe('ascending')
-    expect(cell('size')?.getAttribute('aria-sort')).toBe('none')
+    expect(cell('size')?.hasAttribute('aria-sort')).toBe(false)
+    expect(cell('name')?.getAttribute('aria-sort')).toBe('none')
     expect(cell('size')?.getAttribute('aria-description')).toBe('Sorted by Size, descending')
     element.sort = 'kind:asc'
     await settle(element)
