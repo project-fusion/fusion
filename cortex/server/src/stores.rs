@@ -300,7 +300,7 @@ impl Stores {
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
         relabel_records(&self.held(organization)?, &author, DELETED_ACCOUNT).await?;
-        crate::witness::forget(&self.held(organization)?, account)
+        crate::witness::forget(&self.held(organization)?, &author)
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
         store.relabel(&author, DELETED_ACCOUNT).await?;

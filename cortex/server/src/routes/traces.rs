@@ -23,7 +23,7 @@ impl Server {
         }
         let giving: witness::Giving = serde_json::from_slice(on.request.body())
             .map_err(|_| bad("Give the trace, its last link's `seq`, and its `head`."))?;
-        let (at, new) = witness::give(&on.held, &on.caller.account, &giving).await?;
+        let (at, new) = witness::give(&on.held, &on.caller.author(), &giving, Utc::now()).await?;
         let status = if new {
             StatusCode::CREATED
         } else {
@@ -36,20 +36,29 @@ impl Server {
     /// trace, a page at a time, where `next` is the `after` of the next. With
     /// no `trace`, the last head of each, from before `before`.
     ///
-    /// **An owner or admin reads everyone's, and anyone else their own.** What
-    /// was held stays readable after the setting is turned off.
+    /// **An owner or admin reads everyone's, and anyone else their own.** The
+    /// list with no `trace` says when each person worked, so everyone's needs
+    /// an owner's or admin's own session, and their agent reads their own.
+    /// What was held stays readable after the setting is turned off.
     pub(super) async fn heads(on: &On<'_>) -> Answered {
         let asked = query(on.request);
         let own = on.caller.account.as_str();
+        let everyones = if asked.contains_key("trace") {
+            on.caller.role.decides()
+        } else {
+            on.caller.decides_from_a_session()
+        };
         let account = match asked.get("account").map(String::as_str) {
-            Some(account) if account != own && !on.caller.role.decides() => {
+            Some(account) if account != own && !everyones => {
                 return Err(Refusal::forbidden(
-                    "Only an owner or admin reads the heads of someone else's traces.",
+                    "Only an owner or admin reads the heads of someone else's traces, and the list of them in their own session.",
                 ));
             }
             Some(account) => Some(account),
-            None => (!on.caller.role.decides()).then_some(own),
-        };
+            None => (!everyones).then_some(own),
+        }
+        .map(|account| format!("account:{account}"));
+        let account = account.as_deref();
         let Some(trace) = asked.get("trace") else {
             let before = asked
                 .get("before")

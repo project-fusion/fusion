@@ -26,6 +26,8 @@ use crate::Refusal;
 
 const TABLE: &str = "
     CREATE TABLE IF NOT EXISTS witnessed_heads (
+        -- `account:<id>`, as every table names a person, so a copy of a
+        -- person's data finds their rows here too.
         account TEXT NOT NULL,
         trace UUID NOT NULL,
         seq BIGINT NOT NULL,
@@ -75,6 +77,7 @@ impl Giving {
 /// A head the service holds.
 #[derive(Clone, Debug, Serialize)]
 pub struct Head {
+    /// The id of the account that gave it.
     pub account: String,
     pub trace: Uuid,
     pub seq: i64,
@@ -122,9 +125,17 @@ pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
     tx.commit().await.map_err(storage)
 }
 
+/// The id in `author`, which the table holds as `account:<id>`.
+fn bare(author: String) -> String {
+    match author.strip_prefix("account:") {
+        Some(id) => id.to_owned(),
+        None => author,
+    }
+}
+
 fn head(row: &sqlx::postgres::PgRow) -> Result<Head, Refusal> {
     Ok(Head {
-        account: row.try_get("account").map_err(failed)?,
+        account: bare(row.try_get("account").map_err(failed)?),
         at: row.try_get("at").map_err(failed)?,
         closed_at: row.try_get("closed_at").map_err(failed)?,
         head: row.try_get("head").map_err(failed)?,
@@ -133,8 +144,10 @@ fn head(row: &sqlx::postgres::PgRow) -> Result<Head, Refusal> {
     })
 }
 
-/// Holds the head `giving` names for `account`, and answers when it was first
-/// given, with whether that was now.
+/// Holds the head `giving` names for `author`, `account:<id>`, given at
+/// `now`, and answers when it was first given, with whether that was now.
+/// **The time is always the one the table holds**, which keeps microseconds
+/// where a clock can read finer, so the first answer and a later one agree.
 ///
 /// # Errors
 ///
@@ -143,8 +156,9 @@ fn head(row: &sqlx::postgres::PgRow) -> Result<Head, Refusal> {
 /// or [`GIVEN_IN_A_DAY`], or a refusal where the table cannot be written.
 pub async fn give(
     held: &Database,
-    account: &str,
+    author: &str,
     giving: &Giving,
+    now: DateTime<Utc>,
 ) -> Result<(DateTime<Utc>, bool), Refusal> {
     if !giving.plain() {
         return Err(Refusal::new(
@@ -153,12 +167,10 @@ pub async fn give(
             "Give the trace, its last link's `seq`, from 1, and its `head`, 64 lowercase hexadecimal digits.",
         ));
     }
-    // As the table keeps it, so the first answer and every later one agree.
-    let now = fusion_cortex_engram::now();
     let mut tx = held.begin().await.map_err(failed)?;
     // One account's heads are taken in turn, so its limits hold.
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('witnessed:' || current_schema() || $1))")
-        .bind(account)
+        .bind(author)
         .execute(&mut *tx)
         .await
         .map_err(failed)?;
@@ -166,7 +178,7 @@ pub async fn give(
         "SELECT account, trace, seq, head, closed_at, at FROM witnessed_heads
          WHERE account = $1 AND trace = $2 AND seq = $3",
     )
-    .bind(account)
+    .bind(author)
     .bind(giving.trace)
     .bind(giving.seq)
     .fetch_optional(&mut *tx)
@@ -186,7 +198,7 @@ pub async fn give(
                 "UPDATE witnessed_heads SET closed_at = $4
                  WHERE account = $1 AND trace = $2 AND seq = $3",
             )
-            .bind(account)
+            .bind(author)
             .bind(giving.trace)
             .bind(giving.seq)
             .bind(now)
@@ -201,7 +213,7 @@ pub async fn give(
         "SELECT COUNT(*) FILTER (WHERE at > $2) AS minute, COUNT(*) AS day
          FROM witnessed_heads WHERE account = $1 AND at > $3",
     )
-    .bind(account)
+    .bind(author)
     .bind(now - chrono::Duration::minutes(1))
     .bind(now - chrono::Duration::days(1))
     .fetch_one(&mut *tx)
@@ -216,25 +228,26 @@ pub async fn give(
             "You gave too many heads. Try again later.",
         ));
     }
-    sqlx::query(
+    let at = sqlx::query_scalar(
         "INSERT INTO witnessed_heads (account, trace, seq, head, closed_at, at)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING at",
     )
-    .bind(account)
+    .bind(author)
     .bind(giving.trace)
     .bind(giving.seq)
     .bind(&giving.head)
     .bind(giving.closing.then_some(now))
     .bind(now)
-    .execute(&mut *tx)
+    .fetch_one(&mut *tx)
     .await
     .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
-    Ok((now, true))
+    Ok((at, true))
 }
 
 /// The heads held of `trace` after the place `after`, in order, at most
-/// [`LISTED`]: `account`'s own, or everyone's where it is none. **Two
+/// [`LISTED`]: `author`'s own, or everyone's where it is none. **Two
 /// accounts can give heads for one trace**, so each names its account, and a
 /// reader takes those of the person whose trace it is.
 ///
@@ -243,7 +256,7 @@ pub async fn give(
 /// A refusal where the table cannot be read.
 pub async fn of(
     held: &Database,
-    account: Option<&str>,
+    author: Option<&str>,
     trace: Uuid,
     after: i64,
 ) -> Result<Vec<Head>, Refusal> {
@@ -254,7 +267,7 @@ pub async fn of(
          ORDER BY seq, account LIMIT $4",
     )
     .bind(trace)
-    .bind(account)
+    .bind(author)
     .bind(after)
     .bind(i64::try_from(LISTED).unwrap_or(i64::MAX))
     .fetch_all(&mut *tx)
@@ -265,7 +278,7 @@ pub async fn of(
 }
 
 /// The head last given of each trace, newest first, at most [`LISTED`], from
-/// before `before` where it is given: `account`'s own, or everyone's. **The
+/// before `before` where it is given: `author`'s own, or everyone's. **The
 /// last by time and not by place**, since a member can name any place. One
 /// with no `closed_at` went on after it, or stopped without a word.
 ///
@@ -274,7 +287,7 @@ pub async fn of(
 /// A refusal where the table cannot be read.
 pub async fn latest(
     held: &Database,
-    account: Option<&str>,
+    author: Option<&str>,
     before: Option<DateTime<Utc>>,
 ) -> Result<Vec<Head>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
@@ -287,7 +300,7 @@ pub async fn latest(
          WHERE $2::timestamptz IS NULL OR at < $2
          ORDER BY at DESC LIMIT $3",
     )
-    .bind(account)
+    .bind(author)
     .bind(before)
     .bind(i64::try_from(LISTED).unwrap_or(i64::MAX))
     .fetch_all(&mut *tx)
@@ -297,16 +310,16 @@ pub async fn latest(
     rows.iter().map(head).collect()
 }
 
-/// Deletes every head `account` gave: they say when a person worked, so they
+/// Deletes every head `author` gave: they say when a person worked, so they
 /// go with the person.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub(crate) async fn forget(held: &Database, account: &str) -> Result<(), Refusal> {
+pub(crate) async fn forget(held: &Database, author: &str) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     sqlx::query("DELETE FROM witnessed_heads WHERE account = $1")
-        .bind(account)
+        .bind(author)
         .execute(&mut *tx)
         .await
         .map_err(failed)?;

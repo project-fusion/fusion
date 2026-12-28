@@ -99,7 +99,7 @@ impl Server {
         // An owner or admin who forgets themselves keeps the heads they gave:
         // nobody takes back what was held of their own trace.
         if account != on.caller.account {
-            crate::witness::forget(&on.held, account).await?;
+            crate::witness::forget(&on.held, &author).await?;
         }
         let mut gone = Vec::new();
         // What any source wrote from them, such as their pull requests.

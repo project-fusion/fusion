@@ -514,6 +514,46 @@ fn a_trace_s_file_is_checked_against_a_head_someone_else_held() {
         (code, &report["withheld"][0]["start"]),
         (Some(1), &1.into())
     );
+    let said = |text: &str| {
+        std::fs::write(&file, text).unwrap();
+        let args = ["trace", "verify", file.to_str().unwrap(), "--heads"];
+        let output = run.cortex(&[&args[..], &[heads.to_str().unwrap()]].concat());
+        assert_eq!(output.status.code(), Some(1));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let missing = "Missing from the file, though the chain had it: 1 (step ";
+    let gap = said(&without.join("\n"));
+    assert!(
+        gap.lines()
+            .nth(1)
+            .unwrap()
+            .contains(&format!("{missing}1).")),
+        "{gap}"
+    );
+    // The end cut off, with a head held before it too: what is left is
+    // unchanged, and the first line says what is not here.
+    let links: Vec<(&str, Value)> = text
+        .lines()
+        .map(|line| (line, serde_json::from_str::<Value>(line).unwrap()))
+        .filter(|(_, line)| line["line"] == "link")
+        .collect();
+    let [.., (_, before), (end, _)] = &links[..] else {
+        panic!("the trace has two steps or more: {text}");
+    };
+    let mut both = held.clone();
+    both.as_array_mut().unwrap().push(serde_json::json!(
+        { "trace": trace, "seq": before["seq"], "head": before["head"], "at": "2026-12-28T11:00:00Z" }
+    ));
+    std::fs::write(&heads, both.to_string()).unwrap();
+    let cut: Vec<&str> = text.lines().filter(|line| line != end).collect();
+    let cut = said(&cut.join("\n"));
+    let first = cut.lines().nth(1).unwrap();
+    assert!(
+        first.contains(&format!("{missing}{}).", last["seq"])),
+        "{cut}"
+    );
+    assert!(cut.contains("unchanged since witnessed"), "{cut}");
+
     // A head of another trace is a mistake, and no sign of a change.
     let other = held
         .to_string()

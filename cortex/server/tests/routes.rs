@@ -4183,6 +4183,11 @@ async fn the_first_head_given_for_a_place_in_a_trace_stands() {
         assert_eq!(length(&all, "heads"), 3, "an admin reads everyone's: {all}");
         let (_, last) = read("page-carol", "traces/heads?account=bob".to_owned()).await;
         assert_eq!(length(&last, "traces"), 1);
+        // Her agent does not read when everyone works, and she does.
+        let (_, own_only) = read("cli-carol", "traces/heads".to_owned()).await;
+        assert_eq!(length(&own_only, "traces"), 0);
+        let (status, _) = read("cli-carol", "traces/heads?account=bob".to_owned()).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
         // The last by time: place 2 came after place 3.
         assert_eq!(last["traces"][0]["seq"], json!(2));
         assert!(own["heads"][0]["closed_at"].is_null());
@@ -4196,12 +4201,12 @@ async fn the_first_head_given_for_a_place_in_a_trace_stands() {
         assert_eq!(status, StatusCode::OK, "{answer}");
         assert_eq!(
             world
-                .number("SELECT COUNT(*) FROM witnessed_heads WHERE account = 'carol'")
+                .number("SELECT COUNT(*) FROM witnessed_heads WHERE account = 'account:carol'")
                 .await,
             1
         );
         world
-            .run("DELETE FROM witnessed_heads WHERE account = 'carol'".to_owned())
+            .run("DELETE FROM witnessed_heads WHERE account = 'account:carol'".to_owned())
             .await;
 
         // They say when a person worked, so they go with the person.
@@ -4222,6 +4227,43 @@ async fn the_first_head_given_for_a_place_in_a_trace_stands() {
     .await;
 }
 
+/// Postgres keeps a time to the microsecond, and Linux's clock reads finer.
+#[tokio::test]
+async fn an_answer_gives_a_time_as_every_later_read_does() {
+    within(|world| async move {
+        // Opening the store makes its tables.
+        world.stores.store(world.organization).await.unwrap();
+        let held = world.stores.held(world.organization).unwrap();
+        let body = json!({ "trace": Uuid::now_v7(), "seq": 1, "head": "a".repeat(64) });
+        let giving = serde_json::from_value(body).unwrap();
+        let finer = DateTime::from_timestamp_nanos(1_798_459_200_123_456_789);
+        for new in [true, false] {
+            let (at, first) =
+                fusion_cortex_server::witness::give(&held, "account:bob", &giving, finer)
+                    .await
+                    .unwrap();
+            assert_eq!((at.timestamp_subsec_nanos(), first), (123_456_000, new));
+        }
+
+        let asked = json!({ "purpose": "share", "items": [
+            { "text": "Deploys are on Fridays.", "scope": { "kind": "project", "name": "web" } }
+        ] });
+        let (_, made) = world
+            .call("cli-alice", Method::POST, "requests", asked)
+            .await;
+        let (_, waiting) = world
+            .call("page-alice", Method::GET, "requests", json!({}))
+            .await;
+        let row = &waiting["requests"][0];
+        assert_eq!(row["id"], made["request"]["id"], "{waiting}");
+        for time in ["created_at", "expires_at"] {
+            assert!(row[time].is_string(), "{waiting}");
+            assert_eq!(row[time], made["request"][time], "{time}");
+        }
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn an_account_gives_so_many_heads_in_a_minute() {
     within(|world| async move {
@@ -4230,7 +4272,7 @@ async fn an_account_gives_so_many_heads_in_a_minute() {
         world
             .run(format!(
                 "INSERT INTO witnessed_heads (account, trace, seq, head, at)
-                 SELECT 'bob', gen_random_uuid(), 1, repeat('a', 64), now()
+                 SELECT 'account:bob', gen_random_uuid(), 1, repeat('a', 64), now()
                  FROM generate_series(1, {})",
                 fusion_cortex_server::witness::GIVEN
             ))
