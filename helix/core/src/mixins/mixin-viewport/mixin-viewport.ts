@@ -17,6 +17,7 @@ import { ToolbarController } from '../../controllers/toolbar-controller/toolbar-
 import type { ViewportPanDetail, ViewportZoomDetail } from '../../events/events.js'
 import type { HelixElement } from '../../helix-element/helix-element.js'
 import { drawIcon } from '../../utils/draw-icon/draw-icon.js'
+import { pressedOwnControl } from '../../utils/focusable-elements/focusable-elements.js'
 import { inlineStep } from '../../utils/inline-step/inline-step.js'
 import { isRtl } from '../../utils/is-rtl/is-rtl.js'
 import { numberConverter, timeConverter } from '../../utils/number-converter/number-converter.js'
@@ -25,6 +26,15 @@ import { formatWords, words } from '../../words/words.js'
 
 // biome-ignore lint/suspicious/noExplicitAny: mixin constructors are variadic by nature
 type Constructor<T> = new (...args: any[]) => T
+
+/**
+ * What answers a press by itself on a surface that waits to be pressed: a
+ * button, a link, or a field. Not `PRESSABLE`, whose `[tabindex]` is also the
+ * surface's own region and the markers on it, and a press on those is a press
+ * on the surface.
+ */
+const CONTROL =
+  'a[href], button, input, label, select, summary, textarea, [contenteditable]:not([contenteditable="false"])'
 
 /** Which way a press or a key asked the surface to go. */
 export type ViewportWay = 'up' | 'down' | 'start' | 'end'
@@ -375,7 +385,8 @@ export const MixinViewport = <T extends Constructor<HelixElement>>(Base: T) => {
      *   says so when a gesture passes to the page. Best for a surface embedded
      *   in a page.
      * - `activate`: the surface takes nothing until it is pressed, and gives it
-     *   back on Escape, when the pointer leaves it, or on a press elsewhere.
+     *   back on Escape, when the pointer leaves it, or on a press elsewhere. A
+     *   press on a button, a link, or a field inside it is left to that control.
      *
      * The keyboard and the frame's buttons work in every mode.
      *
@@ -599,12 +610,13 @@ export const MixinViewport = <T extends Constructor<HelixElement>>(Base: T) => {
         return
       }
       /* On the surface: its viewport, or what the page put in it, which is the
-         frame's own children in no named slot, the renderer's box among them. */
+         frame's own children in no named slot, the renderer's box among them.
+         A control the page put there has the press to itself. */
       const path = event.composedPath()
       const on =
         path.includes(viewport) ||
         path.some((one) => one instanceof Element && one.parentElement === this && one.slot === '')
-      if (on) {
+      if (on && !pressedOwnControl(event, this, CONTROL)) {
         this.takenBy = event
         this.gesturesTaken = true
         this.hint = ''
