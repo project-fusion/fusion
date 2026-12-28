@@ -34,11 +34,20 @@
  *   bun run smoke:typings               every project
  *   bun run smoke:typings vue           one project
  *   bun run smoke:typings --list        every guarded line, with its error
+ *   bun run smoke:typings --keep        leaves the installed projects to look at
  *   bun fusion/scripts/run-typings-test.mjs --touched <base>
  *                                       whether a change since <base> reaches the typings
  */
 import { execFile, execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
@@ -56,6 +65,7 @@ const UNGUARDED = '@unguarded'
 /** A line holding nothing a checker reports on, which a guard reaches past. */
 const BLANK = /^\s*(\/\/|\/\*|\{\/\*|<!--|$)/
 
+const keep = flag('keep')
 const list = flag('list')
 const touched = argument('touched')
 
@@ -129,6 +139,29 @@ if (touched !== undefined) {
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'helix-typings-'))
+
+/* **The installed projects are about 700 MB, so they go however this ends**:
+   a pass, a failure, a throw, or a stop. A stop ends the installs and the
+   checkers first, so none of them writes after the folder is gone. */
+const stopped = new AbortController()
+for (const [signal, code] of [
+  ['SIGHUP', 129],
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+]) {
+  process.on(signal, () => {
+    stopped.abort()
+    process.exit(code)
+  })
+}
+process.on('exit', () => {
+  if (keep) {
+    console.error(`Scratch projects left at ${scratch}`)
+    return
+  }
+  rmSync(scratch, { force: true, maxRetries: 5, recursive: true })
+})
+
 const tarballs = join(scratch, 'tarballs')
 mkdirSync(tarballs)
 
@@ -225,7 +258,11 @@ const check = async (id) => {
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
 
   try {
-    await runAsync('bun', ['install'], { cwd: project, encoding: 'utf8' })
+    await runAsync('bun', ['install'], {
+      cwd: project,
+      encoding: 'utf8',
+      signal: stopped.signal,
+    })
   } catch (error) {
     return `${id}: did not install.\n${error.stdout ?? ''}${error.stderr ?? ''}`
   }
@@ -237,6 +274,7 @@ const check = async (id) => {
       cwd: project,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
+      signal: stopped.signal,
     })
     output = `${stdout}${stderr}`
   } catch (error) {
@@ -285,7 +323,6 @@ if (failures.length > 0) {
       'compiles is bad usage the typings accept, and an error elsewhere is good usage they ' +
       `refuse.\n\n${failures.join('\n\n')}\n`,
   )
-  console.error(`Scratch projects left at ${scratch}`)
   process.exit(1)
 }
 console.log(
