@@ -40,7 +40,7 @@ The latest turns stay whole. The context then gains one pinned summary, joined
 to the task, that names what the dropped turns called and carries the loop's
 own account of where the task stands. A later compaction replaces it.
 
-[//]: # (rust:fusion-cortex-recall::assemble)
+[//]: # (rust:fusion-cortex-recall::assemble::assemble)
 
 ```rust
 use fusion_cortex_core::provider::{Message, Role};
@@ -72,7 +72,7 @@ Recall counts about four characters to a token. A loop compares that count with
 the one its provider reports for the context it sent, and passes the ratio as
 the window's scale, so the next estimate follows the model's own tokenizer.
 
-[//]: # (rust:fusion-cortex-recall::estimate)
+[//]: # (rust:fusion-cortex-recall::assemble::estimate)
 
 ```rust
 use fusion_cortex_core::provider::{Message, Role};
@@ -110,7 +110,7 @@ them, however well it scores. A scope matches only itself, so a caller that may
 read the organization's facts reads a team's only when its scopes name that
 team too. [Engram](/cortex/docs/engram) describes the scopes.
 
-[//]: # (rust:fusion-cortex-recall::relevant)
+[//]: # (rust:fusion-cortex-recall::select::relevant)
 
 ```rust
 use fusion_cortex_engram::{Fact, Scope};
@@ -178,7 +178,7 @@ facts in every scope. `relevant` leaves out a held fact, and
 `Selection::holds` says which facts a selection holds, so a caller can list
 them.
 
-[//]: # (rust:fusion-cortex-recall::Selection::holds)
+[//]: # (rust:fusion-cortex-recall::select::Selection::holds)
 
 ```rust
 use fusion_cortex_engram::{Fact, Scope, Trust};
