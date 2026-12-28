@@ -515,10 +515,10 @@ cannot change a workflow keeps that true whatever a run's artifacts hold.
 - **`push: true`** commits a retake or an accept onto the branch the workflow
   ran on, with `token`, and comments on the branch's open pull request with the
   files it changed. Your pull request then shows each changed picture. Its
-  checks run again on the push, unless `token` is the job's own. The default branch always gets a pull request.
-  A branch that moved after the workflow started is refused, because the
-  pictures show the commit before it. Check out `ref: ${{ github.ref }}` so a
-  queued run starts from the branch as it is.
+  checks run again on the push, unless `token` is the job's own. The default
+  branch always gets a pull request. A branch that moved after the workflow
+  started is refused, because the pictures show the commit before it. Check out
+  `ref: ${{ github.ref }}` so a queued run starts from the branch as it is.
 
 `args` passes arguments to `helix visual`, such as `--config` or `--shard`.
 `helix` and `playwright` name the commands that run each,
