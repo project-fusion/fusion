@@ -74,6 +74,17 @@
     color-mix(in oklab, var(--helix-color-surface) 60%, transparent)
   );
 
+  /* **A box inside a section, and every code block, is one lighter step** (the
+     owner, December 28, 2026, "for now"). Filled with the page's black, a box
+     cut a hole in the light behind the glass. The ink at a few percent lifts
+     it, and the light passes through. The request's boxes, the component
+     panel's cards, and the code blocks read these two values alone.
+
+     **Written as white and black, with no `var()`**, so the one value here
+     resolves where it is used, in a scope of either color scheme. */
+  --site-panel: light-dark(rgb(0 0 0 / 3%), rgb(255 255 255 / 4.5%));
+  --site-panel-edge: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 9%));
+
   /* **Every overlay is one surface: the Products panel's** (the owner,
      December 17, 2026). Set here once, in the tokens every floating Helix
      family reads: the Products panel, the account menu, every other Menu, the
@@ -411,6 +422,19 @@ helix-drawer[material="glass"] {
     var(--helix-material-translucent-strong),
     var(--site-glass)
   );
+}
+
+/* The two that are not the site's own markup. The panel's cards are glass by
+   their page's rule, so their glass is this value, with nothing to blur. */
+helix-code-block {
+  --code-block-background-color: var(--site-panel);
+  --code-block-border-color: var(--site-panel-edge);
+  --code-block-header-background-color: var(--site-panel);
+}
+
+helix-card.showcaseCard:not([data-filled]) {
+  --site-glass: var(--site-panel);
+  --site-glass-backdrop: none;
 }
 
 [data-statement] {
