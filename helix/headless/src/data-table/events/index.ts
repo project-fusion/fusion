@@ -11,6 +11,7 @@ import { HelixBeforeFollowEvent } from './before-follow.js'
 import { HelixBeforeViewChangeEvent } from './before-view-change.js'
 import { HelixCellCommitEvent } from './cell-commit.js'
 import { HelixCellEditEvent } from './cell-edit.js'
+import { HelixCellSelectEvent } from './cell-select.js'
 import { HelixColumnToggleEvent } from './column-toggle.js'
 import { HelixExportEvent } from './export.js'
 import { HelixFollowEvent } from './follow.js'
@@ -19,6 +20,7 @@ import { HelixViewChangeEvent } from './view-change.js'
 export type {
   CellCommitDetail,
   CellEditDetail,
+  CellSelectDetail,
   ColumnToggleDetail,
   ExportDetail,
   FollowDetail,
@@ -33,6 +35,7 @@ export {
   HelixBeforeViewChangeEvent,
   HelixCellCommitEvent,
   HelixCellEditEvent,
+  HelixCellSelectEvent,
   HelixColumnToggleEvent,
   HelixExportEvent,
   HelixFollowEvent,
@@ -48,6 +51,7 @@ const registry = {
   HelixBeforeViewChangeEvent,
   HelixCellCommitEvent,
   HelixCellEditEvent,
+  HelixCellSelectEvent,
   HelixColumnToggleEvent,
   HelixExportEvent,
   HelixFollowEvent,

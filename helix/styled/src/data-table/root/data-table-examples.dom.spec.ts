@@ -12,6 +12,7 @@ import nestedRows from '../.examples/nested-rows.html' with { type: 'text' }
 import preview from '../.examples/preview.html' with { type: 'text' }
 import searching from '../.examples/searching.html' with { type: 'text' }
 import arranging from '../.examples/selecting-and-arranging.html' with { type: 'text' }
+import selectingCells from '../.examples/selecting-cells.html' with { type: 'text' }
 import serving from '../.examples/serving-the-first-page.html' with { type: 'text' }
 import sorting from '../.examples/sorting.html' with { type: 'text' }
 import sortingBySeveral from '../.examples/sorting-by-several.html' with { type: 'text' }
@@ -117,6 +118,27 @@ describe('the example sorted by several columns', () => {
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, shiftKey: true }))
     await idle()
     expect(table.sort).toBe('status:asc,due:desc,task:asc')
+  })
+})
+
+describe('the example with a range of cells', () => {
+  run('Shift with an arrow selects two cells', async () => {
+    await example(selectingCells)
+    await idle()
+    const table = document.getElementById('signups') as HTMLElement
+    const cell = table.shadowRoot?.querySelector<HTMLElement>('[part~="row"] [data-column="1"]')
+    cell?.focus()
+    cell?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        composed: true,
+        key: 'ArrowDown',
+        shiftKey: true,
+      }),
+    )
+    await idle()
+    const chosen = [...(table.shadowRoot?.querySelectorAll('[part~="cell-ranged"]') ?? [])]
+    expect(chosen.map((one) => one.textContent?.trim())).toEqual(['184', '48'])
   })
 })
 

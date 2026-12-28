@@ -7,6 +7,7 @@ export type {
 export {
   type CellCommitDetail,
   type CellEditDetail,
+  type CellSelectDetail,
   type ColumnToggleDetail,
   type ExportDetail,
   type FollowDetail,
@@ -18,6 +19,7 @@ export {
   HelixBeforeViewChangeEvent,
   HelixCellCommitEvent,
   HelixCellEditEvent,
+  HelixCellSelectEvent,
   HelixColumnToggleEvent,
   HelixExportEvent,
   HelixFollowEvent,
