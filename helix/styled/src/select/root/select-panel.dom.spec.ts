@@ -114,4 +114,31 @@ if (hasLayout()) {
       expect(surface.scrollWidth).toBeLessThanOrEqual(surface.offsetWidth)
     })
   })
+
+  /* A floor set as `min-inline-size` drew the trigger over what stood next to
+     it in a column the page let go to nothing. */
+  describe('how wide a Select asks to be', () => {
+    const across = async (columns: string): Promise<number[]> => {
+      document.body.innerHTML = `<div style="display: grid; gap: 8px; grid-template-columns: ${columns} 200px; inline-size: 270px">
+        <helix-select label="Role" value="a"><helix-option value="a">Administrator of everything</helix-option></helix-select>
+        <div></div>
+      </div>`
+      const [host, next] = [...(document.body.firstElementChild?.children ?? [])] as HTMLElement[]
+      await settle(host as unknown as Updatable)
+      return [
+        host?.offsetWidth ?? 0,
+        Math.round(
+          (next?.getBoundingClientRect().left ?? 0) - (host?.getBoundingClientRect().right ?? 0),
+        ),
+      ]
+    }
+
+    test('three control heights, where the column takes its size from it', async () => {
+      expect(await across('auto')).toEqual([120, 8])
+    })
+
+    test('the column, where the column may be any size', async () => {
+      expect(await across('minmax(0, 1fr)')).toEqual([62, 8])
+    })
+  })
 }

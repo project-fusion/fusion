@@ -1,6 +1,6 @@
 import { customElement, MaterialDefaultController } from '@fusion.dev/helix-core'
 import { HelixHeadlessSelect } from '@fusion.dev/helix-headless/select'
-import type { CSSResultGroup } from 'lit'
+import { type CSSResultGroup, html } from 'lit'
 import { property } from 'lit/decorators.js'
 import { styles as fieldStyles } from '../../shared/field/field.css.js'
 import { styles as fieldStackedStyles } from '../../shared/field/field-stacked.css.js'
@@ -129,6 +129,11 @@ export class HelixSelect extends HelixHeadlessSelect {
     super()
     /* The theme's `--helix-material-default` where no `material` is set: see `MaterialDefaultController`. */
     new MaterialDefaultController(this)
+  }
+
+  /** The answer in a box of its own, which is what ends in an ellipsis. */
+  protected override renderValue(): unknown {
+    return html`<span class="answer">${super.renderValue()}</span>`
   }
 }
 
