@@ -27,13 +27,17 @@ export function Example() {
     grace.current.y = letter.top - box.top - page.current.clientTop
   }, [])
 
-  // Places it once the text is laid out, and again when its lines wrap anew.
+  // Places it once the text is laid out, and again when its lines wrap anew or its font arrives.
   useEffect(() => {
     const watcher = new ResizeObserver(put)
     if (page.current) {
       watcher.observe(page.current)
     }
-    return () => watcher.disconnect()
+    document.fonts.addEventListener('loadingdone', put)
+    return () => {
+      watcher.disconnect()
+      document.fonts.removeEventListener('loadingdone', put)
+    }
   }, [put])
 
   const move = () => {
