@@ -1159,6 +1159,17 @@ export const TOKENS: Token[] = [
     'blur(var(--helix-material-blur-md)) saturate(1.25) brightness(var(--_helix-material-luminosity))',
     'The blur, saturation and brightness behind a glass surface.',
   ],
+  /* **A bar covers so little that the ground sets its contrast**, 30% in light
+     where a panel takes 52%, and dark ink over a black region was 1.74:1. So a
+     bar draws what is behind it between a floor and white: `contrast` and
+     `brightness` are that one line, and white stays white. The floor is
+     `--_helix-material-floor`, by mode beside the luminosity, and none in
+     dark, whose ink is light. */
+  [
+    'material-bar-backdrop',
+    'var(--helix-material-backdrop) contrast(calc((1 - var(--_helix-material-floor)) / (1 + var(--_helix-material-floor)))) brightness(calc(1 + var(--_helix-material-floor)))',
+    'What is behind a glass bar, lifted in light so dark text reads over it.',
+  ],
   /* *The scalar the policy moves, where the others are values it sets.** A
      line chart's area wash, a bar chart's faded group and a header's backdrop
      are the same decision at three scales. Multiplied rather than replaced, so

@@ -30,6 +30,8 @@
      2026: at 1.12 a light glass App Header over light gray content lifted it
      to pure white and no longer stood apart from a white page. */
   --_helix-material-luminosity: 1.06;
+  /* The least light a glass bar shows, which `material-bar-backdrop` reads. */
+  --_helix-material-floor: 0.27;
 
   /* **The shadow ink is per mode, because the two modes are not the same
      problem.** One value served both, and it could not: a shadow is a dark ink
@@ -327,6 +329,7 @@ helix-tooltip[material="clear"]::part(arrow),
   --helix-color-success: var(--_helix-clear-success);
   --helix-color-warning: var(--_helix-clear-warning);
   --helix-material-backdrop: var(--helix-material-clear-backdrop);
+  --helix-material-bar-backdrop: var(--helix-material-clear-backdrop);
   --helix-material-border: var(--_helix-clear-border);
   /* Worked out here from the dim and not read from `material-clear`, which
      is resolved at the root: so a page that lowers the dim around its player
@@ -404,6 +407,7 @@ helix-tooltip[material="clear"]::part(arrow),
     --_helix-mode: dark;
     --_helix-mode-inverted: light;
     --_helix-material-luminosity: 0.8;
+    --_helix-material-floor: 0;
     --_helix-material-scrim-lift: 1;
   }
 }
@@ -413,6 +417,7 @@ helix-tooltip[material="clear"]::part(arrow),
   --_helix-mode: light;
   --_helix-mode-inverted: dark;
   --_helix-material-luminosity: 1.06;
+  --_helix-material-floor: 0.27;
   --_helix-material-scrim-lift: calc(1 / 0.6);
   color-scheme: light;
 }
@@ -421,6 +426,7 @@ helix-tooltip[material="clear"]::part(arrow),
   --_helix-mode: dark;
   --_helix-mode-inverted: light;
   --_helix-material-luminosity: 0.8;
+  --_helix-material-floor: 0;
   --_helix-material-scrim-lift: 1;
   color-scheme: dark;
 }
