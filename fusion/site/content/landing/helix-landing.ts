@@ -75,23 +75,6 @@ export const HERO = {
 } as const
 
 /**
- * The problem, before the answer: AI writes screens quickly, and each agent makes
- * its own choices.
- */
-export const PROBLEM = {
-  /**
-   * The cost of a first screen, a second brand, and a migration fell with AI, so
-   * the section starts from what is left: agents that disagree with each other.
-   * The title names only that, in five words; how fast AI writes a screen went,
-   * the heading being "way too long" with it (the owner, December 14, 2026).
-   * The lede names Helix, because the four cards under it start from that
-   * subject.
-   */
-  lede: 'Helix gives every agent the same components and checks what each one writes.',
-  title: 'Every Agent Writes a Different Screen',
-} as const
-
-/**
  * The four jobs Helix does for you, each with a fact you can check. The
  * fourth, agents, is the one you can verify by fetching a URL.
  */

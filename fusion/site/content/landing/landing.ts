@@ -1,8 +1,10 @@
 import type { PageCopy } from '@/content/copy/copy'
+import { REFUNDS, REFUNDS_RECORD } from '@/content/hartley/sessions'
 import { AGENT_EXCHANGE, AGENT_SURFACES } from '@/content/landing/agents'
 import { BUILD, EXAMPLES } from '@/content/landing/build-examples'
 import { CHECKS_INTENT, GENERATOR_CHECKS } from '@/content/landing/checks'
-import { DELIVERY, ENGAGEMENT, HERO, MECHANISMS, PROBLEM } from '@/content/landing/helix-landing'
+import { DELIVERY, ENGAGEMENT, HERO, MECHANISMS } from '@/content/landing/helix-landing'
+import { PARTS, REQUEST } from '@/content/landing/one-request'
 
 /** One mechanism card, named the way its proof band is. */
 const mechanism = (name: string) => {
@@ -49,9 +51,21 @@ export const LANDING: PageCopy = {
       title: BUILD.title,
     },
     {
-      body: [PROBLEM.lede],
-      items: MECHANISMS.map((one) => ({ body: `${one.bullets.join('. ')}.`, name: one.claim })),
-      title: PROBLEM.title,
+      body: [REQUEST.lede],
+      items: [
+        {
+          body: `${REFUNDS.asked} Hartley reads and edits the files, and asks before it runs ${REFUNDS.waits}.`,
+          name: PARTS.hartley.title,
+        },
+        { body: 'The table it made, drawn with Helix components.', name: PARTS.helix.title },
+        {
+          body: `${REFUNDS_RECORD.map((one) => `${one.kind}: ${one.says}`)
+            .join('; ')
+            .replace(/\.$/, '')}.`,
+          name: PARTS.cortex.title,
+        },
+      ],
+      title: REQUEST.title,
     },
     {
       body: ['Set the color, spacing, and corners once.'],

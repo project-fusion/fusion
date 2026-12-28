@@ -12,6 +12,7 @@ import { PageStrands } from '@/components/page-strands/page-strands'
 import { PlatformDiagrams } from '@/components/platform-diagram/platform-diagram'
 import { PreferencesButton } from '@/components/preferences-button/preferences-button'
 import { ProofBands } from '@/components/proof-bands/proof-bands'
+import { RequestSection } from '@/components/request-section/request-section'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Showcase } from '@/components/showcase/showcase'
 import { ThemeScope } from '@/components/theme-scope/theme-scope'
@@ -24,7 +25,7 @@ import {
 } from '@/content/folio/folio'
 import { CONVERSATION, HARTLEY_BAND, JOIN, PROOFS } from '@/content/hartley/hartley'
 import { INSIGHTS } from '@/content/insights'
-import { DELIVERY, ENGAGEMENT, HERO, MECHANISMS, PROBLEM } from '@/content/landing/helix-landing'
+import { DELIVERY, ENGAGEMENT, HERO } from '@/content/landing/helix-landing'
 import { SERVICES } from '@/content/services/services'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { EMAIL, SITE, SOCIALS } from '@/utils/site/site'
@@ -98,27 +99,10 @@ export default async function Home() {
           that name the bands below them (the owner, December 22, 2026). */}
         <BuildSection />
 
-        {/* The problem, before the answer. A reader who recognizes themselves in
-          this reads the next band; one who does not was never the buyer. */}
-        <Band>
-          <helix-flex class={band.bandSection} direction="column" gap="md">
-            <SectionTitle>{PROBLEM.title}</SectionTitle>
-            <Lede>{PROBLEM.lede}</Lede>
-          </helix-flex>
-
-          <div className={`${band.bandRow} ${styles.stagger}`}>
-            {MECHANISMS.map((one) => (
-              <helix-flex class={band.bandCell} direction="column" gap="md" key={one.name}>
-                <Eyebrow>{one.name}</Eyebrow>
-                <Claim>{one.claim}</Claim>
-              </helix-flex>
-            ))}
-          </div>
-        </Band>
+        {/* The three products on one request, before the bands that take each alone. */}
+        <RequestSection />
 
         <Band id="mechanism">
-          {/* The eyebrow repeats the name of the card above that this band
-              explains, so you can see it is the same subject in more depth. */}
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Theming</Eyebrow>
             <SectionTitle>One Theme for Every Component</SectionTitle>
@@ -139,8 +123,6 @@ export default async function Home() {
         <Band shell="plain" wide>
           <div className={`${band.bandSplit} ${styles.showcaseSplit}`}>
             <helix-flex class={band.bandSection} direction="column" gap="md">
-              {/* Named after the card above that this band explains, like the
-                  Theming band. */}
               <Eyebrow>Components</Eyebrow>
               <SectionTitle>The Panel Runs in Your Browser</SectionTitle>
               <helix-flex
