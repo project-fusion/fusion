@@ -41,10 +41,12 @@ If the link was in an invitation, see
 
 Correct the page and publish it again. Your site changes at once.
 
-Folio has no button yet that brings back an earlier version of a published
-page. If you no longer have the old words, write to
-[support@fusion.dev](mailto:support@fusion.dev) with the page's name and the day
-you published, and we will look for them. We cannot promise to find them.
+To go back to an earlier version of a page:
+
+1. Open the page, choose its name at the top, then **History**.
+2. Choose a version. Folio shows what would change on the page.
+3. Choose **Restore as Draft**. Your site does not change yet.
+4. Read the draft, and choose **Publish**.
 
 Before you publish, **Undo** takes back an edit in your draft.
 
