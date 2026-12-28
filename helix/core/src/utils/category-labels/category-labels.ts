@@ -320,6 +320,79 @@ const keep = (
   return kept.length === 1 && count > 1 ? undefined : kept
 }
 
+/**
+ * How many times the smallest distance between two readings is a break between
+ * them. Months are 28 to 31 days, so readings a month apart are one run, and a
+ * weekend in a month of weekdays is a break.
+ */
+const BREAK = 1.5
+
+/**
+ * The names a step kept, and those of the readings it left out that have room.
+ *
+ * **For readings that are not evenly apart.** A step fits only where all of
+ * its names do, so six checks with two of them three days apart drew the first
+ * and the last alone, over an axis that was mostly empty.
+ *
+ * **By runs, so a regular axis stays regular.** A run is the readings whose
+ * names would touch one after the next. One the step names twice or more is
+ * read by its step, as a year of days is by its months, and a name between two
+ * of those would be a date nobody expects. Any other run is named from its
+ * first reading, every one that has room.
+ */
+const filled = (
+  kept: readonly number[],
+  count: number,
+  lengths: AxisLengths,
+  center: Center,
+  slot: number,
+): number[] => {
+  const extent = extentOf(center, lengths)
+  const all: number[] = []
+  /* The next name the step kept. */
+  let next = 0
+  let end = Number.NEGATIVE_INFINITY
+  for (let from = 0; from < count; ) {
+    let to = from + 1
+    while (to < count) {
+      const apart = center(to) - center(to - 1)
+      /* A name is measured only past a gap wide enough to be a break. */
+      if (
+        apart >= slot * BREAK &&
+        apart * lengths.length > lengths.gap &&
+        extent(to)[0] >= extent(to - 1)[1] + lengths.gap
+      ) {
+        break
+      }
+      to += 1
+    }
+    let named = next
+    while (named < kept.length && (kept[named] as number) < to) {
+      named += 1
+    }
+    const regular = named - next > 1
+    for (let at = from; at < to; at += 1) {
+      if (at === kept[next]) {
+        all.push(at)
+        end = extent(at)[1]
+        next += 1
+        continue
+      }
+      if (regular || center(at) * lengths.length < end) {
+        continue
+      }
+      const [low, high] = extent(at)
+      const limit = next < kept.length ? extent(kept[next] as number)[0] : lengths.length
+      if (low >= end + lengths.gap && high + (next < kept.length ? lengths.gap : 0) <= limit) {
+        all.push(at)
+        end = high
+      }
+    }
+    from = to
+  }
+  return all
+}
+
 /** A number for a style, short enough to read in an inspector. */
 const short = (value: number): number => Math.round(value * 10_000) / 10_000
 
@@ -406,7 +479,9 @@ const rooms = (
  * to `UNMEASURED_LABELS`, which is what a page with no layout sees.
  *
  * `center` says where a reading stands along the axis, for one whose readings
- * are not the same distance apart, such as a time axis.
+ * are not the same distance apart, such as a time axis, and `slot` is the
+ * smallest distance between two of them. Given a slot, a reading the step left
+ * out is named too where it stands apart from the others and has room.
  *
  * A pure function, so the drawing and its specs share one answer. The names
  * are read for the reading's own words only: a reading's tooltip and its
@@ -416,6 +491,7 @@ export const placeLabels = (
   categories: readonly Category[],
   lengths?: AxisLengths,
   center: Center = (at) => (at + 0.5) / categories.length,
+  slot?: number,
 ): PlacedLabel[] => {
   const count = categories.length
   if (count === 0) {
@@ -433,6 +509,8 @@ export const placeLabels = (
      fit, so it is passed over without being walked. The estimate is a span
      divided by a step and can be off by a bucket at each end, hence the
      factor. */
+  const drawn = (kept: readonly number[]): PlacedLabel[] =>
+    rooms(slot === undefined ? kept : filled(kept, count, lengths, center, slot), center, lengths)
   const most = (2 * lengths.length) / Math.max(lengths.gap, 1)
   if (count <= most) {
     const every = Array.from({ length: count }, (_, at) => at)
@@ -451,8 +529,8 @@ export const placeLabels = (
     }
     const kept = keep(candidates, count, lengths, center, rung.from)
     if (kept) {
-      return rooms(kept, center, lengths)
+      return drawn(kept)
     }
   }
-  return rooms(count > 1 ? [0, count - 1] : [0], center, lengths)
+  return drawn(count > 1 ? [0, count - 1] : [0])
 }
