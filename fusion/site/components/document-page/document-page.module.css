@@ -1,10 +1,11 @@
 /* The wrapper the head and the body share, and the only reason it exists. */
 .document {
-  /* About seventy characters to the line, measured on Security's longest
-     paragraph. **Counted in the reading size, so it holds on a wide screen**:
-     as 38rem it grew with the root while the text stayed 16px, and a line at
-     2560 ran to 99 characters. */
-  --document-measure: calc(var(--document-text) * 38);
+  /* The column: the head, the body, and what follows it. */
+  --document-measure: 38rem;
+  /* The line inside it, counted in the reading size. The column grows with the
+     root and the text stays 16px, so on a wide screen the two part: at the
+     column's width a line at 2560 ran to 114 characters, against 91 at 1440. */
+  --document-line: calc(var(--document-text) * 38);
   /* **One reading size for every document, 16px, and it does not grow.** The
      owner, December 13, 2026: "article text size should be 15 or 16 maybe.
      not 19px." It was 18, `text-lg`, and the root grows past 1440, so it read
@@ -180,6 +181,10 @@
   --list-item-padding: var(--helix-space-none);
 }
 
+.documentBody {
+  max-inline-size: var(--document-line);
+}
+
 /* Air between the blocks, said once here rather than on every element: the base
    layer resets the UA margins and themes prose under `[data-prose]`, and what it
    cannot know is how far apart this particular kind of page wants its
@@ -215,7 +220,7 @@
 .documentContents {
   border: var(--helix-border-thin) solid var(--helix-material-border);
   border-radius: var(--helix-radii-md);
-  max-inline-size: var(--document-measure);
+  max-inline-size: var(--document-line);
   padding: var(--helix-space-md);
 }
 
