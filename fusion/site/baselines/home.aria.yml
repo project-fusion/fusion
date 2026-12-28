@@ -44,16 +44,47 @@
       - link "Explore Cortex":
         - /url: /cortex
   - group "A Map of Your Places"
-  - heading "Every Agent Writes a Different Screen" [level=2]
-  - paragraph: Helix gives every agent the same components and checks what each one writes.
-  - paragraph: Theming
-  - paragraph: Give Every Screen the Same Look
-  - paragraph: Components
-  - paragraph: Use One System in Every Framework
-  - paragraph: Checks
-  - paragraph: Catch What an Agent Gets Wrong
-  - paragraph: Agents
-  - paragraph: Give AI Agents the Reference You Read
+  - heading "One Request, Start to Finish" [level=2]
+  - paragraph: Hartley does the work, Helix draws the screen, and Cortex keeps the record.
+  - heading "1 Hartley Does the Work" [level=3]
+  - 'img "A session in Hartley. The person asks: Add a refunds table to the orders page. Hartley reads orders.tsx, edits refunds.tsx, and asks before it runs bun test."':
+    - paragraph: Add a refunds table to the orders page.
+    - list:
+      - listitem:
+        - text: Read
+        - code: orders.tsx
+      - listitem:
+        - text: Edit
+        - code: refunds.tsx
+    - paragraph: Allow the tool call?
+    - paragraph: bun test
+    - text: Allow once Do not run the call
+  - link "Explore Hartley":
+    - /url: /hartley
+  - heading "2 Helix Draws the Screen" [level=3]
+  - heading "Refunds" [level=4]
+  - table "Refunds":
+    - row "Order State Amount"
+    - text: 1048 Sent $42.00 1051 Waiting $18.50 1057 Sent $120.00
+  - status
+  - paragraph:
+    - code: helix scan
+    - text: found no errors
+  - link "Explore Helix":
+    - /url: /helix
+  - heading "3 Cortex Keeps the Record" [level=3]
+  - term: Task
+  - definition: Add a refunds table to the orders page.
+  - term: Tool call
+  - definition: Read orders.tsx
+  - term: Edit
+  - definition: refunds.tsx
+  - term: Tool call
+  - definition: Shell bun test
+  - term: Output
+  - definition: The orders page has a refunds table.
+  - link "Explore Cortex":
+    - /url: /cortex
   - paragraph: Theming
   - heading "One Theme for Every Component" [level=2]
   - paragraph: Set the color, spacing, and corners once.
@@ -329,7 +360,7 @@
   - link "Join the Waitlist":
     - /url: https://app.fusion.dev
   - figure:
-    - 'img "Home in Folio for the Fusion Demo workspace: a Live Site card, cards for what is waiting on you and the recent changes, and the site’s health, which says everything is working."'
+    - 'img "Home in Folio for an architecture studio: a card with the live site, a page waiting for review, the recent changes, and the site’s health, which says everything is working."'
   - paragraph: Content
   - paragraph: A list and a form for each kind of content.
   - paragraph: Changes
