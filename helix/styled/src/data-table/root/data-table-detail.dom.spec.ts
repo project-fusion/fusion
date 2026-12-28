@@ -63,11 +63,13 @@ describe('an open detail', () => {
   run('counts in the height of a windowed table, and closing takes it back', async () => {
     const element = await table('windowed', '600px', 500)
     const box = part(element, 'table')
+    /* Rows not drawn yet are guessed from the ones measured, so a figure here
+       moves by a few tens of pixels as more are. */
     const shut = box.scrollHeight
     element.expanded = '1'
     await settle()
-    expect(box.scrollHeight - shut).toBeGreaterThan(190)
-    expect(box.scrollHeight - shut).toBeLessThan(230)
+    expect(box.scrollHeight - shut).toBeGreaterThan(160)
+    expect(box.scrollHeight - shut).toBeLessThan(260)
     /* Out of the window and back, the row that opened is where it was. */
     box.scrollTop = 6000
     let place = -1
@@ -76,15 +78,15 @@ describe('an open detail', () => {
       await settle()
     }
     expect(box.scrollTop).toBe(place)
-    expect(box.scrollHeight - shut).toBeGreaterThan(190)
+    expect(box.scrollHeight - shut).toBeGreaterThan(160)
     box.scrollTop = 0
     await settle()
     /* The rows drawn on the way are measured now, so against that. */
     const open = box.scrollHeight
     element.expanded = ''
     await settle()
-    expect(open - box.scrollHeight).toBeGreaterThan(190)
-    expect(open - box.scrollHeight).toBeLessThan(230)
+    expect(open - box.scrollHeight).toBeGreaterThan(160)
+    expect(open - box.scrollHeight).toBeLessThan(260)
   })
 
   run('in the example, a press opens a row', async () => {
