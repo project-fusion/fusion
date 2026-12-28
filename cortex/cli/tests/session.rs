@@ -458,6 +458,75 @@ fn a_fact_id_and_text_from_a_question_name_what_why_explains() {
 }
 
 #[test]
+fn a_trace_s_file_is_checked_against_a_head_someone_else_held() {
+    let scratch = Scratch::new("record");
+    let run = Run::scripted(&scratch.store());
+    run.day("monday", "2026-10-19");
+    let trace = run.json(&["ask", QUESTION])["trace"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let exported = run.cortex(&["trace", "export", &trace]);
+    assert!(exported.status.success());
+    let text = String::from_utf8(exported.stdout).unwrap();
+    let folder = std::env::temp_dir().join(format!("cortex-record-{trace}"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let (file, heads) = (folder.join("trace.jsonl"), folder.join("heads.json"));
+    let last: Value = text
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .rfind(|line| line["line"] == "link")
+        .unwrap();
+    let held = serde_json::json!([
+        { "trace": trace, "seq": last["seq"], "head": last["head"], "at": "2026-12-28T12:00:00Z" }
+    ]);
+    std::fs::write(&heads, held.to_string()).unwrap();
+    let verify = |text: &str, heads: Option<&Path>| {
+        std::fs::write(&file, text).unwrap();
+        let mut args = vec!["trace", "verify", file.to_str().unwrap(), "--json"];
+        if let Some(heads) = heads {
+            args.extend(["--heads", heads.to_str().unwrap()]);
+        }
+        let output = run.cortex(&args);
+        let report = serde_json::from_slice::<Value>(&output.stdout).unwrap_or_default();
+        (output.status.code(), report)
+    };
+
+    let (code, report) = verify(&text, Some(&heads));
+    assert_eq!((code, &report["proven"]), (Some(0), &last["seq"]));
+    // With no head, the file only agrees with itself.
+    let (code, report) = verify(&text, None);
+    assert_eq!((code, report["proven"].as_u64()), (Some(1), Some(0)));
+    let changed = text.replace("reviews the 0.12", "wrote the 0.12");
+    assert_ne!(changed, text);
+    let (code, report) = verify(&changed, Some(&heads));
+    assert_eq!(code, Some(1));
+    assert!(!report["changed"].as_array().unwrap().is_empty());
+    assert_eq!(verify("not a record", None).0, Some(3));
+    let without: Vec<&str> = text
+        .lines()
+        .enumerate()
+        .filter(|(at, _)| *at != 1)
+        .map(|(_, line)| line)
+        .collect();
+    let (code, report) = verify(&without.join("\n"), Some(&heads));
+    assert_eq!(
+        (code, &report["withheld"][0]["start"]),
+        (Some(1), &1.into())
+    );
+    // A head of another trace is a mistake, and no sign of a change.
+    let other = held
+        .to_string()
+        .replace(&trace, "0191d0a0-0000-7000-8000-000000000000");
+    std::fs::write(&heads, other).unwrap();
+    assert_eq!(verify(&text, Some(&heads)).0, Some(3));
+
+    let unknown = run.cortex(&["trace", "export", "0191d0a0-0000-7000-8000-000000000000"]);
+    assert_eq!(unknown.status.code(), Some(3));
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
 fn stdin_is_a_source_that_forget_takes_by_name() {
     let scratch = Scratch::new("stdin");
     let run = Run::scripted(&scratch.store());
