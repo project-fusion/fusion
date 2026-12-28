@@ -14,6 +14,7 @@ import searching from '../.examples/searching.html' with { type: 'text' }
 import arranging from '../.examples/selecting-and-arranging.html' with { type: 'text' }
 import serving from '../.examples/serving-the-first-page.html' with { type: 'text' }
 import sorting from '../.examples/sorting.html' with { type: 'text' }
+import sortingBySeveral from '../.examples/sorting-by-several.html' with { type: 'text' }
 import summary_and_size from '../.examples/summary-and-size.html' with { type: 'text' }
 import windowed_paging from '../.examples/windowed-paging.html' with { type: 'text' }
 import windowing from '../.examples/windowing.html' with { type: 'text' }
@@ -101,6 +102,21 @@ describe('the sorting example', () => {
     expect(table.sort).toBe('downloads:asc')
     const first = table.shadowRoot?.querySelector('[part~="row"] [part~="cell"]')
     expect(first?.textContent?.trim()).toBe('2.5.0')
+  })
+})
+
+describe('the example sorted by several columns', () => {
+  run('starts by two, and Shift with a press adds a third', async () => {
+    await example(sortingBySeveral)
+    await idle()
+    const table = document.getElementById('work') as HTMLElement & { sort: string }
+    expect(first(table)).toBe('Write the invitations')
+    table
+      .querySelector('helix-table-column[field="task"]')
+      ?.shadowRoot?.querySelector('[part="sort"]')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, shiftKey: true }))
+    await idle()
+    expect(table.sort).toBe('status:asc,due:desc,task:asc')
   })
 })
 

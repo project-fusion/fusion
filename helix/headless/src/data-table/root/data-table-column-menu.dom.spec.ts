@@ -255,3 +255,65 @@ describe('a column menu', () => {
     expect(column(element, 'kind').shadowRoot?.querySelector('helix-headless-menu')).toBeNull()
   })
 })
+
+describe('a sort by several columns', () => {
+  const several = async (attrs = 'multi-sort'): Promise<Table> => {
+    const element = (await mountMarkup(`<helix-headless-data-table ${attrs} label="Assets">
+      <helix-headless-table-column field="name" menu sortable>Name</helix-headless-table-column>
+      <helix-headless-table-column field="size" menu sortable>Size</helix-headless-table-column>
+      <helix-headless-table-column field="kind" sortable>Kind</helix-headless-table-column>
+    </helix-headless-data-table>`)) as Table
+    element.rows = ROWS
+    await settle(element)
+    return element
+  }
+  const press = async (element: Table, field: string, shiftKey = false): Promise<string> => {
+    column(element, field)
+      .shadowRoot?.querySelector('[part="sort"]')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, shiftKey }))
+    await settle(element)
+    return element.sort
+  }
+
+  test('grows with Shift, and a plain press goes back to one', async () => {
+    const element = await several()
+    expect(await press(element, 'kind')).toBe('kind:asc')
+    expect(await press(element, 'size', true)).toBe('kind:asc,size:asc')
+    expect(await press(element, 'kind', true)).toBe('kind:desc,size:asc')
+    expect(await press(element, 'kind', true)).toBe('size:asc')
+    expect(await press(element, 'name', true)).toBe('size:asc,name:asc')
+    expect(await press(element, 'name')).toBe('name:asc')
+  })
+
+  test('Shift changes nothing without `multi-sort`', async () => {
+    const element = await several('')
+    await press(element, 'kind')
+    expect(await press(element, 'size', true)).toBe('size:asc')
+  })
+
+  test('the menu adds, turns, and takes out a column', async () => {
+    const element = await several('multi-sort default-sort="kind:asc"')
+    await choose(element, 'size', 'descending')
+    expect(element.sort).toBe('kind:asc,size:desc')
+    await choose(element, 'size', 'ascending')
+    expect(element.sort).toBe('kind:asc,size:asc')
+    await choose(element, 'size', 'ascending')
+    expect(element.sort).toBe('kind:asc')
+  })
+
+  test('each heading shows its place, and `aria-sort` stays on the first', async () => {
+    const element = await several('multi-sort sort="kind:asc,size:desc"')
+    const cell = (field: string): Element | null | undefined =>
+      column(element, field).shadowRoot?.querySelector('[part~="column"]')
+    const place = (field: string): string | undefined =>
+      column(element, field).shadowRoot?.querySelector('[part="sort-order"]')?.textContent ??
+      undefined
+    expect([place('kind'), place('size'), place('name')]).toEqual(['1', '2', undefined])
+    expect(cell('kind')?.getAttribute('aria-sort')).toBe('ascending')
+    expect(cell('size')?.getAttribute('aria-sort')).toBe('none')
+    expect(cell('size')?.getAttribute('aria-description')).toBe('Sorted by Size, descending')
+    element.sort = 'kind:asc'
+    await settle(element)
+    expect(place('kind')).toBeUndefined()
+  })
+})
