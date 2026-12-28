@@ -102,9 +102,10 @@ export class HeadingsController implements ReactiveController {
     if (!table) {
       return
     }
-    const box = table.getBoundingClientRect()
-    const most = box.height - this.options.head() - this.options.summary()
-    const by = this.hold === 'shifted' ? Math.max(0, Math.min(this.top - box.top, most)) : 0
+    /* Measured where the headings are moved here, and not where CSS holds them. */
+    const box = this.hold === 'shifted' ? table.getBoundingClientRect() : undefined
+    const most = box ? box.height - this.options.head() - this.options.summary() : 0
+    const by = box ? Math.max(0, Math.min(this.top - box.top, most)) : 0
     const shift = by > 0 ? `0 ${by}px` : ''
     if (table.style.getPropertyValue('--data-table-heading-shift') !== shift) {
       table.style.setProperty('--data-table-heading-shift', shift)

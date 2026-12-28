@@ -454,7 +454,7 @@
   --_table-heading-bleed: var(--_data-table-bleed);
 }
 
-:host(:not([bleed="none"]):not([windowed]):not(:state(grouped)))
+:host(:not([bleed="none"]):not([windowed]):not(:state(grouped)):not(:state(headings-sticky)))
   [part="head"]
   > :is([part="select-all"], [part="grip-head"], [part="expand-head"]):first-child {
   position: relative;

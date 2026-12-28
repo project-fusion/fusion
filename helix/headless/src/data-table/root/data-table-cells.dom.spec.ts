@@ -76,6 +76,7 @@ const point = async (
     new PointerEvent(type, {
       bubbles: true,
       button: 0,
+      buttons: type === 'pointerup' ? 0 : 1,
       cancelable: true,
       composed: true,
       pointerType: 'mouse',
@@ -191,6 +192,46 @@ describe('a range of cells', () => {
     await settle(element)
     expect(ranged(element)).toBe('')
     expect(heard).toEqual([{ fields: [], keys: [] }])
+  })
+
+  test('says the rows it covers when they change, and goes with a corner', async () => {
+    const element = await table()
+    cell(element, 0, 0).focus()
+    await key(element, 'ArrowDown', shift)
+    const heard: { keys: string[] }[] = []
+    element.addEventListener('helix-cell-select', (event) =>
+      heard.push((event as CustomEvent).detail),
+    )
+    const [first, ...others] = ROWS as [(typeof ROWS)[number], ...(typeof ROWS)[number][]]
+    element.rows = [first, { a: 0, b: 0, c: 0, id: 'new' }, ...others]
+    await settle(element)
+    expect(heard.map((one) => one.keys.length)).toEqual([3])
+    element.rows = others
+    await settle(element)
+    expect(ranged(element)).toBe('')
+    expect(heard.at(-1)).toEqual({ fields: [], keys: [] })
+    expect(heard).toHaveLength(2)
+  })
+
+  test('with no `row-key`, goes when the rows are set again', async () => {
+    const element = await table()
+    element.removeAttribute('row-key')
+    await settle(element)
+    cell(element, 0, 0).focus()
+    await key(element, 'ArrowDown', shift)
+    expect(ranged(element)).not.toBe('')
+    element.rows = [...ROWS]
+    await settle(element)
+    expect(ranged(element)).toBe('')
+  })
+
+  test('a drag let go where nothing heard it ends at the next move', async () => {
+    const element = await table()
+    await point(element, 'pointerdown', cell(element, 0, 0))
+    await point(element, 'pointermove', cell(element, 1, 1), { buttons: 0 })
+    expect(ranged(element)).toBe('')
+    await point(element, 'pointermove', cell(element, 1, 1))
+    expect(ranged(element)).toBe('')
   })
 
   test('is off by default, and where rows are selected', async () => {
