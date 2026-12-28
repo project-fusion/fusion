@@ -4099,6 +4099,151 @@ async fn an_owner_or_admin_lets_agents_read_held_project_facts() {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one journey, end to end")]
+async fn the_first_head_given_for_a_place_in_a_trace_stands() {
+    within(|world| async move {
+        let trace = Uuid::now_v7();
+        let head =
+            |seq: i64, digit: &str| json!({ "trace": trace, "seq": seq, "head": digit.repeat(64) });
+        let give = |who: &'static str, body: Value| {
+            let world = &world;
+            async move { world.call(who, Method::POST, "traces/heads", body).await }
+        };
+        let (status, answer) = give("cli-bob", head(3, "a")).await;
+        assert_eq!(
+            (status, &answer["error"]["code"]),
+            (StatusCode::FORBIDDEN, &json!("off")),
+            "{answer}"
+        );
+        let on = json!({ "witness_traces": true });
+        let (status, answer) = world.call("page-carol", Method::PUT, "settings", on).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["witness_traces_by"], json!("account:carol"));
+        assert_eq!(
+            answer["unverified_in_projects"],
+            json!(false),
+            "the other is as it was"
+        );
+
+        let (status, first) = give("cli-bob", head(3, "a")).await;
+        assert_eq!(status, StatusCode::CREATED, "{first}");
+        let (status, again) = give("cli-bob", head(3, "a")).await;
+        assert_eq!((status, &again["at"]), (StatusCode::OK, &first["at"]));
+        // Said to have ended there later: the time it was given does not move,
+        // and the time it was closed is its own.
+        let mut closing = head(3, "a");
+        closing["closing"] = json!(true);
+        let (_, closed) = give("cli-bob", closing).await;
+        assert_eq!(closed["at"], first["at"]);
+        // One written again later is refused, and the first is what is held.
+        let (status, answer) = give("cli-bob", head(3, "b")).await;
+        assert_eq!(
+            (status, &answer["error"]["code"]),
+            (StatusCode::CONFLICT, &json!("conflict"))
+        );
+        // An earlier place may come late, since two sessions share a store.
+        assert_eq!(give("cli-bob", head(2, "c")).await.0, StatusCode::CREATED);
+        for wrong in [
+            head(0, "a"),
+            json!({ "trace": trace, "seq": 4, "head": "A".repeat(64) }),
+            json!({ "trace": trace, "seq": 4, "head": "ab" }),
+            json!({ "trace": trace, "seq": 4, "head": "a".repeat(64), "text": "a step" }),
+        ] {
+            assert_eq!(
+                give("cli-bob", wrong.clone()).await.0,
+                StatusCode::BAD_REQUEST,
+                "{wrong}"
+            );
+        }
+        // Someone else's head for that trace is theirs, and changes nothing.
+        assert_eq!(give("cli-alice", head(3, "d")).await.0, StatusCode::CREATED);
+
+        let read = |who: &'static str, path: String| {
+            let world = &world;
+            async move { world.call(who, Method::GET, &path, json!({})).await }
+        };
+        let of = format!("traces/heads?trace={trace}");
+        let (_, own) = read("cli-bob", of.clone()).await;
+        let places: Vec<(&str, i64)> = own["heads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| {
+                (
+                    one["account"].as_str().unwrap(),
+                    one["seq"].as_i64().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(places, [("bob", 2), ("bob", 3)]);
+        assert_eq!(own["heads"][1]["head"], json!("a".repeat(64)));
+        let (status, _) = read("cli-bob", format!("{of}&account=alice")).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        let (_, all) = read("page-carol", of.clone()).await;
+        assert_eq!(length(&all, "heads"), 3, "an admin reads everyone's: {all}");
+        let (_, last) = read("page-carol", "traces/heads?account=bob".to_owned()).await;
+        assert_eq!(length(&last, "traces"), 1);
+        // The last by time: place 2 came after place 3.
+        assert_eq!(last["traces"][0]["seq"], json!(2));
+        assert!(own["heads"][0]["closed_at"].is_null());
+        assert!(own["heads"][1]["closed_at"].as_str() > first["at"].as_str());
+
+        // An admin who forgets themselves does not take their heads back.
+        assert_eq!(give("cli-carol", head(3, "e")).await.0, StatusCode::CREATED);
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, "authors/carol", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            world
+                .number("SELECT COUNT(*) FROM witnessed_heads WHERE account = 'carol'")
+                .await,
+            1
+        );
+        world
+            .run("DELETE FROM witnessed_heads WHERE account = 'carol'".to_owned())
+            .await;
+
+        // They say when a person worked, so they go with the person.
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, "authors/bob", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        world
+            .stores
+            .relabel(world.organization, "alice")
+            .await
+            .unwrap();
+        assert_eq!(
+            world.number("SELECT COUNT(*) FROM witnessed_heads").await,
+            0
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_account_gives_so_many_heads_in_a_minute() {
+    within(|world| async move {
+        let on = json!({ "witness_traces": true });
+        world.call("page-carol", Method::PUT, "settings", on).await;
+        world
+            .run(format!(
+                "INSERT INTO witnessed_heads (account, trace, seq, head, at)
+                 SELECT 'bob', gen_random_uuid(), 1, repeat('a', 64), now()
+                 FROM generate_series(1, {})",
+                fusion_cortex_server::witness::GIVEN
+            ))
+            .await;
+        let body = json!({ "trace": Uuid::now_v7(), "seq": 1, "head": "a".repeat(64) });
+        let give = |who: &'static str| world.call(who, Method::POST, "traces/heads", body.clone());
+        assert_eq!(give("cli-bob").await.0, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(give("cli-alice").await.0, StatusCode::CREATED);
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn after_a_forget_a_read_never_gets_the_answer_from_before_and_a_refresh_puts_it_back() {
     keeping(|world| async move {
         a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;

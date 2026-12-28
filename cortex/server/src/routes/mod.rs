@@ -15,6 +15,7 @@ mod json;
 mod nearest;
 mod query;
 mod review;
+mod traces;
 
 use std::fmt::Write as _;
 
@@ -108,6 +109,10 @@ pub(crate) enum Route {
     ForgetMany,
     /// `POST facts/{id}/resolve`, with the fact it stands over.
     Resolve(Uuid),
+    /// `POST traces/heads`: a member gives the head of a trace of their own.
+    GiveHead,
+    /// `GET traces/heads`: the heads held, of one trace or the last of each.
+    Heads,
     /// `DELETE episodes/{id}`.
     ForgetEpisode(Uuid),
     /// `DELETE authors/{account}`.
@@ -187,6 +192,8 @@ impl Route {
             (&Method::PUT, ["settings"]) => Self::ChangeSettings,
             (&Method::POST, ["facts", "confirm"]) => Self::ConfirmMany,
             (&Method::POST, ["facts", "forget"]) => Self::ForgetMany,
+            (&Method::POST, ["traces", "heads"]) => Self::GiveHead,
+            (&Method::GET, ["traces", "heads"]) => Self::Heads,
             (&Method::GET, ["sources"]) => Self::Sources,
             (&Method::GET, ["source-requests"]) => Self::SourceRequests,
             (&Method::POST, ["source-requests", request, "approve"]) => {
@@ -232,7 +239,8 @@ impl Route {
             | Self::ChangeSettings => &[Kind::View],
             // A source's writer writes its items and does nothing else.
             Self::Ingest(_) | Self::Remove(_) => &[Kind::Source],
-            Self::Ask => &[Kind::Member],
+            // A trace is on its person's computer, where only a client is.
+            Self::Ask | Self::GiveHead => &[Kind::Member],
             // Forgetting an episode: its own author from either, anyone
             // else's only from a session, as the handler checks.
             Self::Me
@@ -249,6 +257,7 @@ impl Route {
             | Self::Why(_)
             | Self::Graph
             | Self::Usage
+            | Self::Heads
             | Self::Changes
             | Self::Activity
             | Self::Items
@@ -264,11 +273,12 @@ impl Route {
 }
 
 impl Route {
-    /// Whether answering the route over `method` may write: every route
-    /// but a GET, and the two that read by POST, `nearest` and
-    /// `facts/known`.
+    /// Whether answering the route over `method` may change the
+    /// organization's memory: every route but a GET, the two that read by
+    /// POST, `nearest` and `facts/known`, and a trace's head, which no kept
+    /// answer holds.
     pub(crate) fn writes(&self, method: &Method) -> bool {
-        *method != Method::GET && !matches!(self, Self::Nearest | Self::Known)
+        *method != Method::GET && !matches!(self, Self::Nearest | Self::Known | Self::GiveHead)
     }
 
     /// Whether the route's answer is the same for every member who may read
@@ -482,6 +492,8 @@ impl Server {
             Route::ForgetEpisode(id) => Self::forget_episode(&on, id).await,
             Route::ForgetAuthor(account) => Self::forget_author(&on, &account).await,
             Route::Usage => self.usage(&on).await,
+            Route::GiveHead => Self::give_head(&on).await,
+            Route::Heads => Self::heads(&on).await,
             Route::Changes => self.changes(on).await,
             Route::Items => Self::items(&on).await,
             Route::Activity => {
