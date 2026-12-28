@@ -15,6 +15,9 @@ pub mod hidden;
 pub mod postgres;
 pub mod provider;
 pub mod storage;
+mod time;
+
+pub use time::{NotATime, Time};
 
 /// A stable identifier for anything Cortex stores.
 ///
