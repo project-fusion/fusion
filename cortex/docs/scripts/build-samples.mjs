@@ -104,8 +104,9 @@ const examples = (crate, module, source) => {
     }
 
     /* A `//!` example documents the module it sits in; `///` documents the next
-       declaration. The module path is the file, less `lib` which is the crate. */
-    const path = module === 'lib' ? [] : [module]
+       declaration. The module path is the file's, less `lib`, which is the
+       crate, and `mod`, which is the folder it is in. */
+    const path = module.split('/').filter((name) => name !== 'lib' && name !== 'mod')
     let key
     if (inner) {
       key = [crate, ...path].join('::')
@@ -150,7 +151,8 @@ const examples = (crate, module, source) => {
 
 const samples = new Map()
 for (const [crate, directory] of Object.entries(CRATES)) {
-  for (const file of readdirSync(join(ROOT, directory)).sort()) {
+  // A module can be a folder, so its files are read too.
+  for (const file of readdirSync(join(ROOT, directory), { recursive: true }).sort()) {
     if (!file.endsWith('.rs')) {
       continue
     }
