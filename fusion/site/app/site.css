@@ -430,42 +430,6 @@ helix-code-block {
   --code-block-background-color: var(--site-panel);
   --code-block-border-color: var(--site-panel-edge);
   --code-block-header-background-color: var(--site-panel);
-
-  /* The light can pass behind the code. On its light-mode blue, Helix's own
-     steps measure from 3.8:1, and 0.06 darker measures from 4.9:1. All of them
-     move, so they stay as far apart as Helix sets them. */
-  --helix-color-syntax-callable: light-dark(
-    oklch(from var(--_helix-syntax-callable-light) calc(l - 0.06) c h),
-    var(--_helix-syntax-callable-dark)
-  );
-  --helix-color-syntax-comment: light-dark(
-    oklch(from var(--_helix-syntax-comment-light) calc(l - 0.06) c h),
-    var(--_helix-syntax-comment-dark)
-  );
-  --helix-color-syntax-constant: light-dark(
-    oklch(from var(--_helix-syntax-constant-light) calc(l - 0.06) c h),
-    var(--_helix-syntax-constant-dark)
-  );
-  --helix-color-syntax-invalid: light-dark(
-    oklch(from var(--_helix-syntax-invalid-light) calc(l - 0.06) c h),
-    var(--_helix-syntax-invalid-dark)
-  );
-  --helix-color-syntax-keyword: light-dark(
-    oklch(from var(--_helix-syntax-keyword-light) calc(l - 0.06) c h),
-    var(--_helix-syntax-keyword-dark)
-  );
-  --helix-color-syntax-name: light-dark(
-    oklch(from var(--_helix-syntax-name-light) calc(l - 0.06) c h),
-    var(--_helix-syntax-name-dark)
-  );
-  --helix-color-syntax-string: light-dark(
-    oklch(from var(--_helix-syntax-string-light) calc(l - 0.06) c h),
-    var(--_helix-syntax-string-dark)
-  );
-  --helix-color-syntax-tag: light-dark(
-    oklch(from var(--_helix-syntax-tag-light) calc(l - 0.06) c h),
-    var(--_helix-syntax-tag-dark)
-  );
 }
 
 helix-card.showcaseCard:not([data-filled]) {
@@ -790,30 +754,50 @@ helix-card.showcaseCard:not([data-filled]) {
 
 /* Lezer's token classes, painted from the library's syntax tokens. */
 helix-code-block .tok-keyword {
-  color: var(--helix-color-syntax-keyword);
+  --code-ink: var(--helix-color-syntax-keyword);
 }
 
 helix-code-block .tok-string {
-  color: var(--helix-color-syntax-tag);
+  --code-ink: var(--helix-color-syntax-tag);
 }
 
 helix-code-block .tok-typeName,
 helix-code-block .tok-tagName {
-  color: var(--helix-color-syntax-callable);
+  --code-ink: var(--helix-color-syntax-callable);
 }
 
 helix-code-block .tok-propertyName,
 helix-code-block .tok-attributeName {
-  color: var(--helix-color-syntax-name);
+  --code-ink: var(--helix-color-syntax-name);
 }
 
 helix-code-block .tok-comment {
-  color: var(--helix-color-syntax-comment);
+  --code-ink: var(--helix-color-syntax-comment);
 }
 
 helix-code-block .tok-number,
 helix-code-block .tok-bool {
-  color: var(--helix-color-syntax-constant);
+  --code-ink: var(--helix-color-syntax-constant);
+}
+
+/* The light can pass behind the code. On its light-mode blue, the library's own
+   steps measure from 3.8:1, and 0.06 darker measures from 4.9:1. */
+helix-code-block
+  :is(
+    .tok-keyword,
+    .tok-string,
+    .tok-typeName,
+    .tok-tagName,
+    .tok-propertyName,
+    .tok-attributeName,
+    .tok-comment,
+    .tok-number,
+    .tok-bool
+  ) {
+  color: light-dark(
+    oklch(from var(--code-ink, var(--helix-color-foreground)) calc(l - 0.06) c h),
+    var(--code-ink, var(--helix-color-foreground))
+  );
 }
 
 helix-code-block .tok-punctuation,
