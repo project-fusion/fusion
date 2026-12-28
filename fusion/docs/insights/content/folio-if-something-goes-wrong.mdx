@@ -48,8 +48,24 @@ you published, and we will look for them. We cannot promise to find them.
 
 Before you publish, **Undo** takes back an edit in your draft.
 
+## You Lost a Device
+
+1. On another device, open Folio, then **Settings**, then **Profile**.
+2. Under **Where You Are Signed In**, choose **Sign Out Others**.
+
+Every other device is signed out of this Folio site at once, and of the rest of
+Fusion within 15 minutes. Your connected agents are signed out too, and need to
+sign in again.
+
+A Folio page that was open on the lost device can show who is working on the
+site for up to 4 more minutes, and a preview of a draft for up to 15.
+
+Someone who can open your email or your Google account on the lost device can
+sign in again. Sign out of those there too.
+
 ## Disconnect an Agent
 
-Signing out does not disconnect an agent. To disconnect one, open **Settings**,
-then **Your Account**. Under **Connected Agents**, choose **Disconnect**. It
-loses access on every computer within half an hour. What it wrote stays.
+Signing out does not disconnect an agent, and **Sign Out Others** only makes it
+sign in again. To disconnect one, open **Settings**, then **Your Account**. Under
+**Connected Agents**, choose **Disconnect**. It loses access on every computer
+within half an hour. What it wrote stays.
