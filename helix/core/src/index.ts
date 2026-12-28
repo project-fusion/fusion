@@ -820,6 +820,7 @@ export {
   filter,
   format,
   formatSorts,
+  holding,
   leading,
   type Ordered,
   ordered,

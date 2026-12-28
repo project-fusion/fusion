@@ -39,6 +39,7 @@ import {
   HelixSelectEvent,
   HelixSortEvent,
   handedLocale,
+  holding,
   hostAria,
   inlineStep,
   inRowOrder,
@@ -162,7 +163,6 @@ import {
   readPartialView,
   readView,
   sameView,
-  textOf,
   type ViewFilter,
   viewJson,
 } from '../view.js'
@@ -3753,15 +3753,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return undefined
     }
     const view = mergeView(this.view, part)
-    const needle = view.query.trim().toLocaleLowerCase()
     const columns = this.filterColumns
-    const searched = this.searchedColumns ?? this.tableColumns.filter((one) => one.field !== '')
-    return this.rows.filter(
-      (row) =>
-        passesAll(row, view.filters, columns) &&
-        (needle === '' ||
-          searched.some((one) => textOf(one.order(row)).toLocaleLowerCase().includes(needle))),
-    ).length
+    const found = holding(view.query, this.readColumns)
+    return this.rows.filter((row) => passesAll(row, view.filters, columns) && found(row)).length
   }
 
   /** Every row before the search and the filters narrow them, for "3 of 40 rows". */
@@ -3773,6 +3767,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   private get searchedColumns(): HelixHeadlessTableColumn[] | undefined {
     const marked = this.tableColumns.filter((column) => column.searchable && column.field !== '')
     return marked.length > 0 ? marked : undefined
+  }
+
+  /** The columns a search reads: the ones marked `searchable`, or every one with a field. */
+  private get readColumns(): HelixHeadlessTableColumn[] {
+    return this.searchedColumns ?? this.tableColumns.filter((column) => column.field !== '')
   }
 
   /**
@@ -3806,19 +3805,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     const others = this.filtersState.filter((filter) => filter.field !== field)
     const columns = this.filterColumns
-    const needle = this.filter.trim().toLocaleLowerCase()
-    const searched = this.searchedColumns ?? this.tableColumns.filter((one) => one.field !== '')
+    const found = holding(this.filter, this.readColumns)
     const rows =
       this.mode === 'server'
         ? this.rows
-        : this.rows.filter(
-            (row) =>
-              passesAll(row, others, columns) &&
-              (needle === '' ||
-                searched.some((one) =>
-                  textOf(one.order(row)).toLocaleLowerCase().includes(needle),
-                )),
-          )
+        : this.rows.filter((row) => passesAll(row, others, columns) && found(row))
     return facetsOf(rows, (row) => column.order(row))
   }
 
@@ -3854,14 +3845,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (this.passed?.key === key && this.passed.source === this.rows) {
       return this.passed.value
     }
-    const value = this.rows.filter(
-      (row) =>
-        passesAll(row, filters, columns) &&
-        (needle === '' ||
-          (searched ?? []).some((column) =>
-            textOf(column.order(row)).toLocaleLowerCase().includes(needle),
-          )),
-    )
+    const found = holding(needle, searched ?? [])
+    const value = this.rows.filter((row) => passesAll(row, filters, columns) && found(row))
     this.passed = { key, source: this.rows, value }
     return value
   }
