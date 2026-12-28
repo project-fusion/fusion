@@ -131,6 +131,14 @@ impl Scratch {
         scratch
     }
 
+    /// Writes the number of the reading contract the backlog keeps, which
+    /// SQLite holds in the file's header at byte 60.
+    fn numbered(&self, contract: u32) {
+        let mut file = std::fs::read(self.backlog()).unwrap();
+        file[60..64].copy_from_slice(&contract.to_be_bytes());
+        std::fs::write(self.backlog(), file).unwrap();
+    }
+
     fn backlog(&self) -> PathBuf {
         self.0.join("backlog.db")
     }
@@ -400,6 +408,22 @@ fn the_backlog_is_never_written_and_a_missing_one_is_never_made() {
         .unwrap();
     assert_eq!(output.status.code(), Some(3));
     assert!(!Path::new(&missing).exists());
+}
+
+#[test]
+fn a_backlog_from_a_newer_hartley_is_refused_by_name() {
+    let scratch = Scratch::new();
+    scratch.numbered(1);
+    scratch.json(&with_read(&["#557"]));
+
+    scratch.numbered(2);
+    for args in [&["#557"][..], &[], &["--search", "loop"]] {
+        let output = scratch.context(&with_read(args));
+        let said = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert_eq!(output.status.code(), Some(3), "{args:?}: {said}");
+        assert!(said.contains("newer Hartley"), "{args:?}: {said}");
+        assert!(said.contains("update cortex"), "{args:?}: {said}");
+    }
 }
 
 #[test]
