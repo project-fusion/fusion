@@ -42,6 +42,10 @@ is the stylesheet's dark `shadow-sm` ink, as the 14% beside it is the dark
 `shadow-lg` ink and the 10% above is the dark `shadow-md` ink. */
 const SHADOW_FLOATING: &str = "0 1px 2px color-mix(in oklab, oklch(0.13 0 0) 8%, transparent), 0 12px 32px color-mix(in oklab, oklch(0.13 0 0) 14%, transparent)";
 
+/* The rung under it, as the stylesheet's `shadow-raised` is `shadow-sm` under
+`shadow-md`: a Carousel's arrow over a slide, a Speed Dial. */
+const SHADOW_RAISED: &str = "0 1px 2px color-mix(in oklab, oklch(0.13 0 0) 8%, transparent), 0 4px 12px color-mix(in oklab, oklch(0.13 0 0) 10%, transparent)";
+
 const SPRING: &str = "spring";
 
 /// What a character does to the pace and to the three curves.
@@ -183,12 +187,15 @@ pub fn to_css(theme: &Theme, selector: &str) -> String {
             edge(mechanism)
         };
         lines.push(format!("  --{namespace}-border-floating: {width};"));
-        let shadow = if mechanism == Mechanism::Shadow {
-            SHADOW_FLOATING
+        /* A control lifted over content floats too, so it goes with the same
+        choice: left out, it kept a shadow the theme had turned off. */
+        let (shadow, raised) = if mechanism == Mechanism::Shadow {
+            (SHADOW_FLOATING, SHADOW_RAISED)
         } else {
-            "none"
+            ("none", "none")
         };
         lines.push(format!("  --{namespace}-shadow-floating: {shadow};"));
+        lines.push(format!("  --{namespace}-shadow-raised: {raised};"));
     }
 
     font_faces(theme, namespace, &mut lines);

@@ -1305,6 +1305,26 @@ fn a_shadow_floats_with_a_hairline_only_in_the_dark() {
             css.contains("--helix-shadow-floating: 0 1px 2px color-mix(in oklab, oklch(0.13 0 0) 8%, transparent), 0 12px 32px"),
             "{scheme:?}: the shadow stays, a contact layer under the lift"
         );
+        assert!(
+            css.contains("--helix-shadow-raised: 0 1px 2px color-mix(in oklab, oklch(0.13 0 0) 8%, transparent), 0 4px 12px"),
+            "{scheme:?}: a control lifted over content keeps the rung below"
+        );
+    }
+}
+
+/// A theme that floats on an edge, a fill or space lifts nothing, a control
+/// over content included.
+#[test]
+fn a_theme_without_shadows_lifts_no_control() {
+    for floating in [Floating::Border, Floating::Fill] {
+        let mut intent = ThemeIntent::new(Color::Hex("#2358e8".to_owned()));
+        intent.separation = Some(Separation {
+            floating: Some(floating),
+            surface: None,
+        });
+        let css = to_css(&derive_theme(&intent).expect("the intent derives"), ":root");
+        assert!(css.contains("--helix-shadow-floating: none;"), "{css}");
+        assert!(css.contains("--helix-shadow-raised: none;"), "{css}");
     }
 }
 
