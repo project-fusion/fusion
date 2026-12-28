@@ -253,10 +253,7 @@ impl Memory {
     /// as [`Memory::forget`] does.
     async fn write_pass(&self, trace: Id, nodes: &[Node]) -> Outcome<()> {
         self.append(trace, nodes).await?;
-        if let Some(removed) = self.forgotten(nodes).await? {
-            self.reanchor(&self.held().await?, &removed).await?;
-        }
-        Ok(())
+        self.settle_pass(nodes).await
     }
 
     /// Distills the pending episodes into facts, embeds them where an
