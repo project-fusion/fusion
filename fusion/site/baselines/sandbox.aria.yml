@@ -410,6 +410,16 @@
       - text: Popover
       - link "Popover documentation":
         - /url: /design/components/popover
+    - treeitem "Price Price documentation Experimental" [level=1]:
+      - text: Price
+      - link "Price documentation":
+        - /url: /design/components/price
+      - img "Experimental"
+    - treeitem "Product Card Product Card documentation Experimental" [level=1]:
+      - text: Product Card
+      - link "Product Card documentation":
+        - /url: /design/components/product-card
+      - img "Experimental"
     - treeitem "Progress Progress documentation" [level=1]:
       - text: Progress
       - link "Progress documentation":
@@ -564,6 +574,11 @@
       - text: Stat
       - link "Stat documentation":
         - /url: /design/components/stat
+    - treeitem "Status Status documentation Experimental" [level=1]:
+      - text: Status
+      - link "Status documentation":
+        - /url: /design/components/status
+      - img "Experimental"
     - treeitem "Steps Steps documentation" [level=1]:
       - text: Steps
       - link "Steps documentation":
@@ -572,6 +587,11 @@
       - text: Strands
       - link "Strands documentation":
         - /url: /design/components/strands
+      - img "Experimental"
+    - treeitem "Suggestions Suggestions documentation Experimental" [level=1]:
+      - text: Suggestions
+      - link "Suggestions documentation":
+        - /url: /design/components/suggestions
       - img "Experimental"
     - treeitem "Switch Switch documentation" [level=1]:
       - text: Switch
@@ -603,6 +623,11 @@
       - text: Text
       - link "Text documentation":
         - /url: /design/components/text
+    - treeitem "Text Diff Text Diff documentation Experimental" [level=1]:
+      - text: Text Diff
+      - link "Text Diff documentation":
+        - /url: /design/components/text-diff
+      - img "Experimental"
     - treeitem "Textarea Textarea documentation" [level=1]:
       - text: Textarea
       - link "Textarea documentation":
