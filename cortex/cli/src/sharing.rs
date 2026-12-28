@@ -7,7 +7,7 @@
 
 use std::fmt::Write as _;
 
-use fusion_cortex_core::{storage::Location, Error};
+use fusion_cortex_core::{hidden::hidden, storage::Location, Error};
 use fusion_cortex_engram::{
     shared::{Purpose, Recall, Recalled, Shared, Waiting},
     Fact, Scope,
@@ -346,17 +346,6 @@ fn plain_project(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'/'))
 }
 
-/// Whether the service refuses `character` in a request: a control or
-/// formatting character other than a line break or a tab, which would make
-/// what a person reads differ from what a model reads.
-#[must_use]
-pub fn hidden(character: char) -> bool {
-    (character.is_control() && !matches!(character, '\n' | '\t'))
-        || matches!(character,
-            '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{00AD}' | '\u{180E}')
-}
-
 /// `text` with Windows line ends made plain and byte-order marks taken out,
 /// which files carry without anyone meaning them.
 #[must_use]
@@ -370,12 +359,12 @@ pub fn clean(text: &str) -> String {
 /// service refuses, naming the item and the character.
 fn check(items: &[String]) -> Outcome<()> {
     for (number, item) in items.iter().enumerate() {
-        if let Some(character) = item.chars().find(|character| hidden(*character)) {
+        if let Some(character) = hidden(item) {
             return Err(Failure::input(
                 format!("item {} cannot be shared", number + 1),
                 format!(
-                    "it holds U+{:04X}, a hidden character the service refuses, in \"{}\"",
-                    u32::from(character),
+                    "it holds {}, a hidden character the service refuses, in \"{}\"",
+                    fusion_cortex_core::hidden::named(character),
                     one_line(item)
                 ),
             )

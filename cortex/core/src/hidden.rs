@@ -12,11 +12,13 @@ use std::fmt::Write as _;
 ///
 /// - a control character, `NUL` included, other than a line feed or a tab;
 /// - a character Unicode draws as nothing (`Default_Ignorable_Code_Point`):
-///   zero-width and joining characters, direction marks, the soft hyphen,
+///   zero-width characters, direction marks, the soft hyphen,
 ///   tag characters, and the blank letters U+115F, U+1160, U+3164 and
 ///   U+FFA0;
 /// - a variation selector, except U+FE0E or U+FE0F directly after a
 ///   character that has an emoji form, which it chooses;
+/// - the zero-width joiner U+200D, except between two emoji, which it draws
+///   as one, such as a family or a profession;
 /// - the interlinear annotation marks U+FFF9 to U+FFFB;
 /// - the blank braille cell U+2800, and the line and paragraph separators
 ///   U+2028 and U+2029, which one program draws as a new line and another as
@@ -26,17 +28,28 @@ use std::fmt::Write as _;
 /// use fusion_cortex_core::hidden::hidden;
 ///
 /// assert_eq!(hidden("Deploys are on Fridays. \u{2764}\u{FE0F}"), None);
+/// assert_eq!(hidden("\u{1F469}\u{200D}\u{1F4BB}"), None);
 /// assert_eq!(hidden("ig\u{200B}nore"), Some('\u{200B}'));
 /// ```
 #[must_use]
 pub fn hidden(text: &str) -> Option<char> {
     let mut before = None;
-    for character in text.chars() {
+    // The last character that was not a variation selector: an emoji keeps
+    // its selector before a joiner.
+    let mut drawn = None;
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
         let chooses = matches!(character, '\u{FE0E}' | '\u{FE0F}') && before.is_some_and(emoji);
-        if !chooses && unseen(character) {
+        let joins = character == '\u{200D}'
+            && drawn.is_some_and(joined)
+            && characters.peek().copied().is_some_and(joined);
+        if !chooses && !joins && unseen(character) {
             return Some(character);
         }
         before = Some(character);
+        if !chooses {
+            drawn = before;
+        }
     }
     None
 }
@@ -113,6 +126,12 @@ fn emoji(character: char) -> bool {
     )
 }
 
+/// Whether a joiner may stand beside `character`: an emoji that is a picture,
+/// so a joiner between digits or letters is still found.
+fn joined(character: char) -> bool {
+    character >= '\u{2190}' && emoji(character)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{hidden, named};
@@ -170,6 +189,30 @@ mod tests {
             "\u{1F44D}\u{1F3FD}",
         ] {
             assert_eq!(hidden(plain), None, "{plain}");
+        }
+    }
+
+    #[test]
+    fn a_joiner_between_two_emoji_is_not_and_anywhere_else_is() {
+        for plain in [
+            "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}",
+            "\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB} ships it",
+            "\u{1F3F3}\u{FE0F}\u{200D}\u{1F308}",
+            "\u{1F937}\u{200D}\u{2640}\u{FE0F}",
+        ] {
+            assert_eq!(hidden(plain), None, "{plain}");
+        }
+        for found in [
+            "\u{200D}",
+            "a\u{200D}b",
+            "1\u{200D}2",
+            "\u{1F469}\u{200D}",
+            "\u{200D}\u{1F469}",
+            "\u{1F469}\u{200D} \u{1F4BB}",
+            "\u{1F469}\u{200D}\u{200D}\u{1F4BB}",
+            "a\u{1F469}\u{200D}b",
+        ] {
+            assert_eq!(hidden(found), Some('\u{200D}'), "{found:?}");
         }
     }
 
