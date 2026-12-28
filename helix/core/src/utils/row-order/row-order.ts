@@ -61,6 +61,24 @@ export const parse = (spec: string): Sort | undefined => {
   return { direction, field }
 }
 
+/**
+ * A list of sorts, the most important first: `status:asc,due:desc`. A part that
+ * does not parse is left out, and so is a field named a second time.
+ */
+export const parseSorts = (spec: string): Sort[] => {
+  const sorts: Sort[] = []
+  for (const part of spec.split(',')) {
+    const sort = parse(part)
+    if (sort && !sorts.some((one) => one.field === sort.field)) {
+      sorts.push(sort)
+    }
+  }
+  return sorts
+}
+
+/** A list of sorts written back out. */
+export const formatSorts = (sorts: readonly Sort[]): string => sorts.map(format).join(',')
+
 /** A `Sort` written back out, so the property and the attribute agree. */
 export const format = (sort: Sort | undefined): string =>
   sort ? `${sort.field}:${sort.direction}` : ''
@@ -78,6 +96,20 @@ export const cycle = (current: Sort | undefined, field: string): Sort | undefine
     return { direction: 'asc', field }
   }
   return current.direction === 'asc' ? { direction: 'desc', field } : undefined
+}
+
+/**
+ * The list after a reader adds `field` to it: last where it was not there, then
+ * the other way in its place, then gone.
+ */
+export const cycleAmong = (current: readonly Sort[], field: string): Sort[] => {
+  const held = current.find((sort) => sort.field === field)
+  if (!held) {
+    return [...current, { direction: 'asc', field }]
+  }
+  return held.direction === 'asc'
+    ? current.map((sort) => (sort === held ? { direction: 'desc', field } : sort))
+    : current.filter((sort) => sort !== held)
 }
 
 /**
@@ -117,23 +149,35 @@ export const filter = (
  * first as the tiebreak. A reader who sorts by status and then by name expects
  * exactly that, and an unstable sort would shuffle equal rows on every
  * re-render, which reads as the table twitching.
+ *
+ * Given a list, each sort orders the rows the ones before it hold equal.
  */
 export const sort = (
   rows: readonly DataRow[],
-  spec: Sort | undefined,
+  spec: Sort | readonly Sort[] | undefined,
   axes: readonly Axis[],
 ): DataRow[] => {
-  const axis = spec ? axes.find((one) => one.field === spec.field) : undefined
-  if (!spec || !axis) {
+  const by = [spec ?? []].flat().flatMap(({ direction, field }) => {
+    const axis = axes.find((one) => one.field === field)
+    return axis ? [{ order: axis.order, sign: direction === 'asc' ? 1 : -1 }] : []
+  })
+  if (by.length === 0) {
     return [...rows]
   }
-  const sign = spec.direction === 'asc' ? 1 : -1
   /* One collator for the whole sort, which orders exactly as `localeCompare`
      with the same options does and is far cheaper: 10,000 names in 18 ms
      against 220 ms (December 22, 2026). Made here and not kept between sorts,
      so it is always in the browser's current language. */
   const words = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
-  return [...rows].sort((left, right) => compare(axis.order(left), axis.order(right), sign, words))
+  return [...rows].sort((left, right) => {
+    for (const { order, sign } of by) {
+      const placed = compare(order(left), order(right), sign, words)
+      if (placed !== 0) {
+        return placed
+      }
+    }
+    return 0
+  })
 }
 
 /** The value `sort` would put first, in one pass and with no copy sorted. */
@@ -245,7 +289,7 @@ export const arranged = (
   axes: readonly Axis[],
   { query, spec }: { query: string; spec: string },
 ): Arranged => ({
-  rows: sort(filter(rows, query, axes), parse(spec), axes),
+  rows: sort(filter(rows, query, axes), parseSorts(spec), axes),
   total: rows.length,
 })
 

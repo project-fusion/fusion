@@ -140,6 +140,7 @@ const SUMMARIES: readonly ColumnSummaryName[] = ['average', 'count', 'max', 'min
  * @csspart resizer - The edge that is dragged to change the width, when the column is resizable.
  * @csspart sort - The button that a sortable heading renders as.
  * @csspart sort-down - The lower chevron of `sort-mark`, which shows a descending sort.
+ * @csspart sort-order - The heading's place in the order, while the table sorts by several columns.
  * @csspart sort-mark - The two chevrons on a sortable heading. To remove them, set `display: none` on this part.
  * @csspart sort-up - The upper chevron of `sort-mark`, which shows an ascending sort.
  *
@@ -582,6 +583,21 @@ export class HelixHeadlessTableColumn extends HelixElement {
   sortWords = ''
 
   /**
+   * @internal The heading's place among the columns a `DataTable` sorts by, from
+   * 1, and 0 while there is one or none. Not a consumer's to set.
+   */
+  @state()
+  sortOrder = 0
+
+  /**
+   * @internal The sort said in words on the heading's cell, for a column that
+   * is not the first in the order and so carries no `aria-sort` of its own.
+   * Not a consumer's to set.
+   */
+  @state()
+  orderWords = ''
+
+  /**
    * @internal Draws the menu around the button, written by a table that offers
    * one. Not a consumer's to set: `menu` is the setting.
    */
@@ -912,7 +928,8 @@ export class HelixHeadlessTableColumn extends HelixElement {
       role=${grid ? 'columnheader' : nothing}
       data-edge=${this.edge || nothing}
       tabindex=${grid ? (this.tabStop ? '0' : '-1') : nothing}
-      aria-sort=${grid && this.canSort ? (this.sorted ?? 'none') : nothing}
+      aria-sort=${grid && this.canSort ? ((this.sortOrder > 1 ? undefined : this.sorted) ?? 'none') : nothing}
+      aria-description=${this.orderWords || nothing}
       aria-label=${grid && (this.movable || this.resizable || hasMenu) && name ? name : nothing}
     >${
       this.movable
@@ -927,7 +944,7 @@ export class HelixHeadlessTableColumn extends HelixElement {
         ? html`<button part="sort" type="button" tabindex=${control} aria-description=${this.sortWords || nothing}><slot></slot><svg aria-hidden="true" fill="none" part="sort-mark" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewBox="0 0 18 18">
             <path d="M5.5 7.2 9 3.7l3.5 3.5" part="sort-up" />
             <path d="M5.5 10.8 9 14.3l3.5-3.5" part="sort-down" />
-          </svg></button>`
+          </svg>${this.sortOrder > 0 ? html`<span aria-hidden="true" part="sort-order">${this.sortOrder}</span>` : nothing}</button>`
         : html`<slot></slot>`
     }${
       hasMenu

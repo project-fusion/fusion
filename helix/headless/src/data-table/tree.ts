@@ -14,7 +14,7 @@
  * row under its parent, which is the only order a tree can be read in.
  */
 
-import { type Axis, type DataRow, filter, parse, sort, valueAt } from '@fusion.dev/helix-core'
+import { type Axis, type DataRow, filter, parseSorts, sort, valueAt } from '@fusion.dev/helix-core'
 
 /** Where a row sits in the tree. */
 export interface Placement {
@@ -66,7 +66,7 @@ export const grow = (
   }: { field: string; isOpen: (row: DataRow) => boolean; query: string; spec: string },
 ): Grown => {
   const searching = query.trim() !== ''
-  const order = parse(spec)
+  const order = parseSorts(spec)
   const every: DataRow[] = []
   const kept = new Set<DataRow>()
   /* Depth first, so a row knows whether anything under it stays before it is

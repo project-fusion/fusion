@@ -13,6 +13,7 @@ import {
   countLabel,
   customElement,
   cycle,
+  cycleAmong,
   type DataRow,
   deepActiveElement,
   deepContains,
@@ -20,6 +21,7 @@ import {
   firstControl,
   flashChange,
   format,
+  formatSorts,
   formatWords,
   gridMove,
   type HelixBeforeCheckEvent,
@@ -49,7 +51,7 @@ import {
   numberConverter,
   onAndroid,
   pageRows,
-  parse,
+  parseSorts,
   placeKey,
   ReorderController,
   type ReorderMove,
@@ -60,6 +62,7 @@ import {
   requestReorder,
   SCROLLER_RULE,
   SHUT_RULE,
+  type Sort,
   scrollingAncestor,
   scrollRoom,
   selectsAll,
@@ -247,6 +250,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * | Escape in an open cell | Puts the old value back and closes the cell. |
  * * | Space, Enter on an editable boolean cell | Toggles its checkbox in place. |
  * | Enter, Space on a sortable heading | Sorts by the column. |
+ * | Shift with Enter or Space on a sortable heading | With `multi-sort`, adds the column to the sort, turns it, and then takes it out. |
  * | Enter, Space on the `load-more` row | Sends `helix-load-more`. |
  * | Space on a row | Selects the row, in a `selectable` table. Under `selection-behavior="replace"`, selects it alone, and Control or Command with Space adds or takes out the row. |
  * | Down, Up, Page Down, Page Up under `selection-behavior="replace"` | Selects the row it moves to alone. Control or Command with the key moves without selecting. |
@@ -1025,6 +1029,18 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   @property({ attribute: 'move-row-label' })
   moveRowLabel = 'Move {row}'
 
+  /**
+   * Whether a reader can sort by several columns. Shift with a press, or with
+   * Enter or Space, adds a column to the ones the table sorts by, turns it, and
+   * then takes it out. A plain press sorts by that column alone.
+   *
+   * The sort rows in a column's menu do the same without Shift, which a phone
+   * does not have. `helix-before-sort` and `helix-sort` then carry a list, so a
+   * server that sorts has to read one. `sort` takes a list with or without this.
+   */
+  @property({ attribute: 'multi-sort', type: Boolean })
+  multiSort = false
+
   /** The built-in pagination's name for the button that moves forward a page. */
   @words
   @property({ attribute: 'next-label' })
@@ -1335,7 +1351,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   showColumnsLabel = 'Show hidden columns'
 
   /**
-   * The sort order, as `field:direction`.
+   * The sort order, as `field:direction`, or a list with the most important
+   * first, such as `status:asc,due:desc`.
    *
    * A reader's click on a sortable heading fires `helix-before-sort` first, and
    * refusing it leaves the order as it was. To own the order yourself, refuse
@@ -1647,7 +1664,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     /* A row is `display: contents`, so its box is its cells'. */
     box: (key) => this.lineOf(key)?.firstElementChild?.getBoundingClientRect(),
     drop: (move) => this.requestRowMove(move),
-    enabled: () => this.rowGrips && !parse(this.sort) && !this.grouped,
+    enabled: () => this.rowGrips && this.sorts.length === 0 && !this.grouped,
     grip: (event) => {
       const cell = event
         .composedPath()
@@ -2064,8 +2081,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (this.windowing) {
       return []
     }
-    const sorted = parse(this.sort)?.field
-    const used = this.query.trim() ? axes : axes.filter((axis) => axis.field === sorted)
+    const { sorts } = this
+    const used = this.query.trim()
+      ? axes
+      : axes.filter((axis) => sorts.some((sort) => sort.field === axis.field))
     return source.flatMap((row) => [row, ...used.map((axis) => axis.order(row))])
   }
 
@@ -3448,9 +3467,28 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    *
    * Ascending, descending, then the order the rows arrived in. Public for the
    * same reason `search` is: a consumer's own heading UI needs a way to ask.
+   *
+   * With `add`, the column joins the ones the table sorts by already, turns, and
+   * then leaves them, as a press with Shift does under `multi-sort`.
    */
-  toggleSort(field: string): boolean {
-    return this.requestSort(format(cycle(parse(this.sort), field)))
+  toggleSort(field: string, add = false): boolean {
+    const { sorts } = this
+    if (add) {
+      return this.requestSort(formatSorts(cycleAmong(sorts, field)))
+    }
+    return this.requestSort(format(cycle(sorts.length > 1 ? undefined : sorts[0], field)))
+  }
+
+  /** What the table sorts by, the most important first. */
+  private get sorts(): Sort[] {
+    return parseSorts(this.sort)
+  }
+
+  /** A press with Shift on a heading selects no text on its way to the sort. */
+  private readonly keepText = (event: MouseEvent): void => {
+    if (this.multiSort && event.shiftKey && this.columnFrom(event)?.canSort) {
+      event.preventDefault()
+    }
   }
 
   /**
@@ -3549,16 +3587,16 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const selected = this.selectable ? this.selected : ''
     let said = this.announced
     if (this.hasUpdated && sort !== this.heardSort) {
-      const parsed = parse(sort)
-      const column = parsed
-        ? this.tableColumns.find((one) => one.field === parsed.field)
-        : undefined
-      said = parsed
-        ? this.sortSaid(
-            column?.textContent?.trim() || parsed.field,
-            parsed.direction === 'asc' ? 'ascending' : 'descending',
-          )
-        : this.unsortedLabel
+      said =
+        this.sorts
+          .map(({ direction, field }) => {
+            const column = this.tableColumns.find((one) => one.field === field)
+            return this.sortSaid(
+              column?.textContent?.trim() || field,
+              direction === 'asc' ? 'ascending' : 'descending',
+            )
+          })
+          .join('. ') || this.unsortedLabel
     } else if (this.hasUpdated && selected !== this.heardSelected) {
       said = formatWords(this, 'selectedLabel', { count: this.chosen.size })
     } else if (this.hasUpdated && this.narrowedBy !== this.heardFilter) {
@@ -3702,7 +3740,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * told about being one they cannot see yet.
    */
   private announceSort(): void {
-    const current = parse(this.sort)
+    const { sorts } = this
     const stop = this.currentRow(this.drawnPage) === -1 ? this.currentColumn : -1
     const offset = this.lead
     const shown = this.shownColumns
@@ -3730,18 +3768,18 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         ]
           .filter(Boolean)
           .join(' ') as typeof column.edge
-        column.sorted =
-          current && column.canSort && column.field === current.field
-            ? current.direction === 'asc'
-              ? 'ascending'
-              : 'descending'
-            : undefined
+        const place = column.canSort ? sorts.findIndex((sort) => sort.field === column.field) : -1
+        const direction = sorts[place]?.direction
+        column.sorted = direction && (direction === 'asc' ? 'ascending' : 'descending')
+        column.sortOrder = sorts.length > 1 ? place + 1 : 0
         /* TalkBack reads no `aria-sort`, so on Android the sorted column's button
            says it, as React Aria's column header does. */
-        column.sortWords =
-          android && column.sorted
-            ? this.sortSaid(column.textContent?.trim() || column.field, column.sorted)
-            : ''
+        const words = column.sorted
+          ? this.sortSaid(column.textContent?.trim() || column.field, column.sorted)
+          : ''
+        column.sortWords = android ? words : ''
+        /* `aria-sort` goes on one heading, so the others say theirs. */
+        column.orderWords = column.sortOrder > 1 && !android ? words : ''
         column.menuFacts = column.menu ? this.columnMenuFacts(column) : ''
       })
     }
@@ -3869,12 +3907,19 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     queueMicrotask(() => {
       const left = inlineStep(this, 'ArrowLeft')
       if (value === 'ascending' || value === 'descending') {
-        const next = format({
-          direction: value === 'ascending' ? 'asc' : 'desc',
-          field: column.field,
-        })
-        if (next !== this.sort) {
-          this.requestSort(next)
+        const { field } = column
+        const direction = value === 'ascending' ? 'asc' : 'desc'
+        const { sorts } = this
+        const held = sorts.find((sort) => sort.field === field)
+        const next = !this.multiSort
+          ? [{ direction, field } as const]
+          : held?.direction === direction
+            ? sorts.filter((sort) => sort !== held)
+            : held
+              ? sorts.map((sort) => (sort === held ? ({ direction, field } as const) : sort))
+              : [...sorts, { direction, field } as const]
+        if (formatSorts(next) !== formatSorts(sorts)) {
+          this.requestSort(formatSorts(next))
         }
       } else if (value === 'left' || value === 'right') {
         this.moveColumn(column.field, value === 'left' ? left : -left)
@@ -5069,7 +5114,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const grips = this.rowGrips
     const held = grips ? this.rowMoves.held : undefined
     const mark = held ? this.rowMoves.mark : undefined
-    const still = grips && (Boolean(parse(this.sort)) || this.grouped)
+    const still = grips && (this.sorts.length > 0 || this.grouped)
     /* **The last row is named here, where the page is known.** The styled tier
        found it with `:last-of-type`, a structural pseudo-class that restyles
        every sibling when one row comes or goes: clearing ten thousand rows took
@@ -5748,6 +5793,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       () => this.tableColumns.length === 0 && this.querySelector(column) === null,
     )
     this.addEventListener('click', this.handleHeadClick)
+    this.addEventListener('mousedown', this.keepText)
     this.addEventListener('click', this.handleRowClick)
     this.addEventListener('click', this.handleRowLink)
     this.addEventListener('click', this.handleFollow)
@@ -5821,6 +5867,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     this.removeEventListener('click', this.handleHeadClick)
+    this.removeEventListener('mousedown', this.keepText)
     this.removeEventListener('click', this.handleRowClick)
     this.removeEventListener('click', this.handleRowLink)
     this.removeEventListener('click', this.handleFollow)
@@ -6063,13 +6110,13 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * Enter and Space arrive here too, as the click the heading's sort button
    * makes of them, so a keyboard needs nothing of its own.
    */
-  private readonly handleHeadClick = (event: Event): void => {
+  private readonly handleHeadClick = (event: MouseEvent): void => {
     if (this.partIn(event, 'grip') || this.partIn(event, 'resizer') || this.inColumnMenu(event)) {
       return
     }
     const column = this.columnFrom(event)
     if (column?.canSort) {
-      this.toggleSort(column.field)
+      this.toggleSort(column.field, this.multiSort && event.shiftKey)
     }
   }
 
@@ -6513,7 +6560,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (event.key !== 'F2') {
       if (heading?.canSort) {
         event.preventDefault()
-        this.toggleSort(heading.field)
+        this.toggleSort(heading.field, this.multiSort && event.shiftKey)
         return
       }
       if (this.selectable && place.column === this.selectAt && place.row === -1) {

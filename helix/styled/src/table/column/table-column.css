@@ -176,6 +176,15 @@
   inline-size: var(--helix-size-icon-sm);
 }
 
+/* The heading's place in the order, beside its mark. */
+[part="sort-order"] {
+  color: var(--helix-color-foreground-muted);
+  flex: none;
+  font-size: var(--helix-text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--helix-weight-regular);
+}
+
 /* The whole heading is the button, so the highlight answers a pointer anywhere
    on it. */
 [part="sort"]:hover [part="sort-mark"] {

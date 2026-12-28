@@ -3,11 +3,15 @@ import {
   type Axis,
   arranged,
   cycle,
+  cycleAmong,
   type DataRow,
   filter,
   format,
+  formatSorts,
+  leading,
   ordered,
   parse,
+  parseSorts,
   sort,
   window_,
 } from './row-order.js'
@@ -307,4 +311,42 @@ test('words sort exactly as localeCompare orders them', () => {
     a.word.localeCompare(b.word, undefined, { numeric: true, sensitivity: 'base' }),
   )
   expect(sort(rows, parse('word:asc'), axes)).toEqual(expected)
+})
+
+describe('several sorts', () => {
+  const axes = ['a', 'b'].map((field) => ({ field, order: (row: DataRow) => row[field] }))
+  const rows = [
+    { a: 1, b: 1, id: 'x' },
+    { a: 2, b: 1, id: 'y' },
+    { a: 1, b: 2, id: 'z' },
+    { a: null, b: 3, id: 'hole' },
+  ]
+
+  test('each orders what the ones before it hold equal, and holes stay last', () => {
+    const ids = (spec: string): unknown[] =>
+      arranged(rows, axes, { query: '', spec }).rows.map((row) => row.id)
+    expect(ids('a:asc,b:desc')).toEqual(['z', 'x', 'y', 'hole'])
+    expect(ids('a:desc,b:asc')).toEqual(['y', 'x', 'z', 'hole'])
+    expect(ids('nothing:asc,b:desc')).toEqual(['hole', 'z', 'x', 'y'])
+  })
+
+  test('a list is read without what does not parse or repeats, and written back', () => {
+    const list = parseSorts('a, b:desc,a:desc,c:sideways,')
+    expect(formatSorts(list)).toBe('a:asc,b:desc')
+    expect(parseSorts('')).toEqual([])
+  })
+
+  test('a column joins last, turns in its place, and leaves', () => {
+    let list = cycleAmong(parseSorts('a:asc'), 'b')
+    expect(formatSorts(list)).toBe('a:asc,b:asc')
+    list = cycleAmong(list, 'a')
+    expect(formatSorts(list)).toBe('a:desc,b:asc')
+    expect(formatSorts(cycleAmong(list, 'a'))).toBe('b:asc')
+  })
+
+  test('the leading value is the one a sort puts first', () => {
+    expect(leading(['b10', 'b9', null, 'c'], 'asc')).toBe('b9')
+    expect(leading(['b10', 'b9', null, 'c'], 'desc')).toBe('c')
+    expect(leading([], 'asc')).toBeUndefined()
+  })
 })
