@@ -184,7 +184,7 @@ describe('map frame, gestures', () => {
     const marker = document.createElement('helix-headless-map-marker')
     marker.setAttribute('label', 'Castle')
     host.append(marker)
-    await (marker as Map).updateComplete
+    await marker.updateComplete
     press(marker.shadowRoot?.querySelector('[part="marker"]') as HTMLElement)
     await host.updateComplete
     expect(host.gestureMode).toBe('free')

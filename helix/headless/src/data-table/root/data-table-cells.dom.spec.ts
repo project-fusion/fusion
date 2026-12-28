@@ -198,7 +198,7 @@ describe('a range of cells', () => {
     const element = await table()
     cell(element, 0, 0).focus()
     await key(element, 'ArrowDown', shift)
-    const heard: { keys: string[] }[] = []
+    const heard: { fields: string[]; keys: string[] }[] = []
     element.addEventListener('helix-cell-select', (event) =>
       heard.push((event as CustomEvent).detail),
     )
