@@ -81,7 +81,7 @@ import {
   wordsLocale,
   writtenList,
 } from '@fusion.dev/helix-core'
-import { caretDown, dotsSixVertical } from '@fusion.dev/helix-icons'
+import { caretDown, caretRight, dotsSixVertical } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { live } from 'lit/directives/live.js'
@@ -106,6 +106,7 @@ import '../../option/index.js'
 import { HelixHeadlessMenu } from '../../menu/root/menu-root.js'
 import '../../pagination/index.js'
 import '../../select/index.js'
+import { HelixBeforeExpandEvent } from '../../table/events/index.js'
 import { changedKeys, everyRow, rowsByKey, sameList } from '../changes.js'
 import {
   checkEdit,
@@ -277,6 +278,20 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * an open one closes it, and Left on a child moves to its parent. A sort orders
  * the rows under each parent, and a search shows the rows that lead to each
  * match, open.
+ *
+ * **Rows with more to show.** `rowDetail` is given a row and returns what it
+ * opens to: text, a form, a chart, or a table of its own. Each row that has a
+ * detail leads with a button, and the detail opens under it, across every
+ * column:
+ *
+ * ```js
+ * table.rowDetail = (order) => order.note
+ * ```
+ *
+ * Enter or Space on the button's cell opens it, and the arrow keys move through
+ * an open detail as a row of its own. Enter on the detail goes to its first
+ * control, and Escape comes back. Details are not exported, sorted, or
+ * searched.
  *
  * **Grouped rows.** `group-by` names the field the rows are grouped by, and
  * `groupKey` works a group out from each row. Every group is led by a band, a
@@ -473,6 +488,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @event {HelixBeforeCellCommitEvent} helix-before-cell-commit - A cell's new value is about to be saved. Cancelable: cancel it to keep the old value, or pass a check to `detail.waitUntil`.
  * @event {HelixBeforeCellEditEvent} helix-before-cell-edit - A cell is about to open for an edit. Cancelable: cancel it to keep the cell closed.
  * @event {HelixBeforeColumnToggleEvent} helix-before-column-toggle - A column is about to be hidden or shown, with its `field` and `hidden`. Cancelable: cancel it to keep the column as it is.
+ * @event {HelixBeforeExpandEvent} helix-before-expand - A row is about to open or close. The event carries every key that would be open, separated by commas. Cancelable: cancel it to keep the row as it is.
  * @event {HelixBeforeExportEvent} helix-before-export - A file of the rows is about to be made, from Export or `download`, with the choices, the file's name, and the view. Cancelable: cancel it to make the file on your server.
  * @event {HelixBeforeFilterEvent} helix-before-filter - The search query is about to change. Cancelable: cancel it to keep the current query.
  * @event {HelixBeforeFollowEvent} helix-before-follow - A press on a link in a cell is about to load its page, in this tab and on this site. Cancelable: cancel it to keep the page, and hand `detail.href` to your router.
@@ -527,6 +543,9 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @csspart checkbox-mark-checked - Added to `checkbox-mark` while its box is checked.
  * @csspart checkbox-mark-dash - Added to `checkbox-mark` while it draws the dash, which it keeps until its box is checked.
  * @csspart checkbox-mark-indeterminate - Added to `checkbox-mark` while only some rows are selected.
+ * @csspart detail - The row an open row's detail is drawn in, with `rowDetail`. It generates no box.
+ * @csspart detail-cell - The cell across every column that holds the detail.
+ * @csspart detail-last - Added to `detail` under the last row.
  * @csspart drag-preview - A copy of the row a pointer drags by its grip, which follows the pointer in the top layer until the row is let go, with `reorderable-rows`. A column's grip moves the column itself. Hidden from assistive technology.
  * @csspart editor - The field an open cell edits in: an `Input`, a `NumberInput`, a `DateInput`, or a `Select`, as the column's `type` picks.
  * @csspart editor-backdrop - Forwarded from the select an enum cell opens in. Not shown in the cell, whose select opens as a popover.
@@ -564,6 +583,10 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @csspart edits-save - The button that saves every unsaved change.
  * @csspart empty - Shown when there are no rows, because none arrived or the filter matches none. While rows are loading, the `loading` part is shown in its place.
  * @csspart error - Shown after the rows while `error-text` is set, in place of the empty and loading lines.
+ * @csspart expand - The cell that leads a row with the button that opens its detail.
+ * @csspart expand-button - The button that opens and closes a row's detail.
+ * @csspart expand-head - The heading over those buttons.
+ * @csspart expand-mark - The caret on the button. It points along the line while the row is closed and down while it is open.
  * @csspart footer - The region below the grid.
  * @csspart grip-head - The heading over the row grips, with `reorderable-rows`.
  * @csspart group - One group of rows, its band first, with `group-by` or `groupKey`. Give it `display: contents` where the cells lay out on one grid, as the styled tier does.
@@ -620,6 +643,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @csspart row-grip-button - The button that moves a row.
  * @csspart row-grip-mark - The icon on a row's grip.
  * @csspart row-last - Added to `row` on the page's last row, where nothing follows it: never under `windowed`, nor above the load-more row.
+ * @csspart row-open - Added to `row` while its detail is open.
  * @csspart select - The cell that holds a row's checkbox.
  * @csspart select-all - The heading that holds the checkbox that selects every row.
  * @csspart select-selected - Added to `select` in a selected row.
@@ -639,6 +663,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * @cssproperty --data-table-cell-block-align - Where a cell's content sits from top to bottom in a row taller than it: `start`, `center` or `end`. `center` by default. Set it on the table, or on a row through `::part(row)`; a column's `vertical-align` writes it on each of that column's cells, and wins.
  * @cssproperty --data-table-flash-color - The wash a row takes when it changes, with `flash-changes`, at its strongest. Unset, `--helix-color-changed`, which is the info color at 14 percent in light mode and 22 in dark.
  * @cssproperty --data-table-heading-shift - How far down the headings are moved to stay at the top of the page, as a `translate`. The component writes it on `table` under `sticky-headings` where the table scrolls sideways.
+ * @cssproperty --data-table-inline-size - How wide the `table` part is inside its padding, in pixels, which an open detail takes. The component writes it on `table` with `rowDetail`.
  * @cssproperty --data-table-level - How deep a row is in a tree grid, from 1. The component writes it on each row header cell, and the stylesheet indents by it.
  * @cssproperty --data-table-move-duration - How long a row takes to slide to its new place, or to fade in. Unset, nothing moves.
  * @cssproperty --data-table-move-easing - The curve a row slides and fades in along.
@@ -852,9 +877,15 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   @property({ converter: numberConverter('estimate', 32, 'pixels') })
   estimate = 32
 
+  /** The name of the column of buttons that open a row's detail. */
+  @words
+  @property({ attribute: 'expand-column-label' })
+  expandColumnLabel = 'Expand'
+
   /**
-   * The keys of the open rows in a tree grid, separated by commas, the shape of
-   * `selected`. A reader's press writes it and then sends `helix-expand`.
+   * The keys of the open rows, in a tree grid or with `rowDetail`, separated by
+   * commas, the shape of `selected`. A reader's press asks with
+   * `helix-before-expand`, writes it, and then sends `helix-expand`.
    */
   @property()
   get expanded(): string {
@@ -866,6 +897,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.expandedState = next
     this.requestUpdate('expanded', previous)
   }
+
+  /** The name of the button that opens a row's detail. `{row}` is the row's name. */
+  @words
+  @property({ attribute: 'expand-row-label' })
+  expandRowLabel = 'Expand {row}'
 
   /**
    * The search query. A row is shown when the query matches any of its columns.
@@ -1205,6 +1241,18 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   @words
   @property({ attribute: 'results-label' })
   resultsLabel = '{count} of {total, plural, one {# row} other {# rows}}'
+
+  /**
+   * Returns what a row opens to: anything Lit renders, or nothing for a row
+   * with no more to show.
+   *
+   * Set, each row leads with a button named by `expand-row-label`, and an open
+   * row draws its detail under it, across every column. `row-key` names the
+   * rows, and `expanded` holds the keys of the open ones. A tree grid, with
+   * `child-field`, opens its rows to their children and does not read this.
+   */
+  @property({ attribute: false })
+  rowDetail?: (row: DataRow) => unknown
 
   /** The name of the heading over the row grips, with `reorderable-rows`. */
   @words
@@ -1838,14 +1886,16 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
        offset back, and the window swung between two places until the
        controller gave up and blamed the box. A cell is a grid item, stretched
        to its row. */
-    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="row"][data-index]')].flatMap(
-      (row) => {
-        const cell = row.firstElementChild
-        return cell instanceof HTMLElement
-          ? [{ element: cell, index: Number(row.dataset.index) }]
-          : []
-      },
-    )
+    return [
+      ...this.renderRoot.querySelectorAll<HTMLElement>(
+        ':is([part~="row"], [part~="detail"])[data-index]',
+      ),
+    ].flatMap((row) => {
+      const cell = row.firstElementChild
+      return cell instanceof HTMLElement
+        ? [{ element: cell, index: Number(row.dataset.index) }]
+        : []
+    })
   }
 
   /**
@@ -2032,10 +2082,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * row 1, and in a grouped table the band of each group up to its own.
    */
   private rowIndexSaid(within: number): number {
-    const index = this.rowIndex(within)
-    return this.grouped
-      ? index + bandsThrough(this.grouping().bands, this.groupOffset + within)
-      : index
+    const place = this.groupOffset + within
+    const index =
+      this.rowIndex(within) + this.openDetails.reduce((sum, at) => sum + (at < place ? 1 : 0), 0)
+    return this.grouped ? index + bandsThrough(this.grouping().bands, place) : index
   }
 
   private arrange(): Arranged {
@@ -2180,7 +2230,61 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** How many cells lead each row ahead of the columns: the grips and the checkboxes. */
   private get lead(): number {
-    return (this.rowGrips ? 1 : 0) + (this.selectable ? 1 : 0)
+    return (this.rowGrips ? 1 : 0) + (this.selectable ? 1 : 0) + (this.hasDetails ? 1 : 0)
+  }
+
+  /** Whether the rows can open to a detail: `rowDetail`, in a table that is not a tree. */
+  private get hasDetails(): boolean {
+    return this.rowDetail !== undefined && !this.childField
+  }
+
+  /** What a row's detail draws, or nothing for a row that has none. */
+  private detailOf(row: DataRow): unknown {
+    const detail = this.hasDetails ? this.rowDetail?.(this.shownRow(row)) : undefined
+    return isDrawn(detail) ? detail : undefined
+  }
+
+  /**
+   * Where the rows open to a detail are in the result, in order. Each is a row
+   * of its own in the grid, so it moves the `aria-rowindex` of the ones after.
+   */
+  private get openDetails(): readonly number[] {
+    const open = this.hasDetails ? this.opened : undefined
+    if (!open?.size) {
+      return []
+    }
+    const { rows } = this.flat()
+    const { expanded, rowDetail } = this
+    const held = this.heldDetails
+    if (held?.rows === rows && held.expanded === expanded && held.rowDetail === rowDetail) {
+      return held.at
+    }
+    const at = rows.flatMap((row, index) =>
+      open.has(this.rowKeyOf(row, -1)) && this.detailOf(row) !== undefined ? [index] : [],
+    )
+    this.heldDetails = { at, expanded, rowDetail, rows }
+    return at
+  }
+
+  private heldDetails:
+    | {
+        at: readonly number[]
+        expanded: string
+        rowDetail: unknown
+        rows: readonly DataRow[]
+      }
+    | undefined
+
+  /** Whether the tab stop is on the open detail of its row, under the row's own cells. */
+  private inDetail = false
+
+  /** The cell a row's open detail is drawn in. */
+  private detailCell(row: number): HTMLElement | null {
+    return (
+      this.renderRoot.querySelector?.<HTMLElement>(
+        `[part~="detail"][data-row="${row}"] > [part="detail-cell"]`,
+      ) ?? null
+    )
   }
 
   /** The column holding the tab stop, held to the row's width. */
@@ -2325,9 +2429,20 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
   }
 
+  /** Tells the open details how wide the box is, which a wide table's columns pass. */
+  private sizeDetails(): void {
+    if (this.hasDetails && this.measuredInlineSize !== undefined) {
+      this.partNamed('table')?.style.setProperty(
+        '--data-table-inline-size',
+        `${this.measuredInlineSize}px`,
+      )
+    }
+  }
+
   /** Records a measured inline size and the font sizes read with it, and says whether the columns left out changed. */
   private takeSize(inline: number): boolean {
     this.measuredInlineSize = inline
+    this.sizeDetails()
     this.fontSizes = {
       em: Number.parseFloat(getComputedStyle(this).fontSize) || 16,
       rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
@@ -3740,6 +3855,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.leaveHidden()
     this.focusEditor()
     this.placePins()
+    this.sizeDetails()
     this.markSearch()
     this.announceSort()
     this.quietControls()
@@ -4369,6 +4485,19 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     reportRuntime({
       kind: 'missing-row-key',
       message: `<${this.localName}> has no \`row-key\`, so when \`rows\` was set again it could not tell which row an edit belongs to, and did not write it. Set \`row-key\` to the field that identifies a row.`,
+      tag: this.localName,
+    })
+  }
+
+  /** Says once that rows with a detail have no `row-key` to be opened by. */
+  private warnUnopened(): void {
+    if (this.rowKey || this.warnedAboutKey || typeof window === 'undefined') {
+      return
+    }
+    this.warnedAboutKey = true
+    reportRuntime({
+      kind: 'missing-row-key',
+      message: `<${this.localName}> has \`rowDetail\` and no \`row-key\`, so it cannot tell which rows are open. Set \`row-key\` to the field that identifies a row.`,
       tag: this.localName,
     })
   }
@@ -5093,9 +5222,52 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (next === undefined) {
       return false
     }
-    this.expanded = next
-    this.dispatchEvent(new HelixExpandEvent({ value: this.expanded }))
-    return true
+    return requestChange({
+      apply: (value) => {
+        this.expanded = value
+        this.dispatchEvent(new HelixExpandEvent({ value }))
+      },
+      event: (value) => new HelixBeforeExpandEvent({ value }),
+      host: this,
+      next,
+    })
+  }
+
+  /** The cell that leads a row with the button that opens its detail, empty where it has none. */
+  private renderExpand(
+    row: DataRow,
+    name: string,
+    open: boolean | undefined,
+    stop: boolean,
+  ): TemplateResult {
+    return html`<span
+      part="expand"
+      role="gridcell"
+      tabindex=${stop ? '0' : '-1'}
+      data-column=${this.lead - 1}
+      >${
+        open === undefined
+          ? nothing
+          : html`<button
+              part="expand-button"
+              type="button"
+              tabindex="-1"
+              aria-expanded=${String(open)}
+              aria-label=${formatWords(this, 'expandRowLabel', { row: name })}
+              @click=${() => this.toggleOpen(row, !open)}
+            ><svg aria-hidden="true" data-mirror ?data-open=${open} fill="currentColor" part="expand-mark" viewBox=${caretRight.viewBox}>${unsafeSVG(caretRight.content)}</svg></button>`
+      }</span>`
+  }
+
+  /** The heading over the buttons that open a row's detail, named by `expand-column-label`. */
+  private renderExpandHead(stop: boolean): TemplateResult {
+    return html`<span
+      part="expand-head"
+      role="columnheader"
+      tabindex=${stop ? '0' : '-1'}
+      aria-label=${this.expandColumnLabel}
+      data-column=${this.lead - 1}
+    ></span>`
   }
 
   /**
@@ -5144,6 +5316,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const stopColumn = this.currentColumn
     const offset = this.lead
     const grips = this.rowGrips
+    const opened = this.hasDetails ? this.opened : new Set<string>()
+    if (this.hasDetails) {
+      this.warnUnopened()
+    }
     const held = grips ? this.rowMoves.held : undefined
     const mark = held ? this.rowMoves.mark : undefined
     const still = grips && (this.sorts.length > 0 || this.grouped)
@@ -5161,7 +5337,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       const lockedRow =
         chosen !== undefined && this.rowSelectable !== undefined && !this.rowSelectable(row)
       const placed = this.childField ? this.tree().placed.get(row) : undefined
-      const stop = (place: number): boolean => index === stopRow && place === stopColumn
+      const detail = this.detailOf(row)
+      const open = detail === undefined ? undefined : opened.has(this.rowKeyOf(row, -1))
+      const inDetail = index === stopRow && this.inDetail && open === true
+      const stop = (place: number): boolean =>
+        index === stopRow && place === stopColumn && !inDetail
       /* Selected is said on the row for the accessibility tree and on each of
            its cells for a stylesheet: the row is `display: contents`, so the
            cells are what a selection is painted on, and nothing outside can
@@ -5173,7 +5353,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
            Alpha" first. */
       const header = named ? `row-header-${index}` : undefined
       return html`<div
-          part="row${index === last ? ' row-last' : ''}${held?.key === moveKey ? ' row-dragging' : ''}${marked === 'before' ? ' row-drop-before' : ''}${marked === 'after' ? ' row-drop-after' : ''}${this.rowPartsOf(row, index)}"
+          part="row${index === last ? ' row-last' : ''}${open ? ' row-open' : ''}${held?.key === moveKey ? ' row-dragging' : ''}${marked === 'before' ? ' row-drop-before' : ''}${marked === 'after' ? ' row-drop-after' : ''}${this.rowPartsOf(row, index)}"
           role="row"
           aria-rowindex=${this.rowIndexSaid(index)}
           aria-labelledby=${header ?? nothing}
@@ -5202,6 +5382,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
                   )}</span
                 >`
                 : nothing
+          }${
+            this.hasDetails
+              ? this.renderExpand(row, this.rowName(row, String(index + 1)), open, stop(offset - 1))
+              : nothing
           }${columns.map((column, place) =>
             this.renderCell(
               column,
@@ -5213,7 +5397,23 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
               column === named ? header : undefined,
             ),
           )}
-        </div>`
+        </div>${
+          open
+            ? html`<div
+                part="detail${index === last ? ' detail-last' : ''}"
+                role="row"
+                aria-rowindex=${this.rowIndexSaid(index) + 1}
+                data-index=${this.windowing ? index : nothing}
+                data-row=${index}
+              ><div
+                part="detail-cell"
+                role="gridcell"
+                aria-colspan=${this.cellCount}
+                tabindex=${inDetail ? '0' : '-1'}
+                data-column="0"
+              >${detail}</div></div>`
+            : nothing
+        }`
     }
     const key = ({ index, row }: { index: number; row: DataRow }): string =>
       this.rowKeyOf(row, index)
@@ -5280,7 +5480,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       <div
         part="band"
         role="row"
-        aria-rowindex=${this.rowIndex(band.start - this.groupOffset) + place}
+        aria-rowindex=${this.rowIndexSaid(band.start - this.groupOffset) - 1}
       ><span
           part="band-cell"
           role="rowheader"
@@ -5485,7 +5685,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       this.page,
       this.pageSize,
       this.childField,
-      this.expanded,
+      /* A detail changes its own row's height and no other row's place. */
+      this.childField ? this.expanded : '',
     ].join('\u0000')
   }
 
@@ -5695,7 +5896,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.counts = {
       columns: columns.length ? columns.length + this.lead : undefined,
       rows: countKnown
-        ? counted + 1 + this.tail + (this.grouped && !serving ? this.grouping().bands.length : 0)
+        ? counted +
+          1 +
+          this.openDetails.length +
+          this.tail +
+          (this.grouped && !serving ? this.grouping().bands.length : 0)
         : undefined,
     }
     const selecting = this.selecting
@@ -5732,6 +5937,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
           }${
             this.selectable
               ? this.renderSelectAll(headStop && this.currentColumn === this.selectAt)
+              : nothing
+          }${
+            this.hasDetails
+              ? this.renderExpandHead(headStop && this.currentColumn === this.lead - 1)
               : nothing
           }${
             this.assignsByName && !this.hydrating
@@ -6163,6 +6372,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       if (column >= offset) {
         return this.shownColumns[column - offset]?.cellBox ?? null
       }
+      if (this.hasDetails && column === offset - 1) {
+        return this.partNamed('expand-head')
+      }
       return this.partNamed(this.rowGrips && column === 0 ? 'grip-head' : 'select-all')
     }
     if (this.moreDrawn && row === this.drawnPage.length) {
@@ -6270,8 +6482,12 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   }
 
   /** Moves the tab stop to a cell, and focus with it on the next render. */
-  private moveTo(row: number, column: number): void {
+  private moveTo(row: number, column: number, inDetail = false): void {
     const page = this.drawnPage
+    if (inDetail !== this.inDetail) {
+      this.inDetail = inDetail
+      this.requestUpdate()
+    }
     this.activeRow = row
     this.activeColumn = column
     this.activeKey =
@@ -6330,7 +6546,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     const row = this.currentRow(this.drawnPage)
-    const target = this.cellAt(row, this.currentColumn)
+    const target =
+      (this.inDetail ? this.detailCell(row) : null) ?? this.cellAt(row, this.currentColumn)
     if (!target) {
       return
     }
@@ -6385,13 +6602,25 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (place.row >= 0 && this.keptRow(this.drawnPage) === place.row) {
       this.virtualize.reveal(place.row, this.headHeight())
     }
+    /* A detail is one cell under every column, so the stop keeps its column
+       and comes back to it. */
+    const inDetail = place.cell.matches('[part="detail-cell"]')
+    if (inDetail) {
+      place.column = this.currentColumn
+    }
+    const moved = inDetail !== this.inDetail
+    this.inDetail = inDetail
     /* Set even where it is the stop already, which at rest is only where the
        window starts: written down, it stays with the row as the window moves. */
     if (
+      moved ||
       this.activeRow === undefined ||
       place.row !== this.currentRow(this.drawnPage) ||
       place.column !== this.currentColumn
     ) {
+      if (moved) {
+        this.requestUpdate()
+      }
       const page = this.drawnPage
       this.activeRow = place.row
       this.activeColumn = place.column
@@ -6425,6 +6654,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     const place = this.placeOf(event)
     if (!place) {
+      return
+    }
+    if (place.cell.matches('[part="detail-cell"]')) {
+      this.handleDetailKey(event, place)
       return
     }
     if (this.handleEditKey(event)) {
@@ -6480,6 +6713,20 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && this.treeKey(event, place)) {
       return
     }
+    if (!event.shiftKey && !event.ctrlKey && !event.metaKey) {
+      /* An open detail is the row after its own: Down enters the one under
+         this row, and Up the one under the row above. */
+      const under = event.key === 'ArrowDown' ? place.row : place.row - 1
+      if (
+        (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+        under >= 0 &&
+        this.detailCell(under)
+      ) {
+        event.preventDefault()
+        this.moveTo(under, place.column, true)
+        return
+      }
+    }
     /* The map Table's `grid` reads, with the row of headings always on top. */
     const across = Number(place.cell.getAttribute('aria-colspan')) || 1
     const to = gridMove(
@@ -6524,6 +6771,49 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     if (row !== place.row || column !== place.column) {
       this.moveTo(row, column)
+    }
+  }
+
+  /**
+   * The keys on an open detail, and inside one.
+   *
+   * The arrows leave it for the rows on either side, in the column the reader
+   * came from, and Enter goes to its first control. What is inside keeps its
+   * own keys and its own place in the tab order, as the rest of a page does,
+   * and Escape comes back to the detail.
+   */
+  private handleDetailKey(
+    event: KeyboardEvent,
+    place: { cell: HTMLElement; column: number; row: number },
+  ): void {
+    if (event.composedPath()[0] !== place.cell) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        place.cell.focus()
+      }
+      return
+    }
+    if (event.key === 'Enter' || event.key === 'F2') {
+      const first = firstControl(place.cell.children, { held: true })
+      if (first) {
+        event.preventDefault()
+        first.focus()
+      }
+      return
+    }
+    const last = this.drawnPage.length - 1 + this.tail
+    const to =
+      event.key === 'ArrowUp'
+        ? place.row
+        : event.key === 'ArrowDown'
+          ? Math.min(place.row + 1, last)
+          : undefined
+    if (to !== undefined && !event.shiftKey) {
+      event.preventDefault()
+      if (this.replaces && to !== place.row && to < this.drawnPage.length) {
+        this.chooseOnly(to)
+      }
+      this.moveTo(to, this.currentColumn)
     }
   }
 
@@ -6602,6 +6892,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       if (this.selectable && place.column === this.selectAt && place.row === -1) {
         event.preventDefault()
         this.chooseAll()
+        return
+      }
+      if (this.hasDetails && place.column === offset - 1 && place.row >= 0) {
+        event.preventDefault()
+        place.cell.querySelector<HTMLElement>('[part="expand-button"]')?.click()
         return
       }
       if (event.key === ' ') {

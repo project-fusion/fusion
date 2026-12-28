@@ -93,6 +93,8 @@ import '../../select/index.js'
  * short result keeps the full box with space below it.
  * @cssproperty --data-table-color - The text color of a cell.
  * @cssproperty --data-table-columns - The grid track list for the columns. It overrides the list worked out from the columns.
+ * @cssproperty --data-table-detail-padding-block - The space above and below an open row's detail.
+ * @cssproperty --data-table-detail-padding-inline - The space at the start and the end of an open row's detail.
  * @cssproperty --data-table-drag-preview-background-color - The fill behind the copy of a row a pointer drags.
  * @cssproperty --data-table-drag-preview-border-color - The color of the edge around the copy of a row a pointer drags.
  * @cssproperty --data-table-drag-preview-border-width - The width of the edge around the copy of a row a pointer drags. None by default, where the shadow lifts it.

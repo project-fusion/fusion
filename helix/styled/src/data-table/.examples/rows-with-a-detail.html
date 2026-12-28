@@ -1,0 +1,37 @@
+<!-- @summary Rows that open to the items of an order, drawn under the row and across every column. -->
+
+<helix-data-table
+  default-expanded="1042"
+  id="orders"
+  label="Orders"
+  row-key="id"
+>
+  <helix-table-column
+    field="customer"
+    sortable
+  >Customer</helix-table-column>
+  <helix-table-column
+    field="id"
+    sortable
+  >Order</helix-table-column>
+  <helix-table-column
+    field="total"
+    sortable
+    text-align="end"
+  >Total</helix-table-column>
+</helix-data-table>
+
+<script>
+  const orders = document.getElementById('orders')
+  const money = new Intl.NumberFormat('en-US', { currency: 'USD', style: 'currency' })
+  orders.querySelector('[field="total"]').cell = (row) => money.format(row.total)
+  /* What a row opens to, or nothing for a row with no more to show, which
+     draws no button. */
+  orders.rowDetail = (row) => row.items.join(', ')
+  orders.rows = [
+    { customer: 'Ada Park', id: '1042', items: ['Desk lamp', 'Bulb, pack of 4'], total: 86 },
+    { customer: 'Noor Haddad', id: '1041', items: ['Standing desk'], total: 540 },
+    { customer: 'Luis Ortega', id: '1040', items: [], total: 0 },
+    { customer: 'Mei Tanaka', id: '1039', items: ['Chair', 'Foot rest', 'Mat'], total: 312 },
+  ]
+</script>

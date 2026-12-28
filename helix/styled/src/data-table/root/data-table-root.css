@@ -313,7 +313,9 @@
 [part~="select"]:focus-visible,
 [part="select-all"]:focus-visible,
 [part="row-grip"]:focus-visible,
-[part="grip-head"]:focus-visible {
+[part="grip-head"]:focus-visible,
+[part^="expand"]:focus-visible,
+[part="detail-cell"]:focus-visible {
   border-radius: var(--helix-radii-sm);
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: calc(var(--helix-size-focus-offset) * -1);
@@ -324,7 +326,9 @@
 [part~="select"],
 [part="select-all"],
 [part="row-grip"],
-[part="grip-head"] {
+[part="grip-head"],
+[part="expand"],
+[part="expand-head"] {
   align-items: center;
   border-block-end: var(--helix-border-thin) solid
     var(--data-table-rule-color, var(--helix-color-border));
@@ -358,7 +362,9 @@
 }
 
 [part~="row-last"] [part~="select"],
-[part~="row-last"] [part="row-grip"] {
+[part~="row-last"] [part="row-grip"],
+[part~="row-last"] [part="expand"],
+[part~="row-open"] > * {
   border-block-end-color: transparent;
 }
 
@@ -450,13 +456,13 @@
 
 :host(:not([bleed="none"]):not([windowed]):not(:state(grouped)))
   [part="head"]
-  > :is([part="select-all"], [part="grip-head"]):first-child {
+  > :is([part="select-all"], [part="grip-head"], [part="expand-head"]):first-child {
   position: relative;
 }
 
 :host(:not([bleed="none"]))
   [part="head"]
-  > :is([part="select-all"], [part="grip-head"]):first-child::after {
+  > :is([part="select-all"], [part="grip-head"], [part="expand-head"]):first-child::after {
   background-color: inherit;
   content: "";
   inline-size: var(--_data-table-bleed);
@@ -473,7 +479,14 @@
    such column would. The track keeps its width, so nothing after it moves. */
 :host(:not([bleed="none"]))
   :where([part~="row"], [part="head"])
-  > :is([part~="select"], [part="select-all"], [part="row-grip"], [part="grip-head"]):first-child {
+  > :is(
+    [part~="select"],
+    [part="select-all"],
+    [part="row-grip"],
+    [part="grip-head"],
+    [part="expand"],
+    [part="expand-head"]
+  ):first-child {
   justify-content: flex-start;
   padding-inline-start: var(--helix-space-none);
 }
@@ -928,6 +941,90 @@ slot[name="error"]::slotted(*) {
   transition: rotate var(--helix-duration-fast) var(--helix-easing-standard);
 }
 
+/* **A row that opens to a detail** leads with a caret, and the detail is a cell
+   across every column under it. The line is under the detail, so the two read
+   as one row. */
+[part="expand"],
+[part="expand-head"] {
+  justify-content: flex-start;
+  padding-block: var(--helix-space-none);
+  padding-inline: var(--helix-space-none) var(--helix-space-xs);
+}
+
+[part="expand-head"]::before {
+  content: "";
+  inline-size: var(--helix-size-icon-tight);
+}
+
+[part="expand-button"] {
+  all: unset;
+  align-items: center;
+  border-radius: var(--helix-radii-sm);
+  color: var(--data-table-toggle-color, var(--helix-color-foreground-muted));
+  cursor: pointer;
+  display: inline-flex;
+  position: relative;
+}
+
+/* The press takes the row's height and the target's width. */
+[part="expand-button"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
+[part="expand-button"]:hover {
+  color: var(--helix-color-foreground);
+}
+
+[part="expand-button"]:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: var(--helix-size-focus-offset);
+}
+
+[part="expand-mark"] {
+  block-size: var(--helix-size-icon-tight);
+  inline-size: var(--helix-size-icon-tight);
+  transition: rotate var(--helix-duration-fast) var(--helix-easing-standard);
+}
+
+[part="expand-mark"][data-open] {
+  rotate: 90deg;
+}
+
+[part~="detail"] {
+  display: contents;
+}
+
+/* As wide as the table's box, and not as its columns: a detail stays in view
+   while a wide table scrolls sideways over it. The words start under the first
+   column's, past the caret. */
+[part="detail-cell"] {
+  border-block-end: var(--helix-border-thin) solid
+    var(--data-table-rule-color, var(--helix-color-border));
+  box-sizing: border-box;
+  color: var(--data-table-color, var(--helix-color-foreground));
+  font-family: var(--helix-font-sans);
+  font-size: var(--data-table-text, var(--helix-text-control));
+  grid-column: 1 / -1;
+  inline-size: var(--data-table-inline-size, 100%);
+  inset-inline-start: 0;
+  min-inline-size: 0;
+  padding-block: var(
+    --data-table-detail-padding-block,
+    var(--helix-space-2xs) var(--helix-space-md)
+  );
+  padding-inline: var(
+    --data-table-detail-padding-inline,
+    calc(var(--helix-size-icon-tight) + var(--helix-space-xs)) var(--helix-space-none)
+  );
+  position: sticky;
+}
+
+[part~="detail-last"] > [part="detail-cell"] {
+  border-block-end-color: transparent;
+}
+
 /* The row that asks for more rows: one cell across every column, with its
    button at the inline start of it, where the eye leaves the last row. */
 [part="more"] {
@@ -1028,8 +1125,10 @@ slot[name="error"]::slotted(*) {
 /* The checkbox heading is this sheet's own box, and sticks beside them. */
 :host([windowed]) [part="select-all"],
 :host([windowed]) [part="grip-head"],
+:host([windowed]) [part="expand-head"],
 :host(:state(grouped)) [part="select-all"],
-:host(:state(grouped)) [part="grip-head"] {
+:host(:state(grouped)) [part="grip-head"],
+:host(:state(grouped)) [part="expand-head"] {
   background-color: var(--data-table-heading-background-color, var(--helix-color-background));
   inset-block-start: 0;
   position: var(--data-table-heading-position, sticky);
@@ -1066,19 +1165,19 @@ slot[name="error"]::slotted(*) {
   --_table-heading-shift: var(--data-table-heading-shift);
 }
 
-:host(:state(headings-sticky)) :is([part="select-all"], [part="grip-head"]),
-:host(:state(headings-shifted)) :is([part="select-all"], [part="grip-head"]) {
+:host(:state(headings-sticky)) :is([part="select-all"], [part="grip-head"], [part="expand-head"]),
+:host(:state(headings-shifted)) :is([part="select-all"], [part="grip-head"], [part="expand-head"]) {
   background-color: var(--data-table-heading-background-color, var(--helix-color-background));
   position: relative;
   z-index: var(--helix-layer-sticky);
 }
 
-:host(:state(headings-sticky)) :is([part="select-all"], [part="grip-head"]) {
+:host(:state(headings-sticky)) :is([part="select-all"], [part="grip-head"], [part="expand-head"]) {
   inset-block-start: var(--data-table-heading-inset, 0px);
   position: sticky;
 }
 
-:host(:state(headings-shifted)) :is([part="select-all"], [part="grip-head"]) {
+:host(:state(headings-shifted)) :is([part="select-all"], [part="grip-head"], [part="expand-head"]) {
   translate: var(--data-table-heading-shift);
 }
 
@@ -1332,7 +1431,7 @@ slot[name="error"]::slotted(*) {
     --_table-heading-shift: none;
   }
 
-  :host([sticky-headings]) :is([part="select-all"], [part="grip-head"]) {
+  :host([sticky-headings]) :is([part="select-all"], [part="grip-head"], [part="expand-head"]) {
     position: relative;
     translate: none;
   }
