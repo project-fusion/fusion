@@ -61,7 +61,7 @@ use std::{
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::{postgres::Database, Error, Id};
 use fusion_cortex_engram::{
-    store::{Postgres, Store},
+    store::{open_contests, Postgres, Store},
     Scope, Trust,
 };
 use regex::Regex;
@@ -447,6 +447,7 @@ async fn drawn(
 /// Of `episodes`, those a current fact of which is in an open contest,
 /// whichever side began it, with a current fact trusted more than
 /// [`Trust::Tool`] and more than itself: what a policy may not hold raised.
+/// A contest of a replaced fact is of the fact that stands in its place.
 async fn outranked(held: &Database, episodes: &[Uuid]) -> Result<HashSet<Uuid>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     let found = outranked_in(&mut tx, episodes).await?;
@@ -462,15 +463,14 @@ async fn outranked_in(
     if episodes.is_empty() {
         return Ok(HashSet::new());
     }
-    let found: Vec<Uuid> = sqlx::query_scalar(
+    let open = open_contests("SELECT fact FROM sources WHERE episode = ANY($1::uuid[])");
+    let found: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "WITH levels (trust, level) AS (
              VALUES ('untrusted', 0), ('tool', 1), ('workspace', 2), ('person', 3)
          ),
+         open (fact, contested) AS ({open}),
          pairs (one, other) AS (
-             SELECT id, contests FROM facts WHERE contests IS NOT NULL
-             UNION SELECT contests, id FROM facts WHERE contests IS NOT NULL
-             UNION SELECT fact, contested FROM fact_contests
-             UNION SELECT contested, fact FROM fact_contests
+             SELECT fact, contested FROM open UNION SELECT contested, fact FROM open
          )
          SELECT DISTINCT s.episode
          FROM sources s
@@ -479,8 +479,8 @@ async fn outranked_in(
          JOIN facts other ON other.id = pairs.other AND other.superseded_by IS NULL
          JOIN levels own ON own.trust = mine.trust
          JOIN levels theirs ON theirs.trust = other.trust
-         WHERE s.episode = ANY($1::uuid[]) AND theirs.level > GREATEST(own.level, 1)",
-    )
+         WHERE s.episode = ANY($1::uuid[]) AND theirs.level > GREATEST(own.level, 1)"
+    )))
     .bind(episodes)
     .fetch_all(&mut *connection)
     .await

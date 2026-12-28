@@ -312,6 +312,44 @@ async fn contests_of_names_both_sides_of_each_open_contest() {
 }
 
 #[tokio::test]
+async fn contests_of_follows_a_replaced_fact_to_the_one_that_stands() {
+    with_organizations(1, |admin, organizations| async move {
+        let store = shared(&admin, &organizations[0]).await;
+        let (y, z, x) = three(&store).await;
+        assert!(store.contest(x, y).await.unwrap());
+        assert!(store.contest(x, z).await.unwrap());
+        // y is replaced twice, and z once: a column's contest and a row's.
+        let mut newest = Vec::new();
+        for (old, texts) in [
+            (y, vec!["it is signed today", "it is signed at noon"]),
+            (z, vec!["it is pending still"]),
+        ] {
+            let mut last = old;
+            for text in texts {
+                let newer = written(&store, "alice", text, Trust::Workspace).await;
+                assert!(store.supersede(last, newer).await.unwrap());
+                last = newer;
+            }
+            newest.push(last);
+        }
+
+        let found = store
+            .contests_of(&[x, y, newest[0], newest[1]])
+            .await
+            .unwrap();
+        let mut of_x = found[&x].clone();
+        of_x.sort_by_key(|id| id.0);
+        newest.sort_by_key(|id| id.0);
+        assert_eq!(of_x, newest, "each contest names what stands");
+        for standing in newest {
+            assert_eq!(found[&standing], vec![x]);
+        }
+        assert!(!found.contains_key(&y), "a replaced fact is in no contest");
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_fact_contests_many_and_settling_the_first_promotes_the_next() {
     with_organizations(1, |admin, organizations| async move {
         let store = shared(&admin, &organizations[0]).await;

@@ -163,6 +163,7 @@ mod write;
 
 pub use changes::{Change, FACT_STATE};
 pub use claims::{Adopted, Claim};
+pub use contests::open_contests;
 pub use graph::{Page, ReadTimes};
 use rows::storage_error;
 use shared::shared_marked;

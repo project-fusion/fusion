@@ -321,7 +321,12 @@ impl Graph {
 
         let superseded = replaced(&facts, &current);
         let kept: HashSet<Id> = current.iter().chain(&superseded).copied().collect();
-        let node = |id: &Id| node(&facts[id], &read, &kept, reading);
+        let newer: HashMap<Id, Id> = facts
+            .values()
+            .filter_map(|fact| Some((fact.id, fact.superseded_by?)))
+            .filter(|(_, newer)| facts.contains_key(newer))
+            .collect();
+        let node = |id: &Id| node(&facts[id], &read, &kept, &newer, reading);
         let mut nodes: Vec<Node> = current.iter().map(node).collect();
         let mut older: Vec<Node> = superseded.iter().map(node).collect();
         // A held fact marks nothing: until a person confirms it, the fact it
@@ -361,8 +366,9 @@ impl Graph {
     /// Adds each of `pairs`, a fact and a fact it contests past its first,
     /// by the rules `Graph::of` keeps for a fact's first: a replaced fact
     /// contests nothing, so the fact that contests must be current; a held
-    /// fact marks nothing and draws no edge until a person confirms it; and
-    /// the fact it contests must be one the graph holds.
+    /// fact marks nothing and draws no edge until a person confirms it; the
+    /// fact it contests must be one the graph holds; and a contest of a
+    /// replaced fact is of the fact that stands in its place.
     pub fn add_contests(&mut self, pairs: impl IntoIterator<Item = (Id, Id)>) {
         let current: HashMap<Id, bool> =
             self.facts.iter().map(|node| (node.id, node.held)).collect();
@@ -372,9 +378,16 @@ impl Graph {
             .chain(&self.superseded)
             .map(|node| node.id)
             .collect();
+        let newer: HashMap<Id, Id> = self
+            .superseded
+            .iter()
+            .filter_map(|node| Some((node.id, node.superseded_by?)))
+            .collect();
         let mut contested = HashSet::new();
         for (from, to) in pairs {
-            let marks = current.get(&from).is_some_and(|held| !held) && held.contains(&to);
+            let to = standing(&newer, to);
+            let marks =
+                current.get(&from).is_some_and(|held| !held) && held.contains(&to) && from != to;
             if marks {
                 self.edges.push(Edge {
                     from,
@@ -540,10 +553,31 @@ fn replaced(facts: &HashMap<Id, Fact>, current: &[Id]) -> Vec<Id> {
     superseded
 }
 
+/// The fact the chain of `from` ends in, by what replaced each fact in
+/// `newer`: as far as a reader's scopes hold it. A cycle ends the walk.
+fn standing(newer: &HashMap<Id, Id>, from: Id) -> Id {
+    let mut seen = HashSet::new();
+    let mut last = from;
+    while let Some(next) = newer.get(&last) {
+        if !seen.insert(last) {
+            break;
+        }
+        last = *next;
+    }
+    last
+}
+
 /// `fact` as a graph holds it, with only the episodes in `read` as its
 /// sources and only the facts in `kept` as what it contests or what replaced
-/// it. Whether it is contested is set once every node is made.
-fn node(fact: &Fact, read: &HashMap<Id, &Episode>, kept: &HashSet<Id>, reading: &Reading) -> Node {
+/// it, where what it contests is the fact that stands by `newer`. Whether it
+/// is contested is set once every node is made.
+fn node(
+    fact: &Fact,
+    read: &HashMap<Id, &Episode>,
+    kept: &HashSet<Id>,
+    newer: &HashMap<Id, Id>,
+    reading: &Reading,
+) -> Node {
     let mut sources: Vec<Source> = Vec::new();
     for (role, listed) in [
         (Role::Derived, &fact.derived_from),
@@ -576,7 +610,8 @@ fn node(fact: &Fact, read: &HashMap<Id, &Episode>, kept: &HashSet<Id>, reading: 
         // contest.
         contests: fact
             .contests
-            .filter(|other| fact.is_current() && kept.contains(other)),
+            .map(|other| standing(newer, other))
+            .filter(|other| fact.is_current() && kept.contains(other) && *other != fact.id),
         superseded_by: fact.superseded_by.filter(|newer| kept.contains(newer)),
         updated_at: fact.updated_at,
         sources,
@@ -722,6 +757,75 @@ mod tests {
                 .all(|id| *id != contester_id),
             "a replaced fact contests nothing"
         );
+    }
+
+    #[test]
+    fn a_contest_of_a_replaced_fact_is_of_the_fact_that_stands() {
+        let web = Scope::Project("web".into());
+        let api = Scope::Project("api".into());
+        let mut memory = Memory::new();
+        let mut add = |text: &str, scope: &Scope, trust, over| {
+            let episode = said(&mut memory, text, scope.clone(), trust);
+            memory.assert_fact(Fact::new(text, vec![episode], 0.9), over)
+        };
+        let first = add("on tuesdays", &web, Trust::Workspace, None);
+        let further = add("at noon", &web, Trust::Workspace, None);
+        let rival = add("on fridays", &web, Trust::Untrusted, Some(first));
+        let second = add("on wednesdays", &web, Trust::Workspace, Some(first));
+        let third = add("on thursdays", &web, Trust::Workspace, Some(second));
+        let later = add("at one", &web, Trust::Workspace, Some(further));
+        let away = add("on mondays", &api, Trust::Workspace, Some(third));
+
+        let read = |reading: &Reading| {
+            let mut graph = Graph::of(
+                memory.facts().to_vec(),
+                memory.episodes().to_vec(),
+                &[],
+                reading,
+            );
+            graph.add_contests([(rival, further)]);
+            graph
+        };
+        let contests = |graph: &Graph| -> Vec<Id> {
+            let mut to: Vec<Id> = graph
+                .edges
+                .iter()
+                .filter(|edge| edge.kind == Kind::Contests && edge.from == rival)
+                .map(|edge| edge.to)
+                .collect();
+            to.sort();
+            to
+        };
+        let marked = |graph: &Graph| -> Vec<Id> {
+            let mut marked: Vec<Id> = graph
+                .facts
+                .iter()
+                .chain(&graph.superseded)
+                .filter(|node| node.contested)
+                .map(|node| node.id)
+                .collect();
+            marked.sort();
+            marked
+        };
+        let sorted = |mut ids: Vec<Id>| {
+            ids.sort();
+            ids
+        };
+
+        let whole = read(&Reading::new([web.clone(), api.clone()]));
+        assert_eq!(contests(&whole), sorted(vec![away, later]));
+        assert_eq!(marked(&whole), sorted(vec![away, later]));
+        let named = whole.facts.iter().find(|node| node.id == rival).unwrap();
+        assert_eq!(named.contests, Some(away));
+
+        // The chain leaves the reader's scopes past `third`, which goes with it.
+        let one = read(&Reading::new([web.clone()]));
+        assert_eq!(contests(&one), [later]);
+        assert_eq!(marked(&one), [later]);
+
+        let held = read(&Reading::hosted([web, api]));
+        assert!(marked(&held).is_empty(), "a held fact marks nothing");
+        assert!(contests(&held).is_empty());
     }
 
     #[test]

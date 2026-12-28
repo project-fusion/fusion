@@ -430,7 +430,7 @@ fn heads(held: &[crate::Link]) -> Vec<Id> {
 mod postgres;
 #[cfg(feature = "postgres")]
 pub use postgres::{
-    Adopted, Change, Claim, Indexed, Page, Postgres, ReadTimes, Vectors, FACT_STATE,
+    open_contests, Adopted, Change, Claim, Indexed, Page, Postgres, ReadTimes, Vectors, FACT_STATE,
 };
 
 #[cfg(feature = "sqlite")]
