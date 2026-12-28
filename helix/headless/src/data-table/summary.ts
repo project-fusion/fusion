@@ -6,7 +6,7 @@
  * decides which rows, and where the answer is drawn.
  */
 
-import { type DataRow, leading } from '@fusion.dev/helix-core'
+import { type DataRow, decimals, leading } from '@fusion.dev/helix-core'
 import type { ColumnSummaryContext } from '../table/column/column-summary.js'
 
 const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === ''
@@ -20,12 +20,6 @@ const numberOf = (value: unknown): number | undefined => {
         ? Number(value)
         : Number.NaN
   return Number.isFinite(read) ? read : undefined
-}
-
-/** How many digits a number shows after its point. */
-const decimalsOf = (value: number): number => {
-  const [digits = '', exponent = '0'] = String(value).split('e')
-  return Math.max(0, (digits.split('.')[1]?.length ?? 0) - Number(exponent))
 }
 
 const rounded = (value: number, decimals: number): number =>
@@ -61,7 +55,7 @@ export class Summary implements ColumnSummaryContext {
 
   /** The most digits any of the numbers shows after its point. */
   private get decimals(): number {
-    return this.numbers.reduce((most, value) => Math.max(most, decimalsOf(value)), 0)
+    return this.numbers.reduce((most, value) => Math.max(most, decimals(value)), 0)
   }
 
   get count(): number {

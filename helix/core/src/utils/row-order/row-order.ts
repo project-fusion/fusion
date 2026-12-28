@@ -112,6 +112,16 @@ export const cycleAmong = (current: readonly Sort[], field: string): Sort[] => {
     : current.filter((sort) => sort !== held)
 }
 
+/** The test `filter` puts each row to, for a caller that asks more of a row at once. */
+export const holding = (
+  query: string,
+  axes: readonly Pick<Axis, 'order'>[],
+): ((row: DataRow) => boolean) => {
+  const needle = query.trim().toLocaleLowerCase()
+  return (row) =>
+    needle === '' || axes.some((axis) => text(axis.order(row)).toLocaleLowerCase().includes(needle))
+}
+
 /**
  * Rows matching a query, across every axis.
  *
@@ -126,19 +136,8 @@ export const cycleAmong = (current: readonly Sort[], field: string): Sort[] => {
  * function sorting uses, so search and sort cannot disagree about what a column
  * holds.
  */
-export const filter = (
-  rows: readonly DataRow[],
-  query: string,
-  axes: readonly Axis[],
-): DataRow[] => {
-  const needle = query.trim().toLocaleLowerCase()
-  if (needle === '') {
-    return [...rows]
-  }
-  return rows.filter((row) =>
-    axes.some((axis) => text(axis.order(row)).toLocaleLowerCase().includes(needle)),
-  )
-}
+export const filter = (rows: readonly DataRow[], query: string, axes: readonly Axis[]): DataRow[] =>
+  rows.filter(holding(query, axes))
 
 /**
  * Rows in the asked-for order, stably.
