@@ -771,34 +771,47 @@ async fn an_items_old_text_is_forgotten_only_after_its_new_text_is_consolidated(
 
 #[tokio::test]
 async fn a_text_a_person_forgot_while_its_edit_waited_counts_as_a_forget() {
-    let models = scripts(&[
-        r#"{"facts": [{"statement": "Deploys are at noon.", "confidence": 0.9, "episodes": [1]}]}"#,
-    ]);
+    let model = Arc::new(Forgetful {
+        at: Mutex::new(None),
+        then: Scripted::new(
+            MODEL,
+            vec![Ok(reply(
+                r#"{"facts": [{"statement": "Deploys are at noon.", "confidence": 0.9, "episodes": [1]}]}"#,
+            ))],
+        ),
+    });
+    let models = Arc::new(Scripts {
+        provider: Some(model.clone()),
+        embedder: Arc::new(
+            embed::Scripted::new(MODEL, 2).with("Deploys are at noon.", vec![1.0, 0.0]),
+        ),
+    });
     within(Arc::clone(&models), |world| async move {
         use fusion_cortex_core::Id;
         use fusion_cortex_engram::{Episode, Scope, Trust};
         let store = world.stores.store(world.organization).await.unwrap();
-        let written = |text: &str| {
+        let written = |text: &str, by: &str| {
             Episode::new(text, Id::new())
                 .within(Scope::Project("helix".to_owned()))
                 .trusted(Trust::Untrusted)
-                .by("source:feed")
+                .by(by)
         };
-        let old = written("A PR says deploys are on Fridays.");
-        let new = written("A PR, edited, says deploys are at noon.");
+        let old = written("A PR says deploys are on Fridays.", "account:alice");
+        let new = written("A PR, edited, says deploys are at noon.", "source:feed");
         store.record(&old).await.unwrap();
         store.record(&new).await.unwrap();
-        // A policy raised the old text, and its edit waits to be read.
-        sql(
-            &world,
-            &format!(
-                "INSERT INTO policy_trusted
-                     (episode, source, key, kind, enabled_by, enabled_at, raised_at, facts)
-                 VALUES ('{}', 'feed', 'pr:1', 'answer', 'account:alice', now(), now(), '{{}}')",
-                old.id.0
-            ),
-        )
-        .await;
+        store.mark_consolidated(&[old.id]).await.unwrap();
+        // A policy raised the old text, and its edit waits to be read. No
+        // approval stands behind the policy here, so a pass would lower the
+        // text as it starts: the policy is written once the pass has begun.
+        let raised = format!(
+            "INSERT INTO policy_trusted
+                 (episode, source, key, kind, enabled_by, enabled_at, raised_at, facts)
+             VALUES ('{}', 'feed', 'pr:1', 'answer', 'account:alice', now(), now(), '{{}}')",
+            old.id.0
+        );
+        *model.at.lock().unwrap() =
+            Some((Arc::clone(&world.stores), world.organization, raised));
         sql(
             &world,
             &format!(
@@ -810,7 +823,6 @@ async fn a_text_a_person_forgot_while_its_edit_waited_counts_as_a_forget() {
             ),
         )
         .await;
-        store.forget_episode(old.id).await.unwrap();
 
         let worker = world.worker(models, Arc::new(Unmetered));
         let Pass::Consolidated { .. } = worker.pass(world.organization).await.unwrap() else {
@@ -1283,9 +1295,10 @@ async fn a_newer_pin_never_replaces_a_more_trusted_one() {
 }
 
 /// A model that forgets the first of an author's episodes in `at` before it
-/// answers, as a person may while a pass reads them.
+/// answers, as a person may while a pass reads them, once it has run the
+/// statements beside it.
 struct Forgetful {
-    at: Mutex<Option<(Arc<Stores>, Uuid)>>,
+    at: Mutex<Option<(Arc<Stores>, Uuid, String)>>,
     then: Scripted,
 }
 
@@ -1304,7 +1317,13 @@ impl Provider for Forgetful {
         request: &fusion_cortex_core::provider::Request,
     ) -> fusion_cortex_core::Result<fusion_cortex_core::provider::Events> {
         let at = self.at.lock().unwrap().take();
-        if let Some((stores, organization)) = at {
+        if let Some((stores, organization, first)) = at {
+            let mut transaction = stores.held(organization)?.begin().await?;
+            sqlx::raw_sql(sqlx::AssertSqlSafe(first))
+                .execute(&mut *transaction)
+                .await
+                .unwrap();
+            transaction.commit().await.unwrap();
             let store = stores.store(organization).await?;
             let first = store.authored("account:alice").await?[0];
             store.forget_episode(first).await?;
@@ -1336,7 +1355,8 @@ async fn an_episode_forgotten_as_the_model_reads_it_leaves_the_rest_for_the_next
     within(Arc::clone(&models), |world| async move {
         world.share("alice", "We ship on Fridays.").await;
         world.share("alice", "Friday is release day.").await;
-        *model.at.lock().unwrap() = Some((Arc::clone(&world.stores), world.organization));
+        *model.at.lock().unwrap() =
+            Some((Arc::clone(&world.stores), world.organization, String::new()));
         let ledger = Arc::new(Recording::default());
         let worker = world.worker(models, ledger.clone());
         let store = world.stores.store(world.organization).await.unwrap();
@@ -1802,7 +1822,8 @@ async fn a_busy_store_on_the_third_answered_try_does_not_stop_the_item() {
                  SELECT id, 2, 2, 'unreadable', now() FROM episodes",
         )
         .await;
-        *model.at.lock().unwrap() = Some((Arc::clone(&world.stores), world.organization));
+        *model.at.lock().unwrap() =
+            Some((Arc::clone(&world.stores), world.organization, String::new()));
         let worker = world.worker(models, Arc::new(Unmetered));
 
         // Whether the pass can say so or not: the store stays busy to its end.
@@ -1890,7 +1911,8 @@ async fn a_claim_that_lapsed_on_the_third_answered_try_does_not_stop_the_item() 
                  SELECT id, 2, 2, 'unreadable', now() FROM episodes",
         )
         .await;
-        *model.at.lock().unwrap() = Some((Arc::clone(&world.stores), world.organization));
+        *model.at.lock().unwrap() =
+            Some((Arc::clone(&world.stores), world.organization, String::new()));
         let ledger = Arc::new(Recording::default());
         let worker = world.worker(models, ledger.clone());
 
