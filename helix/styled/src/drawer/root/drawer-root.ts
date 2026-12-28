@@ -46,6 +46,7 @@ import { styles } from './drawer-root.css.js'
  * @cssproperty --drawer-border-color - Color of the panel's edge.
  * @cssproperty --drawer-border-width - Width of the panel's edge. Follows
  *   `--helix-border-floating`, a hairline, so the panel has an edge as well as its shadow over a dark page. Set it to `0` for the shadow alone.
+ * @cssproperty --drawer-content-max-inline-size - How wide the content of a `top` or `bottom` drawer grows, centered in the panel. 60rem by default, and `100%` fills the panel.
  * @cssproperty --drawer-padding - Padding inside the panel.
  * @cssproperty --drawer-padding-block-start - Padding above the header. It is one step larger than
  *   the other three sides, so the first line clears the window's edge. Falls back to

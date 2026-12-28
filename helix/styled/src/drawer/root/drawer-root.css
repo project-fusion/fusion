@@ -291,6 +291,20 @@
   --_drawer-away: translateY(-100%);
 }
 
+/* **A sheet runs the window's width and what it holds does not.** On a screen
+   2,560 pixels wide its field was 2,512 and Save stood as far from the words
+   it saves. The room left over goes to the padding, so the panel, its edge,
+   and its swipe are as they were, and the close button stays with the title.
+   A percentage of either is of the window's width. */
+:host(:is([placement="bottom"], [placement="top"])) [part="panel"] {
+  --_drawer-gutter: max(
+    var(--drawer-padding, var(--_drawer-inset)),
+    (100% - var(--drawer-content-max-inline-size, 60rem)) /
+    2
+  );
+  padding-inline: var(--_drawer-gutter);
+}
+
 /* The inline edges are logical and `translateX` is physical, so on a
    right-to-left page the end sits on the left and slides out leftward. */
 :host(:dir(rtl):not([placement])) [part="panel"],
@@ -491,7 +505,7 @@
     1px
   );
   inset-inline-end: calc(
-    var(--drawer-padding, var(--_drawer-inset)) -
+    var(--_drawer-gutter, var(--drawer-padding, var(--_drawer-inset))) -
     (var(--_drawer-dismiss) - var(--_drawer-dismiss-glyph)) /
     2
   );
