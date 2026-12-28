@@ -862,3 +862,17 @@ describe('Down Arrow into a component', () => {
     expect(document.activeElement?.id).toBe('sw')
   })
 })
+
+test('`current` says no where it is false or empty, set either way', async () => {
+  const menu = (await mount(
+    '<helix-headless-megamenu label="Products" current="false"></helix-headless-megamenu>',
+  )) as HTMLElement & { current?: unknown; updateComplete: Promise<unknown> }
+  for (const value of ['false', null, undefined]) {
+    menu.current = value
+    await menu.updateComplete
+    expect(hasState(menu, 'current')).toBe(false)
+  }
+  menu.current = 'page'
+  await menu.updateComplete
+  expect(hasState(menu, 'current')).toBe(true)
+})

@@ -66,7 +66,7 @@ describe('the styled suggestions', () => {
     const option = document.querySelector('helix-option') as HTMLElement
     ;(document.querySelector('.message') as HTMLElement).style.inlineSize = '20rem'
     await idle()
-    const words = part(option, 'description') as HTMLElement
+    const words = part(option, 'description')?.firstElementChild as HTMLElement
     expect(words.scrollWidth).toBeGreaterThan(words.clientWidth)
     expect(getComputedStyle(words).textOverflow).toBe('ellipsis')
   })

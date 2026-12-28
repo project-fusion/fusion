@@ -56,3 +56,23 @@ describe('product card', () => {
     expect(hasState(await card('fit="cover"'), 'fills')).toBe(true)
   })
 })
+
+describe('the photo alone decides the fit', () => {
+  test('an image among the options changes nothing', async () => {
+    const host = await card('', '<img slot="media" alt=""><img class="color" alt="">')
+    await arrive(host, 900, 600)
+    const color = host.querySelector('.color') as HTMLElement
+    Object.defineProperty(color, 'naturalWidth', { value: 10 })
+    Object.defineProperty(color, 'naturalHeight', { value: 20 })
+    color.dispatchEvent(new Event('load'))
+    await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+    expect(hasState(host, 'fills')).toBe(false)
+  })
+
+  test('the link takes a target and a rel', async () => {
+    const link = part(await card('href="/map-tee" rel="noopener" target="_blank"'), 'link')
+    expect(link?.getAttribute('target')).toBe('_blank')
+    expect(link?.getAttribute('rel')).toBe('noopener')
+    expect(part(await card('href="/map-tee"'), 'link')?.hasAttribute('target')).toBe(false)
+  })
+})

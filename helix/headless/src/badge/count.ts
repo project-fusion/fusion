@@ -46,8 +46,8 @@ export const badgeText = (
  * rules, `other` where the text is no number.
  */
 export const badgeWords = (text: string, label: string, blank: boolean, locale = ''): string => {
-  if (blank || (text === '' && label === '')) {
+  if (blank || (text === '' && !label)) {
     return ''
   }
-  return formatMessage(label, { count: text }, locale) || text
+  return formatMessage(label ?? '', { count: text }, locale) || text
 }

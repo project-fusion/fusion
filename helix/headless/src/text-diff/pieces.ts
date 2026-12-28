@@ -9,13 +9,30 @@ import { compareWords, type WordChange } from '../code-block/changed-words.js'
  * What prose is compared in: a word with the marks inside it, so `don't`,
  * `9:30` and `1,200.50` are one each, a run of space, or a single mark.
  *
- * **Chinese and Japanese are compared by the character**, since no space says
- * where one of their words ends, and a whole sentence would otherwise be one
- * word. A page's locale has a say in `Intl.Segmenter`, whose answers differ
- * between a server and a browser, and the two have to draw the same words.
+ * **Scripts without spaces are compared by the character** and the marks on
+ * it: Chinese, Japanese, Thai, Lao, Khmer, and Burmese. No space says where one
+ * of their words ends, and a whole sentence would otherwise be one word. A
+ * page's locale has a say in `Intl.Segmenter`, whose answers differ between a
+ * server and a browser, and the two have to draw the same words.
+ *
+ * **An emoji is one**, with its skin tone, its joiners, and both letters of a
+ * flag, because a part of one is another picture.
  */
-const PROSE =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{M}\p{N}_])+(?:['’.,:-](?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{M}\p{N}_])+)*|\s+|[^\p{L}\p{M}\p{N}_\s]/gu
+const UNSPACED =
+  '[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}]'
+const LETTER = `(?!${UNSPACED})[\\p{L}\\p{M}\\p{N}_]`
+const PICTURE = '\\p{Extended_Pictographic}[\\p{Emoji_Modifier}\\uFE0F]*'
+const PROSE = new RegExp(
+  [
+    '\\p{Regional_Indicator}{2}',
+    `${PICTURE}(?:\\u200D${PICTURE})*`,
+    `${UNSPACED}\\p{M}*`,
+    `(?:${LETTER})+(?:['’.,:-](?:${LETTER})+)*`,
+    '\\s+',
+    '[^\\p{L}\\p{M}\\p{N}_\\s]',
+  ].join('|'),
+  'gu',
+)
 
 /** About six hundred words. A longer text is drawn as replaced whole. */
 const MOST_TOKENS = 1200

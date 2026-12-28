@@ -25,7 +25,7 @@ import { styles } from './price-root.css.js'
  *
  * With no `amount`, it draws the description alone.
  *
- * @since 0.317.0
+ * @since 0.319.0
  * @status experimental
  * @category typography
  * @aliases Amount, Cost, Money, Sale price

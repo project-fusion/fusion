@@ -26,7 +26,7 @@ import {
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { html } from 'lit/static-html.js'
-import type { HelixHeadlessListbox } from '../../listbox/root/listbox-root.js'
+import type { HelixHeadlessListbox, OptionMatch } from '../../listbox/root/listbox-root.js'
 import type { HelixHeadlessOption } from '../../option/root/option-root.js'
 import { type TypedWord, typedWord, wordEdit } from '../typed-word.js'
 /* Relative, so this registers the base element and the styled file's identical
@@ -97,7 +97,7 @@ const controlOf = (element: HTMLElement | null): TextControl | null =>
  * points `aria-activedescendant` at the highlighted option. A screen reader
  * hears how many options there are as the list opens.
  *
- * @since 0.317.0
+ * @since 0.319.0
  * @status experimental
  * @category forms
  * @aliases Mentions, Slash commands
@@ -179,11 +179,11 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
 
   /**
    * Whether an option matches: a function given the option's words and the
-   * word typed so far, without its trigger. Absent, an option matches where
+   * word typed so far, without its trigger, and then the option. Absent, an option matches where
    * its words or its `value` hold what was typed, in any case.
    */
   @property({ attribute: false })
-  filterMatch?: ((text: string, filter: string) => boolean) | undefined
+  filterMatch?: OptionMatch | undefined
 
   /** The id of the text field, in the same tree as this element. */
   @property()
@@ -233,6 +233,12 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
 
   /** Where the word starts whose list was closed, which typing more of it does not open. */
   private dismissed: number | undefined
+
+  /** How much text the field held when it was last read. */
+  private length = 0
+
+  /** The attributes this element wrote on the control, which are its own to take off. */
+  private marks: string[] = []
 
   /** Whether the field points at this list, so the reference is this element's to take back. */
   private linked = false
@@ -285,16 +291,12 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
 
   /**
    * Matches an option by its words, and by its `value`, so the whole of
-   * `@DanaReyes` typed by hand still finds "Dana Reyes". The list hands over
-   * the words alone, so the value is looked up by them.
+   * `@DanaReyes` typed by hand still finds "Dana Reyes".
    */
-  private readonly keeps = (text: string, filter: string): boolean => {
+  private readonly keeps = (text: string, filter: string, option?: { value: string }): boolean => {
     const needle = filter.toLowerCase()
     return (
-      text.toLowerCase().includes(needle) ||
-      (this.listbox?.options ?? []).some(
-        (option) => option.text === text && option.value.toLowerCase().includes(needle),
-      )
+      text.toLowerCase().includes(needle) || (option?.value.toLowerCase().includes(needle) ?? false)
     )
   }
 
@@ -325,6 +327,13 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
    */
   private readonly handleKeydown = (event: Event): void => {
     const press = event as KeyboardEvent
+    if (this.open && press.key === 'Escape' && this.holds(press.target)) {
+      press.preventDefault()
+      press.stopPropagation()
+      this.dismiss()
+      this.control?.focus()
+      return
+    }
     /* A key that belongs to an input method ends or moves through its own
        candidates, so the Enter that ends a Japanese word chooses nothing. */
     if (!this.open || composing(press) || !this.from(press)) {
@@ -395,7 +404,13 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
     }
     this.take(control)
     const listening = (this.field as { listening?: boolean } | null)?.listening === true
-    this.follow(!listening && !ARRIVED.test((event as InputEvent).inputType ?? ''))
+    const how = (event as InputEvent).inputType ?? ''
+    /* Typing that leaves no more text than there was means the page emptied
+       the field in between, as after a send, so this is another word. */
+    if (how.startsWith('insert') && control.value.length <= this.length) {
+      this.dismissed = undefined
+    }
+    this.follow(!listening && !ARRIVED.test(how))
   }
 
   /**
@@ -404,7 +419,8 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
    */
   private readonly handleCaret = (event: Event): void => {
     const field = this.field
-    if (field && (this.open || this.word) && event.composedPath().includes(field)) {
+    const follows = this.open || this.word !== undefined || this.dismissed !== undefined
+    if (field && follows && event.composedPath().includes(field)) {
       setTimeout(() => this.follow(false))
     }
   }
@@ -416,8 +432,16 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
     }
   }
 
+  /** Whether `target` is in this element's own content, such as a button in the `error` slot. */
+  private holds(target: EventTarget | null): boolean {
+    return target instanceof Node && this.contains(target)
+  }
+
+  /** Focus that moves between the field and the list's own content leaves neither. */
   private readonly handleFocusOut = (event: Event): void => {
-    if (this.from(event)) {
+    const to = (event as FocusEvent).relatedTarget
+    const inside = this.holds(to) || (to instanceof Node && this.field?.contains(to) === true)
+    if (!inside && (this.from(event) || this.holds(event.target))) {
       this.leave()
     }
   }
@@ -429,22 +453,32 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
       this.control = control
     }
     if (!control.hasAttribute('aria-autocomplete')) {
-      control.setAttribute('aria-autocomplete', 'list')
-      control.setAttribute('aria-haspopup', 'listbox')
+      for (const [name, value] of [
+        ['aria-autocomplete', 'list'],
+        ['aria-haspopup', 'listbox'],
+      ] as const) {
+        if (!control.hasAttribute(name)) {
+          control.setAttribute(name, value)
+          this.marks.push(name)
+        }
+      }
     }
   }
 
   /** Lets go of the field's control, with nothing of this list left on it. */
   private release(): void {
     this.point(undefined)
-    this.control?.removeAttribute('aria-autocomplete')
-    this.control?.removeAttribute('aria-haspopup')
+    for (const name of this.marks) {
+      this.control?.removeAttribute(name)
+    }
+    this.marks = []
     this.control = null
   }
 
   /** Reads the word at the caret, and narrows or closes the list by it. */
   private follow(opens: boolean): void {
     const { control } = this
+    this.length = control?.value.length ?? 0
     const caret = control?.selectionStart ?? null
     const word =
       control !== null && caret !== null && caret === control.selectionEnd
@@ -497,6 +531,10 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
    * where it has nothing, so a word nobody meant as a mention shows no box.
    */
   private settle(): void {
+    if (this.control && controlOf(this.field) !== this.control) {
+      this.leave()
+      this.release()
+    }
     if (!this.word) {
       this.light()
       return
@@ -557,6 +595,8 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
     const { end, past, written } = wordEdit(control.value, from, caret, value)
     control.focus()
     control.setSelectionRange(from, end)
+    /* What this writes is no new word, however short it is. */
+    this.length = 0
     /* Through the browser's own editing, so its undo brings the word back.
        `setRangeText`, for an engine that refuses it, empties the undo stack. */
     if (!document.execCommand?.('insertText', false, written)) {

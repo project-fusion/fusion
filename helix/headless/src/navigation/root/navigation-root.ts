@@ -74,7 +74,7 @@ const isBesideTip = (element: Element): boolean =>
  * `current` of a Navigation Item, of a Megamenu, or of a Megamenu Item in its
  * panel.
  */
-const MARKED = `[aria-current], :is(${ITEM}, helix-megamenu, helix-headless-megamenu, helix-megamenu-item, helix-headless-megamenu-item)[current]`
+const MARKED = `[aria-current], :is(${ITEM}, helix-megamenu, helix-headless-megamenu, helix-megamenu-item, helix-headless-megamenu-item)[current]:not([current="false"])`
 
 /** Whether a change to a destination's contents added or removed something marked. */
 const movesMark = ({ addedNodes, removedNodes, type }: MutationRecord): boolean =>
