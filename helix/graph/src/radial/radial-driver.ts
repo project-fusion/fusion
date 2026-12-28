@@ -213,7 +213,7 @@ const TURN = 30
 const GUEST_GAP = 0.65
 
 /** A guest group's tag, in pixels. */
-const TAG = 11
+const TAG = 12
 
 /** How much a link's crossing a spoke weighs: a line across a spoke reads as a knot in the fan (radial review, December 13, 2026). */
 const CROSS = 3
@@ -998,9 +998,19 @@ export const radialDriver = (
       }
     }
     const selecting = [...nodes.keys()].some((id) => current.node(id).selected)
+    /* **In a phone's column the selection's links are the only lines.** Its arcs
+       run up the side the spokes come from, to the same dots, and the two read
+       as a knot; the column under one pill already says whose notes they are. */
+    const linked =
+      focus !== undefined &&
+      isNarrow() &&
+      [...links.values()].some((link) => {
+        const look = current.link(link.source, link.target)
+        return look.raised && !look.hidden
+      })
     for (const node of nodes.values()) {
       const look = current.node(node.id)
-      if (look.hidden || pillsOnly()) {
+      if (look.hidden || linked || pillsOnly()) {
         continue
       }
       const hub = hubOf(node.id)
@@ -1789,11 +1799,12 @@ export const radialDriver = (
         }
         tagged.add(group)
         const color = groups.find((one) => one.name === group)?.color ?? current.ink
-        const r = radiusOf(node.size) / view.scale
+        /* In line with the names under it, and in the pills' own words. */
+        const x = node.x + (radiusOf(node.size) + 11) / view.scale
         const tag = TAG / view.scale
         const y = node.y - (GUEST_GAP / 2 + 0.5) + tag * 0.35
         marks.push(
-          `<text data-guest-group="" x="${node.x - r}" y="${y}" font-size="${tag}" font-weight="600" letter-spacing="${0.4 / view.scale}" fill="${color}">${escaped(group.toUpperCase())}</text>`,
+          `<text data-guest-group="" x="${x}" y="${y}" font-size="${tag}" font-weight="600" fill="${color}">${escaped(group)}</text>`,
         )
       }
     } else {
