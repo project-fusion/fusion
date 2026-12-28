@@ -79,9 +79,7 @@ describe('headings that stay at the top of the page', () => {
     expect(element.matches(':state(headings-shifted)')).toBe(true)
     part(element, 'table').scrollLeft = 90
     await settle()
-    expect(Math.round(heading(element).left)).toBe(
-      Math.round(element.getBoundingClientRect().left),
-    )
+    expect(Math.round(heading(element).left)).toBe(Math.round(element.getBoundingClientRect().left))
     const cells = [...(part(element, 'row').querySelectorAll('[part~="cell"]') ?? [])]
     for (const [index, field] of ['name', 'a', 'b', 'c'].entries()) {
       expect(Math.round(heading(element, field).top)).toBe(0)

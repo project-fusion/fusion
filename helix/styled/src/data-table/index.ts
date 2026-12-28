@@ -24,4 +24,5 @@ export {
   HelixViewChangeEvent,
   type ViewChangeDetail,
 } from '@fusion.dev/helix-headless/data-table/events'
+export { HelixBeforeExpandEvent } from '@fusion.dev/helix-headless/table/events'
 export { HelixDataTable } from './root/data-table-root.js'

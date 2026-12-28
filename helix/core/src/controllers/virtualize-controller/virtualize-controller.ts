@@ -1070,8 +1070,13 @@ export class VirtualizeController implements ReactiveController {
     const anchor = this.target ?? this.indexAt(top, total)
     const was = this.startOf(anchor, total)
     let news = false
+    /* An item's elements counted together, as `sampleRows` counts them. */
+    const lengths = new Map<number, number>()
     for (const { element, index } of rows) {
-      if (this.heights.record(index, this.length(element) + this.gap())) {
+      lengths.set(index, (lengths.get(index) ?? 0) + this.length(element))
+    }
+    for (const [index, length] of lengths) {
+      if (this.heights.record(index, length + this.gap())) {
         news = true
       }
     }
