@@ -182,23 +182,31 @@ const ordered = (values: readonly number[], strict: boolean): boolean => {
 const DATE_ONLY = /^\d{4}(-\d{2}(-\d{2})?)?$/
 
 /**
+ * The instants the readings stand for, on the clock they were written in, or
+ * nothing where one has none or one that is no date.
+ */
+export const wallsOf = (categories: readonly Category[]): number[] | undefined => {
+  if (categories.some((one) => one.when === undefined)) {
+    return undefined
+  }
+  const walls = categories.map((one) => {
+    const when = (one.when as string).trim()
+    const instant = Date.parse(when)
+    return DATE_ONLY.test(when) ? instant : instant - new Date(instant).getTimezoneOffset() * MINUTE
+  })
+  return walls.every(Number.isFinite) ? walls : undefined
+}
+
+/**
  * The ladder a category axis is thinned along, by what its names are: instants
  * where every reading carries one, numbers where every name is one and they
  * run in order, and plain names otherwise.
  */
 const rungsOf = (categories: readonly Category[]): Generator<Rung> => {
   const count = categories.length
-  if (count > 1 && categories.every((one) => one.when !== undefined)) {
-    const walls = categories.map((one) => {
-      const when = (one.when as string).trim()
-      const instant = Date.parse(when)
-      return DATE_ONLY.test(when)
-        ? instant
-        : instant - new Date(instant).getTimezoneOffset() * MINUTE
-    })
-    if (walls.every(Number.isFinite) && ordered(walls, false)) {
-      return timeRungs(walls)
-    }
+  const walls = count > 1 ? wallsOf(categories) : undefined
+  if (walls && ordered(walls, false)) {
+    return timeRungs(walls)
   }
   if (count > 1) {
     const values = categories.map((one) =>
@@ -225,18 +233,21 @@ const changes = (rung: Rung, count: number): number[] => {
   return found
 }
 
+/** Where a reading stands along the axis, as a share of it from 0 to 1. */
+type Center = (at: number) => number
+
 /**
  * Where the name of the reading at this place sits along the axis, in pixels:
  * centered on its reading, and pushed inward at either end so it keeps half a
  * gap from the end of the axis.
  */
 const extentOf =
-  (count: number, lengths: AxisLengths) =>
+  (center: Center, lengths: AxisLengths) =>
   (at: number): [number, number] => {
     const long = lengths.name(at)
-    const center = ((at + 0.5) / count) * lengths.length
+    const middle = center(at) * lengths.length
     const inset = lengths.gap / 2
-    const low = Math.max(inset, Math.min(center - long / 2, lengths.length - inset - long))
+    const low = Math.max(inset, Math.min(middle - long / 2, lengths.length - inset - long))
     return [low, low + long]
   }
 
@@ -260,9 +271,10 @@ const keep = (
   candidates: readonly number[],
   count: number,
   lengths: AxisLengths,
+  center: Center,
   from = false,
 ): number[] | undefined => {
-  const extent = extentOf(count, lengths)
+  const extent = extentOf(center, lengths)
   const kept = [0]
   let end = extent(0)[1]
   for (const at of candidates) {
@@ -310,7 +322,7 @@ const percent = (at: number, low: number, high: number, length: number): PlacedL
  */
 const rooms = (
   kept: readonly number[],
-  count: number,
+  center: Center,
   lengths: AxisLengths | undefined,
 ): PlacedLabel[] => {
   const last = kept.length - 1
@@ -318,17 +330,16 @@ const rooms = (
     return [{ at: kept[0] as number, size: 100, start: 0 }]
   }
   if (!lengths) {
-    const center = (at: number): number => at + 0.5
     return kept.map((at, place) => {
       const before = place > 0 ? center(at) - center(kept[place - 1] as number) : 2 * center(at)
       const after =
-        place < last ? center(kept[place + 1] as number) - center(at) : 2 * (count - center(at))
+        place < last ? center(kept[place + 1] as number) - center(at) : 2 * (1 - center(at))
       const half = Math.min(before, after) / 2
-      return percent(at, center(at) - half, center(at) + half, count)
+      return percent(at, center(at) - half, center(at) + half, 1)
     })
   }
   const length = lengths.length
-  const extent = extentOf(count, lengths)
+  const extent = extentOf(center, lengths)
   const spans = kept.map(extent)
   /* Two names that cannot both fit share the axis, each cut to its half, so
      neither covers the other. */
@@ -370,6 +381,9 @@ const rooms = (
  * Without `lengths` the axis has not been measured, and every name is drawn up
  * to `UNMEASURED_LABELS`, which is what a page with no layout sees.
  *
+ * `center` says where a reading stands along the axis, for one whose readings
+ * are not the same distance apart, such as a time axis.
+ *
  * A pure function, so the drawing and its specs share one answer. The names
  * are read for the reading's own words only: a reading's tooltip and its
  * spoken readout say its own name, whether or not the axis draws it.
@@ -377,6 +391,7 @@ const rooms = (
 export const placeLabels = (
   categories: readonly Category[],
   lengths?: AxisLengths,
+  center: Center = (at) => (at + 0.5) / categories.length,
 ): PlacedLabel[] => {
   const count = categories.length
   if (count === 0) {
@@ -388,7 +403,7 @@ export const placeLabels = (
       step = roundStep(rung + 1)
     }
     const kept = Array.from({ length: Math.ceil(count / step) }, (_, place) => place * step)
-    return rooms(kept, count, undefined)
+    return rooms(kept, center, undefined)
   }
   /* A rung that would put more names on the axis than it has gaps for cannot
      fit, so it is passed over without being walked. The estimate is a span
@@ -397,9 +412,9 @@ export const placeLabels = (
   const most = (2 * lengths.length) / Math.max(lengths.gap, 1)
   if (count <= most) {
     const every = Array.from({ length: count }, (_, at) => at)
-    const all = keep(every, count, lengths, true)
+    const all = keep(every, count, lengths, center, true)
     if (all && all.length === count) {
-      return rooms(all, count, lengths)
+      return rooms(all, center, lengths)
     }
   }
   for (const rung of rungsOf(categories)) {
@@ -410,10 +425,10 @@ export const placeLabels = (
     if (candidates.length === count) {
       continue
     }
-    const kept = keep(candidates, count, lengths, rung.from)
+    const kept = keep(candidates, count, lengths, center, rung.from)
     if (kept) {
-      return rooms(kept, count, lengths)
+      return rooms(kept, center, lengths)
     }
   }
-  return rooms(count > 1 ? [0, count - 1] : [0], count, lengths)
+  return rooms(count > 1 ? [0, count - 1] : [0], center, lengths)
 }

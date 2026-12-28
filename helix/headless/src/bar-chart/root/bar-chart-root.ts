@@ -1,4 +1,5 @@
 import {
+  type AxisPlaces,
   boundedDomain,
   byRow,
   CategoryAxisController,
@@ -322,6 +323,20 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
    * `registerWords('de', { 'helix-bar-chart': { highestLabel: 'Höchster Wert' } })`.
    */
   static words = 'helix-bar-chart'
+
+  /**
+   * How the readings are spaced along the axis. `time` puts each as far from
+   * the last as its instant is, so a missing week is an empty space. It reads
+   * the `<time datetime>` in each row's header, and the rows run oldest first.
+   * Absent spaces them evenly.
+   */
+  @property({ attribute: 'category-scale' })
+  categoryScale?: 'time'
+
+  /** @internal Where the readings stand along the plot, which the pointer finds the nearest by. */
+  get axisPlaces(): AxisPlaces {
+    return this.names.places(this.sourceRows)
+  }
 
   /**
    * Sends the reading's moves and presses as `helix-reading-change` and
@@ -852,7 +867,8 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
     z?: (value: number) => number,
   ): TemplateResult {
     const sideways = this.orientation === 'horizontal'
-    const slot = 100 / categories.length
+    const places = this.axisPlaces
+    const { slot } = places
     /* Split first, because the columns share the slot between themselves and a
        line takes none of it. Sized by every series instead, a chart of two
        columns and one line draws both columns two thirds as wide and leaves a
@@ -936,7 +952,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
          numbers are one decision written twice: move the 0.72 alone and every
          group slides off center with nothing on screen to say so. */
       return {
-        across: (index + 0.5) * slot - room * 0.36 + depth * stride + gap / 2,
+        across: places.center(index) - room * 0.36 + depth * stride + gap / 2,
         along: Math.min(base, at),
         size: Math.abs(base - at),
         thickness: stride - gap,
@@ -1058,6 +1074,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
       held === undefined ||
       held.series !== series ||
       held.y !== y ||
+      held.places !== places ||
       held.z !== z ||
       held.floor !== floor ||
       held.count !== categories.length ||
@@ -1072,8 +1089,8 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
           count: categories.length,
           hidden: drawn.filter((one) => one.hidden).map(({ tone }) => tone),
           pixel,
+          places,
           sideways,
-          slot,
         },
         (index, add) =>
           columnsAt(
@@ -1096,7 +1113,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
       )
     }
     if (fresh) {
-      this.marked = { count: categories.length, floor, key, marks, series, y, z }
+      this.marked = { count: categories.length, floor, key, marks, places, series, y, z }
     }
 
     const at = this.pointer.at
@@ -1113,7 +1130,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
                out which columns it means. */
             svg`<g
               data-active=${at === index ? '' : nothing}
-              style="--bar-chart-group-middle: ${round((index + 0.5) * slot)}"
+              style="--bar-chart-group-middle: ${round(places.center(index))}"
               part="group${at === index ? ' group-active' : ''}"
             >${bars}</g>`,
         )
@@ -1209,7 +1226,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
              rather than to any one slot. */
           series.map((one) =>
             listsSeries(lined, one)
-              ? this.renderLine(one, series.indexOf(one), slot, against(one), sideways)
+              ? this.renderLine(one, series.indexOf(one), places, against(one), sideways)
               : nothing,
           )
         }
@@ -1231,6 +1248,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
         floor: number
         key: string
         marks: TemplateResult[][] | TemplateResult
+        places: AxisPlaces
         series: Series[]
         y: (value: number) => number
         z: ((value: number) => number) | undefined
@@ -1329,8 +1347,8 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
       count: number
       hidden: number[]
       pixel: number
+      places: AxisPlaces
       sideways: boolean
-      slot: number
     },
     each: (
       index: number,
@@ -1345,7 +1363,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
       ) => void,
     ) => void,
   ): TemplateResult {
-    const { abreast, count, hidden, pixel, sideways, slot } = plot
+    const { abreast, count, hidden, pixel, places, sideways } = plot
     const paths = new Map<
       string,
       {
@@ -1372,8 +1390,11 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
           paths.set(key, path)
         }
         /* Every column of pixels the category's slot reaches into. */
-        const last = Math.ceil(((index + 1) * slot) / pixel) - 1
-        for (let at = Math.floor((index * slot) / pixel); at <= last; at += 1) {
+        const middle = places.center(index)
+        const start = Math.max(places.from(index), middle - places.slot / 2)
+        const end = Math.min(places.to(index), middle + places.slot / 2)
+        const last = Math.ceil(end / pixel) - 1
+        for (let at = Math.floor(start / pixel); at <= last; at += 1) {
           const reach = path.reaches.get(at)
           if (reach === undefined) {
             path.reaches.set(at, [box.along, box.along + box.size])
@@ -1554,12 +1575,11 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
     /* Through the middle of each group, which is where the column stands, and
        not on the boundary between two of them, and through the groups whose
        names are drawn, which is every one where every name fits. */
-    const slot = 100 / Math.max(count, 1)
     const categories = this.rulesCategory
       ? this.names
           .place(this.sourceRows)
           .filter((one) => one.at < count)
-          .map((one) => (one.at + 0.5) * slot)
+          .map((one) => this.axisPlaces.center(one.at))
           .map((at) =>
             sideways
               ? svg`<line part="gridline" x1="0" x2="100" y1=${at} y2=${at} />`
@@ -1608,14 +1628,15 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
     if (at < 0 || count === 0) {
       return nothing
     }
-    const slot = 100 / count
+    const { from, to } = this.axisPlaces
+    const room = to(at) - from(at)
     /* Moved by `translate`, a property a stylesheet can transition in every
        engine, which the `x` and `y` attributes are not. */
     return svg`<rect
-      height=${sideways ? slot : 100}
+      height=${sideways ? room : 100}
       part="band"
-      style=${sideways ? `translate: 0 ${at * slot}px` : `translate: ${at * slot}px 0`}
-      width=${sideways ? 100 : slot}
+      style=${sideways ? `translate: 0 ${from(at)}px` : `translate: ${from(at)}px 0`}
+      width=${sideways ? 100 : room}
       x="0"
       y="0"
     />`
@@ -1654,8 +1675,8 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
     {
       columns: number
       path: string
+      places: AxisPlaces
       sideways: boolean
-      slot: number
       y: (value: number) => number
     }
   >()
@@ -1676,7 +1697,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
   protected renderLine(
     one: Series,
     depth: number,
-    slot: number,
+    places: AxisPlaces,
     y: (value: number) => number,
     sideways: boolean,
   ): TemplateResult {
@@ -1705,14 +1726,14 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
     const path =
       held &&
       held.y === y &&
-      held.slot === slot &&
+      held.places === places &&
       held.sideways === sideways &&
       held.columns === columns
         ? held.path
         : unbroken(one)
             .map((run) => {
               const points = columnPoints(
-                run.map((point): Point => [point.at * slot + slot / 2, y(point.value)]),
+                run.map((point): Point => [places.center(point.at), y(point.value)]),
                 columns,
                 PLOT_WIDTH,
               )
@@ -1722,7 +1743,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
               )
             })
             .join('')
-    this.drawnLines.set(one, { columns, path, sideways, slot, y })
+    this.drawnLines.set(one, { columns, path, places, sideways, y })
     /* Straight between the category centers, and no `curve` property to change
        it. A bar chart's other axis is categorical: there is nothing between
        Gateway and Billing, so a curve through them draws values at positions
@@ -1772,8 +1793,7 @@ export class HelixHeadlessBarChart extends MixinChartAxes(
     const { reach: scale } = this.frameOf(series, this.readings)
     const ends = (values.length > 0 ? values : [0]).map((one) => scale(one))
     const far = sideways ? Math.max(...ends) : Math.min(...ends)
-    const slot = 100 / this.readings
-    const across = at * slot + slot / 2
+    const across = this.axisPlaces.center(at)
     return drawTooltip(
       this.sourceRows,
       at,

@@ -1,4 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { auditTimes } from '#audit-source'
+import { type AxisPlaces, evenPlaces, timePlaces } from '../../utils/axis-places/axis-places.js'
 import {
   type AxisLengths,
   type Category,
@@ -12,6 +14,11 @@ export interface CategoryAxisHost extends ReactiveControllerHost, HTMLElement {
    * Where the chart drew itself, which is where the `labels` part is looked for.
    */
   readonly renderRoot: DocumentFragment | HTMLElement
+  /**
+   * `time` spaces the readings by their instants. Absent, they stand the same
+   * distance apart.
+   */
+  readonly categoryScale?: 'time' | undefined
 }
 
 /** The canvas every chart measures its names on, made on the first measure. */
@@ -101,7 +108,11 @@ export class CategoryAxisController implements ReactiveController {
         length: number
         setting: Setting | undefined
         placed: PlacedLabel[]
+        places: AxisPlaces
       }
+    | undefined
+  private spaced:
+    | { categories: readonly Category[]; places: AxisPlaces; scale: 'time' | undefined }
     | undefined
 
   constructor(host: CategoryAxisHost, along: () => 'block' | 'inline' = () => 'inline') {
@@ -120,6 +131,30 @@ export class CategoryAxisController implements ReactiveController {
   }
 
   /**
+   * Where these readings stand along the axis: the same distance apart, or as
+   * far apart as their instants under `category-scale="time"`. A chart whose
+   * instants cannot be placed keeps the even axis, and a development build says
+   * why.
+   *
+   * Held while the readings and the scale are the same, by identity, so a
+   * chart can hold what it draws against it.
+   */
+  places(categories: readonly Category[]): AxisPlaces {
+    const scale = this.host.categoryScale === 'time' ? 'time' : undefined
+    const held = this.spaced
+    if (held && held.categories === categories && held.scale === scale) {
+      return held.places
+    }
+    const timed = scale ? timePlaces(categories) : undefined
+    if (scale && !timed && categories.length > 1) {
+      auditTimes(this.host)
+    }
+    const places = timed ?? evenPlaces(categories.length)
+    this.spaced = { categories, places, scale }
+    return places
+  }
+
+  /**
    * The names to draw for these readings, placed along the axis.
    *
    * Held while the readings, the axis and the font are the ones it was worked
@@ -129,9 +164,11 @@ export class CategoryAxisController implements ReactiveController {
    */
   place(categories: readonly Category[]): PlacedLabel[] {
     const held = this.held
+    const places = this.places(categories)
     if (
       held &&
       held.categories === categories &&
+      held.places === places &&
       held.length === this.length &&
       held.setting === this.setting
     ) {
@@ -142,8 +179,12 @@ export class CategoryAxisController implements ReactiveController {
     if (held?.categories !== categories) {
       this.widths.clear()
     }
-    const placed = placeLabels(categories, this.lengths(categories))
-    this.held = { categories, length: this.length, placed, setting: this.setting }
+    const placed = placeLabels(
+      categories,
+      this.lengths(categories),
+      (at) => places.center(at) / 100,
+    )
+    this.held = { categories, length: this.length, placed, places, setting: this.setting }
     return placed
   }
 

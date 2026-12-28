@@ -123,6 +123,8 @@ export type RuntimeKind =
   | 'too-many-rows'
   /** A Rotating Text holds more than six words, and only the first six turn. */
   | 'too-many-words'
+  /** A chart was asked to space its readings by time, and one has no time or is out of order. Development builds only. */
+  | 'unplaced-times'
   /** A filter field marks more than one operator as its default. */
   | 'two-default-operators'
   /** A Quote's text starts or ends with a quotation mark, so the browser's marks double it. */

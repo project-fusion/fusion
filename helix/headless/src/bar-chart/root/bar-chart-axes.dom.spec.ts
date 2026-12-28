@@ -54,3 +54,57 @@ describe('bar chart reference lines', () => {
     )
   })
 })
+
+/* Days 1, 2, and 10: nine days apart and the half day at each end is ten. */
+const DAYS = (
+  third: string,
+): string => `<table id="days"><thead><tr><th scope="col">Day</th><th scope="col">Load</th></tr></thead><tbody>
+  <tr><th scope="row"><time datetime="2026-03-01">1</time></th><td data-value="10">10</td></tr>
+  <tr><th scope="row"><time datetime="2026-03-02">2</time></th><td data-value="20">20</td></tr>
+  <tr><th scope="row"><time datetime="${third}">3</time></th><td data-value="30">30</td></tr>
+</tbody></table>`
+
+const timed = async (third: string, attributes = 'category-scale="time"'): Promise<Updatable> => {
+  document.body.innerHTML = `${DAYS(third)}<helix-headless-bar-chart for="days" ${attributes}></helix-headless-bar-chart>`
+  const host = document.querySelector('helix-headless-bar-chart') as Updatable
+  await settle(host)
+  return host
+}
+
+/** Where the readings' names start and how much room they have. */
+const rooms = (host: Updatable): string[] =>
+  parts(host, 'label').map((one) => one.getAttribute('style') ?? '')
+
+describe('bar chart category-scale', () => {
+  test('time stands each reading as far from the last as its day is', async () => {
+    const host = await timed('2026-03-10')
+    const { axisPlaces } = host as unknown as { axisPlaces: { center: (at: number) => number } }
+    expect([0, 1, 2].map((at) => Math.round(axisPlaces.center(at)))).toEqual([5, 15, 95])
+    expect(rooms(host)).not.toEqual(rooms(await timed('2026-03-10', '')))
+  })
+
+  test("a group's middle is where its reading stands, which a stylesheet scales it about", async () => {
+    const host = await timed('2026-03-10')
+    const middles = parts(host, 'group').map((one) =>
+      Number((one as unknown as SVGElement).style.getPropertyValue('--bar-chart-group-middle')),
+    )
+    expect(middles).toEqual(
+      parts(host, 'bar').map((one) =>
+        expect.closeTo(Number(one.getAttribute('x')) + Number(one.getAttribute('width')) / 2, 3),
+      ),
+    )
+  })
+
+  test('a table out of order is spaced evenly, and a development build says why', async () => {
+    const warnings: string[] = []
+    const warn = console.warn
+    console.warn = (message: string) => warnings.push(String(message))
+    try {
+      const host = await timed('2026-02-01')
+      expect(rooms(host)).toEqual(rooms(await timed('2026-02-01', '')))
+      expect(warnings.filter((one) => one.includes('oldest first'))).toHaveLength(1)
+    } finally {
+      console.warn = warn
+    }
+  })
+})

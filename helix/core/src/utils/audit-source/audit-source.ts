@@ -6,6 +6,9 @@ const audited = new WeakSet<HTMLElement>()
 /** The hosts already reported for the shape of their `data`. */
 const misshapen = new WeakSet<HTMLElement>()
 
+/** The hosts already reported for the times of their readings. */
+const untimed = new WeakSet<HTMLElement>()
+
 /**
  * Reports a chart, a legend or a sparkline whose `for` names no table once the
  * page has loaded, the one mistake that leaves it drawing nothing and saying
@@ -67,6 +70,26 @@ export const auditData = (host: HTMLElement): void => {
       `<${host.localName}> was given \`data\` that is not { columns, rows }, so it draws nothing. ` +
       "Pass an object such as { columns: ['Month', 'Sales'], rows: [['Jan', 10]] }, each row " +
       'an array.',
+    tag: host.localName,
+  })
+}
+
+/**
+ * Reports a chart under `category-scale="time"` whose readings have no place
+ * in time, once for each chart. The chart spaces them evenly. In a development
+ * build only, as the others are.
+ */
+export const auditTimes = (host: HTMLElement): void => {
+  if (untimed.has(host)) {
+    return
+  }
+  untimed.add(host)
+  reportRuntime({
+    kind: 'unplaced-times',
+    message:
+      `<${host.localName} category-scale="time"> spaces its readings evenly, because one has no ` +
+      'time or is no later than the one before it. Give each row header a <time datetime>, and ' +
+      'put the rows in order, oldest first.',
     tag: host.localName,
   })
 }

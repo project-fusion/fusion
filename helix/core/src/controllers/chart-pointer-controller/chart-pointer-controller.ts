@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost, ReactiveElement } from 'lit'
 import type { ReadingDetail } from '../../events/details.js'
+import { type AxisPlaces, evenPlaces } from '../../utils/axis-places/axis-places.js'
 import { isRtl } from '../../utils/is-rtl/is-rtl.js'
 import { formatWords } from '../../words/words.js'
 import { stepReading } from './reading-step.js'
@@ -79,6 +80,11 @@ export interface ChartPointerHost extends ReactiveControllerHost, HTMLElement {
    * Absent, the keys walk the table's order.
    */
   readingOrder?(): number[]
+  /**
+   * Where the readings stand along the plot, for a chart that can space them
+   * by time. Absent, they are the same distance apart.
+   */
+  readonly axisPlaces?: AxisPlaces
   /**
    * Where PageUp or PageDown goes from the reading at `at`, by place among the
    * readings, for a chart whose page is no fixed count: a calendar's month.
@@ -836,8 +842,7 @@ export class ChartPointerController implements ReactiveController {
         : this.mirrored
           ? box.right - event.clientX
           : event.clientX - box.left
-    const slot = Math.floor((from / along) * count)
-    return Math.min(Math.max(slot, 0), count - 1)
+    return (this.host.axisPlaces ?? evenPlaces(count)).nearest((from / along) * 100)
   }
 
   private readonly move = (event: PointerEvent): void => {
