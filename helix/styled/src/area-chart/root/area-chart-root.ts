@@ -52,7 +52,7 @@ import '../../tooltip/index.js'
  * @practice Point `for` at a table on the page, and set `data` only where there is none. - A table reads before any script runs.
  * @documentation https://fusion.dev/design/components/area-chart
  *
- * @cssproperty --area-chart-block-size - Height of the drawing.
+ * @cssproperty --area-chart-block-size - Height of the drawing. 12em by default, whatever the width, so give a chart that fills a wide page more.
  * @cssproperty --area-chart-fill-strength - How much of its series' color a band takes, as a percentage mixed toward the page.
  * @cssproperty --area-chart-gap - Space between the drawing and its labels.
  * @cssproperty --area-chart-gridline-color - Color of the rules drawn across the plot.

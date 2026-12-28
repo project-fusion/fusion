@@ -61,7 +61,7 @@ import '../../tooltip/index.js'
  * @cssproperty --chart-terminus-size - Size of the mark on each series' last reading. Line Chart and Sparkline share this property.
  * @cssproperty --line-chart-area-opacity - How much of a line's color its wash takes.
  * @cssproperty --line-chart-band-color - Color of the band around the reading under the pointer.
- * @cssproperty --line-chart-block-size - Height of the drawing.
+ * @cssproperty --line-chart-block-size - Height of the drawing. 12em by default, whatever the width, so give a chart that fills a wide page more.
  * @cssproperty --line-chart-dash - The dash pattern of a series `dashed` names, as `stroke-dasharray` takes it.
  * @cssproperty --line-chart-gap - Space between the drawing and its labels.
  * @cssproperty --line-chart-gridline-color - Color of the rules drawn across the plot.

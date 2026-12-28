@@ -282,6 +282,8 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart tooltip-value - A column's value inside the tooltip.
  *
  * @cssproperty --bar-chart-axis - The width of an axis, in `ch`, set from the widest number on it. The chart sets it on the axis itself, and only when the categories run along the bottom. In a horizontal chart the axis is a row, one line high.
+ * @cssproperty --bar-chart-bar-share - How thick a column is drawn, in hundredths of the axis. The chart sets it on the drawing.
+ * @cssproperty --bar-chart-group-middle - Where the middle of a category's columns is, in hundredths of the axis. The chart sets it on the category's group.
  * @cssproperty --bar-chart-secondary - The color of the secondary axis, when one series is on it. The chart sets it from that series' `--chart-series-*` property, so the axis is drawn in whatever color that property resolves to.
  * @cssproperty --bar-chart-tone-accent - The color of a bar whose cell says `data-tone="accent"`.
  * @cssproperty --bar-chart-tone-danger - The color of a bar whose cell says `data-tone="danger"`.
@@ -1082,6 +1084,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
                out which columns it means. */
             svg`<g
               data-active=${at === index ? '' : nothing}
+              style="--bar-chart-group-middle: ${round((index + 0.5) * slot)}"
               part="group${at === index ? ' group-active' : ''}"
             >${bars}</g>`,
         )
@@ -1117,6 +1120,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
         aria-hidden="true"
         data-mirror
         preserveAspectRatio="none"
+        style="--bar-chart-bar-share: ${round(thickness)}"
         viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}"
         xmlns="http://www.w3.org/2000/svg"
       >
