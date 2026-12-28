@@ -100,7 +100,7 @@ export const pages: DocPage[] = [
   },
   {
     description:
-      "Sign in to Cortex for Teams, share a note, approve it, recall facts from the terminal, and give your agent the same memory over MCP.",
+      'Sign in to Cortex for Teams, share a note, approve it, recall facts from the terminal, and give your agent the same memory over MCP.',
     order: 5,
     section: 'Guides',
     slug: 'team-memory',
