@@ -1,8 +1,10 @@
 /* The wrapper the head and the body share, and the only reason it exists. */
 .document {
-  /* About seventy characters to the line at the document's 16px, measured on
-     Security's longest paragraph: 38rem is 608px. */
-  --document-measure: 38rem;
+  /* About seventy characters to the line, measured on Security's longest
+     paragraph. **Counted in the reading size, so it holds on a wide screen**:
+     as 38rem it grew with the root while the text stayed 16px, and a line at
+     2560 ran to 99 characters. */
+  --document-measure: calc(var(--document-text) * 38);
   /* **One reading size for every document, 16px, and it does not grow.** The
      owner, December 13, 2026: "article text size should be 15 or 16 maybe.
      not 19px." It was 18, `text-lg`, and the root grows past 1440, so it read
