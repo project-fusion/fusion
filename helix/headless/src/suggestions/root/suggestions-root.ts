@@ -97,7 +97,7 @@ const controlOf = (element: HTMLElement | null): TextControl | null =>
  * points `aria-activedescendant` at the highlighted option. A screen reader
  * hears how many options there are as the list opens.
  *
- * @since 0.319.0
+ * @since 0.320.0
  * @status experimental
  * @category forms
  * @aliases Mentions, Slash commands

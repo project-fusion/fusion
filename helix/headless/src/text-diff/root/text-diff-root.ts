@@ -23,7 +23,7 @@ import { textPieces } from '../pieces.js'
  * an `<ins>`, and `removed-label` and `added-label` are read before each,
  * since most screen readers do not say either element.
  *
- * @since 0.319.0
+ * @since 0.320.0
  * @status experimental
  * @category typography
  * @aliases Changed words, Inline diff, Redline, Track changes
