@@ -45,6 +45,7 @@ import {
   internalsOf,
   isHeldPress,
   LayoutMotionController,
+  MIRROR_RULE,
   MixinCollection,
   markMatches,
   markRegion,
@@ -711,7 +712,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  */
 @customElement('helix-headless-data-table')
 export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
-  protected static override markRules = [SCROLLER_RULE, VIRTUAL_RULE, SHUT_RULE]
+  protected static override markRules = [SCROLLER_RULE, VIRTUAL_RULE, MIRROR_RULE, SHUT_RULE]
 
   /**
    * Nothing is assigned by name, so the columns can be put in a header row.
