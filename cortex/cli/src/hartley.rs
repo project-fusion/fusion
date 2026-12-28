@@ -5,6 +5,11 @@
 //! items, leases, runs, and the handover notes on each item. `cortex context`
 //! reads it to assemble what a session starts from, and nothing here writes
 //! to it or creates it.
+//!
+//! **What is read is a contract, by number.** Hartley is released apart from
+//! Cortex and writes the number of the contract its file keeps as the file's
+//! `user_version`. A file with a number past [`READS`] is refused by name, so
+//! a change to Hartley's tables never reads as an empty or a wrong backlog.
 
 use std::path::{Path, PathBuf};
 
@@ -16,6 +21,13 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow},
     Row, SqlitePool,
 };
+
+/// The latest reading contract this command knows. Contract 1 is `items`
+/// with `id`, `title`, `status`, `scope`, `target`, `source`, `source_id`,
+/// and `pull_request`, and `notes` with `item`, `seq`, `at`, `kind`,
+/// `author`, and `body`. A file numbered 0 is from a Hartley before the
+/// number, and keeps the same.
+const READS: i64 = 1;
 
 /// Where Hartley keeps the default profile's backlog: `backlog.db` in
 /// `$XDG_DATA_HOME/hartley`, or in `~/.local/share/hartley`.
@@ -182,7 +194,8 @@ impl Backlog {
     ///
     /// # Errors
     ///
-    /// [`Failure`] if no file is there, or it is not a Hartley backlog.
+    /// [`Failure`] if no file is there, it is not a Hartley backlog, or a
+    /// newer Hartley changed what this command reads.
     pub async fn open(path: &Path) -> Outcome<Self> {
         if !path.is_file() {
             return Err(Failure::input(
@@ -193,9 +206,16 @@ impl Backlog {
         // A read-only connection to a file in write-ahead mode makes the
         // `-shm` file where it is missing, which Hartley's own folder allows.
         // The file is never opened as immutable: Hartley may be writing.
-        let (pool, tables) = Self::connect(path)
+        let (pool, contract, tables) = Self::connect(path)
             .await
             .map_err(|error| failed("cannot read the Hartley backlog", &error))?;
+        if contract > READS {
+            return Err(Failure::input(
+                format!("{} is from a newer Hartley", path.display()),
+                format!("it keeps contract {contract}, and this cortex reads up to {READS}"),
+            )
+            .hint("update cortex"));
+        }
         if !tables.iter().any(|table| table == "items") {
             return Err(Failure::input(
                 format!("{} is not a Hartley backlog", path.display()),
@@ -209,7 +229,7 @@ impl Backlog {
         })
     }
 
-    async fn connect(path: &Path) -> Result<(SqlitePool, Vec<String>), sqlx::Error> {
+    async fn connect(path: &Path) -> Result<(SqlitePool, i64, Vec<String>), sqlx::Error> {
         let options = SqliteConnectOptions::new()
             .filename(path)
             .read_only(true)
@@ -218,10 +238,13 @@ impl Backlog {
             .max_connections(1)
             .connect_with(options)
             .await?;
+        let contract = sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&pool)
+            .await?;
         let tables = sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table'")
             .fetch_all(&pool)
             .await?;
-        Ok((pool, tables))
+        Ok((pool, contract, tables))
     }
 
     /// Whether the backlog keeps notes.
