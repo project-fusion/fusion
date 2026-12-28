@@ -44,9 +44,12 @@
     )
   );
   /* A hairline of the tone, as a Tag draws, so a callout sits with its nearest
-     relative. `--callout-bar-thickness` still draws the clipped bar. */
+     relative. `--callout-bar-thickness` still draws the clipped bar. **In sRGB**,
+     so in dark the line is lighter than the fill it bounds: an info edge
+     measures 1.50:1 on the black page, and mixed in oklab it measured 1.16, darker
+     than the fill (December 28, 2026). */
   box-shadow: inset 0 0 0 var(--helix-border-thin)
-    color-mix(in oklab, var(--_callout-color) 28%, var(--helix-color-background));
+    color-mix(in srgb, var(--_callout-color) 28%, var(--helix-color-background));
   /* **`clip`, which is not a scroll container.** A `hidden` host is one, and a
      scroll container in a flex row has no minimum width of its own: beside a
      sibling that kept its width, a callout saying "Notifications" was squeezed
@@ -109,11 +112,12 @@
 /* The tone at the edge, with no fill: for a page where a tinted box is too
    much. An inset line, so the box is the same size as the tinted one. A hairline
    of the tone rather than the theme's surface edge, being a mark of the tone
-   like the bar. */
+   like the bar. **In sRGB**, as Tag's edge is: danger measures 2.07:1 on the
+   black page, and 1.54 mixed in oklab. */
 :host([separation="outlined"]) {
   background-color: var(--callout-background-color, transparent);
   box-shadow: inset 0 0 0 var(--helix-border-thin)
-    color-mix(in oklab, var(--_callout-color) 45%, var(--helix-color-background));
+    color-mix(in srgb, var(--_callout-color) 45%, var(--helix-color-background));
 }
 
 /* The bar and the mark and nothing behind them, for an aside in running

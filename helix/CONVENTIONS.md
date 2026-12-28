@@ -1231,22 +1231,29 @@ blamed. A vocabulary genuinely shared across families is registered in `SHARED`
 instead, which `--chart-*` is: `chart/series.css` is imported by four families
 and `MixinChartSource` writes `--chart-series-N` for all of them.
 
-**A small wash toward an opaque ground is mixed in sRGB, and other mixes in
-oklab.** Oklab spaces its lightness for the eye, which is what a mix between
+**A small wash toward the page's background is mixed in sRGB, and other mixes
+in oklab.** Oklab spaces its lightness for the eye, which is what a mix between
 two colors wants, and it compresses near black: a few percent of the ink over
 dark mode's true black page rounds back to black. Measured in Chromium on
 December 9, 2026, over the dark page: Data Table's 4% row hover is 1.061:1 in
 sRGB and 1.000:1 in oklab, nothing at all; Tag's outlined danger edge at 45% is
 2.07:1 against 1.54:1; Badge's subtle danger tint at 22% is 1.28:1 against
-1.06:1. In light the two spaces land within 0.1 of each other. So a wash of a
-color into `--helix-color-background` or another opaque ground at under about
-half, where it has to read in dark, is written `in srgb`, as
-`--helix-color-neutral-subtle` is, with a note saying so. A color that has to
-match one mixed in code takes the code's space: Graph's legend swatches are
-mixed in sRGB because `mixRgb` draws the notes they name. A mix toward
-`transparent` comes out the same in either space. Everything else, a tone moved
-toward the ink, a series toward the primary, a step between two surfaces, is
-`in oklab`.
+1.06:1. In light the two spaces land within 0.1 of each other for a status
+color. So a wash of a color into `--helix-color-background` at under about half,
+where it has to read in dark, is written `in srgb`, as
+`--helix-color-neutral-subtle` is, with a note saying so.
+
+A wash into a ground that is lighter than the page in dark, such as
+`--helix-color-surface-overlay` or `--helix-color-surface-raised`, reads in
+either space and stays `in oklab`, with no note. Measured on December 28, 2026,
+over the dark overlay: 6% of the ink is 1.13:1 in oklab and 1.17:1 in sRGB, and
+10% is 1.25:1 and 1.33:1.
+
+A color that has to match one mixed in code takes the code's space: Graph's
+legend swatches are mixed in sRGB because `mixRgb` draws the notes they name. A
+mix toward `transparent` comes out the same in either space. Everything else, a
+tone moved toward the ink, a series toward the primary, a step between two
+surfaces, is `in oklab`.
 
 ### The base layer holds helpers, a component holds itself
 
