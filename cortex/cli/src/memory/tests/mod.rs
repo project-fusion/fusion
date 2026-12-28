@@ -400,7 +400,11 @@ async fn quarantine_holds_an_untrusted_fact_until_the_person_confirms_it() {
         memory.fact(&id[..8]).await.is_err(),
         "a start two facts share names neither"
     );
-    let confirmed = memory.confirm(page, "person:dana").await.unwrap().fact;
+    let confirmed = memory
+        .confirm(page, "person:dana", None)
+        .await
+        .unwrap()
+        .fact;
     assert_eq!(confirmed.trust, Trust::Person);
     assert!(confirmed
         .sources
@@ -439,7 +443,10 @@ async fn confirming_a_contesting_fact_replaces_what_it_contests_until_the_confir
         Some(trusted)
     );
 
-    let confirmed = memory.confirm(page, "person:dana").await.unwrap();
+    let confirmed = memory
+        .confirm(page, "person:dana", Some(trusted))
+        .await
+        .unwrap();
 
     assert_eq!(confirmed.replaced.map(|fact| fact.id), Some(trusted));
     let current: Vec<Id> = memory
@@ -530,7 +537,20 @@ async fn a_contest_of_a_replaced_fact_is_of_the_fact_that_stands() {
 
     let named = memory.contested(&contesting).await.unwrap();
     assert_eq!(named.map(|fact| fact.id), Some(standing));
-    let confirmed = memory.confirm(page, "person:dana").await.unwrap();
+
+    // A yes to the fact shown before is no yes to the one that stands now.
+    for shown in [Some(trusted), None] {
+        assert!(memory.confirm(page, "person:dana", shown).await.is_err());
+        let kept = memory.engram.fact(standing).await.unwrap().unwrap();
+        assert!(kept.is_current());
+        let unconfirmed = memory.engram.fact(page).await.unwrap().unwrap();
+        assert_eq!(unconfirmed, contesting, "nothing was written");
+    }
+
+    let confirmed = memory
+        .confirm(page, "person:dana", Some(standing))
+        .await
+        .unwrap();
     assert_eq!(confirmed.replaced.map(|fact| fact.id), Some(standing));
     let replaced = memory.engram.fact(standing).await.unwrap().unwrap();
     assert_eq!(replaced.superseded_by, Some(page));

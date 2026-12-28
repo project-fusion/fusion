@@ -266,7 +266,8 @@ async fn confirm(memory: &Memory, target: &str, json: bool, paint: Paint) -> Out
             ))
         }
     }
-    let report = memory.confirm(fact.id, &person()).await?;
+    let shown = old.map(|old| old.id);
+    let report = memory.confirm(fact.id, &person(), shown).await?;
     emit(&report, json, |report| render::confirmed(report, paint));
     Ok(Code::Ok)
 }

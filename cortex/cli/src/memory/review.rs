@@ -61,10 +61,14 @@ impl Memory {
     /// which is kept for `why`. Forgetting the confirmation lowers the fact's
     /// trust again, and Engram then makes the replaced fact current again.
     ///
+    /// `shown` is the fact the person was told this replaces, as
+    /// [`Memory::contested`] gave it, or none. Their yes covers no other.
+    ///
     /// # Errors
     ///
-    /// [`Failure`] if the store holds no fact with the id, or fails.
-    pub async fn confirm(&self, fact: Id, person: &str) -> Outcome<Confirmed> {
+    /// [`Failure`] if the store holds no fact with the id, if the fact it
+    /// replaces is no longer `shown`, or if the store fails.
+    pub async fn confirm(&self, fact: Id, person: &str, shown: Option<Id>) -> Outcome<Confirmed> {
         let read = |error: fusion_cortex_core::Error| storage("cannot read memory", &error);
         let Some(held) = self.engram.fact(fact).await.map_err(read)? else {
             return Err(Failure::input(
@@ -72,6 +76,14 @@ impl Memory {
                 "name a fact by its id, as `ask` lists a held fact",
             ));
         };
+        let contested = self.contested(&held).await?.map(|old| old.id);
+        if contested != shown {
+            return Err(Failure::input(
+                "nothing confirmed",
+                "memory changed while you were asked, and what this replaces changed with it",
+            )
+            .hint("run the command again, to see what it replaces"));
+        }
         let trace = Id::new();
         let node = Node::new(
             Detail::Source {
@@ -108,16 +120,8 @@ impl Memory {
                 .map_err(write)?;
             return Err(gone());
         }
-        let replaced = match self.contested(&held).await? {
-            Some(old)
-                if self
-                    .engram
-                    .supersede(old.id, held.id)
-                    .await
-                    .map_err(write)? =>
-            {
-                Some(old.id)
-            }
+        let replaced = match contested {
+            Some(old) if self.engram.supersede(old, held.id).await.map_err(write)? => Some(old),
             _ => None,
         };
         let mut cited = self.cited([held.id].into_iter().chain(replaced)).await?;
