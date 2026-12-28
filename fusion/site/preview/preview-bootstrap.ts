@@ -22,6 +22,11 @@
  * cross-site, so they carry no login cookie and come back as the login page.
  * After one file has come through the page, the rest go to the page first.
  *
+ * **No script runs before the stylesheet is here.** The page keeps the script
+ * for the next visit and the frame does not keep the stylesheet. With the
+ * stylesheet 0.6 seconds late, the theme page's example stood for 0.4 seconds
+ * with no styles (measured December 28, 2026). The two still download together.
+ *
  * **The page is asked only while this document's origin is opaque.** A body
  * the page sends is run here as script, which is safe only in a sandbox: a
  * site that framed this document without one would give it the site's own
@@ -157,10 +162,11 @@ export function bootstrap(config: PreviewBootstrap): void {
    */
   const loadScript = (src: string): Promise<void> => {
     const relayed = (): Promise<void> =>
-      ask(src, 'text', config.scriptPatience).then(({ body, contentType }) => {
+      ask(src, 'text', config.scriptPatience).then(async ({ body, contentType }) => {
         if (!/^(?:text|application)\/(?:x-)?javascript\s*(?:;|$)/.test(contentType)) {
           throw new Error(`${src} is not a script`)
         }
+        await styled
         const script = document.createElement('script')
         script.textContent = `${String(body)}\n//# sourceURL=${new URL(src, location.href).pathname}`
         document.head.append(script)
@@ -168,8 +174,9 @@ export function bootstrap(config: PreviewBootstrap): void {
            document lives. */
         script.remove()
       })
-    const directly = (): Promise<void> =>
-      new Promise<void>((resolve, reject) => {
+    const directly = async (): Promise<void> => {
+      await styled
+      return new Promise<void>((resolve, reject) => {
         const script = document.createElement('script')
         script.src = src
         script.onload = () => resolve()
@@ -179,6 +186,7 @@ export function bootstrap(config: PreviewBootstrap): void {
         }
         document.head.append(script)
       })
+    }
     return answered().then(relayed).catch(directly).catch(relayed)
   }
 
@@ -186,11 +194,16 @@ export function bootstrap(config: PreviewBootstrap): void {
    * Loads the stylesheet, directly or through the page. Through the page, its
    * faces come through the page too, as `FontFace`s, and its own `@font-face`
    * rules are taken out, since each would fail as the stylesheet did.
+   *
+   * Calls `done` once it applies, or once neither way brought it, since an
+   * example with no styles is more use than none.
    */
-  const loadStyles = (href: string): void => {
+  const loadStyles = (href: string, done: () => void): void => {
+    window.setTimeout(done, config.patience)
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     link.href = href
+    link.onload = done
     link.onerror = () => {
       link.remove()
       ask(href, 'text')
@@ -199,6 +212,7 @@ export function bootstrap(config: PreviewBootstrap): void {
           const style = document.createElement('style')
           style.textContent = String(body).replace(/@font-face\s*\{[^}]*\}/g, '')
           document.head.prepend(style)
+          done()
           for (const face of config.fonts) {
             ask(`/fonts/${face.file}`, 'bytes')
               .then(({ body: bytes }) => {
@@ -213,10 +227,15 @@ export function bootstrap(config: PreviewBootstrap): void {
               .catch((error: unknown) => console.error(String(error)))
           }
         })
-        .catch((error: unknown) => console.error(String(error)))
+        .catch((error: unknown) => {
+          done()
+          console.error(String(error))
+        })
     }
     document.head.prepend(link)
   }
+
+  const styled = new Promise<void>((resolve) => loadStyles(config.styles, resolve))
 
   /**
    * `fetch`, falling back to the page for a file on this site that fails, such
@@ -256,6 +275,5 @@ export function bootstrap(config: PreviewBootstrap): void {
   }
 
   ;(window as { helixPreviewLoad?: (src: string) => Promise<void> }).helixPreviewLoad = loadScript
-  loadStyles(config.styles)
   loadScript(config.script).catch((error: unknown) => console.error(String(error)))
 }

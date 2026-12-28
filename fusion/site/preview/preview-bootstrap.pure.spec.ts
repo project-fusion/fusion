@@ -25,10 +25,18 @@ interface Script {
 }
 
 /** The frame's document, its page, and what passes between them. */
-const frame = ({ ancestor = SITE }: { ancestor?: string } = {}) => {
+const frame = ({
+  ancestor = SITE,
+  styled = true,
+}: {
+  ancestor?: string
+  /** Whether the stylesheet is there at once. */
+  styled?: boolean
+} = {}) => {
   const asked: Asked[] = []
   const kept: Script[] = []
   const appended: Script[] = []
+  const sheets: Script[] = []
   const heard: ((event: unknown) => void)[] = []
   const parent = { postMessage: (message: Asked) => asked.push(message) }
   const window = {
@@ -55,7 +63,12 @@ const frame = ({ ancestor = SITE }: { ancestor?: string } = {}) => {
         appended.push(element)
         kept.push(element)
       },
-      prepend: () => {},
+      prepend: (element: Script) => {
+        sheets.push(element)
+        if (styled) {
+          element.onload?.()
+        }
+      },
     },
   }
   const location = { ancestorOrigins: [ancestor], href: `${SITE}/sandbox/frame.html` }
@@ -83,6 +96,7 @@ const frame = ({ ancestor = SITE }: { ancestor?: string } = {}) => {
     kept,
     ran: () => appended.filter((script) => script.textContent),
     say,
+    sheets,
     window,
   }
 }
@@ -105,6 +119,43 @@ afterEach(() => {
 })
 
 describe('the preview document’s script', () => {
+  test('waits for the stylesheet, and downloads beside it', async () => {
+    const page = frame({ styled: false })
+    page.answer(0, { ok: false })
+    await settle()
+    page.answer(1, SCRIPT)
+    await settle()
+    expect(page.ran()).toEqual([])
+    page.sheets[0]?.onload?.()
+    await settle()
+    expect(page.ran()).toHaveLength(1)
+  })
+
+  test('runs without a stylesheet that neither way brought', async () => {
+    const page = frame({ styled: false })
+    page.answer(0, { ok: false })
+    await settle()
+    page.answer(1, SCRIPT)
+    page.sheets[0]?.onerror?.()
+    await settle()
+    expect(page.ran()).toEqual([])
+    const said = jest.spyOn(console, 'error').mockImplementation(() => {})
+    page.answer(2, { ok: false })
+    await settle()
+    expect(page.ran()).toHaveLength(1)
+    said.mockRestore()
+  })
+
+  test('runs after fifteen seconds of a stylesheet that never ends', async () => {
+    const page = frame({ styled: false })
+    page.answer(0, { ok: false })
+    await settle()
+    page.answer(1, SCRIPT)
+    jest.advanceTimersByTime(CONFIG.patience)
+    await settle()
+    expect(page.ran()).toHaveLength(1)
+  })
+
   test('comes through a page that answers, runs once, and leaves no copy of its text', async () => {
     const page = frame()
     expect(page.asked.map(({ path }) => path)).toEqual([''])
