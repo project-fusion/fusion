@@ -48,7 +48,7 @@ const derive = (
         floating: INITIAL.floating as 'border' | 'fill' | 'shadow',
         surface: INITIAL.surface,
       },
-      status: { allowance: INITIAL.allowance, harmony: INITIAL.harmony / 100 },
+      status: { harmony: INITIAL.harmony / 100 },
     },
     [THEME_SELECTOR],
   )

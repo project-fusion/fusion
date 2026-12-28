@@ -667,6 +667,66 @@ mod tests {
         );
     }
 
+    /// The hue and the collisions one status has beside a brand.
+    fn beside(brand: &str, scheme: Scheme, status: &str, allowance: Option<f64>) -> (f64, bool) {
+        let derived = derive_theme(&ThemeIntent {
+            scheme: Some(scheme),
+            status: Some(Status {
+                allowance,
+                ..Status::default()
+            }),
+            ..ThemeIntent::new(hex(brand))
+        })
+        .expect("the brand derives");
+        let hue = token(&derived, &format!("color-{status}")).value.hue;
+        let said = format!("primary and {status} are");
+        (
+            hue,
+            derived.collisions.iter().any(|one| one.starts_with(&said)),
+        )
+    }
+
+    #[test]
+    fn a_status_the_brand_already_is_turns_as_far_as_its_meaning_goes() {
+        /* A yellow brand's warning is an orange, a green one's success a teal,
+        and a sky one's info an indigo. */
+        for (brand, status, from, to) in [
+            ("#eab308", "warning", 45.0, 54.0),
+            ("#16a34a", "success", 176.0, 186.0),
+            ("#25d366", "success", 176.0, 186.0),
+            ("#0284c7", "info", 266.0, 280.0),
+        ] {
+            let (hue, collides) = beside(brand, Scheme::Light, status, None);
+            assert!((from..=to).contains(&hue), "{brand} {status} {hue}");
+            assert!(!collides, "{brand} {status} still collides at {hue}");
+
+            /* A turn somebody wrote is the whole of it. */
+            let (held, still) = beside(brand, Scheme::Light, status, Some(20.0));
+            assert!(still, "{brand} {status} moved to {held}");
+        }
+    }
+
+    #[test]
+    fn a_status_only_an_olive_would_clear_keeps_its_hue_and_says_they_collide() {
+        for (brand, scheme, status, at) in [
+            ("#008060", Scheme::Light, "success", 2),
+            ("#008060", Scheme::Dark, "success", 2),
+            ("#059669", Scheme::Dark, "success", 2),
+            ("#d97706", Scheme::Light, "warning", 3),
+        ] {
+            let (hue, collides) = beside(brand, scheme, status, None);
+            assert!((hue - STATUS_HUE[at]).abs() < 1.0, "{brand} {status} {hue}");
+            assert!(collides, "{brand} {status}");
+        }
+    }
+
+    #[test]
+    fn a_red_brand_keeps_its_danger_red_and_says_they_collide() {
+        let (hue, collides) = beside("#dc2626", Scheme::Dark, "danger", None);
+        assert!((hue - STATUS_HUE[0]).abs() < 1.0, "{hue}");
+        assert!(collides);
+    }
+
     #[test]
     fn a_status_hue_inside_its_band_is_the_hue_it_takes() {
         for (name, hue) in [
@@ -678,6 +738,7 @@ mod tests {
             ("info", 277.0),
             ("success", 126.0),
             ("success", 170.0),
+            ("success", 186.0),
             ("warning", 45.0),
             ("warning", 102.0),
         ] {

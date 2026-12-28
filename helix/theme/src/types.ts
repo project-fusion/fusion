@@ -72,7 +72,7 @@ export type Seed = Color | Relation
  *
  * - `danger`: 15 to 40, the reds from crimson to red-orange
  * - `warning`: 45 to 105, orange and amber to yellow
- * - `success`: 125 to 180, the greens from yellow-green to teal-green
+ * - `success`: 125 to 186, the greens from yellow-green to teal
  * - `info`: 200 to 280, cyan and blue to indigo
  *
  * **Never a `Relation`**, which is the asymmetry with `accent` and is
@@ -325,12 +325,16 @@ export interface ThemeIntent {
    * beside a red danger carries no information, and twenty degrees makes the
    * danger crimson without making it not-red.
    *
-   * **20 by default, not 0.** A palette that ships reporting a collision it has
-   * the means to fix is a palette nobody trusts the report of. A status spends
-   * only what it needs, the search stopping at the first hue that clears, and
-   * it keeps its own hue entirely when nothing inside the bound works. Set it
-   * to 0 to hold every status where convention puts it and read the result off
-   * `collisions` instead.
+   * **Unset, it is 20 degrees, and up to 45 where nothing nearer clears and
+   * the hue still reads as the status**, so a yellow brand's warning is orange
+   * and a green brand's success is teal, and neither is olive. A palette that
+   * ships reporting a collision it has the means to fix is a palette nobody
+   * trusts the report of. A status spends only what it needs, the search
+   * stopping at the first hue that clears, and it keeps its own hue entirely
+   * when nothing inside the bound works.
+   *
+   * A number is the whole of the turn. Set it to 0 to hold every status where
+   * convention puts it and read the result off `collisions` instead.
    */
   status?: {
     allowance?: number

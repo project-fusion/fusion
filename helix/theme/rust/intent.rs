@@ -382,11 +382,11 @@ pub enum Scheme {
 
 /// Status roles. **Hue is fixed by meaning and everything else derives.**
 ///
-/// `allowance` is how far a status may rotate to clear a collision, 20 by
-/// default rather than 0: a palette that ships reporting a collision it has the
-/// means to fix is a palette nobody trusts the report of. `harmony` is how far
-/// the statuses follow the palette's own loudness, hue being meaning and
-/// loudness not.
+/// `allowance` is how far a status may rotate to clear a collision. Unset, it is
+/// 20, and up to 45 inside the status's band where nothing nearer clears, rather
+/// than 0: a palette that ships reporting a collision it has the means to fix is
+/// a palette nobody trusts the report of. `harmony` is how far the statuses
+/// follow the palette's own loudness, hue being meaning and loudness not.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(
     feature = "serde",
@@ -556,8 +556,9 @@ pub const STATUS_CHROMA: [f64; 4] = [0.21, 0.16, 0.15, 0.185];
 ///   start at 41.1.
 /// - `info`, 200 to 280: from Polaris's cyan info at 204.2 to Tailwind's
 ///   indigo-500 at 277.1. The violets start at 285.5.
-/// - `success`, 125 to 180: from CSS `yellowgreen` at 126.6 to Radix's jade at
-///   170.7. The teals start at 181.9.
+/// - `success`, 125 to 186: from CSS `yellowgreen` at 126.6 past Radix's jade at
+///   170.7 to its teal at 181.9, and as far as a dark green brand's success
+///   turns to be told from the brand. The cyans start at 200.
 /// - `warning`, 45 to 105: from Radix's orange at 45 through the ambers to
 ///   Material's yellow at 102.5.
 ///
@@ -565,14 +566,14 @@ pub const STATUS_CHROMA: [f64; 4] = [0.21, 0.16, 0.15, 0.185];
 /// status is read, and a market where red marks a rising price is a chart's
 /// concern.
 pub const STATUS_BAND: [(f64, f64); 4] =
-    [(15.0, 40.0), (200.0, 280.0), (125.0, 180.0), (45.0, 105.0)];
+    [(15.0, 40.0), (200.0, 280.0), (125.0, 186.0), (45.0, 105.0)];
 
 /// What each band holds, for the refusal that names it. Indexed by
 /// [`STATUS_NAMES`].
 pub const STATUS_BAND_HOLDS: [&str; 4] = [
     "the reds from crimson to red-orange",
     "cyan and blue to indigo",
-    "the greens from yellow-green to teal-green",
+    "the greens from yellow-green to teal",
     "orange and amber to yellow",
 ];
 

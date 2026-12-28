@@ -28,6 +28,26 @@ pub const REFERENCE_CHROMA: f64 = 0.19;
 /// four differ: amber can hold less than red at the lightness a status sits at.
 pub const STATUS_FLOOR: f64 = 0.55;
 
+/// How far a status turns to clear a collision, in degrees, before it asks
+/// whether it still has its meaning.
+pub const STATUS_ALLOWANCE: f64 = 20.0;
+
+/// How far it may go on turning where nothing nearer clears, inside
+/// [`STATUS_FURTHER`].
+///
+/// A brand that is a status color needs more than twenty: a yellow brand's
+/// warning clears at 51, an orange, and a green brand's success at 181, a teal.
+pub const STATUS_REACH: f64 = 45.0;
+
+/// The hues that further turn may land on, indexed by [`STATUS_NAMES`].
+///
+/// Each is its [`STATUS_BAND`](crate::intent::STATUS_BAND) less the olives,
+/// which `success` meets under 135 and `warning` over 95. A theme may still ask
+/// for one by hue. The search does not choose one, since an olive reads as
+/// neither beside a brand it has just been moved away from.
+pub const STATUS_FURTHER: [(f64, f64); 4] =
+    [(15.0, 40.0), (200.0, 280.0), (135.0, 186.0), (45.0, 95.0)];
+
 /// Widens outward from a hue until a candidate clears, and gives up rather than
 /// settling for a half-turn.
 ///
@@ -111,16 +131,20 @@ pub fn statuses(
 
     What 20 does not reach is a brand that *is* a status color. Clearing a
     collision between two hues that start coincident is a chord across the hue
-    circle, so the rotation it takes scales inversely with chroma. That is the
-    honest trade rather than an oversight: the allowance is a license to bend a
-    convention and 40 degrees of amber is not amber. */
-    let allowance = intent.allowance.unwrap_or(20.0);
+    circle, so the rotation it takes scales inversely with chroma. There the
+    search goes on to `STATUS_REACH`, and only inside `STATUS_FURTHER`, so a
+    warning turns orange and never olive. A red brand's danger has no such hue
+    and keeps its own.
+
+    An allowance somebody wrote is the whole of the search, as they asked. */
+    let allowance = intent.allowance.unwrap_or(STATUS_ALLOWANCE);
+    let reach = intent.allowance.is_none();
     let harmony = intent.harmony.unwrap_or(0.5);
 
     let mut resolved: Vec<StatusColor> = Vec::with_capacity(STATUS_NAMES.len());
     let mut settled: Vec<Oklch> = Vec::with_capacity(STATUS_NAMES.len());
 
-    for name in STATUS_NAMES {
+    for (at, name) in STATUS_NAMES.into_iter().enumerate() {
         /* A color pins the status outright; a hue nudges it within the meaning
         it already carries. */
         if let Some(StatusSeed::Color(color)) = intent.seed(name) {
@@ -164,7 +188,7 @@ pub fn statuses(
             let decided: Vec<Oklch> = std::iter::once(primary_raw)
                 .chain(settled.iter().copied())
                 .collect();
-            resolved_hue = repair_hue(hue, allowance, |candidate| {
+            let clears = |candidate: f64| {
                 let solved = ctx.solve_for_all(
                     Cast {
                         chroma,
@@ -178,7 +202,14 @@ pub fn statuses(
                         fit_to_gamut(*role, GAMUT_STEPS),
                     ) >= COLLISION_DISTANCE
                 })
-            });
+            };
+            resolved_hue = repair_hue(hue, allowance, clears);
+            if reach && !clears(resolved_hue) {
+                let (from, to) = STATUS_FURTHER[at];
+                resolved_hue = repair_hue(hue, STATUS_REACH, |candidate| {
+                    (from..=to).contains(&candidate) && clears(candidate)
+                });
+            }
         }
 
         let color = ctx.solve_for_all(

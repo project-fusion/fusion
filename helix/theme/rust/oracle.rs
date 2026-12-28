@@ -1561,9 +1561,10 @@ fn the_primary_role_lands_where_the_typescript_lands() {
 /// different hue and a different palette rather than a different digit.
 ///
 /// `red` and `amber` are in the oracle for this phase. A brand that *is* a
-/// status color is the case twenty degrees of allowance cannot fully answer,
-/// so those two exercise the search running its full width and giving up, where
-/// the blue clears on the first or second step.
+/// status color is the case twenty degrees of allowance cannot fully answer, so
+/// those two exercise the search going on inside the band and giving up, where
+/// the blue clears on the first or second step. A search that finds a hue there
+/// is tested in `derive/theme.rs`.
 #[test]
 fn the_statuses_land_where_the_typescript_lands() {
     let data = oracle();
