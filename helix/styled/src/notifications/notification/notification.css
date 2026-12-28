@@ -305,9 +305,8 @@ slot[name="detail"]::slotted(*) {
 
 /* After the base rule rather than before it, which is not a preference: a
    selector of (0, 3, 0) written above one of (0, 1, 0) that it overrides is a
-   rule whose specificity says it wins and whose order says nothing, and
-   `noDescendingSpecificity` refuses it because the next person to read the file
-   cannot tell which was meant. */
+   rule whose specificity says it wins and whose order says nothing, and the next
+   person to read the file cannot tell which was meant. */
 :host(:not(:state(read))) [part="label"] {
   color: var(--helix-color-foreground);
   font-weight: var(--helix-weight-medium);

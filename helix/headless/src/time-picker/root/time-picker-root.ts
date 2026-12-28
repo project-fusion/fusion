@@ -650,7 +650,9 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
     if (from === undefined || to === '' || this.held.length > 2) {
       return false
     }
-    return at > (from < to ? from : to) && at < (from < to ? to : from)
+    /* Times are text, such as `09:30`, so they sort as text. */
+    const [first = '', last = ''] = [from, to].sort()
+    return at > first && at < last
   }
 
   /** The readings the wheels show, from the value or from `min`. */

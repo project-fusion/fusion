@@ -23,7 +23,7 @@ export const pressedOwnControl = (
   const path = event.composedPath()
   const end = path.indexOf(boundary)
   return path
-    .slice(0, end < 0 ? 0 : end)
+    .slice(0, Math.max(end, 0))
     .some((node) => node instanceof Element && node.matches(pressable))
 }
 

@@ -352,7 +352,6 @@
    stays at its snap point here, where the closed rule would slide it, and
    leaves the top layer at once when the glide is off the edge. As specific
    as the open rule above, which it follows and has to beat. */
-/* biome-ignore lint/style/noDescendingSpecificity: the right-to-left rules above set `--_drawer-away`, which this rule does not read, and the open rule it has to beat is matched at its own weight by the second selector. */
 :host(:state(dragging)) [part="panel"],
 :host(:state(dragging)) [part="panel"][open] {
   transform: translate(var(--drawer-swipe-x, 0), var(--drawer-swipe-y, 0));

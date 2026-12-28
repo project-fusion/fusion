@@ -202,9 +202,6 @@
   outline: none;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: the rule above it names the
-   grip and non-grip separators together, which is one focus treatment written
-   once. */
 [part="separator"]:focus-visible::before {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);
