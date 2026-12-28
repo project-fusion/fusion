@@ -143,11 +143,17 @@
       "inputs": ["src/**", "tests/**"],
       "outputs": []
     },
+    // **Its own `build` too, because its README is a consumer.** The snippet
+    // check compiles this package's README, which imports the package by
+    // name, and that resolves to `dist`. The build writes the JavaScript first
+    // and the declarations second, so a check that ran between the two failed on
+    // a missing declaration file.
     "@fusion.dev/helix-docs#typecheck": {
       "dependsOn": [
         "^build",
         "^analyze",
         "analyze",
+        "build",
         "docs",
         "@fusion.dev/helix-code-editor#build",
         "@fusion.dev/helix-core#build",
