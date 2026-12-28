@@ -267,6 +267,9 @@ impl Memory {
         provider: &dyn Provider,
         embedder: Option<&dyn Embedder>,
     ) -> Outcome<Consolidated> {
+        // So what was forgotten before the upgrade goes without another
+        // forget.
+        self.take_out_known().await?;
         let mut pass = Consolidation::default();
         let done = consolidate_into(
             provider,

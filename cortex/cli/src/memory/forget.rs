@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use fusion_cortex_core::Id;
-use fusion_cortex_engram::Episode;
-use fusion_cortex_trace::Node;
+use fusion_cortex_engram::{consolidate::without_known, Episode};
+use fusion_cortex_trace::{Node, NodeKind};
 use fusion_rules::error::{Failure, Outcome};
 
 use super::{
@@ -79,6 +79,8 @@ impl Memory {
             return self.forget_preview(&before, &doomed, &answers).await;
         }
 
+        // First, since a second try finds nothing to forget.
+        self.take_out_known().await?;
         let mut removed_facts = Vec::new();
         let mut removed_nodes: HashSet<Id> = HashSet::new();
         for episode in &doomed {
@@ -144,6 +146,25 @@ impl Memory {
             reanchored,
             restored,
         })
+    }
+
+    /// Takes the words of known facts out of the steps that passes of an
+    /// earlier release wrote, which no forget reaches: they are not derived
+    /// from those facts. A pass names them by id now.
+    pub(super) async fn take_out_known(&self) -> Outcome<()> {
+        let cannot =
+            |error: fusion_cortex_core::Error| storage("cannot clean the recorded prompts", &error);
+        for (_, node) in self
+            .trace
+            .nodes_of(&[NodeKind::Context], None)
+            .await
+            .map_err(cannot)?
+        {
+            if let Some(clean) = without_known(&node) {
+                self.trace.amend(&clean).await.map_err(cannot)?;
+            }
+        }
+        Ok(())
     }
 
     /// Finishes forgetting `doomed`, once the trace and the memory have let
