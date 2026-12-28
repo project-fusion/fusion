@@ -1,12 +1,6 @@
+import { ApprovalDemo } from '@/components/approval-demo/approval-demo'
 import { ProductPage } from '@/components/product-page/product-page'
-import {
-  ALPHA,
-  CONVERSATION,
-  HARTLEY_DOES,
-  HARTLEY_HERO,
-  JOIN,
-  PROOFS,
-} from '@/content/hartley/hartley'
+import { ALPHA, HARTLEY_DOES, HARTLEY_HERO, JOIN, PROOFS } from '@/content/hartley/hartley'
 import { PRODUCTS } from '@/content/products/products'
 import { pageMetadata } from '@/utils/metadata/metadata'
 
@@ -20,7 +14,7 @@ export const metadata = pageMetadata({
 })
 
 /**
- * Hartley: a session in the app under the words, and a section for each of
+ * Hartley: a session under the words that waits for the visitor's answer, and a section for each of
  * its three claims. "Join the alpha" writes to us until signed builds exist,
  * since there is nothing to download yet.
  */
@@ -32,7 +26,7 @@ export default function Page() {
     <ProductPage
       action={{ href: JOIN, label: 'Join the Alpha' }}
       close={ALPHA}
-      desktop
+      demo={<ApprovalDemo />}
       folder="hartley"
       hero={HARTLEY_HERO}
       id="hartley"
@@ -42,7 +36,6 @@ export default function Page() {
       proofsLede={HARTLEY_DOES}
       proofsTitle="Any Model, a Record, and Your Approval"
       secondary={{ href: '#models', label: 'See What Hartley Does' }}
-      shot={CONVERSATION}
       stage={product.state}
     />
   )
