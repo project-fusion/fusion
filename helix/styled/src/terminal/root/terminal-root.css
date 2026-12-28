@@ -71,8 +71,10 @@
   --terminal-background-color: var(--helix-color-background);
   --terminal-color: var(--helix-color-foreground);
   --terminal-cursor-color: var(--helix-color-primary);
+  /* In sRGB: a match measures 1.46:1 on the black page, and mixed in oklab it
+     measured 1.11 (December 28, 2026). */
   --terminal-match-background-color: color-mix(
-    in oklab,
+    in srgb,
     var(--helix-color-warning) 22%,
     var(--terminal-background-color)
   );
