@@ -198,8 +198,19 @@
    key took the tag ink, green, because the name and string inks were one blue
    in light; the string ink now sits darker than the name ink, as GitHub draws
    it. */
+[part="key"],
+[part="string"],
+[part="number"],
+[part="boolean"],
+[part="null"] {
+  color: light-dark(
+    oklab(from var(--_ink) calc(l + var(--helix-syntax-shift-light, 0)) a b),
+    oklab(from var(--_ink) calc(l + var(--helix-syntax-shift-dark, 0)) a b)
+  );
+}
+
 [part="key"] {
-  color: var(--helix-color-syntax-name);
+  --_ink: var(--helix-color-syntax-name);
 }
 
 /* A key on a matched row takes the foreground ink. In the default theme the
@@ -210,19 +221,19 @@
 }
 
 [part="string"] {
-  color: var(--helix-color-syntax-string);
+  --_ink: var(--helix-color-syntax-string);
 }
 
 [part="number"] {
-  color: var(--helix-color-syntax-name);
+  --_ink: var(--helix-color-syntax-name);
 }
 
 [part="boolean"] {
-  color: var(--helix-color-syntax-constant);
+  --_ink: var(--helix-color-syntax-constant);
 }
 
 [part="null"] {
-  color: var(--helix-color-syntax-keyword);
+  --_ink: var(--helix-color-syntax-keyword);
 }
 
 [part="circular"],

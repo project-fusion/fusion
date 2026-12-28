@@ -113,30 +113,50 @@
 }
 
 /* The syntax tokens the editor uses, so a highlighter's kinds read the same
-   colors in both, each behind a hook of its own. */
+   colors in both, each behind a hook of its own. A hook is drawn as it is
+   given, and a token is moved by the page's `--helix-syntax-shift-*`. */
+[data-kind],
+[part="field"]:focus-within [part~="bracket-unmatched"] {
+  color: var(
+    --_hook,
+    light-dark(
+      oklab(from var(--_ink) calc(l + var(--helix-syntax-shift-light, 0)) a b),
+      oklab(from var(--_ink) calc(l + var(--helix-syntax-shift-dark, 0)) a b)
+    )
+  );
+}
+
 [data-kind="callable"] {
-  color: var(--sandbox-source-callable-color, var(--helix-color-syntax-callable));
+  --_hook: var(--sandbox-source-callable-color);
+  --_ink: var(--helix-color-syntax-callable);
 }
 [data-kind="comment"] {
-  color: var(--sandbox-source-comment-color, var(--helix-color-syntax-comment));
+  --_hook: var(--sandbox-source-comment-color);
+  --_ink: var(--helix-color-syntax-comment);
 }
 [data-kind="constant"] {
-  color: var(--sandbox-source-constant-color, var(--helix-color-syntax-constant));
+  --_hook: var(--sandbox-source-constant-color);
+  --_ink: var(--helix-color-syntax-constant);
 }
 [data-kind="invalid"] {
-  color: var(--sandbox-source-invalid-color, var(--helix-color-syntax-invalid));
+  --_hook: var(--sandbox-source-invalid-color);
+  --_ink: var(--helix-color-syntax-invalid);
 }
 [data-kind="keyword"] {
-  color: var(--sandbox-source-keyword-color, var(--helix-color-syntax-keyword));
+  --_hook: var(--sandbox-source-keyword-color);
+  --_ink: var(--helix-color-syntax-keyword);
 }
 [data-kind="name"] {
-  color: var(--sandbox-source-name-color, var(--helix-color-syntax-name));
+  --_hook: var(--sandbox-source-name-color);
+  --_ink: var(--helix-color-syntax-name);
 }
 [data-kind="string"] {
-  color: var(--sandbox-source-string-color, var(--helix-color-syntax-string));
+  --_hook: var(--sandbox-source-string-color);
+  --_ink: var(--helix-color-syntax-string);
 }
 [data-kind="tag"] {
-  color: var(--sandbox-source-tag-color, var(--helix-color-syntax-tag));
+  --_hook: var(--sandbox-source-tag-color);
+  --_ink: var(--helix-color-syntax-tag);
 }
 
 /* Under `match-brackets`, the bracket beside the caret and its pair, while
@@ -148,7 +168,8 @@
 
 [part="field"]:focus-within [part~="bracket-unmatched"] {
   background-color: transparent;
-  color: var(--sandbox-source-invalid-color, var(--helix-color-syntax-invalid));
+  --_hook: var(--sandbox-source-invalid-color);
+  --_ink: var(--helix-color-syntax-invalid);
 }
 
 /* Under `complete`, the list opens under the word being typed. The pane
