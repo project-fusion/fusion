@@ -4,7 +4,7 @@ import {
   FRAME_POLICY,
   RESTRICTED_FRAME_POLICY,
 } from './utils/content-policy/content-policy'
-import { frameScriptRules } from './utils/frame-version/frame-version'
+import { frameScript, frameScriptRules } from './utils/frame-version/frame-version'
 import { SITE } from './utils/site/site'
 
 /** The browser features no page here uses, turned off. */
@@ -50,6 +50,11 @@ const config: NextConfig = {
    * the restore away from the process that is serving.
    */
   distDir: process.env.NODE_ENV === 'production' ? '.next' : '.next-dev',
+  /** What `PreviewScript` starts on. */
+  env: {
+    PREVIEW_SCRIPT:
+      process.env.NODE_ENV === 'production' ? frameScript('public/sandbox/frame.html') : '',
+  },
 
   /** An address no route serves gets `app/global-not-found.tsx`, a whole page. */
   experimental: { globalNotFound: true },

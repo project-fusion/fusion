@@ -1,5 +1,6 @@
 import { ElementsReady } from '@/components/helix-elements/elements-ready'
 import { HelixElements } from '@/components/helix-elements/helix-elements'
+import { PreviewScript } from '@/components/preview-script/preview-script'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { floatingTags, listFamilies } from '../../../../content/catalog/catalog'
 import { INSIGHTS } from '../../../../content/insights'
@@ -39,6 +40,7 @@ export default function SandboxPage() {
           of `specs/` and would register the library into the one document that
           must not have it. */}
       <HelixElements />
+      <PreviewScript />
       {/* The page's name for a screen reader's heading list, which the panes
           alone do not give. Hidden by the same rule as the gallery's count. */}
       <h1 data-hidden-visually>Sandbox</h1>

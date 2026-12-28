@@ -13,6 +13,21 @@ type HeaderRule = Awaited<ReturnType<NonNullable<NextConfig['headers']>>>[number
 export const versionIn = (html: string): string | undefined =>
   html.match(/frame\.js\?v=([0-9a-f]+)/)?.[1]
 
+/** The version in the built `file`, or none where the frame is not built. */
+const versionOf = (file: string): string | undefined =>
+  existsSync(file) ? versionIn(readFileSync(file, 'utf8')) : undefined
+
+/**
+ * The address of this build's script, for a page to start on before its preview
+ * asks. Empty where the frame is not built, since Next takes only text here.
+ *
+ * @param file - The built `frame.html`.
+ */
+export const frameScript = (file: string): string => {
+  const version = versionOf(file)
+  return version ? `/sandbox/frame.js?v=${version}` : ''
+}
+
 /**
  * The rule that keeps `frame.js` for a year, at the address of this build's
  * version. With no version, or an older one, the address is not matched and
@@ -22,7 +37,7 @@ export const versionIn = (html: string): string | undefined =>
  * @param file - The built `frame.html`. Without it there is no rule.
  */
 export const frameScriptRules = (file: string): HeaderRule[] => {
-  const version = existsSync(file) ? versionIn(readFileSync(file, 'utf8')) : undefined
+  const version = versionOf(file)
   return version
     ? [
         {

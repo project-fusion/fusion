@@ -99,8 +99,10 @@ describe('isFetch', () => {
 
 describe('relayFetch', () => {
   const original = globalThis.fetch
+  const page = globalThis as { helixPreviewFiles?: Record<string, Promise<Response>> | undefined }
   afterEach(() => {
     globalThis.fetch = original
+    page.helixPreviewFiles = undefined
   })
 
   const serve = (body: BodyInit, headers: Record<string, string>, status = 200): RequestInit[] => {
@@ -142,6 +144,60 @@ describe('relayFetch', () => {
     expect(two?.body).toEqual(one?.body as ArrayBuffer)
     await relayFetch(url, 'bytes')
     expect(seen).toHaveLength(2)
+  })
+
+  const script = { headers: { 'content-type': 'text/javascript' } }
+
+  test('takes the page’s own early request once, and fetches where that failed', async () => {
+    const seen = serve('fetched()', script.headers)
+    page.helixPreviewFiles = { [url.href]: Promise.resolve(new Response('early()', script)) }
+    const [one, two] = await Promise.all([relayFetch(url, 'text'), relayFetch(url, 'text')])
+    expect([one?.body, two?.body]).toEqual(['early()', 'early()'])
+    expect(seen).toHaveLength(0)
+    expect((await relayFetch(url, 'text'))?.body).toBe('fetched()')
+    page.helixPreviewFiles = { [url.href]: Promise.reject(new TypeError('offline')) }
+    expect((await relayFetch(url, 'text'))?.body).toBe('fetched()')
+    expect(seen).toHaveLength(2)
+  })
+
+  test('fetches where the early request’s body fails, or followed a redirect', async () => {
+    const seen = serve('fetched()', script.headers)
+    const cut = new ReadableStream({
+      pull: (body) => body.error(new DOMException('late', 'TimeoutError')),
+    })
+    page.helixPreviewFiles = { [url.href]: Promise.resolve(new Response(cut, script)) }
+    expect((await relayFetch(url, 'text'))?.body).toBe('fetched()')
+    const moved = new Response('moved()', script)
+    Object.defineProperty(moved, 'redirected', { value: true })
+    page.helixPreviewFiles = { [url.href]: Promise.resolve(moved) }
+    expect((await relayFetch(url, 'text'))?.body).toBe('fetched()')
+    expect(seen).toHaveLength(2)
+  })
+
+  test('counts one limit from when the frame asks, over the early request and its own', async () => {
+    const timeout = AbortSignal.timeout
+    const limits: AbortSignal[] = []
+    AbortSignal.timeout = () => {
+      limits.push(new AbortController().signal)
+      return limits.at(-1) as AbortSignal
+    }
+    try {
+      const seen = serve('fetched()', script.headers)
+      let fail = (_: Error) => {}
+      page.helixPreviewFiles = {
+        [url.href]: new Promise((_, reject) => {
+          fail = reject
+        }),
+      }
+      const asked = relayFetch(url, 'text')
+      expect(limits).toHaveLength(1)
+      fail(new DOMException('stalled', 'TimeoutError'))
+      expect((await asked)?.body).toBe('fetched()')
+      expect(limits).toHaveLength(1)
+      expect((seen[0] as RequestInit).signal).toBe(limits[0] as AbortSignal)
+    } finally {
+      AbortSignal.timeout = timeout
+    }
   })
 
   test('gives up on a download that stalls, for every frame that joined it', async () => {
