@@ -134,6 +134,24 @@ pub trait Store: Send + Sync {
         )))
     }
 
+    /// Writes `node`'s detail over the one held under its id, and says whether
+    /// it did. It takes out words an earlier release kept that no forget
+    /// reaches.
+    ///
+    /// **Only a node with no link is written over**, so nothing a chain vouches
+    /// for ever changes. Its parents, its time, and its search entries stay as
+    /// they are.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the backend fails, or writes over nothing.
+    async fn amend(&self, node: &Node) -> Result<bool> {
+        Err(Error::Storage(format!(
+            "this store writes over no node, and {} is one",
+            node.id
+        )))
+    }
+
     /// Deletes `id` and every node derived from it, in any trace, and returns
     /// the ids removed. Each one's link stays, with its salt and the node's id
     /// cleared.
@@ -378,6 +396,20 @@ impl Store for InMemory {
             }
         }
         Ok(())
+    }
+
+    async fn amend(&self, node: &Node) -> Result<bool> {
+        let mut traces = self.lock()?;
+        if self
+            .links()?
+            .values()
+            .flatten()
+            .any(|link| link.node == Some(node.id))
+        {
+            return Ok(false);
+        }
+        let held = traces.values_mut().flatten().find(|one| one.id == node.id);
+        Ok(held.map(|held| held.detail = node.detail.clone()).is_some())
     }
 
     async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {
@@ -1121,6 +1153,26 @@ mod sqlite {
             crate::search::sqlite::title(&self.pool, trace, title).await
         }
 
+        async fn amend(&self, node: &Node) -> Result<bool> {
+            let written = sqlx::query(
+                "UPDATE nodes SET detail = ? WHERE id = ?
+                 AND NOT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id)",
+            )
+            .bind(serde_json::to_string(&node.detail).map_err(storage)?)
+            .bind(node.id.to_string())
+            .execute(&self.pool)
+            .await
+            .map_err(storage)?
+            .rows_affected();
+            // As a delete does, so the log keeps none of the old words.
+            if written > 0 {
+                let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+                    .execute(&self.pool)
+                    .await;
+            }
+            Ok(written > 0)
+        }
+
         async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {
             self.remove("SELECT ?", id).await
         }
@@ -1216,6 +1268,10 @@ pub(crate) mod conformance {
         for node in [&first, &second, &third] {
             store.append(trace, node).await.unwrap();
         }
+        // Nor is a linked one written over, by any words.
+        let mut other_words = task("other words");
+        other_words.id = first.id;
+        assert!(!store.amend(&other_words).await.unwrap());
         // A node held already is refused, and leaves no link.
         assert!(store.append(trace, &first).await.is_err());
         let fed = context(vec![third.id]);
@@ -1267,6 +1323,15 @@ pub(crate) mod conformance {
         let record = store.record(trace).await.unwrap();
         assert_eq!((record.links.len(), record.steps.len()), (0, 3));
         assert_eq!(record.check(&[]).unlinked.len(), 3);
+
+        // Until then one can be written over, and keeps its place.
+        let mut amended = older[2].clone();
+        amended.detail = task("amended").detail;
+        assert!(store.amend(&amended).await.unwrap());
+        let (kept, read) = store.node(amended.id).await.unwrap().unwrap();
+        assert_eq!((kept, &read.detail), (trace, &amended.detail));
+        assert_eq!(read.derived_from, older[2].derived_from);
+        assert!(!store.amend(&task("never held")).await.unwrap());
 
         store
             .append(trace, &context(vec![older[1].id]))

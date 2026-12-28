@@ -690,6 +690,30 @@ impl Store for Postgres {
         })
     }
 
+    async fn amend(&self, node: &Node) -> Result<bool> {
+        let database = &self.database;
+        let mut transaction = database.begin().await?;
+        // No append runs beside it, so none links the node as it is written.
+        database
+            .query(FORGETTING)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let written = database
+            .query(
+                "UPDATE nodes SET detail = $2 WHERE id = $1
+                 AND NOT EXISTS (SELECT 1 FROM links WHERE links.node = nodes.id)",
+            )
+            .bind(node.id.0)
+            .bind(serde_json::to_string(&node.detail).map_err(storage_error)?)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+            .rows_affected();
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(written > 0)
+    }
+
     async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {
         self.remove(&[id.0], None).await
     }

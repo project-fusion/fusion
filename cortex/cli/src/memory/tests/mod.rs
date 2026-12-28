@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use fusion_cortex_core::{
     embed::Embedding,
-    provider::{Events, Provider, Request},
+    provider::{Events, Message, Provider, Request, Role},
     Id, Result,
 };
 use fusion_cortex_engram::{store::InMemory, Episode, Fact, Scope, Trust};
@@ -208,6 +208,12 @@ impl fusion_cortex_trace::store::Store for CountedTrace {
 
     async fn title(&self, trace: Id, title: Option<&str>) -> Result<()> {
         self.store.title(trace, title).await
+    }
+
+    async fn amend(&self, node: &Node) -> Result<bool> {
+        self.read("amend");
+        assert!(!serde_json::to_string(node).unwrap().contains("Fridays"));
+        Ok(true)
     }
 
     async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {
@@ -743,6 +749,61 @@ async fn a_pass_keeps_nothing_of_a_source_forgotten_while_the_model_read_it() {
     let left = steps(&memory).await;
     assert!(!left.contains("Fridays"), "{left}");
     assert!(memory.engram.facts().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_pass_and_a_forget_take_known_facts_out_of_earlier_prompts() {
+    let reads = Arc::new(Mutex::new(Vec::new()));
+    let memory = Memory {
+        engram: Box::new(InMemory::new()),
+        trace: Box::new(CountedTrace {
+            reads: Arc::clone(&reads),
+            store: fusion_cortex_trace::store::InMemory::new(),
+        }),
+    };
+    let note = super::Note {
+        author: FRIDAYS.to_owned(),
+        source: FRIDAYS.to_owned(),
+        text: "Deploys need a review.".to_owned(),
+        trust: Trust::Workspace,
+    };
+    memory
+        .ingest(vec![note], &Scope::Personal, None)
+        .await
+        .unwrap();
+    let old = Node::new(
+        Detail::Context {
+            dropped: vec![],
+            format: None,
+            messages: vec![Message::text(
+                Role::User,
+                "Known facts:\n1. Deploys happen on Fridays.\n\nEpisodes:\n1. A note.\n",
+            )],
+            placed: vec![],
+            strategy: "extract/1".into(),
+            tools: vec![],
+        },
+        vec![],
+    );
+    memory.append(Id::new(), &[old]).await.unwrap();
+    let amended = || {
+        let mut reads = reads.lock().unwrap();
+        let count = reads.iter().filter(|read| **read == "amend").count();
+        reads.clear();
+        count
+    };
+
+    let script: Script =
+        serde_json::from_str(r#"{"replies":[{"when":[],"reply":{"facts":[]}}]}"#).unwrap();
+    memory
+        .consolidate(&script.provider("scripted"), None)
+        .await
+        .unwrap();
+    assert_eq!(amended(), 1, "a pass");
+    memory.forget(FRIDAYS, false, true).await.unwrap();
+    assert_eq!(amended(), 0, "a dry run changes nothing");
+    memory.forget(FRIDAYS, false, false).await.unwrap();
+    assert_eq!(amended(), 1, "a forget");
 }
 
 /// A source that says what the forgotten one said, drawn from `parents`.

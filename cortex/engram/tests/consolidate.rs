@@ -2,11 +2,11 @@
 
 use fusion_cortex_core::{
     embed::{Embedder, Embedding, Purpose},
-    provider::{Block, Events, Provider, Request, Response, Scripted, Stop, Usage},
+    provider::{Block, Events, Message, Provider, Request, Response, Role, Scripted, Stop, Usage},
     Id, Result,
 };
 use fusion_cortex_engram::{
-    consolidate::{consolidate, consolidate_with, Consolidation, Options},
+    consolidate::{consolidate, consolidate_with, without_known, Consolidation, Options},
     store::{InMemory, Sqlite, Store},
     Episode, Fact, Scope, Trust,
 };
@@ -875,4 +875,88 @@ async fn a_claim_with_a_nul_character_is_dropped_and_the_others_are_kept() {
         assert_eq!(pass.consolidated.len(), 1, "{name}");
         assert!(pass.reading.is_empty(), "{name}: the pass ended");
     }
+}
+
+/// The user message of each context in `pass`.
+fn recorded(pass: &Consolidation) -> Vec<String> {
+    let texts = pass.nodes.iter().filter_map(|node| match &node.detail {
+        Detail::Context { messages, .. } => Some(messages[1].joined()),
+        _ => None,
+    });
+    texts.collect()
+}
+
+#[tokio::test]
+async fn a_pass_records_each_known_fact_by_id_and_shows_the_model_its_words() {
+    for (name, store) in stores().await {
+        let known = Fact::new("Sam covers the reviews.", vec![Id::new()], 0.9);
+        store.assert_fact(&known, None).await.unwrap();
+        // The first pass repairs its reply, so it records the words twice, and
+        // the second gives up.
+        for (note, replies, contexts) in [
+            ("Bun runs the tests.", [r"{}", r#"{"facts": []}"#], 2),
+            ("The site builds with bun.", [r"{}", r"{}"], 2),
+        ] {
+            store.record(&Episode::new(note, Id::new())).await.unwrap();
+            let provider = scripted(&replies);
+            let pass = consolidate(&provider, &*store, &Options::default())
+                .await
+                .unwrap();
+            for request in provider.requests() {
+                let shown = request.messages[1].joined();
+                assert!(
+                    shown.contains("1. Sam covers the reviews."),
+                    "{name}: {shown}"
+                );
+            }
+            let recorded = recorded(&pass);
+            assert_eq!(recorded.len(), contexts, "{name}");
+            for text in recorded {
+                assert!(!text.contains("Sam covers"), "{name}: {text}");
+                assert!(
+                    text.contains(&format!("1. {}\n", known.id)),
+                    "{name}: {text}"
+                );
+                assert!(text.contains(note), "{name}: {text}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_earlier_releases_known_facts_are_taken_out_once() {
+    let context = |strategy: &str, text: &str| {
+        Node::new(
+            Detail::Context {
+                dropped: vec![],
+                format: None,
+                messages: vec![
+                    Message::text(Role::System, "Read."),
+                    Message::text(Role::User, text),
+                ],
+                placed: vec![],
+                strategy: strategy.into(),
+                tools: vec![],
+            },
+            vec![Id::new()],
+        )
+    };
+    let old = "Known facts:\n1. Sam covers the reviews.\n\nEpisodes:\n1. (May 1, 2026) Bun runs.\n";
+    let node = context(fusion_cortex_extract::STRATEGY, old);
+    let clean = without_known(&node).unwrap();
+    let text = serde_json::to_string(&clean).unwrap();
+    assert!(
+        !text.contains("Sam covers") && text.contains("Bun runs."),
+        "{text}"
+    );
+    assert_eq!(
+        (clean.id, &clean.derived_from),
+        (node.id, &node.derived_from)
+    );
+    // Nothing is left to take out of it, nor of a pass that knew nothing.
+    assert!(without_known(&clean).is_none());
+    let none = "Known facts:\n(none)\n\nEpisodes:\n1. (May 1, 2026) Bun runs.\n";
+    assert!(without_known(&context(fusion_cortex_extract::STRATEGY, none)).is_none());
+    // A context of another kind is left alone, whatever it says.
+    assert!(without_known(&context("recall", old)).is_none());
 }

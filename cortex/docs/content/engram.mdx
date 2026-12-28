@@ -264,7 +264,8 @@ from the page could name the file as its source and take the file's trust. So
 a batch is one scope and one trust level, and it is shown only the known facts
 at its trust or above. It is shown 50 at most: where there are more, the ones
 that share the most words with each episode, so a fact said again is still
-matched to the one you have.
+matched to the one you have. The pass records those facts by id, and never their
+words, so forgetting one leaves none of it in the steps of a later pass.
 
 [//]: # (rust:fusion-cortex-engram::trust::Trust::highest)
 

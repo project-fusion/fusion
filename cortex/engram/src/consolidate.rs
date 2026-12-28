@@ -59,10 +59,10 @@ use std::{
 
 use fusion_cortex_core::{
     embed::{Embedder, Embedding, Purpose},
-    provider::Provider,
+    provider::{Block, Provider},
     Error, Id, Result,
 };
-use fusion_cortex_extract::{extract, JsonSchema, Prompt, Schema};
+use fusion_cortex_extract::{extract, Extraction, JsonSchema, Prompt, Schema};
 use fusion_cortex_trace::{Detail, Node};
 use serde::Deserialize;
 
@@ -169,6 +169,10 @@ pub struct Consolidation {
     pub failed: Vec<Failed>,
     /// Every trace node it wrote, each after the nodes it derives from, for the
     /// caller to append. The nodes of a failed extraction are here too.
+    ///
+    /// **A context here names each known fact by its id, where the model read
+    /// its words.** The context derives from the episodes and not from those
+    /// facts, so forgetting one would leave its words behind.
     pub nodes: Vec<Node>,
     /// The batch a model had answered when the store failed, whose reply is
     /// lost. Empty where the pass ended.
@@ -420,7 +424,9 @@ impl Batch<'_> {
             })
             .collect();
         let ids: Vec<Id> = self.episodes.iter().map(|episode| episode.id).collect();
-        let extracted = extract::<Claims>(provider, prompt, schema, &self.input(), &shown).await;
+        let input = self.input();
+        let mut extracted = extract::<Claims>(provider, prompt, schema, &input, &shown).await;
+        self.name_known(&input, &mut extracted);
         // From here a store that fails loses an answer.
         if !matches!(&extracted, Err(error) if error.is_unanswered()) {
             pass.reading.clone_from(&ids);
@@ -654,16 +660,46 @@ impl Batch<'_> {
         })
     }
 
+    /// Puts each known fact's id where `extracted` recorded the words `input`
+    /// showed the model.
+    fn name_known(
+        &self,
+        input: &str,
+        extracted: &mut std::result::Result<Extraction<Claims>, fusion_cortex_extract::Error>,
+    ) {
+        if self.known.is_empty() {
+            return;
+        }
+        let nodes = match extracted {
+            Ok(extraction) => &mut extraction.nodes,
+            Err(
+                fusion_cortex_extract::Error::Provider { nodes, .. }
+                | fusion_cortex_extract::Error::Invalid { nodes, .. },
+            ) => nodes,
+        };
+        let named = self.listed(KNOWN_BY_ID, |fact| fact.id.to_string());
+        for node in nodes {
+            replace_texts(&mut node.detail, |text| {
+                (text == input).then(|| named.clone())
+            });
+        }
+    }
+
     /// The known facts and the episodes, each numbered from one.
     fn input(&self) -> String {
-        let mut input = String::from("Known facts:\n");
+        self.listed(KNOWN, |fact| fact.content.clone())
+    }
+
+    /// The input under `heading`, with each known fact as `shown` writes it.
+    fn listed(&self, heading: &str, shown: impl Fn(&Fact) -> String) -> String {
+        let mut input = heading.to_owned();
         if self.known.is_empty() {
             input.push_str("(none)\n");
         }
         for (number, fact) in self.known.iter().enumerate() {
-            let _ = writeln!(input, "{}. {}", number + 1, fact.content);
+            let _ = writeln!(input, "{}. {}", number + 1, shown(fact));
         }
-        input.push_str("\nEpisodes:\n");
+        input.push_str(EPISODES);
         for (number, episode) in self.episodes.iter().enumerate() {
             let _ = writeln!(
                 input,
@@ -675,6 +711,57 @@ impl Batch<'_> {
         }
         input
     }
+}
+
+/// The heading over the known facts' words, as the model reads them.
+const KNOWN: &str = "Known facts:\n";
+
+/// The heading over the known facts' ids, as a trace keeps them.
+const KNOWN_BY_ID: &str = "Known facts, by id:\n";
+
+/// The heading over the episodes, after the known facts.
+const EPISODES: &str = "\nEpisodes:\n";
+
+/// Puts what `replaced` gives in place of each text `detail`'s messages hold,
+/// where `detail` is an extraction's context, and says whether it put any.
+fn replace_texts(detail: &mut Detail, replaced: impl Fn(&str) -> Option<String>) -> bool {
+    let Detail::Context {
+        messages, strategy, ..
+    } = detail
+    else {
+        return false;
+    };
+    let mut any = false;
+    if strategy == fusion_cortex_extract::STRATEGY {
+        for block in messages
+            .iter_mut()
+            .flat_map(|message| message.content.iter_mut())
+        {
+            if let Block::Text { text } = block {
+                if let Some(other) = replaced(text) {
+                    *text = other;
+                    any = true;
+                }
+            }
+        }
+    }
+    any
+}
+
+/// `node` without the known facts' words, where a pass of Cortex 0.49 or
+/// earlier recorded them in it. Any other node is `None`.
+///
+/// Those passes kept no ids, so the list becomes one line that says so. A
+/// caller writes the node over the one it holds, with Trace's
+/// `Store::amend`, since no forget reaches those words.
+#[must_use]
+pub fn without_known(node: &Node) -> Option<Node> {
+    let mut node = node.clone();
+    replace_texts(&mut node.detail, |text| {
+        let (known, episodes) = text.strip_prefix(KNOWN)?.split_once(EPISODES)?;
+        (known != "(none)\n").then(|| format!("{KNOWN_BY_ID}(taken out)\n{EPISODES}{episodes}"))
+    })
+    .then_some(node)
 }
 
 /// Writes the memory node that records `fact`, derived from `parents`.
