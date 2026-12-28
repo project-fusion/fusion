@@ -70,7 +70,7 @@ export const VERTICALS: Vertical[] = [
     summary: 'Three services, from a two-week audit to a full build.',
   },
   {
-    body: 'Fusion Design builds Helix, a design system of web components. Helix computes its color tokens from your brand color.',
+    body: 'Fusion Design builds Helix, a design system of web components for the products you build. It covers form fields, 3D charts, and live maps in one system.',
     href: '/helix',
     icon: 'palette',
     label: 'Design',

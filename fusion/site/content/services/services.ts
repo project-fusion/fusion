@@ -68,7 +68,7 @@ export const SERVICES: Service[] = [
   {
     duration: 'Four weeks, two days a week',
     includes: [
-      'Color tokens computed from your brand color',
+      'Tokens for color, spacing, and corners, set once for every component',
       'The components your product uses, built as custom elements',
       'Types for the frameworks you use',
       'A component manifest, documentation, and build checks',
