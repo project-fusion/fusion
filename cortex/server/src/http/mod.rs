@@ -91,6 +91,9 @@ pub struct Server {
     stores: Arc<Stores>,
     keys: Keys,
     client: String,
+    /// The other clients whose sign-in becomes a member token, where the
+    /// host named any with [`Server::also_from`].
+    others: Vec<String>,
     /// The one listening connection, started with the first stream.
     notifier: std::sync::OnceLock<Arc<Notifier>>,
     /// How often an open stream asks the authorizer again.
@@ -144,7 +147,8 @@ impl Server {
     /// The service: `authorizer` says who is asking, `stores` holds the
     /// organizations' memory, `keys` sign and check its own tokens, and
     /// `client` is the platform's id for the Cortex client, the only one
-    /// whose sign-in becomes a member token.
+    /// whose sign-in becomes a member token, unless the host names another
+    /// with [`Server::also_from`].
     #[must_use]
     pub fn new(
         authorizer: Arc<dyn Authorizer>,
@@ -157,6 +161,7 @@ impl Server {
             stores,
             keys,
             client: client.into(),
+            others: Vec::new(),
             notifier: std::sync::OnceLock::new(),
             recheck: RECHECK,
             models: None,
@@ -168,6 +173,28 @@ impl Server {
             accounts: crate::accounts::Accounts::default(),
             door: None,
         }
+    }
+
+    /// The same service, taking the sign-in of `client` too, the platform's
+    /// id for another application of the host's own, such as an agent that
+    /// reads its person's team memory. That sign-in lists their organizations
+    /// and becomes a member token, which asks and reads as the Cortex
+    /// client's does. **It never writes or asks for a source**: that stays
+    /// with the Cortex client. An empty `client` names none.
+    #[must_use]
+    pub fn also_from(mut self, client: impl Into<String>) -> Self {
+        let client = client.into();
+        if !client.is_empty() {
+            self.others.push(client);
+        }
+        self
+    }
+
+    /// Whether `client`'s sign-in is one a member token is made from.
+    fn takes(&self, client: Option<&str>) -> bool {
+        client.is_some_and(|client| {
+            client == self.client || self.others.iter().any(|other| other == client)
+        })
     }
 
     /// The same service, telling a client that asks how to sign in to it:
