@@ -31,9 +31,7 @@ open it:
       }
     </style>
     <script type="module">
-      import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.320.1/button/+esm'
-      import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.320.1/dialog/+esm'
-      import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.320.1/input/+esm'
+      import 'https://cdn.jsdelivr.net/npm/@fusion.dev/helix@0.320.1/dist/elements.js'
 
       const dialog = document.querySelector('helix-dialog')
       document.querySelector('#add').addEventListener('click', () => {
@@ -68,27 +66,24 @@ open it:
 The page needs two things from Helix:
 
 - **One stylesheet**, which holds the tokens and the base styles.
-- **One import for each component you use.** Its address ends in the name in the
-  component's address on this site, then `/+esm`. For
-  [Dialog](https://fusion.dev/design/components/dialog), that is `dialog/+esm`.
+- **One script**, `elements.js`, which holds every element. A page can import
+  what a component exports from it too, such as `registerIcons` or a class.
 
-Keep the version in every address, and use the same one in all of them. Your page
-then changes only when you change the version.
+Use the same version in both addresses. Your page then changes only when you
+change the version.
+
+You can also serve the script yourself: it is `dist/elements.js` in the
+`@fusion.dev/helix` package, and it loads nothing else.
 
 ## Before You Publish
 
-- **A bundler loads faster.** This page makes about 57 requests on a first visit,
-  because [jsDelivr](https://www.jsdelivr.com) serves each part of Helix as its
-  own file. For an app, follow [Installation](./installation).
-- **Import components one by one.** The whole library in one import makes about
-  240 requests and logs a warning for more than 50 elements. Up to version 0.316.2, it
-  does not run from jsDelivr.
-- **Some components log a warning.** With Table or Select, the console says that
-  an element is already registered by a different class. Both drew in our check,
-  and Select set its value in a form.
+- **A bundler loads less.** The script is about 750 KB as jsDelivr sends it,
+  whatever the page uses. For an app, follow [Installation](./installation), and
+  each page loads only the components it imports.
+- **Load Helix once.** Do not add the script to a page whose bundle already
+  holds Helix. Each element would register twice, and the console warns.
 
-We checked the page above with version 0.316.3 in Chrome and WebKit on December
-23, 2026.
+We checked the page above in Chromium and WebKit on December 24, 2026.
 
 ## Use the Styles Alone
 
