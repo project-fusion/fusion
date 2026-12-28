@@ -514,8 +514,8 @@ cannot change a workflow keeps that true whatever a run's artifacts hold.
   Look at every picture it wrote before you merge.
 - **`push: true`** commits a retake or an accept onto the branch the workflow
   ran on, with `token`, and comments on the branch's open pull request with the
-  files it changed. Your pull request then shows each changed picture, and its
-  checks run again on the push. The default branch always gets a pull request.
+  files it changed. Your pull request then shows each changed picture. Its
+  checks run again on the push, unless `token` is the job's own. The default branch always gets a pull request.
   A branch that moved after the workflow started is refused, because the
   pictures show the commit before it. Check out `ref: ${{ github.ref }}` so a
   queued run starts from the branch as it is.
@@ -532,6 +532,55 @@ cannot change a workflow keeps that true whatever a run's artifacts hold.
   the records with the workflow's token,
   so the job needs `permissions: actions: read`. Nothing is stored outside
   your Actions artifacts.
+
+## Take and accept baselines
+
+Save this as `.github/workflows/visual-baselines.yml` on your default branch. Run
+it on a branch from the Actions page or with `gh workflow run`. With no `run` it
+takes the baselines again, which is also how you take the first ones. With the ID
+of a failed check, it accepts that run's captures.
+
+```yaml
+name: Visual baselines
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The failed check run to accept. Leave it blank to take the baselines again
+        type: string
+      entries:
+        description: The entries to take again, such as site/home. Leave it blank for every one
+        type: string
+concurrency:
+  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+jobs:
+  baselines:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: project-fusion/fusion/helix/visual/action@helix-v0.318.0
+        with:
+          args: ${{ inputs.entries }}
+          mode: ${{ inputs.run && 'accept' || 'retake' }}
+          push: 'true'
+          run: ${{ inputs.run }}
+          token: ${{ github.token }}
+```
+
+**GitHub starts no check on a commit pushed with the job's own token.** The
+comment on the pull request says so. Close the pull request and open it again to
+start its checks, or pass the token of a GitHub App, whose pushes start them.
 
 ## Review on the pull request
 
