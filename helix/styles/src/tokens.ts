@@ -1141,15 +1141,14 @@ export const TOKENS: Token[] = [
     'The shadow of a surface that floats over content.',
   ],
   /* A control lifted over content: a Carousel arrow, a Speed Dial. A control
-     keeps its own corner. **A raised Icon Button, a Theme or Motion Toggle, a
-     Skip Link, a map's controls and labels, a shortcut badge and the resume
-     buttons of Chat and Log take `shadow-floating` instead**: a theme that
-     separates by an edge or a fill sets that one to none, and has no say in
-     this one, so on this rung each would keep a shadow the theme turned off.
-     **A rung under a panel's lift**, the
-     contact shadow and `shadow-md`: it was `shadow-floating` itself, so light
-     had one shadow for every lift and a Carousel arrow stood as high as the
-     Menu opened over it. */
+     keeps its own corner. **A theme sets this rung with `shadow-floating`**,
+     to none where it separates by an edge, a fill, or space, so a control here
+     then needs an edge of its own. A raised Icon Button, a Theme or Motion
+     Toggle, a Skip Link, a map's controls and labels, a shortcut badge, and
+     the resume buttons of Chat and Log take `shadow-floating`.
+     **A rung under a panel's lift**, the contact shadow and `shadow-md`: it
+     was `shadow-floating` itself, so light had one shadow for every lift and a
+     Carousel arrow stood as high as the Menu opened over it. */
   [
     'shadow-raised',
     'var(--helix-shadow-sm), var(--helix-shadow-md)',
