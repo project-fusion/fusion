@@ -47,7 +47,7 @@
   - heading "Every Agent Writes a Different Screen" [level=2]
   - paragraph: Helix gives every agent the same components and checks what each one writes.
   - paragraph: Theming
-  - paragraph: Set Your Brand with One Color
+  - paragraph: Give Every Screen the Same Look
   - paragraph: Components
   - paragraph: Use One System in Every Framework
   - paragraph: Checks
@@ -56,7 +56,7 @@
   - paragraph: Give AI Agents the Reference You Read
   - paragraph: Theming
   - heading "Every Pair Helix Solves, Checked for Contrast" [level=2]
-  - paragraph: You enter one brand color, and Helix computes every token from it.
+  - paragraph: One theme sets the color, spacing, and corners of every component.
   - button "Make It Yours"
   - figure:
     - img "How a palette is derived from one color A brand color, a saturation, a density and a radius feed a derivation engine, which emits 47 color tokens in both schemes with 145 foreground and ground pairs measured.": What you choose brand saturation density radius AA Aa 4.9:1 measured contrast What comes out 47 color tokens both schemes 145 pairs measured

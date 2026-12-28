@@ -122,7 +122,7 @@ export default async function Home() {
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Theming</Eyebrow>
             <SectionTitle>Every Pair Helix Solves, Checked for Contrast</SectionTitle>
-            <Lede>You enter one brand color, and Helix computes every token from it.</Lede>
+            <Lede>One theme sets the color, spacing, and corners of every component.</Lede>
             <helix-flex align-items="start" direction="column">
               <PreferencesButton>Make It Yours</PreferencesButton>
             </helix-flex>

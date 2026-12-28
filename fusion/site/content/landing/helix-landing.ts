@@ -97,8 +97,8 @@ export const PROBLEM = {
  */
 export const MECHANISMS: readonly Capability[] = [
   {
-    bullets: ['Enter one brand color and get a full palette'],
-    claim: 'Set Your Brand with One Color',
+    bullets: ['One theme sets the color, spacing, and corners of every component'],
+    claim: 'Give Every Screen the Same Look',
     name: 'Theming',
   },
   {
