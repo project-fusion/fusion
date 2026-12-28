@@ -355,6 +355,34 @@ async fn a_fact_contests_many_and_settling_the_first_promotes_the_next() {
     .await;
 }
 
+#[tokio::test]
+async fn every_contest_a_replacement_ended_opens_again_as_trust_falls() {
+    with_organizations(1, |admin, organizations| async move {
+        let store = shared(&admin, &organizations[0]).await;
+        let first = written(&store, "alice", "deploys are on Fridays", Trust::Workspace).await;
+        let second = written(&store, "alice", "deploys are at noon", Trust::Workspace).await;
+        let rival = written(&store, "alice", "deploys stopped", Trust::Untrusted).await;
+        let said = store.fact(rival).await.unwrap().unwrap().derived_from[0];
+        assert!(store.contest(rival, first).await.unwrap());
+        assert!(store.contest(rival, second).await.unwrap());
+
+        store.set_trust(said, Trust::Workspace).await.unwrap();
+        assert!(store.supersede(first, rival).await.unwrap());
+        assert!(store.supersede(second, rival).await.unwrap());
+        assert_eq!(store.fact(rival).await.unwrap().unwrap().contests, None);
+        assert_eq!(store.further_contests().await.unwrap(), Vec::new());
+
+        store.set_trust(said, Trust::Untrusted).await.unwrap();
+        for fact in [first, second] {
+            assert_eq!(replaced_by(&store, fact).await, None);
+            assert!(store.contested_pair(rival, fact).await.unwrap());
+        }
+        assert!(store.fact(rival).await.unwrap().unwrap().contests.is_some());
+        assert_eq!(store.further_contests().await.unwrap().len(), 1);
+    })
+    .await;
+}
+
 /// A fact of one scope by `author`, at `trust`.
 pub(super) async fn written(store: &Postgres, author: &str, text: &str, trust: Trust) -> Id {
     let said = Episode::new(text, Id::new())
