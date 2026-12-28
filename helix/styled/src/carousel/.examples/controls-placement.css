@@ -1,5 +1,6 @@
 .slide {
   aspect-ratio: 16 / 7;
+  max-block-size: 32rem;
 }
 
 .slide:nth-child(1) {

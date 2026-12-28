@@ -6,6 +6,7 @@
    the indicators are here to make, and a photograph would make it no better. */
 .slide {
   aspect-ratio: 16 / 7;
+  max-block-size: 32rem;
 }
 
 .slide:nth-child(1) {
