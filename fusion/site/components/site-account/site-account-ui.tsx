@@ -35,8 +35,8 @@ function Who({ presence }: { presence: Presence }) {
       <span aria-hidden="true" className={styles.who}>
         <span className={`${styles.avatar} ${styles.placeholderAvatar}`} />
         <span className={styles.names}>
-          <span className={styles.placeholder} />
-          <span className={`${styles.placeholder} ${styles.placeholderShort}`} />
+          <span className={`${styles.name} ${styles.placeholder}`} />
+          <span className={`${styles.email} ${styles.placeholder} ${styles.placeholderEmail}`} />
         </span>
       </span>
     )
@@ -82,6 +82,11 @@ export function AccountRows({ account }: { account: Account }) {
  * named Sign In and with its tooltip; signed in, the person in a circle,
  * which opens the account's menu. The name is asked for as the pointer
  * reaches the button, so it is usually there as the menu opens.
+ *
+ * **The menu states its own density**, because the App Header is dense and a
+ * menu opened from inside it inherits that: its rows were 26 pixels of
+ * 12-pixel text beside the bar's other panels at 36 and 14 (the owner,
+ * December 28, 2026). The button keeps the bar's.
  */
 export function AccountButton({ account, className }: { account: Account; className?: string }) {
   if (!shows(account)) {
@@ -104,12 +109,14 @@ export function AccountButton({ account, className }: { account: Account; classN
   return (
     <helix-menu
       class={`${className ?? ''} ${styles.menu}`}
+      data-density="lg"
       label="Account"
       onhelix-before-open={account.ask}
       placement="bottom-end"
       slot="end"
     >
       <helix-icon-button
+        data-density="sm"
         label="Account"
         onFocus={account.ask}
         onPointerDown={account.ask}
@@ -125,6 +132,9 @@ export function AccountButton({ account, className }: { account: Account; classN
           <span slot="heading">
             <Who presence={presence} />
           </span>
+          {/* The person is no row, so a line sets them apart from the rows
+              they name. Inside the section, so they stay its name. */}
+          <helix-divider />
           {rows}
         </helix-menu-section>
       )}

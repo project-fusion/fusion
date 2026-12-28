@@ -26,8 +26,12 @@
   --avatar-size: var(--mark-size, 32px);
 }
 
+/* Two lines tall whatever it holds, so an account with an email and no name
+   keeps the height it had while the app was asked. */
 .names {
+  align-content: center;
   display: grid;
+  min-block-size: 2lh;
   min-inline-size: 0;
 }
 
@@ -56,16 +60,23 @@
   inline-size: var(--mark-size, 32px);
 }
 
+/* Each as tall as the line it stands for, with the bar in its middle. */
 .placeholder {
+  align-content: center;
+  block-size: 1lh;
+  display: grid;
+}
+
+.placeholder::before {
   background-color: var(--helix-color-surface-raised);
   block-size: var(--helix-space-sm);
   border-radius: var(--helix-radii-sm);
+  content: "";
   inline-size: 9rem;
-  margin-block: var(--helix-space-2xs);
 }
 
-.placeholderShort {
-  inline-size: 12rem;
+.placeholderEmail::before {
+  inline-size: 10rem;
 }
 
 /* **The account's ways in, one to a row** (the owner, December 17, 2026):
@@ -134,4 +145,30 @@
      needs for a finger centered the avatar in 6 more pixels on each side
      (the owner, December 17, 2026: an empty band over the person). */
   min-block-size: 0;
+  /* A long name or email ends in dots rather than widen the menu. */
+  max-inline-size: 18rem;
+  /* As far from the line under it as from the menu's top. */
+  padding-block-end: var(--helix-space-xs);
+}
+
+/* The Menu gives its own dividers this space, and cannot reach one inside a
+   section. */
+.menu helix-menu-section > helix-divider {
+  margin-block: var(--helix-space-2xs);
+}
+
+/* The App Header holds its buttons' icons at this size, and a density on the
+   button derives a smaller one. */
+.menu > [slot="trigger"] {
+  --helix-size-icon-tight: var(--helix-size-icon-sm);
+}
+
+/* The person's name at the rows' size and the email a step under it. Without
+   these both inherit the section heading's small type. */
+.menu .names {
+  font-size: var(--helix-text-md);
+}
+
+.menu .email {
+  font-weight: var(--helix-weight-regular);
 }
