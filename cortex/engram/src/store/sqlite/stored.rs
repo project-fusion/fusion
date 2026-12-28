@@ -181,7 +181,8 @@ impl Store for Sqlite {
         let old = Self::fact_trust(&mut *transaction, head).await?;
         let new = Self::fact_trust(&mut *transaction, target).await?;
         if old > new {
-            sqlx::query("UPDATE facts SET contests = ? WHERE id = ?")
+            // A contest it has open already stays the one it names.
+            sqlx::query("UPDATE facts SET contests = ? WHERE id = ? AND contests IS NULL")
                 .bind(head.to_string())
                 .bind(target.to_string())
                 .execute(&mut *transaction)
@@ -196,6 +197,24 @@ impl Store for Sqlite {
             .execute(&mut *transaction)
             .await
             .map_err(storage)?;
+        // Superseding what it contested ends the contest, which may name an
+        // older version of what it now replaces.
+        let contested: Option<String> =
+            sqlx::query_scalar("SELECT contests FROM facts WHERE id = ?")
+                .bind(target.to_string())
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(storage)?;
+        if let Some(contested) = contested.as_deref().map(parse).transpose()? {
+            let links = Self::chain(&mut *transaction, contested).await?;
+            if crate::store::head(&links, contested) == Some(target) {
+                sqlx::query("UPDATE facts SET contests = NULL WHERE id = ?")
+                    .bind(target.to_string())
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+            }
+        }
         transaction.commit().await.map_err(storage)?;
         Ok(true)
     }

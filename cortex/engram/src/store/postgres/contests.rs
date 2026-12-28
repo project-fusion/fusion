@@ -516,6 +516,23 @@ impl Postgres {
             .collect())
     }
 
+    /// Ends each contest `fact` makes of a fact it has replaced, which it may
+    /// name by an older version. Returns what [`Postgres::settle_pairs`] does.
+    pub(super) async fn end_replaced(
+        &self,
+        connection: &mut PgConnection,
+        fact: Id,
+    ) -> Result<Vec<uuid::Uuid>> {
+        let mut ending = Vec::new();
+        for (challenger, contested) in self.outgoing(connection, &[fact.0]).await? {
+            let links = self.chain(connection, Id(contested)).await?;
+            if crate::store::head(&links, Id(contested)) == Some(fact) {
+                ending.push((challenger, contested));
+            }
+        }
+        self.settle_pairs(connection, &ending).await
+    }
+
     /// Moves the oldest row of each of `facts` whose column is empty into
     /// the column, whether or not the fact is current, so one revived later
     /// reads as contesting what it does. Returns the facts it promoted a row

@@ -25,11 +25,13 @@ use trust::{
     a_fact_takes_the_highest_trust_of_its_sources,
     a_fact_that_comes_back_gives_back_what_it_fell_below,
     a_fact_that_falls_below_what_it_superseded_gives_it_back,
-    a_less_trusted_fact_contests_a_more_trusted_one,
+    a_less_trusted_fact_contests_a_more_trusted_one, a_second_contest_leaves_the_first,
     a_sound_fact_comes_back_from_behind_every_fact_that_fell,
     an_episode_keeps_its_trust_and_author, an_untrusted_source_leaves_a_facts_age,
     forgetting_a_source_recomputes_a_facts_trust,
-    known_facts_are_one_scope_s_at_a_trust_and_no_more, record_trusted,
+    known_facts_are_one_scope_s_at_a_trust_and_no_more,
+    raising_a_replaced_fact_brings_nothing_back, record_trusted,
+    replacing_what_a_fact_contests_ends_the_contest,
     setting_an_episodes_trust_recomputes_its_facts,
 };
 use vectors::{
@@ -44,12 +46,15 @@ pub(crate) async fn run(store: &dyn Store) {
     a_fact_takes_the_highest_trust_of_its_sources(store).await;
     a_derived_fact_needs_every_episode_it_was_read_from(store).await;
     a_less_trusted_fact_contests_a_more_trusted_one(store).await;
+    a_second_contest_leaves_the_first(store).await;
+    replacing_what_a_fact_contests_ends_the_contest(store).await;
     an_untrusted_source_leaves_a_facts_age(store).await;
     forgetting_a_source_recomputes_a_facts_trust(store).await;
     setting_an_episodes_trust_recomputes_its_facts(store).await;
     a_fact_that_falls_below_what_it_superseded_gives_it_back(store).await;
     a_sound_fact_comes_back_from_behind_every_fact_that_fell(store).await;
     a_fact_that_comes_back_gives_back_what_it_fell_below(store).await;
+    raising_a_replaced_fact_brings_nothing_back(store).await;
     an_episode_waits_for_consolidation_until_a_fact_derives_from_it(store).await;
     an_episode_is_recorded_once(store).await;
     superseding_mid_chain_leaves_one_current_fact(store).await;

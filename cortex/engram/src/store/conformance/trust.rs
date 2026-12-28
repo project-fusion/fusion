@@ -325,6 +325,84 @@ pub(super) async fn a_fact_that_comes_back_gives_back_what_it_fell_below(store: 
     }
 }
 
+/// A trusted fact and an untrusted one that contests it, each from an episode
+/// of its own in `trace`: the fact, then the contesting fact and its episode.
+async fn contested(store: &dyn Store, name: &str, trace: Id) -> (Id, Id, Id) {
+    let file = record_trusted(store, &format!("{name}: file"), trace, Trust::Workspace).await;
+    let page = record_trusted(store, &format!("{name}: page"), trace, Trust::Untrusted).await;
+    let trusted = Fact::new(format!("{name}: trusted"), vec![file.id], 0.9);
+    store.assert_fact(&trusted, None).await.unwrap();
+    let rival = Fact::new(format!("{name}: rival"), vec![page.id], 0.9);
+    store.assert_fact(&rival, Some(trusted.id)).await.unwrap();
+    assert_eq!(
+        held(store, rival.id).await.unwrap().contests,
+        Some(trusted.id)
+    );
+    (trusted.id, rival.id, page.id)
+}
+
+pub(super) async fn a_second_contest_leaves_the_first(store: &dyn Store) {
+    let trace = Id::new();
+    let (first, rival, _) = contested(store, "two contests", trace).await;
+    let file = record_trusted(store, "two contests: other", trace, Trust::Workspace).await;
+    let second = Fact::new("two contests: second", vec![file.id], 0.9);
+    store.assert_fact(&second, None).await.unwrap();
+
+    assert!(!store.supersede(second.id, rival).await.unwrap());
+
+    assert_eq!(held(store, rival).await.unwrap().contests, Some(first));
+    for fact in [first, second.id, rival] {
+        assert!(held(store, fact).await.unwrap().is_current());
+    }
+    store.forget(trace).await.unwrap();
+}
+
+pub(super) async fn replacing_what_a_fact_contests_ends_the_contest(store: &dyn Store) {
+    // The contested fact itself, then one that replaced it since.
+    for newer in [false, true] {
+        let trace = Id::new();
+        let name = format!("ended contest, newer {newer}");
+        let (trusted, rival, page) = contested(store, &name, trace).await;
+        let mut standing = trusted;
+        if newer {
+            let file = record_trusted(store, &name, trace, Trust::Workspace).await;
+            let next = Fact::new(format!("{name}: next"), vec![file.id], 0.9);
+            store.assert_fact(&next, Some(trusted)).await.unwrap();
+            standing = next.id;
+        }
+        store.set_trust(page, Trust::Workspace).await.unwrap();
+
+        assert!(store.supersede(trusted, rival).await.unwrap());
+
+        let read = held(store, rival).await.unwrap();
+        assert!(read.is_current());
+        assert_eq!(read.contests, None, "newer {newer}");
+        assert_eq!(
+            held(store, standing).await.unwrap().superseded_by,
+            Some(rival)
+        );
+
+        // Losing its trust opens the contest again.
+        store.set_trust(page, Trust::Untrusted).await.unwrap();
+        assert!(held(store, standing).await.unwrap().is_current());
+        assert_eq!(held(store, rival).await.unwrap().contests, Some(standing));
+        store.forget(trace).await.unwrap();
+    }
+}
+
+pub(super) async fn raising_a_replaced_fact_brings_nothing_back(store: &dyn Store) {
+    let chain = chain_of(store, "raised behind").await;
+    store.set_trust(chain[1].1, Trust::Untrusted).await.unwrap();
+    store.set_trust(chain[1].1, Trust::Person).await.unwrap();
+    let read = held(store, chain[1].2).await.unwrap();
+    assert_eq!(read.trust, Trust::Person);
+    assert_eq!(read.superseded_by, Some(chain[2].2));
+    assert_eq!(held(store, chain[2].2).await.unwrap().contests, None);
+    for (trace, _, _) in chain {
+        store.forget(trace).await.unwrap();
+    }
+}
+
 pub(super) async fn known_facts_are_one_scope_s_at_a_trust_and_no_more(store: &dyn Store) {
     let trace = Id::new();
     let project = Scope::Project("known".to_owned());
