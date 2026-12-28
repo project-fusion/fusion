@@ -500,7 +500,10 @@ impl Memory {
     /// current fact says. Returns `false` where either id is unknown, or
     /// where both are in one lineage. Where `new`'s lineage is less trusted
     /// than `old`'s, it names `old`'s head in [`Fact::contests`] instead,
-    /// both stay current, and this returns `false`.
+    /// both stay current, and this returns `false`. A contest it has open
+    /// already stays the one it names.
+    ///
+    /// Superseding what `new` contested ends that contest.
     ///
     /// ```
     /// # use fusion_cortex_core::Id;
@@ -524,18 +527,28 @@ impl Memory {
         if let (Some(old), Some(new)) = (trust(head), trust(target)) {
             if old > new {
                 if let Some(contesting) = self.facts.iter_mut().find(|f| f.id == target) {
-                    contesting.contests = Some(head);
+                    contesting.contests.get_or_insert(head);
                 }
                 return false;
             }
         }
-        match self.facts.iter_mut().find(|f| f.id == head) {
-            Some(previous) => {
-                previous.superseded_by = Some(target);
-                true
+        let Some(previous) = self.facts.iter_mut().find(|f| f.id == head) else {
+            return false;
+        };
+        previous.superseded_by = Some(target);
+        // The contest may name an older version of what it now replaces.
+        let contested = self
+            .facts
+            .iter()
+            .find(|f| f.id == target)
+            .and_then(|f| f.contests)
+            .and_then(|id| self.lineage_head(id));
+        if contested == Some(target) {
+            if let Some(standing) = self.facts.iter_mut().find(|f| f.id == target) {
+                standing.contests = None;
             }
-            None => false,
         }
+        true
     }
 
     /// Sets the trust of the episode `episode`, and recomputes the trust of
@@ -621,7 +634,9 @@ impl Memory {
                     fact.superseded_by = None;
                 }
                 if fact.id == back.newer {
-                    fact.contests = Some(back.contests);
+                    // A fact here names one contest, and the one it has open
+                    // stays: this one goes unnamed. Postgres keeps both.
+                    fact.contests.get_or_insert(back.contests);
                 }
             }
         }

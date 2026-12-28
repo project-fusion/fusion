@@ -419,7 +419,9 @@ impl Sqlite {
             .execute(&mut *transaction)
             .await
             .map_err(storage)?;
-            sqlx::query("UPDATE facts SET contests = ? WHERE id = ?")
+            // A fact here names one contest, and the one it has open stays:
+            // this one goes unnamed. Postgres keeps both.
+            sqlx::query("UPDATE facts SET contests = ? WHERE id = ? AND contests IS NULL")
                 .bind(back.contests.to_string())
                 .bind(back.newer.to_string())
                 .execute(&mut *transaction)

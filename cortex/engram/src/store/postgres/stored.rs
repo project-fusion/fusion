@@ -143,7 +143,10 @@ impl Store for Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        let uncontested = self.end_replaced(&mut transaction, target).await?;
         self.log_facts(&mut transaction, "fact.superseded", &[head.0])
+            .await?;
+        self.log_facts(&mut transaction, "fact.uncontested", &uncontested)
             .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
