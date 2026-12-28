@@ -86,10 +86,14 @@ export interface SigmaRenderer<G extends SigmaGraph = SigmaGraph> {
 }
 
 /** The settings the driver sets, and puts back as they were when it stops. */
-type SigmaSetting = 'enableCameraPanning' | 'enableCameraZooming'
+type SigmaSetting = 'allowInvalidContainer' | 'enableCameraPanning' | 'enableCameraZooming'
 
 /** Every setting the driver sets, to be read before it does and put back when it stops. */
-const SETTINGS: readonly SigmaSetting[] = ['enableCameraPanning', 'enableCameraZooming']
+const SETTINGS: readonly SigmaSetting[] = [
+  'allowInvalidContainer',
+  'enableCameraPanning',
+  'enableCameraZooming',
+]
 
 /** A layout that runs over a graphology graph until it is stopped, as ForceAtlas2's worker does. */
 export interface SigmaLayout {
@@ -311,6 +315,12 @@ export const sigmaDriver = <G extends SigmaGraph>(
      page. When the box is back, the observer below draws it again. */
   const boxed = (): boolean =>
     container.isConnected && container.offsetWidth > 0 && container.offsetHeight > 0
+  /* **And Sigma's own draws are let pass over an empty box**, which it makes
+     when the window resizes, the camera moves, or a note does: in a tab panel
+     that closed over the graph, a window that changed size threw where no page
+     could catch it. Only while the driver runs, so a renderer made in a box of
+     no size still says so as it is made. */
+  sigma.setSetting('allowInvalidContainer', true)
 
   /* **Its own box, and not only the window.** Sigma measures its container
      when the window resizes, and a frame filling the screen, or settling its
