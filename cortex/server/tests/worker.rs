@@ -770,6 +770,66 @@ async fn an_items_old_text_is_forgotten_only_after_its_new_text_is_consolidated(
 }
 
 #[tokio::test]
+async fn a_text_a_person_forgot_while_its_edit_waited_counts_as_a_forget() {
+    let models = scripts(&[
+        r#"{"facts": [{"statement": "Deploys are at noon.", "confidence": 0.9, "episodes": [1]}]}"#,
+    ]);
+    within(Arc::clone(&models), |world| async move {
+        use fusion_cortex_core::Id;
+        use fusion_cortex_engram::{Episode, Scope, Trust};
+        let store = world.stores.store(world.organization).await.unwrap();
+        let written = |text: &str| {
+            Episode::new(text, Id::new())
+                .within(Scope::Project("helix".to_owned()))
+                .trusted(Trust::Untrusted)
+                .by("source:feed")
+        };
+        let old = written("A PR says deploys are on Fridays.");
+        let new = written("A PR, edited, says deploys are at noon.");
+        store.record(&old).await.unwrap();
+        store.record(&new).await.unwrap();
+        // A policy raised the old text, and its edit waits to be read.
+        sql(
+            &world,
+            &format!(
+                "INSERT INTO policy_trusted
+                     (episode, source, key, kind, enabled_by, enabled_at, raised_at, facts)
+                 VALUES ('{}', 'feed', 'pr:1', 'answer', 'account:alice', now(), now(), '{{}}')",
+                old.id.0
+            ),
+        )
+        .await;
+        sql(
+            &world,
+            &format!(
+                "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at)
+                 VALUES ('feed', 'pr:1', 'h2', '{}', '{}', 'account:alice', '{}', now())",
+                new.id.0,
+                old.id.0,
+                Uuid::now_v7()
+            ),
+        )
+        .await;
+        store.forget_episode(old.id).await.unwrap();
+
+        let worker = world.worker(models, Arc::new(Unmetered));
+        let Pass::Consolidated { .. } = worker.pass(world.organization).await.unwrap() else {
+            panic!("the new text is consolidated");
+        };
+        let held = world.stores.held(world.organization).unwrap();
+        fusion_cortex_server::trusted::rehold(&held, &store, None, world.organization).await;
+        let mut transaction = held.begin().await.unwrap();
+        let forgotten: i64 = sqlx::query_scalar("SELECT COUNT(forgotten_at) FROM policy_trusted")
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(forgotten, 1, "the person's forget counts");
+    })
+    .await;
+}
+
+#[tokio::test]
 #[allow(clippy::too_many_lines, reason = "one journey, end to end")]
 async fn a_fact_that_contradicts_an_earlier_one_contests_it_or_replaces_its_own_persons() {
     let models = scripts(&[

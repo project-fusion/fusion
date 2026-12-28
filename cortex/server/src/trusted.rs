@@ -1023,8 +1023,8 @@ async fn reheld(connection: &mut PgConnection, episode: Uuid, why: &str) -> Resu
 
 /// Records that `new`, a later text of the same item, took the place of
 /// `episode`, in the write that forgets `episode`: the source's own edit, so
-/// [`rehold`] does not read it as a person's forget. Where `new` is gone too,
-/// someone forgot the item, and it counts.
+/// [`rehold`] does not read it as a person's forget. Where either text is
+/// gone already, someone forgot it, and it counts.
 ///
 /// # Errors
 ///
@@ -1037,6 +1037,7 @@ pub(crate) async fn edited(
     sqlx::query(
         "UPDATE policy_trusted SET reheld_at = $3, reheld_why = $4
          WHERE episode = $1 AND reheld_at IS NULL AND forgotten_at IS NULL
+           AND EXISTS (SELECT 1 FROM episodes WHERE id = $1)
            AND EXISTS (SELECT 1 FROM episodes WHERE id = $2)",
     )
     .bind(episode)
