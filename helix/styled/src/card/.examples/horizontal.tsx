@@ -7,7 +7,7 @@ export function Example() {
       <helix-image
         alt=""
         slot="media"
-        src="/media/scale/ocean-sun.jpg"
+        src="/media/scale/ocean-sun-800.jpg"
       ></helix-image>
       <helix-text
         as="h3"

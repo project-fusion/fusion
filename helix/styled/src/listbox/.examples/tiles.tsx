@@ -10,7 +10,7 @@ export function Example() {
         <img
           alt=""
           slot="media"
-          src="/media/scale/ocean-sun.jpg"
+          src="/media/scale/ocean-sun-400.jpg"
         />
         Ocean at dusk
       </helix-option>
@@ -26,7 +26,7 @@ export function Example() {
         <img
           alt=""
           slot="media"
-          src="/media/scale/sun.jpg"
+          src="/media/scale/sun-400.jpg"
         />
         Sun
       </helix-option>
