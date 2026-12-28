@@ -121,8 +121,8 @@ export default async function Home() {
               explains, so you can see it is the same subject in more depth. */}
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Theming</Eyebrow>
-            <SectionTitle>Every Pair Helix Solves, Checked for Contrast</SectionTitle>
-            <Lede>One theme sets the color, spacing, and corners of every component.</Lede>
+            <SectionTitle>One Theme for Every Component</SectionTitle>
+            <Lede>Set the color, spacing, and corners once.</Lede>
             <helix-flex align-items="start" direction="column">
               <PreferencesButton>Make It Yours</PreferencesButton>
             </helix-flex>
