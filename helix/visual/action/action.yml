@@ -428,6 +428,8 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         MESSAGE: ${{ steps.deliver.outputs.message }}
         MODE: ${{ inputs.mode }}
+        # The job's own token, whose pushes start no checks.
+        OWN: ${{ inputs.token == github.token }}
         PATHS: ${{ inputs.paths }}
         TOKEN: ${{ inputs.token }}
       run: |
@@ -456,6 +458,10 @@ runs:
           printf -- '- `%s`\n' "${changed[@]}"
           echo
           echo '**Look at each changed picture before you merge.** A baseline is what every later run is compared to, so merging a regression here makes it the expected result.'
+          if [ "$OWN" = true ]; then
+            echo
+            echo "GitHub starts no check on a commit pushed with the job's own token. Close this pull request and open it again to start its checks."
+          fi
         } > "$RUNNER_TEMP/helix-visual-pushed.md"
         cat "$RUNNER_TEMP/helix-visual-pushed.md" >> "$GITHUB_STEP_SUMMARY"
         number=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json isCrossRepository,number --jq '[.[] | select(.isCrossRepository | not)][0].number // empty' || true)

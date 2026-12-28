@@ -197,6 +197,53 @@ tag of the `@fusion.dev/helix-cli` you installed: `helix-v` and its version.
   ran some jobs again, it takes the newest result of each. Look at every picture
   before you merge.
 
+**Take the first baselines, take them again, or accept a failed check** with a
+second workflow, `.github/workflows/visual-baselines.yml`. Run it on your branch
+from the Actions page. With no `run` it takes the baselines again, and with the
+ID of a failed check it accepts that run's captures:
+
+```yaml
+name: Visual baselines
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The failed check run to accept. Leave it blank to take the baselines again
+        type: string
+      entries:
+        description: The entries to take again, such as site/home. Leave it blank for every one
+        type: string
+concurrency:
+  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+jobs:
+  baselines:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: project-fusion/fusion/helix/visual/action@helix-v0.318.0
+        with:
+          args: ${{ inputs.entries }}
+          mode: ${{ inputs.run && 'accept' || 'retake' }}
+          push: 'true'
+          run: ${{ inputs.run }}
+          token: ${{ github.token }}
+```
+
+**GitHub starts no check on a commit pushed with the job's own token.** The
+comment on the pull request says so. Close the pull request and open it again to
+start its checks, or pass the token of a GitHub App, whose pushes start them.
+
 The command's own reference, with every option and every mode of the Action, is
 the README of `@fusion.dev/helix-cli`.
 
