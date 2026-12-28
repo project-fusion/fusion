@@ -69,3 +69,22 @@ a change goes out.
 
 To send it now, choose **Publish Now**. To stop it, choose
 **Unschedule** in its menu.
+
+## Delete a File
+
+An owner, an admin, or an editor who may publish can delete a photo or
+another file.
+
+1. Choose **Media** in Folio's sidebar, then choose the file.
+2. Look at **Used On**. Folio deletes a file only when nothing uses it, so
+   take it off each place first. A change you have not published counts too.
+3. Choose **Delete**, then **Delete File**.
+
+You cannot bring the file back. After you delete it:
+
+- It stops opening on your site. That can take a few minutes.
+- A browser that already showed it may keep its own copy.
+- Our backup keeps a copy for 30 days.
+- An older version of a page that used the photo shows
+  **This image was deleted** in its place.
+- Its name is not used again. To upload the file later, give it another name.
