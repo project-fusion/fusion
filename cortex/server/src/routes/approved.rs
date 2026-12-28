@@ -179,7 +179,8 @@ impl Server {
     /// `POST sources/{name}/episodes`: a source's items, all or none, one
     /// call at a time for each source. An item already held with the same
     /// text is skipped; with new text, it is written again, and the worker
-    /// forgets the old episode once the new one is consolidated.
+    /// forgets the old episode once the new one is consolidated. An item
+    /// forgotten with the person it came from is skipped, whatever its text.
     ///
     /// **The whole call is one write**: the count against the source's
     /// limits, each episode, and each row that names one, so a call that
@@ -205,8 +206,9 @@ impl Server {
         let grant = Self::may_write(on, sources::grant_in(&mut write, name).await?)?;
         let keys: Vec<&str> = sent.items.iter().map(|item| item.key.as_str()).collect();
         let held = sources::held_items(&mut write, name, &keys).await?;
+        let forgotten = sources::stay(&mut write, name, &keys).await?;
         let batch = Uuid::new_v4();
-        let call = sources::sort(name, &sent.items, &held, batch);
+        let call = sources::sort(name, &sent.items, &held, &forgotten, batch);
         let writing = call.fresh.len() + call.changed.len();
         if writing > 0 {
             sources::within_limits(&mut write, &grant, writing).await?;

@@ -1,6 +1,6 @@
 //! Writing a source's items: its limits, its lock, and the order of its runs.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{Duration, Utc};
 use fusion_cortex_core::{postgres::Database, Id};
@@ -198,11 +198,13 @@ pub(crate) struct Call<'a> {
 
 /// Sorts `items`, which `batch` sends to the source `name`, by what
 /// `held` says it holds under their keys. An item in neither `fresh` nor
-/// `changed` is held as it is.
+/// `changed` is held as it is, or is one of `forgotten`, which are never
+/// written again ([`super::stay`]).
 pub(crate) fn sort<'a>(
     name: &str,
     items: &'a [Item],
     held: &HashMap<String, Held>,
+    forgotten: &HashSet<&str>,
     batch: Uuid,
 ) -> Call<'a> {
     let author = author(name);
@@ -214,6 +216,9 @@ pub(crate) fn sort<'a>(
         unnamed: Vec::new(),
     };
     for item in items {
+        if forgotten.contains(item.key.as_str()) {
+            continue;
+        }
         let hash = hash(item);
         let before = held.get(&item.key);
         if let Some(before) = before.filter(|before| before.hash == hash) {
