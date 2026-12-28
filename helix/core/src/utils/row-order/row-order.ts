@@ -136,6 +136,16 @@ export const sort = (
   return [...rows].sort((left, right) => compare(axis.order(left), axis.order(right), sign, words))
 }
 
+/** The value `sort` would put first, in one pass and with no copy sorted. */
+export const leading = (values: readonly unknown[], direction: Sort['direction']): unknown => {
+  const sign = direction === 'asc' ? 1 : -1
+  const words = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+  return values.reduce(
+    (first, value) => (compare(first, value, sign, words) > 0 ? value : first),
+    values[0],
+  )
+}
+
 /**
  * One page of rows, clamped.
  *

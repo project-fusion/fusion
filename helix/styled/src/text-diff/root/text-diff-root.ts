@@ -11,8 +11,9 @@ import { styles } from './text-diff-root.css.js'
  * stayed are drawn as they are, the words that went are struck, and the words
  * that came are marked, as one sentence in reading order.
  *
- * **It compares by the word**, a price or a time counting as one, and Chinese
- * and Japanese by the character. Where little or nothing stays, the old text is
+ * **It compares by the word**, a price or a time counting as one. Chinese,
+ * Japanese, Thai, Lao, Khmer, and Burmese have no spaces, so it compares them
+ * by the character. Where little or nothing stays, the old text is
  * drawn whole with the new one under it, and so is a text of more than about
  * six hundred words. An empty `from` is all added, and an empty `to` all
  * removed.
@@ -23,7 +24,7 @@ import { styles } from './text-diff-root.css.js'
  *
  * It takes the size and the line height of the text around it.
  *
- * @since 0.317.0
+ * @since 0.319.0
  * @status experimental
  * @category typography
  * @aliases Changed words, Inline diff, Redline, Track changes

@@ -58,3 +58,26 @@ describe('price', () => {
     expect(part(host, 'description')).not.toBeNull()
   })
 })
+
+describe('a price that is missing or the same', () => {
+  const said = async (amount: unknown, compareAt?: unknown): Promise<string> => {
+    const price = (await mount(
+      '<helix-headless-price currency="USD" locale="en-US"></helix-headless-price>',
+    )) as HTMLElement & { updateComplete: Promise<unknown> }
+    Object.assign(price, { amount, compareAt })
+    await price.updateComplete
+    return price.shadowRoot?.textContent?.trim() ?? ''
+  }
+
+  test('draws nothing for null or NaN, and never $0', async () => {
+    expect(await said(null)).toBe('')
+    expect(await said(Number.NaN)).toBe('')
+    expect(await said(null, 35)).toBe('')
+    expect(await said(0)).toBe('$0')
+  })
+
+  test('is no sale where both are written the same', async () => {
+    expect(await said(19.999, 20)).toBe('$20')
+    expect(await said(35, null)).toBe('$35')
+  })
+})

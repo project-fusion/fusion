@@ -15,7 +15,7 @@ import { property } from 'lit/decorators.js'
  * **This is not a live region**, whatever its name suggests: it has no
  * `role="status"`, so a change of word is not announced.
  *
- * @since 0.317.0
+ * @since 0.319.0
  * @status experimental
  * @category markers
  * @aliases Status dot, State, Health
@@ -70,7 +70,7 @@ export class HelixHeadlessStatus extends HelixElement {
   protected override render(): TemplateResult {
     /* **`label` decides, and not whether a word is slotted**: a server cannot
        see the children, and Icon draws the same line. */
-    const named = this.label !== ''
+    const named = Boolean(this.label)
     return html`<span
         part="mark"
         role=${named ? 'img' : nothing}

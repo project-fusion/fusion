@@ -79,3 +79,28 @@ describe('wordEdit', () => {
     expect(edited('one |two', 4, '@DanaReyes')).toBe('one @DanaReyes |two')
   })
 })
+
+describe('the text around the caret', () => {
+  const written = (text: string, start: number, value: string): string => {
+    const caret = text.indexOf('|')
+    const whole = text.replace('|', '')
+    const edit = wordEdit(whole, start, caret, value)
+    return whole.slice(0, start) + edit.written + whole.slice(edit.end)
+  }
+
+  test('in a script without spaces stays', () => {
+    expect(written('@da|今日は会議です。', 0, '@Dana')).toBe('@Dana 今日は会議です。')
+  })
+
+  test('goes where it already ends the value', () => {
+    expect(written('hi @da|.reyes', 3, '@dana.reyes')).toBe('hi @dana.reyes ')
+    expect(written('@田|中', 0, '@田中')).toBe('@田中 ')
+  })
+
+  test('is read quickly after a long run without spaces', () => {
+    const text = `${'a'.repeat(200_000)}@d`
+    const from = performance.now()
+    expect(typedWord(text, text.length, '@', 'word')).toBeUndefined()
+    expect(performance.now() - from).toBeLessThan(500)
+  })
+})

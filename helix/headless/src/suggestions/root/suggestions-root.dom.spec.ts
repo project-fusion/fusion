@@ -413,3 +413,82 @@ describe('what a screen reader is told', () => {
     expect(part(list, 'live')?.textContent).toContain('2 results')
   })
 })
+
+describe('the next word', () => {
+  const COMMAND = 'trigger="/" trigger-at="start"'
+
+  test('opens the list after a send', async () => {
+    const { control, list, sent } = await message(COMMAND, COMMANDS)
+    await type(control, '/stop')
+    await press(control, 'Enter')
+    expect(sent).toEqual(['/stop'])
+    await type(control, '/')
+    expect(list.open).toBe(true)
+  })
+
+  test('opens the list after the page cleared a refused choice', async () => {
+    const { composer, control, list } = await message(COMMAND, COMMANDS)
+    list.addEventListener('helix-before-select', (event) => {
+      event.preventDefault()
+      composer.value = ''
+    })
+    await type(control, '/st')
+    await press(control, 'Enter')
+    await type(control, '/')
+    expect(list.open).toBe(true)
+  })
+})
+
+describe('what the list shares with the page', () => {
+  test('two people of one name are told apart by their value', async () => {
+    const { composer, control } = await message(
+      '',
+      `<helix-headless-option value="@alexk">Alex Kim</helix-headless-option>
+      <helix-headless-option value="@akim">Alex Kim</helix-headless-option>`,
+    )
+    await type(control, '@aki')
+    await press(control, 'Tab')
+    expect(composer.value).toBe('@akim ')
+  })
+
+  test('focus on a button in the error slot keeps the list open', async () => {
+    const { control, list } = await message(
+      'error-text="Failed"',
+      '<button slot="error">Retry</button>',
+    )
+    await type(control, '@a')
+    expect(list.open).toBe(true)
+    list.querySelector('button')?.focus()
+    await settle()
+    expect(list.open).toBe(true)
+    list.querySelector('button')?.blur()
+    await settle()
+    expect(list.open).toBe(false)
+  })
+
+  test('a removed trigger or field closes it', async () => {
+    const { composer, control, list } = await message()
+    await type(control, '@da')
+    composer.remove()
+    list.requestUpdate()
+    await settle()
+    expect(list.open).toBe(false)
+    const other = await message('trigger="@"')
+    other.list.removeAttribute('trigger')
+    await type(other.control, '@da')
+    expect(other.list.open).toBe(false)
+  })
+
+  test("the page's own attributes stay on its field", async () => {
+    const box = await mount(`<div>
+      <textarea id="note" aria-haspopup="dialog"></textarea>
+      <helix-headless-suggestions for="note">${PEOPLE}</helix-headless-suggestions>
+    </div>`)
+    const control = box.querySelector('textarea') as HTMLTextAreaElement
+    await type(control, '@da')
+    expect(control.getAttribute('aria-autocomplete')).toBe('list')
+    box.querySelector('helix-headless-suggestions')?.remove()
+    expect(control.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(control.hasAttribute('aria-autocomplete')).toBe(false)
+  })
+})

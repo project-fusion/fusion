@@ -253,7 +253,7 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  * | Shift with Down or Up | Selects the rows it moves across, in a `selectable` table. |
  * | Shift with Space | Selects every row from the one last chosen, in a `selectable` table. |
  * | Control or Command with A | Selects every row, in a `selectable` table. |
- * | Control or Command with C | Copies the selected rows as TSV under their headings, or the value in the cell with focus where no row is selected. |
+ * | Control or Command with C | Copies the selected rows as TSV under their headings, or the value in the cell with focus, a total included, where no row is selected. |
  * | Right on a row header in a tree grid | Opens a closed row, and moves one cell along an open one. |
  * | Left on a row header in a tree grid | Closes an open row, and moves to the parent of a closed one. |
  * | A letter or a word | Moves to the next row whose row header starts with what you typed. |
@@ -311,9 +311,9 @@ const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.ty
  *   with it.
  * - The row stays at the bottom of a `windowed` table while the rows scroll, and
  *   the arrow keys reach it after the last row.
- * - In `mode="server"` the table holds one page, so it adds nothing up. A
- *   function still draws, given the page's rows, and can return your server's
- *   answer for its `group`.
+ * - In `mode="server"`, and while `load-more` is set, the table holds a part of
+ *   the rows, so it adds nothing up. A function still draws, given the rows
+ *   there are, and can return your server's answer for its `group`.
  * - A tree grid draws no summary row, since a parent often holds the sum of its
  *   children. An export and a copy hold the rows alone.
  *
@@ -3116,22 +3116,22 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * where some are selected, and otherwise the value in the cell that holds
    * focus. Control or Command with C in the grid does this.
    */
-  private copyCells(place: { column: number; row: number }): void {
+  private copyCells(place: { cell: HTMLElement; column: number; row: number }): void {
     let text: string
     if (this.chosen.size > 0) {
       text = this.exportRows({ format: 'tsv', rows: 'selected' })
     } else {
       const column = this.shownColumns[place.column - this.lead]
       const row = this.drawnPage[place.row]
-      if (!column || !row || column.field === '') {
+      const total = place.row === this.summaryAt
+      if (!total && (!column || !row || column.field === '')) {
         return
       }
+      const shown =
+        total || !column || !row ? (place.cell.textContent ?? '').trim() : this.shownOf(column, row)
       /* Through the TSV writer, so a pasted cell is guarded as a pasted row is. */
       text =
-        exportText(
-          { fields: [''], headings: [''], rows: [[this.shownOf(column, row)]] },
-          'tsv',
-        ).split('\r\n')[1] ?? ''
+        exportText({ fields: [''], headings: [''], rows: [[shown]] }, 'tsv').split('\r\n')[1] ?? ''
     }
     navigator.clipboard?.writeText(text).catch(() => undefined)
   }
@@ -5210,7 +5210,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
           id=${id}
           aria-colspan=${lead?.cells ?? this.cellCount}
           data-pin=${lead?.pinned ? 'start' : nothing}
-          style=${lead ? `--data-table-span: ${lead.cells}` : nothing}
+          ?data-indented=${lead?.indented}
+          style=${lead?.style ?? nothing}
           ><span part="band-name" id=${named ? `${id}-name` : nothing}>${band.label}</span> <span part="band-count" id=${named ? `${id}-count` : nothing}>${formatWords(
             this,
             'groupCountLabel',
@@ -5223,13 +5224,14 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /**
    * Whether a column has an answer to give: its `summary` is a function, or
-   * names a sum the table can work out. In `server` mode it holds one page of
-   * the result, and a page's sum under the word Total is wrong, so there a name
-   * draws nothing.
+   * names a sum the table can work out. In `server` mode, and while more rows
+   * wait behind `load-more`, it holds a part of the result, and a part's sum
+   * under the word Total is wrong, so there a name draws nothing.
    */
   private sums(column: HelixHeadlessTableColumn): boolean {
     return (
-      typeof column.summary === 'function' || (Boolean(column.summary) && this.mode !== 'server')
+      typeof column.summary === 'function' ||
+      (Boolean(column.summary) && this.mode !== 'server' && !this.loadMore)
     )
   }
 
@@ -5284,22 +5286,31 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * that one's answer shares the cell.
    *
    * It covers the columns before the first that adds up, and stops at the
-   * pinned ones, since past them it would lie over what scrolls.
+   * pinned ones, since past them it would lie over what scrolls. The cells
+   * before the first column scroll away, so beside pinned columns the name
+   * starts after them, and the cell slides out by their width.
    */
   private get summaryLead(): {
     cells: number
     columns: number
+    indented: boolean
     pinned: boolean
+    style: string
     value: HelixHeadlessTableColumn | undefined
   } {
     const shown = this.shownColumns
     const first = shown.findIndex((column) => this.sums(column))
     const pins = shown.filter((column) => this.pinnedState[column.field] === 'start').length
     const columns = Math.max(1, pins > 0 ? Math.min(first, pins) : first)
+    const cells = this.lead + columns
+    const indented = pins > 0 && this.lead > 0
+    const offset = indented ? `; --data-table-pin-offset: ${-this.leadWidth}px` : ''
     return {
-      cells: this.lead + columns,
+      cells,
       columns,
+      indented,
       pinned: pins > 0,
+      style: `--data-table-span: ${cells}${offset}`,
       value: first === 0 ? shown[0] : undefined,
     }
   }
@@ -5360,7 +5371,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         tabindex=${stop >= 0 && stop < lead.cells ? '0' : '-1'}
         data-column="0"
         data-pin=${lead.pinned ? 'start' : nothing}
-        style=${`--data-table-span: ${lead.cells}`}
+        ?data-indented=${lead.indented}
+        style=${lead.style}
         >${this.summaryLabel}${isDrawn(first) ? html`<span part="summary-value">${this.isolated(first)}</span>` : nothing}</span
       >${this.renderSummaries('summary-cell', summed, lead, stop)}</div>`
   }
@@ -5830,6 +5842,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   /** How far each pinned column stays from its end of the row, by field, as last measured. */
   private pinOffsets: ReadonlyMap<string, number> = new Map()
 
+  /** How wide the cells before the first column are together, as last measured beside pinned ones. */
+  private leadWidth = 0
+
   /**
    * Measures the pinned columns and works out how far each stays from its end
    * of the row: the width of the pinned columns before it on that end. Draws
@@ -5850,8 +5865,13 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const same =
       next.size === this.pinOffsets.size &&
       [...next].every(([field, offset]) => this.pinOffsets.get(field) === offset)
-    if (!same) {
+    const before = next.size > 0 ? this.renderRoot.querySelector?.('[part="head"]')?.children : []
+    const leadWidth = [...(before ?? [])]
+      .slice(0, this.lead)
+      .reduce((width, cell) => width + cell.getBoundingClientRect().width, 0)
+    if (!same || leadWidth !== this.leadWidth) {
       this.pinOffsets = next
+      this.leadWidth = leadWidth
       this.requestUpdate()
     }
   }

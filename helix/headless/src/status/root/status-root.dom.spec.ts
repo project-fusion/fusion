@@ -63,3 +63,14 @@ describe('status', () => {
     expect(slot?.querySelector('[part="dot"]')).not.toBeNull()
   })
 })
+
+test('a cleared label leaves the dot out of what is read', async () => {
+  const status = (await mount(
+    '<helix-headless-status label="Live"></helix-headless-status>',
+  )) as HTMLElement & { updateComplete: Promise<unknown> }
+  status.removeAttribute('label')
+  await status.updateComplete
+  const mark = status.shadowRoot?.querySelector('[part="mark"]')
+  expect(mark?.hasAttribute('role')).toBe(false)
+  expect(mark?.getAttribute('aria-hidden')).toBe('true')
+})

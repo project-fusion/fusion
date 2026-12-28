@@ -1373,6 +1373,12 @@ slot[name="error"]::slotted(*) {
   inset-inline-start: var(--data-table-pin-offset, 0px);
 }
 
+/* The name starts at the first pinned column, past the cells that scroll away.
+   The host is named so this holds over an inset table's own padding. */
+:host :is([part="band"], [part="summary"]) > [data-indented][data-pin="start"] {
+  padding-inline-start: calc(var(--data-table-pin-offset, 0px) * -1);
+}
+
 :is([part="band"], [part="summary"]) > [data-pin="end"] {
   inset-inline-end: var(--data-table-pin-offset, 0px);
 }

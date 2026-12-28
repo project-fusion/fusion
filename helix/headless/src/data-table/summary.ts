@@ -6,7 +6,7 @@
  * decides which rows, and where the answer is drawn.
  */
 
-import { type DataRow, sort } from '@fusion.dev/helix-core'
+import { type DataRow, leading } from '@fusion.dev/helix-core'
 import type { ColumnSummaryContext } from '../table/column/column-summary.js'
 
 const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === ''
@@ -105,9 +105,7 @@ export class Summary implements ColumnSummaryContext {
         direction === 'asc' ? Math.min(end, value) : Math.max(end, value),
       )
     }
-    const rows = values.map((value) => ({ value }))
-    const axes = [{ field: 'value', order: (row: DataRow) => row.value }]
-    return sort(rows, { direction, field: 'value' }, axes)[0]?.value
+    return leading(values, direction)
   }
 }
 

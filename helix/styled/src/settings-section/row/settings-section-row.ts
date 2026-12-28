@@ -23,7 +23,7 @@ import { styles } from './settings-section-row.css.js'
  * a group of controls, which a label cannot name, set `label` on the row and
  * the same words as the group's `aria-label`.
  *
- * @since 0.317.0
+ * @since 0.319.0
  * @status experimental
  * @documentation https://fusion.dev/design/components/settings-section
  *

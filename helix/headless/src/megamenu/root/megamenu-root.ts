@@ -453,7 +453,9 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
     const linked = [...this.querySelectorAll(CURRENT)].some(
       (link) => !link.closest('[slot="trigger"]'),
     )
-    this.toggleState('current', this.current !== undefined || linked)
+    /* `false` and an empty property say it is not current, as the attribute's `false` does. */
+    const own = Boolean(this.current) && String(this.current) !== 'false'
+    this.toggleState('current', own || linked)
   }
 
   /** Shuts it and puts the reader back where they were. */

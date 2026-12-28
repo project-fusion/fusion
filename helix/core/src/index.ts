@@ -810,6 +810,7 @@ export {
   type DataRow,
   filter,
   format,
+  leading,
   type Ordered,
   ordered,
   parse,

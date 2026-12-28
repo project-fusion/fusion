@@ -372,14 +372,16 @@ export class HelixHeadlessTableColumn extends HelixElement {
    *
    * It is drawn under the column in a row after the last one, and in the band
    * of each group. It reads the value the column sorts by, so a cell that shows
-   * "2.4 MB" adds up its bytes.
+   * "2.4 MB" adds up its bytes. A value that is no number, such as `1,200`
+   * with its comma, is left out of `sum` and `average`.
    *
    * Set a function for a sum of your own, or to write one as the cells do. It
    * is given each of the five, the `rows`, and the `group`'s key, and returns
-   * anything a Lit template can render, or nothing to draw nothing there:
+   * anything a Lit template can render, or nothing to draw nothing there.
+   * `sum` and `average` are `undefined` where no value is a number:
    *
    * ```js
-   * column.summary = ({ sum }) => money(sum)
+   * column.summary = ({ sum }) => money(sum ?? 0)
    * ```
    *
    * A `Table` ignores it, since its cells are markup you wrote.

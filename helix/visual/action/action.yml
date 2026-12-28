@@ -402,6 +402,8 @@ runs:
           ${{ inputs.mode == 'accept' && format('Accepted by `helix visual accept` from the captures of run {0}, on `{1}`.', inputs.run, github.ref_name) || format('Taken by the `retake` of `helix visual` on `{0}`.', github.ref_name) }}
 
           **Look at each changed picture before approving.** A baseline is what every later run is compared to, so approving a regression here makes it the expected result. A change to `visual.fingerprint.json` is a change to the environment the baselines are compared in.
+
+          ${{ inputs.token == github.token && 'GitHub starts no check on a pull request opened with the job''s own token. Close this pull request and open it again to start its checks.' || '' }}
         branch: ${{ inputs.branch }}
         commit-message: ${{ steps.deliver.outputs.message }}
         title: ${{ steps.deliver.outputs.message }}

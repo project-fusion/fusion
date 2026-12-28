@@ -66,3 +66,26 @@ describe('a change to a sentence', () => {
     expect(read('word '.repeat(700), 'word '.repeat(701))).toBeUndefined()
   })
 })
+
+describe('what is one piece', () => {
+  const drawn = (from: string, to: string): string =>
+    (textPieces(from, to) ?? [])
+      .map(({ kind, text }) =>
+        kind === 'same' ? text : kind === 'removed' ? `[-${text}]` : `[+${text}]`,
+      )
+      .join('')
+
+  test('an emoji, with its skin tone and its joiners, and a flag', () => {
+    expect(drawn('Ship it 👩‍💻 today please', 'Ship it 👨‍💻 today please')).toBe(
+      'Ship it [-👩‍💻][+👨‍💻] today please',
+    )
+    expect(drawn('Great work 👍🏻 everyone', 'Great work 👍🏿 everyone')).toBe(
+      'Great work [-👍🏻][+👍🏿] everyone',
+    )
+    expect(drawn('Flight to 🇺🇸 today', 'Flight to 🇺🇦 today')).toBe('Flight to [-🇺🇸][+🇺🇦] today')
+  })
+
+  test('a Thai character with its marks', () => {
+    expect(drawn('ร้านเปิดทุกวันจันทร์ถึงศุกร์', 'ร้านเปิดทุกวันจันทร์ถึงเสาร์')).toStartWith('ร้านเปิดทุกวันจันทร์ถึง[-')
+  })
+})

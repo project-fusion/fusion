@@ -146,6 +146,10 @@ describe('the summary row', () => {
 
   test('is reached by the arrow keys after the last row, its name one stop', async () => {
     const element = await table('load-more')
+    /* A function draws while more rows wait, and a named sum does not. */
+    const size = element.querySelector('[field="size"]') as Column
+    size.summary = ({ sum }: ColumnSummaryContext) => sum
+    await settle(element)
     const press = async (key: string, extra: KeyboardEventInit = {}): Promise<string> => {
       const from = root(element).activeElement as HTMLElement
       from.dispatchEvent(
@@ -215,5 +219,36 @@ describe("a group's band", () => {
       .map((id) => words(root(element).getElementById(id) as HTMLElement))
     expect(named).toEqual(['todo', '2 rows'])
     expect(group.querySelector('[part="summary-value"]')?.textContent).toBe('11')
+  })
+})
+
+describe('a total', () => {
+  const total = (element: Table): string[] =>
+    [...root(element).querySelectorAll('[part="summary"] > *')].map(words)
+
+  test('waits while more rows are behind the button', async () => {
+    expect(total(await table('load-more'))).toEqual([])
+    expect(total(await table())).toEqual(['Total', '19'])
+  })
+
+  test('is copied from the cell with focus', async () => {
+    const wrote: string[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => wrote.push(text) },
+    })
+    const element = await table()
+    const cell = root(element).querySelector('[part="summary-cell"]') as HTMLElement
+    cell.focus()
+    cell.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        ctrlKey: true,
+        key: 'c',
+      }),
+    )
+    expect(wrote).toEqual(['19'])
   })
 })

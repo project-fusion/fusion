@@ -68,6 +68,9 @@ const MOVES = new Set([...FIELD_MOVES, 'End', 'Home'])
 /** How many rows a page key moves where the list has no height to measure. */
 const PAGE = 10
 
+/** Whether an option is kept by a filter: its words, the filter, and the option. */
+export type OptionMatch = (text: string, filter: string, option: { value: string }) => boolean
+
 /**
  * One option as the list reads it: an element of the consumer's, or a record
  * of `items`, which is never a link.
@@ -339,13 +342,14 @@ export class HelixHeadlessListbox extends MixinVoice(
    * Whether an option is kept by the filter: a function given the option's
    * words and the filter, trimmed, that returns `true` to keep it showing, as
    * React Aria's `Autocomplete` takes `filter`. For matching that ignores
-   * accents, matches the start of each word, or matches out of order.
+   * accents, matches the start of each word, or matches out of order. The
+   * option itself comes third, for matching by its `value`.
    *
    * Absent, an option is kept where its words hold the filter, in any case. A
    * property only, there being no way to write a function in markup.
    */
   @property({ attribute: false })
-  filterMatch?: ((text: string, filter: string) => boolean) | undefined
+  filterMatch?: OptionMatch | undefined
 
   /**
    * The options as data, for a list too long to draw whole: each a value,
@@ -1245,8 +1249,13 @@ export class HelixHeadlessListbox extends MixinVoice(
     const typed = this.filter.trim()
     const needle = typed.toLowerCase()
     const chosen = new Set(this.values)
+    const match = this.filterMatch
     for (const option of this.entries) {
-      option.hidden = !filterKeeps(option.text, typed, this.filterMatch)
+      option.hidden = !filterKeeps(
+        option.text,
+        typed,
+        match && ((text, filter) => match(text, filter, option)),
+      )
       option.selected = chosen.has(option.value)
     }
 

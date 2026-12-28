@@ -18,7 +18,7 @@ import { styles } from './suggestions-root.css.js'
  * Select and Combobox, and on a touch screen each is at least 44 pixels tall.
  * A description that is too long for its row ends in an ellipsis.
  *
- * @since 0.317.0
+ * @since 0.319.0
  * @status experimental
  * @category forms
  * @aliases Mentions, Slash commands

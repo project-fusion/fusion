@@ -13,6 +13,10 @@ import { property } from 'lit/decorators.js'
 /** A currency's code, which `Intl` throws on in any other shape. */
 const CODE = /^[a-z]{3}$/i
 
+/** An amount there is. `null` from data and `NaN` from a sum are none, and never a price of 0. */
+const known = (amount: number | null | undefined): number | undefined =>
+  typeof amount === 'number' && Number.isFinite(amount) ? amount : undefined
+
 /**
  * @summary An amount of money, with the price it was, and terms under it.
  *
@@ -33,7 +37,7 @@ const CODE = /^[a-z]{3}$/i
  *
  * With no `amount`, it draws the description alone.
  *
- * @since 0.317.0
+ * @since 0.319.0
  * @status experimental
  * @category typography
  * @aliases Amount, Cost, Money, Sale price
@@ -107,16 +111,21 @@ export class HelixHeadlessPrice extends HelixElement {
   }
 
   protected override render(): TemplateResult {
-    const { amount, compareAt } = this
-    const was = amount !== undefined && compareAt !== undefined && compareAt > amount
+    const amount = known(this.amount)
+    const compareAt = known(this.compareAt)
+    const now = amount === undefined ? '' : this.write(amount)
+    const before = compareAt === undefined ? '' : this.write(compareAt)
+    /* Two amounts that round to the same price are no sale. */
+    const was =
+      amount !== undefined && compareAt !== undefined && compareAt > amount && before !== now
     return html`${
       amount === undefined
         ? nothing
         : html`<div part="prices"><span part="amount">${
             was ? html`<span data-spoken>${this.saleLabel} </span>` : nothing
-          }${this.write(amount)}</span>${
+          }${now}</span>${
             was
-              ? html` <del part="compare"><span data-spoken>${this.compareLabel} </span>${this.write(compareAt)}</del>`
+              ? html` <del part="compare"><span data-spoken>${this.compareLabel} </span>${before}</del>`
               : nothing
           }</div>`
     }<slot name="description" part="description"></slot>`

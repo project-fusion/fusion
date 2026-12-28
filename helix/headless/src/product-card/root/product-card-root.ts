@@ -1,5 +1,5 @@
 import { auditChildren, customElement, HelixElement } from '@fusion.dev/helix-core'
-import { html, type PropertyValues, type TemplateResult } from 'lit'
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 
 /**
@@ -23,7 +23,7 @@ import { property, state } from 'lit/decorators.js'
  * **The link is the product's name**, so a list of links reads as a list of
  * products. Slot a heading into `label` where the cards are sections of a page.
  *
- * @since 0.317.0
+ * @since 0.319.0
  * @status experimental
  * @category layout
  * @aliases Item card, Shop card, Store card
@@ -66,6 +66,14 @@ export class HelixHeadlessProductCard extends HelixElement {
   @property()
   label = ''
 
+  /** The `rel` of the card's link. You set it yourself, as on an anchor. */
+  @property()
+  rel = ''
+
+  /** Where the link opens, such as `_blank`. */
+  @property()
+  target = ''
+
   /** Whether the photo is taller than it is wide, once it has arrived. */
   @state()
   private tall = false
@@ -84,6 +92,8 @@ export class HelixHeadlessProductCard extends HelixElement {
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed)
     auditChildren(this, 'price', 'price', 'it shows no price')
+    /* A hydrated slot was filled before any listener was bound. */
+    this.readMedia()
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -91,14 +101,27 @@ export class HelixHeadlessProductCard extends HelixElement {
     this.toggleState('fills', this.fit ? this.fit === 'cover' : this.tall)
   }
 
+  /** The elements in the `media` slot. */
+  private get media(): Element[] {
+    return [...this.children].filter((child) => child.slot === 'media')
+  }
+
+  /** Another image in the card, such as a color among the options, says nothing of the photo. */
   private readonly handleLoad = (event: Event): void => {
-    this.measure(event.target)
+    const photo = event.target as Node
+    if (this.media.some((media) => media.contains(photo))) {
+      this.measure(photo)
+    }
   }
 
   /** A photo in the browser's cache may have loaded before the card did. */
-  private readonly handleMedia = (event: Event): void => {
-    for (const media of (event.target as HTMLSlotElement).assignedElements()) {
-      this.measure(media)
+  private readonly readMedia = (): void => {
+    const { media } = this
+    if (media.length === 0) {
+      this.tall = false
+    }
+    for (const photo of media) {
+      this.measure(photo.querySelector('img') ?? photo)
     }
   }
 
@@ -112,8 +135,8 @@ export class HelixHeadlessProductCard extends HelixElement {
 
   protected override render(): TemplateResult {
     const name = html`<slot name="label">${this.label}</slot>`
-    return html`<div part="tile"><slot name="media" @slotchange=${this.handleMedia}></slot></div>
-      <div part="label">${this.href ? html`<a part="link" href=${this.href}>${name}</a>` : name}</div>
+    return html`<div part="tile"><slot name="media" @slotchange=${this.readMedia}></slot></div>
+      <div part="label">${this.href ? html`<a part="link" href=${this.href} rel=${this.rel || nothing} target=${this.target || nothing}>${name}</a>` : name}</div>
       <slot name="price"></slot>
       <div part="details"><slot></slot></div>`
   }
