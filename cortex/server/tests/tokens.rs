@@ -572,6 +572,55 @@ async fn get(server: &Server, path: &str, bearer: Option<&str>) -> (StatusCode, 
 }
 
 #[tokio::test]
+async fn a_client_the_host_names_gets_a_member_token_and_nothing_of_a_sources() {
+    let agent = ("agent-alice", sign_in("alice", Some("agent-client")));
+    let world = world_with(keys("k1"), &[agent]);
+    let agent = Some("agent-alice");
+    let (status, _) = exchange(&world.server, "/v1/token", agent, world.acme).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "not until it is named");
+
+    let server = world.server.also_from("agent-client").also_from("");
+    let (status, answer) = exchange(&server, "/v1/token", agent, world.acme).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["kind"], "member");
+    let (status, _) = get(&server, "/v1/organizations", agent).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Not a source's token, a request for one, or a page's token.
+    for (route, asked) in [
+        (
+            "/v1/source-token",
+            json!({ "organization": world.acme, "source": "work" }),
+        ),
+        (
+            "/v1/source-requests",
+            json!({
+                "organization": world.acme,
+                "source": "work",
+                "scopes": ["workspace"],
+                "kinds": ["issue"],
+            }),
+        ),
+        ("/v1/view-token", json!({ "organization": world.acme })),
+    ] {
+        let request = Request::post(route)
+            .header("authorization", "Bearer agent-alice")
+            .body(Bytes::from(asked.to_string()))
+            .unwrap();
+        let (status, refused) = call(&server, request).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{route} {refused}");
+    }
+
+    // The Cortex client's sign-in goes on as before, and no other's starts.
+    let (status, _) = exchange(&server, "/v1/token", Some("cli-alice"), world.acme).await;
+    assert_eq!(status, StatusCode::OK);
+    for other in ["folio-alice", "page-alice"] {
+        let (status, _) = exchange(&server, "/v1/token", Some(other), world.acme).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{other}");
+    }
+}
+
+#[tokio::test]
 async fn a_service_says_how_to_sign_in_only_where_its_host_told_it() {
     let world = world(keys("k1"));
     let (status, _) = get(&world.server, "/v1/sign-in", None).await;

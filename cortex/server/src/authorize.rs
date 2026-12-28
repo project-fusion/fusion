@@ -38,8 +38,9 @@ pub struct Member {
     pub signed_in_at: DateTime<Utc>,
     /// The platform's id of the client the sign-in token was issued to
     /// (`client_id`), or `None` for a person's own session. The service
-    /// itself checks it: only the Cortex client's sign-in becomes a member
-    /// token, and only a session with no client a view token.
+    /// itself checks it: only the sign-in of the Cortex client, or of one the
+    /// host named with [`Server::also_from`](crate::Server::also_from),
+    /// becomes a member token, and only a session with no client a view token.
     pub client: Option<String>,
 }
 

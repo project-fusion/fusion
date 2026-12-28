@@ -63,16 +63,16 @@ impl Server {
     }
 
     /// `GET /v1/organizations`: the organizations with hosted memory the
-    /// person belongs to, for a platform sign-in of the Cortex client, which
-    /// has no service token until one is chosen. Another client's sign-in is
-    /// refused, as [`Server::exchange`] refuses it, so no other application
+    /// person belongs to, for a platform sign-in of the Cortex client or one
+    /// the host named beside it, which has no service token until one is
+    /// chosen. Any other client's sign-in is refused, as [`Server::exchange`] refuses it, so no other application
     /// a person signed in to learns where they belong.
     pub(super) async fn organizations(
         &self,
         request: &Request<Bytes>,
     ) -> Result<Response<Body>, Refusal> {
         let held = self.authorizer.memberships(bearer(request)?).await?;
-        if held.client.as_deref() != Some(self.client.as_str()) {
+        if !self.takes(held.client.as_deref()) {
             return Err(Refusal::signed_out(
                 "Only the Cortex client's sign-in lists your organizations.",
             ));
@@ -121,8 +121,9 @@ impl Server {
     /// one organization.
     ///
     /// The service checks the platform token's client itself, whatever the
-    /// authorizer answers: a member token comes only from the Cortex
-    /// client's sign-in, a view token only from a person's own session, which
+    /// authorizer answers: a member token comes only from the sign-in of the
+    /// Cortex client or one the host named with [`Server::also_from`], a
+    /// source token only from the Cortex client's, and a view token only from a person's own session, which
     /// names no client.
     async fn exchange(
         &self,
@@ -157,7 +158,8 @@ impl Server {
         }
         .map_err(hidden)?;
         let client_holds = match kind {
-            Kind::Member | Kind::Source => member.client.as_deref() == Some(self.client.as_str()),
+            Kind::Member => self.takes(member.client.as_deref()),
+            Kind::Source => member.client.as_deref() == Some(self.client.as_str()),
             Kind::View => member.client.is_none(),
         };
         if !client_holds {
