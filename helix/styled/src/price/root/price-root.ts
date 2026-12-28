@@ -8,7 +8,7 @@ import { styles } from './price-root.css.js'
  *
  * @description
  * Set `amount` and `currency`, and the price is written as the reader's locale
- * writes it, such as "$3,080", "3.080 €", or "¥3,080". A whole amount shows no
+ * writes it, such as "$1,450", "1.450 €", or "¥1,450". A whole amount shows no
  * decimals. To show them, as a column of totals does, set
  * `format-options='{"trailingZeroDisplay":"auto"}'`.
  *
@@ -18,7 +18,7 @@ import { styles } from './price-root.css.js'
  * and `compare-label` before the two, since a line through a price says nothing
  * aloud.
  *
- * `description` is for the terms, such as "per camper" or a deposit, on a line of
+ * `description` is for the terms, such as "per person" or a deposit, on a line of
  * their own under the price.
  *
  * It takes the size of the text around it.
@@ -38,7 +38,7 @@ import { styles } from './price-root.css.js'
  * @practice {terms} Put what the amount covers in `description`. - A deposit or "per person" changes what a customer pays.
  * @documentation https://fusion.dev/design/components/price
  *
- * @slot description - The terms of the price, under it, such as "per camper" or a deposit.
+ * @slot description - The terms of the price, under it, such as "per person" or a deposit.
  *
  * @csspart amount - The price it is.
  * @csspart compare - The price it was, a `<del>`.
