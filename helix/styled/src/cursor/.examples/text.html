@@ -1,0 +1,60 @@
+<!-- @summary A person's caret in shared text, whose name folds to a dot two seconds after they stop typing. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+/>
+
+<helix-flex
+  align-items="start"
+  direction="column"
+  gap="md"
+>
+  <div
+    class="page"
+    id="page"
+  >
+    <helix-text
+      as="p"
+      id="words"
+      >The new ledger opens on Monday, and every invoice moves with it. Reports keep their old
+      names until the end of the quarter, so a saved link still opens the page it was made
+      for.</helix-text
+    >
+    <helix-cursor
+      caret
+      id="grace"
+      name="Grace"
+      series="4"
+    ></helix-cursor>
+  </div>
+
+  <helix-button id="move">Move to the next word</helix-button>
+</helix-flex>
+
+<script type="module">
+  const page = document.getElementById('page')
+  const grace = document.getElementById('grace')
+  const text = document.getElementById('words').firstChild
+  let place = text.data.indexOf(' keep')
+
+  // Stands in for an editor reporting where a person's caret is: after a letter.
+  const put = () => {
+    const range = document.createRange()
+    range.setStart(text, place - 1)
+    range.setEnd(text, place)
+    const letter = range.getBoundingClientRect()
+    const box = page.getBoundingClientRect()
+    grace.lineHeight = letter.height
+    grace.x = letter.right - box.left - page.clientLeft
+    grace.y = letter.top - box.top - page.clientTop
+  }
+
+  document.getElementById('move').addEventListener('click', () => {
+    const next = text.data.slice(place).search(/\S(?=\s|$)/)
+    place = next < 0 ? 1 : place + next + 1
+    put()
+  })
+
+  // Places it once the text is laid out, and again when its lines wrap anew.
+  new ResizeObserver(put).observe(page)
+</script>
