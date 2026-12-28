@@ -50,6 +50,7 @@ import {
   withAncestors,
   written,
 } from '../rows.js'
+import { Unfold } from '../unfold.js'
 
 /** What a `renderValue` function is told about the entry it draws. */
 export interface ObjectInspectorEntry {
@@ -155,6 +156,8 @@ const kindOf = (value: unknown): ObjectInspectorEntry['type'] => {
  * key. Filtering and copying still read the value itself.
  *
  * `windowed` draws only the rows in view, for values with thousands of entries.
+ * A windowed tree opens and closes its branches at once, and so does a branch of
+ * more than 400 rows.
  *
  * @since 0.1.0
  * @status stable
@@ -224,6 +227,8 @@ const kindOf = (value: unknown): ObjectInspectorEntry['type'] => {
  * @csspart value - What `renderValue` drew for an entry, in place of its own drawing.
  *
  * @cssproperty --object-inspector-level - How deep a row is, from 0 at the root, for indenting it.
+ * @cssproperty --object-inspector-open-duration - How long a branch takes to open or close. Unset, it opens at once.
+ * @cssproperty --object-inspector-open-easing - The curve a branch opens and closes on. Unset, it is `ease`.
  *
  * @cssstate empty - While the tree has no entries to show: no value, or a filter that matched none.
  * @cssstate filtered - While `filter` holds text.
@@ -566,6 +571,9 @@ export class HelixHeadlessObjectInspector extends HelixElement {
 
   private readonly copier = new CopyController(this)
 
+  /** Opens and closes branches over time, where the sheet times it. */
+  private readonly unfold = new Unfold()
+
   /**
    * Opens every branch shallower than `defaultDepth`.
    *
@@ -642,7 +650,22 @@ export class HelixHeadlessObjectInspector extends HelixElement {
       wanted !== undefined ||
       ['active', 'defaultDepth', 'expanded', 'filter', 'opened'].some((name) => changed.has(name))
     ) {
+      const drawn = this.rows
       this.rows = flatten(this.root, this.opened, this.found)
+      /* Only branches opening and closing in the same value move. A row a
+         script asked for by path is scrolled to, so it is in its place at once,
+         and a windowed tree measures the rows it draws. */
+      if (
+        this.hasUpdated &&
+        !fresh &&
+        wanted === undefined &&
+        !this.windowed &&
+        !changed.has('filter')
+      ) {
+        this.unfold.record(this.partNamed('tree'), drawn, this.rows)
+      } else {
+        this.unfold.clear()
+      }
       this.cursor = cursorFor(this.rows, wanted ?? was, this.cursor, changed.has('filter'))
     }
     if (changed.has('filter') && this.hasUpdated) {
@@ -696,6 +719,13 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     if (this.windowed) {
       this.virtualize.measure()
     }
+    this.unfold.play(this.partNamed('tree'), this.rows, () => {
+      const style = getComputedStyle(this)
+      return {
+        duration: style.getPropertyValue('--object-inspector-open-duration'),
+        easing: style.getPropertyValue('--object-inspector-open-easing'),
+      }
+    })
     if (this.revealing) {
       this.revealing = false
       this.reveal()
