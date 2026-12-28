@@ -35,6 +35,19 @@ pub(super) fn drop_summaries(why: &mut Value) {
     }
 }
 
+/// Refuses `what`, which takes more than one item and cannot be undone, to a
+/// caller who signed in longer ago than [`CONFIRM_WITHIN`].
+fn recent(on: &On<'_>, what: &str) -> Result<(), Refusal> {
+    if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+        return Err(Refusal::new(
+            403,
+            "step_up",
+            format!("{what} needs a sign-in in the last ten minutes: sign in again."),
+        ));
+    }
+    Ok(())
+}
+
 impl Server {
     /// `DELETE episodes/{id}`: its author, an owner or an admin forgets an
     /// episode, and every fact resting on it alone.
@@ -76,6 +89,7 @@ impl Server {
                 "Only an owner or admin forgets one person's memory.",
             ));
         }
+        recent(on, "Forgetting a person")?;
         if !crate::http::plain_account(account) {
             return Err(Refusal::not_found("No such account."));
         }
@@ -173,6 +187,7 @@ impl Server {
                 "Only an owner or admin forgets what sources wrote from a person.",
             ));
         }
+        recent(on, "Forgetting a person")?;
         if !sources::plain_principal(principal) {
             return Err(Refusal::not_found("No such principal."));
         }
@@ -190,13 +205,7 @@ impl Server {
                 "Only an owner or admin forgets a source.",
             ));
         }
-        if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
-            return Err(Refusal::new(
-                403,
-                "step_up",
-                "Forgetting a source needs a sign-in in the last ten minutes: sign in again.",
-            ));
-        }
+        recent(on, "Forgetting a source")?;
         let author = sources::author(name);
         let written = on.store.authored(&author).await.map_err(stored)?;
         let owned = on.store.owned(&author).await.map_err(stored)?;
@@ -243,6 +252,7 @@ impl Server {
                 "Only an owner or admin forgets a source's batch.",
             ));
         }
+        recent(on, "Forgetting a batch")?;
         let (_, gone) = Self::forget_written(on, sources::Which::Batch(name, batch)).await?;
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))

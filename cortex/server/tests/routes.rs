@@ -5692,3 +5692,35 @@ async fn a_graph_too_large_to_send_is_refused_before_it_is_read() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn forgetting_a_person_or_a_call_needs_a_recent_sign_in() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(100).await;
+        let one = json!([item(
+            "pr:1",
+            "pr",
+            "helix",
+            "Alice wrote one.",
+            "account:alice"
+        )]);
+        let (status, sent) = world.sends(&token, one).await;
+        assert_eq!(status, StatusCode::OK, "{sent}");
+        let batch = format!("sources/feed/batches/{}", sent["batch"].as_str().unwrap());
+        for path in ["authors/alice", "principals/account%3Aalice", &batch] {
+            let (status, answer) = world
+                .call("old-carol", Method::DELETE, path, json!({}))
+                .await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{path}: {answer}");
+            assert_eq!(answer["error"]["code"], "step_up", "{path}: {answer}");
+        }
+        assert_eq!(store.authored("source:feed").await.unwrap().len(), 1);
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, &batch, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert!(store.authored("source:feed").await.unwrap().is_empty());
+    })
+    .await;
+}
