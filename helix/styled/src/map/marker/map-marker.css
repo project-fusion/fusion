@@ -353,10 +353,11 @@
 /* **Its names wrap**, a cluster's being a list: a line as long as twelve
    places' names ran off the map. */
 :host(:state(cluster)) [part="label"] {
-  /* As wide as the names, up to a measure, and only then wrapped: left to
-     shrink, a label beside the point wrapped at every word. */
+  /* As wide as the names, up to a measure that grows with their text, and
+     only then wrapped: left to shrink, a label beside the point wrapped at
+     every word. */
   inline-size: max-content;
-  max-inline-size: 16rem;
+  max-inline-size: 20em;
   white-space: normal;
 }
 

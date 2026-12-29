@@ -668,13 +668,28 @@ slot[name$="-icon"]::slotted(*) {
   inset-block-end: calc(var(--helix-size-icon-loose) + var(--helix-space-lg));
   inset-inline-start: 50%;
   margin: var(--helix-space-none);
-  max-inline-size: min(80%, 36rem);
+  /* In `em`, so a larger caption keeps as many words to a line. */
+  max-inline-size: min(80%, 42em);
   padding: var(--helix-space-2xs) var(--helix-space-xs);
   position: absolute;
   text-align: center;
   text-wrap: balance;
   transition: inset-block-end var(--helix-duration-fast) var(--helix-easing-standard);
   translate: -50% 0;
+}
+
+/* **Larger where the picture fills the screen**, which is watched from farther
+   away. A phone on its side takes the first step, and a screen with room for
+   it takes the second, still under the twentieth of the picture's height that
+   a browser draws its own captions at. */
+:host(:state(fullscreen)) [part="cue"] {
+  font-size: var(--helix-text-lg);
+}
+
+@media (width >= 64rem) {
+  :host(:state(fullscreen)) [part="cue"] {
+    font-size: var(--helix-text-2xl);
+  }
 }
 
 /* Down where the bar has gone, so a caption is not left floating in the middle
