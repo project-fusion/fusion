@@ -224,8 +224,9 @@ pub fn without_links(text: &str) -> String {
 }
 
 /// Whether a reader cannot see `c`: zero-width and joining characters, the
-/// controls that reorder text, tag characters, variation selectors, and the
-/// private-use areas, the set Hartley's `text::visible` removes.
+/// controls that reorder text, line and paragraph separators, blank braille,
+/// tag characters, variation selectors, and the private-use areas. It holds
+/// every character [`fusion_cortex_core::hidden`] refuses in a shared text.
 fn invisible(c: char) -> bool {
     matches!(
         u32::from(c),
@@ -236,14 +237,16 @@ fn invisible(c: char) -> bool {
             | 0x17B4..=0x17B5
             | 0x180B..=0x180F
             | 0x200B..=0x200F
-            | 0x202A..=0x202E
+            | 0x2028..=0x202E
             | 0x2060..=0x206F
+            | 0x2800
             | 0x3164
             | 0xE000..=0xF8FF
             | 0xFE00..=0xFE0F
             | 0xFEFF
             | 0xFFA0
             | 0xFFF0..=0xFFFB
+            | 0x0001_BCA0..=0x0001_BCA3
             | 0x0001_D173..=0x0001_D17A
             | 0x000E_0000..=0x000E_0FFF
             | 0x000F_0000..=0x0010_FFFF
@@ -293,6 +296,16 @@ mod tests {
             printable("hid\u{200b}den\u{202e}"),
             "hid\\u{200b}den\\u{202e}"
         );
+    }
+
+    #[test]
+    fn a_record_shows_every_character_a_shared_text_may_not_hide() {
+        for c in '\0'..=char::MAX {
+            let alone = c.to_string();
+            if fusion_cortex_core::hidden::hidden(&alone).is_some() {
+                assert_eq!(printable(&alone), format!("\\u{{{:x}}}", u32::from(c)));
+            }
+        }
     }
 
     #[test]
