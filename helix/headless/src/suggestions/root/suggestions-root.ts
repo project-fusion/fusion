@@ -364,6 +364,7 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
       take()
       this.narrowing.flush()
       void this.listbox?.updateComplete.then(() => {
+        this.light()
         const first = this.loading || MOVES.has(press.key) ? undefined : this.active
         if (first && this.open) {
           this.choose(first.value)
@@ -515,6 +516,10 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
     if (!word) {
       return
     }
+    /* Each word starts on the first option, which `light` finds once the list
+       holds the options for it. The list keeps its highlight while its filter is
+       empty, so `/` typed again opened on the command the last word was for. */
+    this.listbox?.highlight('none')
     const value = word.query
     if (this.dispatchEvent(new HelixBeforeFilterEvent({ value }))) {
       if (this.listbox?.requestFilter(value)) {
