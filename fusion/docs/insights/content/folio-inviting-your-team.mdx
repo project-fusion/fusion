@@ -10,8 +10,8 @@ title: Inviting Your Team
 Owners and admins invite people.
 
 1. Open the account menu, and choose **Settings**.
-2. Under your workspace, open **Members and Invitations**, and type the
-   person's email.
+2. Under your workspace, open **Members and Invitations**, choose **Invite**, and
+   type the person's email.
 3. Choose their workspace role: **Member**, **Admin**, or **Owner**. Only an
    owner can invite an owner.
 4. For a member, choose their Folio role. **Folio viewer** is chosen unless
@@ -34,7 +34,7 @@ invitation, only the link in the newest email works.
 | Role | What it may do |
 |---|---|
 | Owner | Everything, including deleting the workspace, inviting owners, and choosing who manages billing |
-| Admin | Invite people, change roles between admin and member, remove members, and add products |
+| Admin | Invite people, change roles between admin and member, remove members, and add or remove products. Removing Folio takes its site offline at once |
 | Member | Work in the products their roles allow, and leave the workspace |
 
 A workspace always keeps one owner. To hand yours over on the Free plan:
@@ -56,7 +56,7 @@ Invitations**.
 |---|---|
 | Folio admin | Everything except billing and deleting the site |
 | Folio editor | Edit, and publish where the workflow allows |
-| Folio client | Approve changes, where the workflow lists clients |
+| Folio client | See drafts and changes, comment, and approve changes where the workflow lists clients |
 | Folio viewer | See drafts and changes, and comment |
 | No Folio access | Does not see Folio |
 

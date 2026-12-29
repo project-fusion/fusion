@@ -30,8 +30,8 @@ admins add a domain that you have registered, such as `www.example.com`.
 3. Folio lists the records the domain needs, each with its **Type**,
    **Name**, and **Value**. Add them where your domain is registered. Each
    value has a button to copy it.
-4. The domain shows **Waiting** until the records are found, then
-   **Live**.
+4. The domain shows **Waiting** until the records are found, then **Live**, or
+   **Main domain** if it is your site's first.
 
 New records can take some time to be found. If a domain stays on **Waiting**,
 write to [support@fusion.dev](mailto:support@fusion.dev) with the domain's name.
@@ -39,4 +39,5 @@ write to [support@fusion.dev](mailto:support@fusion.dev) with the domain's name.
 ## Remove a Domain
 
 Choose **Remove…** beside the domain, then **Remove**. Your site stops
-answering at that domain, and your free address keeps working.
+answering at that domain, and your free address keeps working. A main domain
+that was not added here cannot be removed here.

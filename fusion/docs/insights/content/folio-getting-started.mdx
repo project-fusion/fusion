@@ -80,10 +80,15 @@ how.
 Visitors cannot open a new site until you publish it the first time.
 
 1. In Folio's sidebar, open **Changes**, and open your draft.
-2. Choose **Publish**.
+2. Choose **Publish**, then **Publish Site**.
+
+Your first publish opens every page to visitors, with any sample words still on
+them, so read each page first. If you signed in more than 10 minutes ago, Folio
+asks you to sign in again before it publishes.
 
 To publish the starter site as it is, choose **Publish Site** on Folio's
-**Home**. The button is there while you have no edits waiting.
+**Home**. It opens every page at once, with the sample words. The button is
+there while you have no edits waiting.
 
 Your site's address is then a link on your workspace's **Home**, and in
 **Settings**, under **Products**.

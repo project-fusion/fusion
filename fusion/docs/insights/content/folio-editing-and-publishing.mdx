@@ -29,7 +29,8 @@ Open a change to see what it holds. Choose its name at the top for its menu:
 
 ## Publish
 
-Choose **Publish**. Publish puts the change on your site at once.
+Choose **Publish**. Publish puts the change on your site at once. If you signed
+in more than 10 minutes ago, Folio asks you to sign in again first.
 
 When you publish a page with a new **Page address**, its old addresses send
 visitors to the new one, until another page takes them.
