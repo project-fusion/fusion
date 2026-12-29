@@ -9,6 +9,9 @@ import type { NextConfig } from 'next'
 
 type HeaderRule = Awaited<ReturnType<NonNullable<NextConfig['headers']>>>[number]
 
+/** What stands for Helix's version in `frame.js` while its address is computed. */
+export const VERSION_PLACEHOLDER = '__HELIX_VERSION__'
+
 /** The version `frame.html` asks `frame.js` for, or none where it names none. */
 export const versionIn = (html: string): string | undefined =>
   html.match(/frame\.js\?v=([0-9a-f]+)/)?.[1]

@@ -1,10 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { matchHas } from 'next/dist/shared/lib/router/utils/prepare-destination'
-import { frameScript, frameScriptRules } from './frame-version'
+import { frameScript, frameScriptRules, VERSION_PLACEHOLDER, versionIn } from './frame-version'
 
 const at = mkdtempSync(join(tmpdir(), 'frame-version-'))
 afterAll(() => rmSync(at, { force: true, recursive: true }))
@@ -54,5 +55,30 @@ describe('the preview’s script', () => {
   test('has no rule and no address where the frame is not built', () => {
     expect(frameScriptRules(join(at, 'missing.html'))).toEqual([])
     expect(frameScript(join(at, 'missing.html'))).toBe('')
+  })
+})
+
+/* Reads what `turbo run frame` wrote, which this package's `test` waits for. */
+describe('the built preview', () => {
+  const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
+  const release = JSON.parse(read('../../helix/core/package.json')).version as string
+  const own = `globalThis.helixPreviewVersion??"${release}"`
+
+  test('reports Helix’s version, from the script alone and from its document', () => {
+    expect(read('public/sandbox/frame.js').split(own)).toHaveLength(2)
+    for (const page of ['frame.html', 'restricted.html']) {
+      expect(read(`public/sandbox/${page}`)).toContain(
+        `window.helixPreviewVersion=${JSON.stringify(release)};`,
+      )
+    }
+  })
+
+  test('has an address that a new version alone does not change', () => {
+    const versionless = read('public/sandbox/frame.js').replace(
+      own,
+      own.replace(release, VERSION_PLACEHOLDER),
+    )
+    const hash = createHash('sha256').update(versionless).digest('hex').slice(0, 8)
+    expect(versionIn(read('public/sandbox/frame.html'))).toBe(hash)
   })
 })
