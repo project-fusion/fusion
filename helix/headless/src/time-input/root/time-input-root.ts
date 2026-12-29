@@ -428,10 +428,11 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
 
   /**
    * How far apart the offered times are, in minutes, or in seconds with
-   * `seconds`.
+   * `seconds`. Left out, the list offers a time every 15 minutes, with
+   * `seconds` or without, and the wheels turn by 15 of the unit.
    */
-  @property({ converter: numberConverter('step', 15) })
-  step = 15
+  @property({ converter: numberConverter('step', undefined) })
+  step?: number
 
   /**
    * Whether the field shows the time in the local style or as the value
@@ -839,6 +840,9 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
    * than written, so `tier` resolves it to this tier's own element.
    */
   protected renderPicker(): TemplateResult {
+    /* Fifteen of the seconds `seconds` counts in is 5,760 rows, about 0.8 s to
+       draw. Wheels keep it, since their column of seconds is the step's. */
+    const step = this.step ?? (this.seconds && this.picker !== 'wheels' ? 15 * 60 : 15)
     return html`<${this.tag('time-picker')}
       part="picker"
       exportparts="column: picker-column, column-empty: picker-column-empty, column-error: picker-column-error,
@@ -872,7 +876,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
       now-label=${this.nowLabel}
       ?seconds=${this.seconds}
       ?show-now=${this.showNow}
-      step=${this.step}
+      step=${step}
       .value=${this.picked}
       @helix-before-change=${this.handlePicked}
       @change=${this.stopInner}

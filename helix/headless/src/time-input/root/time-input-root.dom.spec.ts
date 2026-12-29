@@ -327,6 +327,15 @@ describe('a time input with seconds and a clock of its own', () => {
     expect(control(host).value).toBe('2:05:09 PM')
   })
 
+  test('with seconds and no step, the list offers a time every 15 minutes and the wheels keep 15 seconds', async () => {
+    const step = async (attributes: string) =>
+      (part(await field(attributes), 'picker') as HTMLElement & { step: number }).step
+    expect(await step('seconds')).toBe(900)
+    expect(await step('seconds step="15"')).toBe(15)
+    expect(await step('seconds picker="wheels"')).toBe(15)
+    expect(await step('')).toBe(15)
+  })
+
   test('without seconds, a time with them is not one it holds', async () => {
     const host = await field()
     await type(host, '14:05:09')
