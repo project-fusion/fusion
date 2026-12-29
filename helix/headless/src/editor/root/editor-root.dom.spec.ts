@@ -152,6 +152,16 @@ describe('the toolbar', () => {
     expect(host.shadowRoot?.querySelectorAll('[part="divider"]').length).toBe(1)
   })
 
+  test('draws a single tool named in place of its group', async () => {
+    const host = await editor('label="Notes" tools="link bold ordered-list paragraph heading-2"')
+    expect(drawn(host)).toEqual(['block', 'bold', 'link', 'ordered-list'])
+    const options = [...(host.shadowRoot?.querySelectorAll('[part="block-option"]') ?? [])]
+    expect(options.map((option) => option.getAttribute('value'))).toEqual([
+      'paragraph',
+      'heading-2',
+    ])
+  })
+
   test('draws no tools for `none`, and none while `readonly`', async () => {
     const none = await editor('label="Notes" tools="none"')
     expect(drawn(none)).toEqual([])

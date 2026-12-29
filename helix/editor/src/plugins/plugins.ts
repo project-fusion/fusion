@@ -13,7 +13,7 @@ import { keymap } from 'prosemirror-keymap'
 import type { NodeType, Schema } from 'prosemirror-model'
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list'
 import type { Command, EditorState, Plugin } from 'prosemirror-state'
-import { allowedTools, keepAllowed } from '../allowed/allowed.js'
+import { allowedTools, headingTool, keepAllowed } from '../allowed/allowed.js'
 import { blockIds } from '../block-ids/block-ids.js'
 import { editorFrame } from '../connect-editor/connect-editor.js'
 import { editorFind } from '../find/find.js'
@@ -41,6 +41,9 @@ export interface EditorPluginsOptions {
    * What the document allows, as the frame's own `tools` takes it: a list of
    * `block`, `marks`, `link`, `lists`, and `quote`, or `none`. Pass the frame
    * the same list. Absent allows everything.
+   *
+   * A single tool can be named in place of its group, such as `bold link`,
+   * which allows bold and refuses italic.
    *
    * A group left out loses its keys and its Markdown, and a paste loses its
    * marks and blocks and keeps the words. Text already in the document with
@@ -114,9 +117,11 @@ const markdownRules = (schema: Schema, tools: ReadonlySet<EditorTool>): InputRul
   if (nodes.code_block && tools.has('code-block')) {
     rules.push(textblockTypeInputRule(/^```$/, nodes.code_block))
   }
-  if (nodes.heading && tools.has('heading-1')) {
+  const levels = [1, 2, 3, 4, 5, 6].filter((level) => tools.has(headingTool(level)))
+  if (nodes.heading && levels.length > 0) {
+    const marks = levels.map((level) => `#{${level}}`).join('|')
     rules.push(
-      textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (match) => ({
+      textblockTypeInputRule(new RegExp(`^(${marks})\\s$`), nodes.heading, (match) => ({
         level: match[1]?.length ?? 1,
       })),
     )

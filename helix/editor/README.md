@@ -97,6 +97,10 @@ frame.tools = tools
 const plugins = editorPlugins(schema, { tools })
 ```
 
+Name a single tool in place of its group to allow less: `bold link` allows bold
+and refuses italic, and `paragraph heading-2` allows one heading. The names are
+those of `EDITOR_TOOLS`, on the frame and here.
+
 A paste then loses the marks and blocks that are not listed and keeps every
 word: a heading becomes a paragraph, and a list becomes the paragraphs in it.
 Text already in the document stays as it is, and so does what is typed in it.

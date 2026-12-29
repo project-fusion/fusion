@@ -9,15 +9,21 @@ import {
 import { Plugin } from 'prosemirror-state'
 import { type EditorTool, TOOL_GROUPS } from '../tools/tools.js'
 
-/** The tools a list of groups allows, or every tool where there is no list. Undo and redo are always allowed. */
+/** The tools a list of groups and single tools allows, or every tool where there is no list. Undo and redo are always allowed. */
 export const allowedTools = (groups: string | undefined): ReadonlySet<EditorTool> => {
   const named = groups?.split(/\s+/)
   return new Set(
     Object.entries(TOOL_GROUPS).flatMap(([group, tools]) =>
-      !named || group === 'history' || named.includes(group) ? tools : [],
+      !named || group === 'history' || named.includes(group)
+        ? tools
+        : tools.filter((tool) => named.includes(tool)),
     ),
   )
 }
+
+/** The tool that makes a heading. The toolbar has three, and a deeper heading goes with the third. */
+export const headingTool = (level: number): EditorTool =>
+  level <= 1 ? 'heading-1' : level === 2 ? 'heading-2' : 'heading-3'
 
 /** The tool that makes each mark and block, by its name in the schema. A name not here has no tool, and is always allowed. */
 const MARK_TOOLS: Record<string, EditorTool> = {
@@ -31,8 +37,6 @@ const BLOCK_TOOLS: Record<string, EditorTool> = {
   blockquote: 'quote',
   bullet_list: 'bullet-list',
   code_block: 'code-block',
-  heading: 'heading-1',
-  list_item: 'bullet-list',
   ordered_list: 'ordered-list',
 }
 
@@ -60,11 +64,17 @@ export const allowedSlice = (
   schema: Schema,
   tools: ReadonlySet<EditorTool>,
 ): Slice => {
-  const allows = (names: Record<string, EditorTool>, name: string): boolean => {
-    const tool = names[name]
-    return !tool || tools.has(tool)
-  }
-  const markAllowed = (mark: Mark): boolean => allows(MARK_TOOLS, mark.type.name)
+  const has = (tool: EditorTool | undefined): boolean => !tool || tools.has(tool)
+  const markAllowed = (mark: Mark): boolean => has(MARK_TOOLS[mark.type.name])
+  /** Whether a block stays. A list's item goes with its list. */
+  const blockAllowed = (node: Node, listGone: boolean): boolean =>
+    node.type.name === 'list_item'
+      ? !listGone && (tools.has('bullet-list') || tools.has('ordered-list'))
+      : has(
+          node.type.name === 'heading'
+            ? headingTool(node.attrs.level)
+            : BLOCK_TOOLS[node.type.name],
+        )
 
   /** A text block as paragraphs: one for a heading, and one for each line of code. */
   const paragraphs = (node: Node, type: NodeType, content: Fragment): Node[] => {
@@ -79,7 +89,7 @@ export const allowedSlice = (
       : [type.create({ id: node.attrs.id })]
   }
 
-  const part = (content: Fragment, start: number, end: number): Part => {
+  const part = (content: Fragment, start: number, end: number, listGone = false): Part => {
     const out: Part = { end: 0, nodes: [], start: 0 }
     content.forEach((child, _offset, index) => {
       const node = child.mark(child.marks.filter(markAllowed))
@@ -87,10 +97,16 @@ export const allowedSlice = (
       const openEnd = index === content.childCount - 1 ? end : 0
       let made: Part = { end: openEnd, nodes: [node], start: openStart }
       if (!node.isLeaf) {
-        const inner = part(node.content, Math.max(0, openStart - 1), Math.max(0, openEnd - 1))
+        const stays = blockAllowed(node, listGone)
+        const inner = part(
+          node.content,
+          Math.max(0, openStart - 1),
+          Math.max(0, openEnd - 1),
+          !stays,
+        )
         const inside = Fragment.from(inner.nodes)
         const paragraph = schema.nodes.paragraph
-        if (allows(BLOCK_TOOLS, node.type.name)) {
+        if (stays) {
           /* A block of the page's own may take only what was just replaced in
              it, such as a heading. It gives way to its blocks then. */
           made =
