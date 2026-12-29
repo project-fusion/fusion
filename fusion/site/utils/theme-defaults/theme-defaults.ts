@@ -49,7 +49,8 @@ export interface Settings {
 
 export const INITIAL: Settings = {
   accentHue: 0,
-  allowance: 20,
+  /* As far as the engine turns a status where it is told nothing. */
+  allowance: 45,
   band: '',
   blur: 16,
   bodyFace: '',
@@ -189,7 +190,7 @@ export function intentFrom(settings: Settings, site: 'dark' | 'light' = 'light')
  */
 export const BOUNDS = {
   accentHue: { max: 360, min: 0, step: 15 },
-  allowance: { max: 60, min: 0, step: 10 },
+  allowance: { max: 60, min: 0, step: 5 },
   blur: { max: 40, min: 0, step: 2 },
   chromaScale: { max: 100, min: 0, step: 5 },
   density: { max: 120, min: 80, step: 5 },
