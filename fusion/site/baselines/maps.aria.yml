@@ -209,7 +209,7 @@
     - listitem:
       - paragraph: Interface
       - paragraph: The Frame
-      - text: The box around the map, with a column of controls, keyboard controls, and a footer for the map credit. The controls are zoom buttons, a compass, a 3D button, and a layers menu. Active
+      - text: The box around the map, with a column of controls, keyboard controls, and a footer for the map credit. The controls include zoom buttons, a compass, a 3D button, a layers menu, and a fullscreen button. Active
     - listitem:
       - paragraph: Integration
       - paragraph: The Connector
