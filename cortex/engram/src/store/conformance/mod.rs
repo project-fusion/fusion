@@ -10,7 +10,9 @@ use crate::{Episode, Fact, Scope, Trust};
 
 use forgetting::{
     a_fact_another_episode_supports_outlives_forgetting_one,
-    a_fact_goes_with_the_last_source_the_store_holds, a_lineage_can_be_superseded_by_a_held_fact,
+    a_fact_goes_with_the_last_source_the_store_holds,
+    a_fact_on_no_held_source_outlives_another_forgotten_trace,
+    a_lineage_can_be_superseded_by_a_held_fact,
     a_long_lineage_keeps_one_head_and_forgetting_its_middle_repoints_past_it,
     deleting_a_fact_restores_what_it_superseded,
     forgetting_a_trace_removes_its_episodes_and_the_facts_they_taught,
@@ -82,6 +84,7 @@ pub(crate) async fn run(store: &dyn Store) {
     a_forgotten_fact_leaves_the_graph_with_its_edges(store).await;
     a_replaced_contester_contests_nothing(store).await;
     a_fact_goes_with_the_last_source_the_store_holds(store).await;
+    a_fact_on_no_held_source_outlives_another_forgotten_trace(store).await;
 }
 
 async fn a_fact_takes_the_narrowest_scope_of_its_sources(store: &dyn Store) {

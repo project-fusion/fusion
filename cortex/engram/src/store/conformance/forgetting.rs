@@ -297,18 +297,41 @@ pub(super) async fn forgetting_a_trace_removes_its_episodes_and_the_facts_they_t
 }
 
 /// A source the store does not hold supports nothing: the last one it holds
-/// takes the fact with it.
+/// takes the fact with it, forgotten by its trace or by itself.
 pub(super) async fn a_fact_goes_with_the_last_source_the_store_holds(store: &dyn Store) {
-    let (monday, tuesday) = (Id::new(), Id::new());
-    let first = record_trusted(store, "last held: first", monday, Trust::Workspace).await;
-    let second = record_trusted(store, "last held: second", tuesday, Trust::Workspace).await;
-    let sources = vec![first.id, second.id, Id::new()];
-    let fact = Fact::new("last held", sources, 0.9);
+    for whole in [true, false] {
+        let (monday, tuesday) = (Id::new(), Id::new());
+        let first = record_trusted(store, "last held: first", monday, Trust::Workspace).await;
+        let second = record_trusted(store, "last held: second", tuesday, Trust::Workspace).await;
+        let sources = vec![first.id, second.id, Id::new()];
+        let fact = Fact::new("last held", sources, 0.9);
+        store.assert_fact(&fact, None).await.unwrap();
+        let forget = async |episode: Id, trace: Id| {
+            if whole {
+                store.forget(trace).await.unwrap()
+            } else {
+                store.forget_episode(episode).await.unwrap()
+            }
+        };
+
+        assert_eq!(forget(first.id, monday).await, [first.id]);
+        assert!(held(store, fact.id).await.is_some(), "the second holds it");
+
+        assert_eq!(forget(second.id, tuesday).await, [second.id, fact.id]);
+        assert!(held(store, fact.id).await.is_none());
+    }
+}
+
+/// A fact asserted on sources the store never held rests on nothing that can
+/// be forgotten, and stays as it was given until it is deleted.
+pub(super) async fn a_fact_on_no_held_source_outlives_another_forgotten_trace(store: &dyn Store) {
+    let trace = Id::new();
+    let other = record_trusted(store, "never held: other", trace, Trust::Workspace).await;
+    let fact = Fact::new("never held", vec![Id::new()], 0.9).trusted(Trust::Tool);
     store.assert_fact(&fact, None).await.unwrap();
 
-    assert_eq!(store.forget(monday).await.unwrap(), [first.id]);
-    assert!(held(store, fact.id).await.is_some(), "the second holds it");
+    assert_eq!(store.forget(trace).await.unwrap(), [other.id]);
 
-    assert_eq!(store.forget(tuesday).await.unwrap(), [second.id, fact.id]);
-    assert!(held(store, fact.id).await.is_none());
+    assert_eq!(held(store, fact.id).await.unwrap().trust, Trust::Tool);
+    assert!(store.delete_fact(fact.id).await.unwrap());
 }
