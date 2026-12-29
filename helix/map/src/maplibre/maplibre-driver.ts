@@ -1622,7 +1622,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
         /* Where it is drawn and how deep its tiles go are its source's and
            its place's, so a change to either draws it again. No spaces, which
            count the frames. */
-        const key = `${frames.join(' ')}|${spec.ground ? 'ground' : ''}|${spec.maxZoom ?? ''}`
+        const key = `${frames.join(' ')}|${spec.ground ? 'ground' : ''}|${spec.minZoom ?? ''}|${spec.maxZoom ?? ''}`
         if (drawnExtras.get(spec.id)?.key !== key) {
           takeOffExtra(spec.id)
         }
@@ -1642,6 +1642,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
               map.addSource(name, {
                 ...(spec.attribution ? { attribution: spec.attribution } : {}),
                 ...(spec.maxZoom === undefined ? {} : { maxzoom: spec.maxZoom }),
+                ...(spec.minZoom === undefined ? {} : { minzoom: spec.minZoom }),
                 tileSize: 256,
                 tiles: [url],
                 type: 'raster',
@@ -2000,6 +2001,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
                 ...base.sources,
                 'helix-picture-imagery': {
                   ...(imagery.maxZoom === undefined ? {} : { maxzoom: imagery.maxZoom }),
+                  ...(imagery.minZoom === undefined ? {} : { minzoom: imagery.minZoom }),
                   tileSize: 256,
                   tiles: [imagery.src],
                   type: 'raster',

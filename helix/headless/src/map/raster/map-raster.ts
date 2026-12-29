@@ -27,7 +27,8 @@ const framesConverter = {
  * routes, areas, and place names. Set `ground` to draw them under the roads
  * as well, for imagery of the ground, such as satellite or aerial photographs.
  * Set `max-zoom` to the deepest zoom the provider has tiles for, and the map
- * enlarges those tiles past it. Set `src` to one tile URL with `{z}`, `{x}`,
+ * enlarges those tiles past it. Set `min-zoom` to the shallowest, and the map
+ * draws none of the layer farther out than that. Set `src` to one tile URL with `{z}`, `{x}`,
  * and `{y}` in it, or set `frames` to several, such as the last hour of radar.
  * While `playing` is set, the layer shows the frames in order, `interval`
  * milliseconds each, and starts again from the first.
@@ -121,6 +122,14 @@ export class HelixHeadlessMapRaster extends HelixElement {
    */
   @property({ attribute: 'max-zoom', converter: numberConverter('max-zoom', undefined) })
   maxZoom?: number
+
+  /**
+   * The shallowest zoom the provider has tiles for. Farther out, the map draws
+   * none of the layer, where it would otherwise ask for tiles that do not exist
+   * and keep the closer ones it had already drawn.
+   */
+  @property({ attribute: 'min-zoom', converter: numberConverter('min-zoom', undefined) })
+  minZoom?: number
 
   /** How opaque the tiles are, from `0` to `1`. */
   @property({ converter: numberConverter('opacity', 0.7) })

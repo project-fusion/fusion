@@ -131,7 +131,13 @@ export interface LeafletShapes {
   /** A layer of map tiles from a URL, which a raster layer's frames are drawn in. */
   tileLayer?(
     url: string,
-    options: { attribution?: string; maxNativeZoom?: number; opacity: number; zIndex?: number },
+    options: {
+      attribution?: string
+      maxNativeZoom?: number
+      minZoom?: number
+      opacity: number
+      zIndex?: number
+    },
   ): LeafletTiles
 }
 
@@ -388,7 +394,7 @@ export const leafletDriver = (map: LeafletMap, shapes?: LeafletShapes): MapDrive
             }
             for (const spec of specs) {
               const frames = spec.frames ?? []
-              const key = `${frames.join(' ')}|${spec.maxZoom ?? ''}`
+              const key = `${frames.join(' ')}|${spec.minZoom ?? ''}|${spec.maxZoom ?? ''}`
               let had = rasters.get(spec.id)
               if (had?.key !== key) {
                 for (const tiles of had?.tiles ?? []) {
@@ -400,6 +406,7 @@ export const leafletDriver = (map: LeafletMap, shapes?: LeafletShapes): MapDrive
                     const tiles = make(url, {
                       ...(spec.attribution ? { attribution: spec.attribution } : {}),
                       ...(spec.maxZoom === undefined ? {} : { maxNativeZoom: spec.maxZoom }),
+                      ...(spec.minZoom === undefined ? {} : { minZoom: spec.minZoom }),
                       opacity: 0,
                     })
                     tiles.addTo(map as never)

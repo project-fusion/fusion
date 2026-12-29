@@ -130,7 +130,9 @@ export interface MapDriver {
    * Satellite types draw; without it, only Standard can be drawn.
    */
   previews?(ask: {
-    imagery?: { maxZoom?: number | undefined; src: string } | undefined
+    imagery?:
+      | { maxZoom?: number | undefined; minZoom?: number | undefined; src: string }
+      | undefined
     types: readonly MapType[]
   }): Promise<Partial<Record<MapType, string>>>
   /**
@@ -302,6 +304,8 @@ export interface MapLayerSpec {
   label: string
   /** A raster layer's deepest zoom with tiles, past which a renderer enlarges them. */
   maxZoom?: number | undefined
+  /** A raster layer's shallowest zoom with tiles of its own; farther out, none is drawn. */
+  minZoom?: number | undefined
   /** How opaque a raster layer's tiles are, from `0` to `1`. */
   opacity?: number | undefined
   /**
@@ -566,6 +570,8 @@ interface Layer extends HTMLElement {
     | 'terrain'
   /** A raster layer's deepest zoom with tiles of its own. */
   maxZoom?: number | undefined
+  /** A raster layer's shallowest zoom with tiles of its own. */
+  minZoom?: number | undefined
   /** A points layer's: the property each point is named by. */
   nameKey?: string | undefined
   /** A terrain layer's: whether the ground is raised to its height in 3D. */
@@ -932,7 +938,7 @@ export const connectMap = (
     stale = false
     picturing = driver
       .previews({
-        imagery: { maxZoom: imagery?.maxZoom, src },
+        imagery: { maxZoom: imagery?.maxZoom, minZoom: imagery?.minZoom, src },
         types: ['standard', 'hybrid', 'satellite'],
       })
       .then((previews) => {
@@ -1326,6 +1332,7 @@ export const connectMap = (
               kind: 'raster',
               label: layer.label || layer.fallbackLabel || '',
               ...(typeof layer.maxZoom === 'number' ? { maxZoom: layer.maxZoom } : {}),
+              ...(typeof layer.minZoom === 'number' ? { minZoom: layer.minZoom } : {}),
               opacity: Math.min(Math.max(0, layer.opacity ?? 0.7), 1),
               points: [],
             },
