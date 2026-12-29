@@ -584,7 +584,7 @@ describe('connectMap with routes and areas', () => {
 
   test('the Satellite map type hides the renderer’s labels, and the menu opening asks for pictures of each type', async () => {
     const host = (await frame(
-      '<helix-headless-map-raster ground label="Satellite imagery" max-zoom="16" src="photo/{z}/{y}/{x}"></helix-headless-map-raster>',
+      '<helix-headless-map-raster ground label="Satellite imagery" max-zoom="16" min-zoom="15" src="photo/{z}/{y}/{x}"></helix-headless-map-raster>',
     )) as Frame & {
       mapPreviews: Record<string, string>
       mapType?: string
@@ -610,7 +610,7 @@ describe('connectMap with routes and areas', () => {
     await new Promise((done) => setTimeout(done, 0))
     expect(asked).toEqual([
       {
-        imagery: { maxZoom: 16, src: 'photo/{z}/{y}/{x}' },
+        imagery: { maxZoom: 16, minZoom: 15, src: 'photo/{z}/{y}/{x}' },
         types: ['standard', 'hybrid', 'satellite'],
       },
     ])
@@ -656,18 +656,20 @@ describe('connectMap with routes and areas', () => {
     ])
   })
 
-  test('a raster layer drawn as the ground says so, with the deepest zoom its tiles reach', async () => {
+  test('a raster layer drawn as the ground says so, with the zooms its tiles start and stop at', async () => {
     const host = await frame(
-      `<helix-headless-map-raster ground label="Satellite imagery" max-zoom="16" src="x"></helix-headless-map-raster>
+      `<helix-headless-map-raster ground label="Satellite imagery" max-zoom="16" min-zoom="15" src="x"></helix-headless-map-raster>
        <helix-headless-map-raster label="Radar" src="y"></helix-headless-map-raster>`,
     )
     host.setAttribute('map-type', 'hybrid')
     await (host as Frame & { updateComplete: Promise<boolean> }).updateComplete
     const { driver, drawn } = layering()
     connectMap(host, driver)
-    expect(drawn[0]?.map(({ ground, label, maxZoom }) => ({ ground, label, maxZoom }))).toEqual([
-      { ground: true, label: 'Satellite imagery', maxZoom: 16 },
-      { ground: undefined, label: 'Radar', maxZoom: undefined },
+    expect(
+      drawn[0]?.map(({ ground, label, maxZoom, minZoom }) => ({ ground, label, maxZoom, minZoom })),
+    ).toEqual([
+      { ground: true, label: 'Satellite imagery', maxZoom: 16, minZoom: 15 },
+      { ground: undefined, label: 'Radar', maxZoom: undefined, minZoom: undefined },
     ])
   })
 

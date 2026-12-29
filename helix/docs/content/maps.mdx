@@ -603,7 +603,8 @@ each map type, showing a picture of the map in it. Choosing a card sends
 `satellite`, and `change` once `map-type` holds it. Cancel the first to keep the
 current type, or listen for the second to store the choice. Set `max-zoom` to the deepest
 zoom your provider has tiles for, and the map enlarges those tiles when a user
-zooms in further.
+zooms in further. Set `min-zoom` to the shallowest zoom it has tiles for, and the
+map shows its own land when a user zooms out past it.
 
 The imagery above is from the U.S. Geological Survey. It is in the public domain
 and covers the United States. Some providers put `{y}` before `{x}` in their

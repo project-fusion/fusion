@@ -1163,6 +1163,7 @@ describe('mapLibreDriver', () => {
         kind: 'raster',
         label: 'Satellite imagery',
         maxZoom: 16,
+        minZoom: 15,
         points: [],
       },
     ])
@@ -1170,8 +1171,9 @@ describe('mapLibreDriver', () => {
     expect(order.indexOf('helix-raster-p-0')).toBeLessThan(order.indexOf('road'))
     expect(order.indexOf('helix-raster-w-0')).toBeGreaterThan(order.indexOf('road'))
     expect(order.indexOf('helix-raster-w-0')).toBeLessThan(order.indexOf('label-city'))
-    expect(sent['helix-raster-p-0']).toMatchObject({ maxzoom: 16 })
+    expect(sent['helix-raster-p-0']).toMatchObject({ maxzoom: 16, minzoom: 15 })
     expect(sent['helix-raster-w-0']).not.toHaveProperty('maxzoom')
+    expect(sent['helix-raster-w-0']).not.toHaveProperty('minzoom')
   })
 
   test('terrain is shaded under the roads, raised from a source of its own, and laid flat when it goes', () => {

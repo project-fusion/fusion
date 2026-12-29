@@ -473,6 +473,32 @@ describe('leafletDriver', () => {
     drawn?.stop()
     expect(asked.slice(-2)).toEqual(['remove a/{z}/{x}/{y}', 'remove b/{z}/{x}/{y}'])
   })
+
+  test('a raster layer starts and stops at the zooms its tiles do', () => {
+    const { map } = stand()
+    const given: unknown[] = []
+    leafletDriver(map, {
+      polygon: () => ({ addTo: () => {}, remove: () => {} }),
+      polyline: () => ({ addTo: () => {}, remove: () => {} }),
+      tileLayer: (_url, options) => {
+        given.push(options)
+        return { addTo: () => {}, remove: () => {}, setOpacity: () => {} }
+      },
+    }).layers?.(() => [
+      {
+        color: 'red',
+        frame: 0,
+        frames: ['a/{z}/{x}/{y}'],
+        id: 'p',
+        kind: 'raster',
+        label: 'Aerial photographs',
+        maxZoom: 18,
+        minZoom: 15,
+        points: [],
+      },
+    ])
+    expect(given).toEqual([{ maxNativeZoom: 18, minZoom: 15, opacity: 0 }])
+  })
 })
 
 describe('leafletDriver, a padded show', () => {
