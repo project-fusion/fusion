@@ -36,6 +36,26 @@ describe('avatar', () => {
     expect(avatar.status).toBe('error')
   })
 
+  test('says how wide its initials are, by kind of letter', async () => {
+    for (const [text, width] of [
+      ['GH', '1.5'],
+      ['WW', '2'],
+      ['ŴM', '1.9'],
+      ['山田', '2.1'],
+      ['👩‍🚀', '1.5'],
+      ['', '0'],
+    ]) {
+      const avatar = await mount(
+        `<helix-headless-avatar initials="${text}"></helix-headless-avatar>`,
+      )
+      const initials = part(avatar, 'initials') as HTMLElement
+      expect([text, initials.style.getPropertyValue('--_avatar-initials-width')]).toEqual([
+        text,
+        width,
+      ])
+    }
+  })
+
   test('a single name yields one initial', async () => {
     const avatar = await mount('<helix-headless-avatar name="Fusion"></helix-headless-avatar>')
     expect(part(avatar, 'initials')?.textContent?.trim()).toBe('F')
