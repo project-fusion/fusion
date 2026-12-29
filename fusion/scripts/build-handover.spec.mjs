@@ -162,6 +162,9 @@ describe('the builds main keeps', () => {
     expect(jobs['older-caches'].steps.map(({ run }) => run).filter(Boolean)).toEqual([
       '.github/scripts/older-caches.sh',
     ])
+    /* An action here would hold the same token. */
+    const actions = jobs['older-caches'].steps.map(({ uses }) => uses).filter(Boolean)
+    expect(actions.map((uses) => uses.split('@')[0])).toEqual(['actions/checkout'])
     expect(writes(seed.jobs)).toEqual(['ask', 'drop-old-builds'])
     expect(seed.permissions).toEqual({ contents: 'read' })
     expect(JSON.stringify(seed)).not.toContain('secrets.')
