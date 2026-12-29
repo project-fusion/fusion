@@ -1,5 +1,5 @@
 import '@fusion.dev/helix-testing/dom/register'
-import { beforeAll, describe, expect, test } from 'bun:test'
+import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test'
 import {
   formValue,
   hasState,
@@ -334,6 +334,22 @@ describe('a time input with seconds and a clock of its own', () => {
     expect(await step('seconds step="15"')).toBe(15)
     expect(await step('seconds picker="wheels"')).toBe(15)
     expect(await step('')).toBe(15)
+  })
+
+  test('with seconds and no step, `show-now` is within 15 seconds of the clock', async () => {
+    const host = await field('seconds show-now')
+    host.open = true
+    await host.updateComplete
+    const list = part(host, 'picker') as HTMLElement & { updateComplete: Promise<unknown> }
+    await list.updateComplete
+    setSystemTime(new Date(2026, 0, 5, 14, 7, 33))
+    try {
+      ;(part(list, 'now') as HTMLButtonElement).click()
+    } finally {
+      setSystemTime()
+    }
+    await host.updateComplete
+    expect(host.value).toBe('14:07:30')
   })
 
   test('without seconds, a time with them is not one it holds', async () => {
