@@ -31,7 +31,7 @@ export const MAP_STACK: readonly MapLayer[] = [
     title: 'Layers',
   },
   {
-    body: 'The box around the map, with a column of controls, keyboard controls, and a footer for the map credit. The controls are zoom buttons, a compass, a 3D button, and a layers menu.',
+    body: 'The box around the map, with a column of controls, keyboard controls, and a footer for the map credit. The controls include zoom buttons, a compass, a 3D button, a layers menu, and a fullscreen button.',
     role: 'Interface',
     stage: 'Active',
     title: 'The Frame',
