@@ -357,6 +357,13 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
   nowLabel = 'Now'
 
   /**
+   * @internal The step `selectNow` falls on, where a Time Input lists its times
+   * farther apart than its value may stand. The list's own `step`, where unset.
+   */
+  @property({ attribute: false })
+  nowStep?: number | undefined
+
+  /**
    * Shows the times as one `list`, or as `wheels` with a column for each part
    * of the time.
    *
@@ -846,13 +853,6 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
    */
   @property({ converter: numberConverter('step', 15) })
   step = 15
-
-  /**
-   * @internal The step `selectNow` falls on, where a Time Input lists its times
-   * farther apart than its value may stand. The list's own `step`, where unset.
-   */
-  @property({ attribute: false })
-  nowStep?: number | undefined
 
   /**
    * The validation message for a time that `step` skips.
