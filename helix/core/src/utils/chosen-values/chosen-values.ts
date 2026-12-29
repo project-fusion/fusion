@@ -37,3 +37,23 @@ export const chosenValues = (
   }
   return values
 }
+
+/**
+ * A chooser's `value` without the options that have left it: `seen` holds the
+ * values of the options that were there before, and `present` of those there
+ * now.
+ *
+ * Only a value seen before is dropped, so one set ahead of options that load
+ * later is kept. The value is read against the options that were there as
+ * well, so a removed option whose value holds a comma is still one value.
+ */
+export const withoutRemoved = (
+  value: string,
+  present: ReadonlySet<string>,
+  seen: ReadonlySet<string>,
+  multiple: boolean,
+): string => {
+  const held = chosenValues(value, new Set([...present, ...seen]), multiple)
+  const kept = held.filter((one) => !seen.has(one) || present.has(one))
+  return kept.length === held.length ? value : kept.join(',')
+}
