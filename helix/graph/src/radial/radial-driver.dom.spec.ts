@@ -870,6 +870,28 @@ describe('radialDriver', () => {
     box.remove()
   })
 
+  test('draws its names and its pills larger, at rest and in an opened group, where the looks ask for larger names', () => {
+    const { box, driver, svg } = drawn()
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 640)
+    driver.draw({ links, nodes })
+    /* A name's size and a pill's height, in pixels. */
+    const at = (textScale: number): number[] => {
+      driver.look({ ...looksOf({ trust: { label: 'always' } }), textScale })
+      const across = Number(svg.getAttribute('viewBox')?.split(' ')[2])
+      return [
+        svg.querySelector('[data-layer="names"] text')?.getAttribute('font-size'),
+        svg.querySelector('[data-hub="Cortex"] rect')?.getAttribute('height'),
+      ].map((size) => Math.round((Number(size) * 1000) / across))
+    }
+    expect(at(1)).toEqual([12, 26])
+    expect(at(1.5)).toEqual([18, 39])
+    driver.focus?.('Cortex', false)
+    expect(at(1.5)).toEqual([23, 39])
+    expect(at(1)).toEqual([15, 26])
+    driver.stop?.()
+    box.remove()
+  })
+
   test('tells the frame where it put every note once it has laid them out', async () => {
     const { driver } = drawn()
     const told = await new Promise<ReadonlyMap<string, { x: number; y: number }>>((done) => {

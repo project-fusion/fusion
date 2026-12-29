@@ -29,6 +29,7 @@ import {
   graphColorsFrom,
   looksOf,
   type NoteFacts,
+  textScaleFrom,
   toneColor,
 } from './looks.js'
 import { type GraphReach, reachOf } from './reach.js'
@@ -325,6 +326,7 @@ export const connectGraph = (
      that layout short, and the layout after it pays the debt. */
   let owed = false
   let colors: GraphColors | null = null
+  let textScale: number | undefined
   /* The looks last handed the driver, which a signal takes its colors from. */
   let current: GraphLooks | undefined
   let stopSettling: ((keep?: boolean) => void) | undefined
@@ -394,6 +396,7 @@ export const connectGraph = (
     if (!colors) {
       return
     }
+    textScale ??= textScaleFrom(frame)
     const nodes = graph.nodes ?? []
     const links = graph.links ?? []
     const selected = selectedNote()
@@ -415,6 +418,7 @@ export const connectGraph = (
       palette: options.palette,
       selected,
       shown: graph.shown,
+      textScale,
     })
     driver.look(current)
     if (driver.groups) {
@@ -804,6 +808,7 @@ export const connectGraph = (
 
   const stopTheme = watchTheme(frame, () => {
     colors = null
+    textScale = undefined
     restyle()
   })
 
@@ -866,6 +871,7 @@ export const connectGraph = (
     },
     restyle: () => {
       colors = null
+      textScale = undefined
       restyle()
     },
   }

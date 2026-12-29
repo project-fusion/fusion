@@ -103,6 +103,25 @@ const settled = async (host: Frame): Promise<void> => {
   await new Promise((done) => setTimeout(done, 20))
 }
 
+/** Gives a frame every color the connection reads, on a page with no theme. */
+const colored = (host: Frame): void => {
+  for (const token of [
+    'accent',
+    'border',
+    'danger',
+    'foreground',
+    'foreground-muted',
+    'info',
+    'primary',
+    'success',
+    'surface-overlay',
+    'background',
+    'warning',
+  ]) {
+    host.style.setProperty(`--helix-color-${token}`, 'rgb(20, 20, 20)')
+  }
+}
+
 describe('a long layout', () => {
   test('while it runs, the frame says so, and the page pausing its motion ends it where the notes stand', async () => {
     const { pauseMotion } = await import('@fusion.dev/helix-core')
@@ -587,23 +606,26 @@ describe('the names in the drawing', () => {
     return
   }
 
+  test('are as large against their own sizes as the theme’s smallest text is', async () => {
+    const host = await frame()
+    colored(host)
+    host.style.setProperty('--helix-text-xs', '15px')
+    const scales: (number | undefined)[] = []
+    const connection = connectGraph(host, {
+      ...recording().driver,
+      look: (looks) => scales.push(looks.textScale),
+    })
+    await settled(host)
+    host.style.setProperty('--helix-text-xs', '18px')
+    connection.restyle()
+    expect([scales[0], scales.at(-1)]).toEqual([1.25, 1.5])
+    connection.disconnect()
+    host.remove()
+  })
+
   test('are in the frame’s whole font stack, so a face the canvas lacks falls back along it', async () => {
     const host = await frame()
-    for (const token of [
-      'accent',
-      'border',
-      'danger',
-      'foreground',
-      'foreground-muted',
-      'info',
-      'primary',
-      'success',
-      'surface-overlay',
-      'background',
-      'warning',
-    ]) {
-      host.style.setProperty(`--helix-color-${token}`, 'rgb(20, 20, 20)')
-    }
+    colored(host)
     host.style.fontFamily = '"Inter Variable", ui-sans-serif, system-ui, sans-serif'
     const fonts: string[] = []
     const connection = connectGraph(host, {

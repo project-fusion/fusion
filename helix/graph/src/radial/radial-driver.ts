@@ -597,6 +597,19 @@ export const radialDriver = (
     return width > 1 && width < 480 ? PHONE_PILL : 1
   }
 
+  /** How much larger than their own sizes the names are drawn, as the theme's text is. */
+  const textScale = (): number => looks?.textScale ?? 1
+
+  /** How large a hub's pill is drawn against its own size. */
+  const pillScale = (): number => shrink() * textScale()
+
+  /** How large a name is drawn, in pixels, and one in an opened group. */
+  const nameSize = (): number => NAME * textScale()
+  const openedSize = (): number => (sizeOfBox().width >= 900 ? OPENED_NAME : NAME) * textScale()
+
+  /** The widest a name runs, in pixels, before it is cut. */
+  const widest = (): number => COLUMN * textScale()
+
   /**
    * How much wider than tall the ring is drawn, below 1 taller. **A wide drawing stretches
    * the ring across**, so the fans and their names use the width instead of
@@ -615,7 +628,7 @@ export const radialDriver = (
         ? Math.max(
             0,
             ...groups.map(
-              (group) => pillOf(group.name, countOf(group.name), false, shrink()).width,
+              (group) => pillOf(group.name, countOf(group.name), false, pillScale()).width,
             ),
           )
         : 0
@@ -663,7 +676,10 @@ export const radialDriver = (
     /* A phone's column rows are never closer than two lines and a gap, so a group past what the drawing's height holds ran its names under the legend (memory map at 200 notes, December 14, 2026). */
     const { height } = sizeOfBox()
     const room = clearing()
-    const fits = Math.max(1, Math.floor((height - 36 - room.top - room.bottom) / PHONE_ROW))
+    const fits = Math.max(
+      1,
+      Math.floor((height - 36 - room.top - room.bottom) / (PHONE_ROW * textScale())),
+    )
     return countOf(focus) > Math.min(options.phoneColumnUpTo, fits) ? 'group' : undefined
   }
 
@@ -762,7 +778,9 @@ export const radialDriver = (
   /** Whether a phone's column of `rows`, each `row` pixels tall, shows whole: from the top of its first name to the end of its last, which may stand in the gap the room keeps at its ends. */
   const fitsPhone = (rows: number, row: number): boolean => {
     const room = clearing()
-    return (rows - 1) * row + PHONE_NAME <= sizeOfBox().height - room.top - room.bottom + 8
+    return (
+      (rows - 1) * row + PHONE_NAME * textScale() <= sizeOfBox().height - room.top - room.bottom + 8
+    )
   }
 
   /** How far apart a focused group's column sets its notes, in pixels, and so how many pixels a unit is there. */
@@ -770,12 +788,13 @@ export const radialDriver = (
     const { height, width } = sizeOfBox()
     const room = clearing()
     const tall = height - 36 - room.top - room.bottom
+    const times = textScale()
     /* A phone's names take two lines, so its rows are two lines and a gap apart. They close where guests join below, and as far as they need where that lets the whole column fit. */
-    const whole = (tall + 36 - PHONE_NAME) / Math.max(count - 1, 1)
-    if (isNarrow() && !fitsPhone(count, PHONE_ROW) && whole >= PHONE_TIGHT) {
-      return Math.min(whole, PHONE_ROW)
+    const whole = (tall + 36 - PHONE_NAME * times) / Math.max(count - 1, 1)
+    if (isNarrow() && !fitsPhone(count, PHONE_ROW * times) && whole >= PHONE_TIGHT * times) {
+      return Math.min(whole, PHONE_ROW * times)
     }
-    const least = isNarrow() ? (guests().length > 0 ? PHONE_TIGHT : PHONE_ROW) : 28
+    const least = (isNarrow() ? (guests().length > 0 ? PHONE_TIGHT : PHONE_ROW) : 28) * times
     return Math.max(least, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
   }
 
@@ -817,11 +836,11 @@ export const radialDriver = (
     isNarrow()
       ? Math.max(
           64,
-          pillOf(group, countOf(group), group === options.center, shrink()).width / 2 + 24,
+          pillOf(group, countOf(group), group === options.center, pillScale()).width / 2 + 24,
         )
       : Math.max(
           84,
-          pillOf(group, countOf(group), group === options.center, shrink()).width / 2 + 36,
+          pillOf(group, countOf(group), group === options.center, pillScale()).width / 2 + 36,
         )
 
   /**
@@ -1076,7 +1095,9 @@ export const radialDriver = (
       /* In an opened column every spoke leaves the pill's end, one anchor for all, not its middle. */
       const end =
         focus !== undefined && groupOf(node.id) === focus
-          ? pillOf(focus, countOf(focus), focus === options.center, shrink()).width / 2 / view.scale
+          ? pillOf(focus, countOf(focus), focus === options.center, pillScale()).width /
+            2 /
+            view.scale
           : 0
       const start = node.x < hub.x ? hub.x - end : hub.x + end
       marks.push(
@@ -1432,14 +1453,14 @@ export const radialDriver = (
           (node) =>
             `<line x1="${at.x}" y1="${at.y}" x2="${node.x}" y2="${node.y}" stroke="${current.mark ?? current.ink}" stroke-opacity="0.75" stroke-width="1.1" vector-effect="non-scaling-stroke"/>`,
         )
-      const size = NAME / view.scale
+      const size = nameSize() / view.scale
       /* **Named on the side away from its hub**, out past the fan, where a name to the hub's side ran into its pill (the owner's map, December 17, 2026), and cut to the room before the frame's edge there. */
       const hub = hubOf(source.backs.find((id) => nodes.has(id)) ?? '')
       const outward = at.x >= hub.x
       const { width } = sizeOfBox()
       const edge = outward ? view.x + width / 2 / view.scale : view.x - width / 2 / view.scale
-      const room = width < 2 ? COLUMN : Math.max(0, Math.abs(edge - at.x) * view.scale - 20)
-      const label = fitted(source.label, Math.min(COLUMN, room), NAME)
+      const room = width < 2 ? widest() : Math.max(0, Math.abs(edge - at.x) * view.scale - 20)
+      const label = fitted(source.label, Math.min(widest(), room), nameSize())
       marks.unshift(...links)
       marks.push(
         `<text x="${at.x + ((outward ? 1 : -1) * 8) / view.scale}" y="${at.y + size * 0.35}" text-anchor="${outward ? 'start' : 'end'}" font-size="${size}" font-weight="600" fill="${current.ink}" stroke="${current.ground}" stroke-width="${6 / view.scale}" paint-order="stroke" stroke-linejoin="round" font-family="${current.font}" pointer-events="none">${escaped(label)}</text>`,
@@ -1591,7 +1612,7 @@ export const radialDriver = (
         continue
       }
       /* On a phone the middle pill is the size of the rest, so it does not crowd its neighbors. */
-      const size = pillOf(name, countOf(name), name === options.center && !isNarrow(), shrink())
+      const size = pillOf(name, countOf(name), name === options.center && !isNarrow(), pillScale())
       const half = { x: size.width / 2 / view.scale, y: size.height / 2 / view.scale }
       out.push({
         box: {
@@ -1630,7 +1651,7 @@ export const radialDriver = (
       /* The opened group's pill, or on the whole ring the one `highlight` picked out, filled in its color. */
       const on = focus === name || (focus === undefined && lit === name)
       const color = group?.color ?? current.ink
-      const small = shrink()
+      const small = pillScale()
       const font = ((middle ? HUB_NAME + 1 : HUB_NAME) * small) / view.scale
       const y = (box.top + box.bottom) / 2
       marks.push(
@@ -1654,7 +1675,7 @@ export const radialDriver = (
     const current = looks
     measure = measureIn(current.font)
     drawnScale = view.scale
-    const size = NAME / view.scale
+    const size = nameSize() / view.scale
     const halo = 3 / view.scale
     /* The frame's own controls and panel, in the drawing's units, so a name never runs under them. */
     const { height, width } = sizeOfBox()
@@ -1761,7 +1782,7 @@ export const radialDriver = (
     if (focused) {
       /* The opened column: each name after its dot, in up to three rows of the width left before the frame's edge or its controls. */
       /* **On a wide drawing the opened group is set larger**, so moving in reads as moving in, not only as the ring going (radial review, December 13, 2026). */
-      const font = width >= 900 ? OPENED_NAME : NAME
+      const font = openedSize()
       const big = font / view.scale
       const line = big * 1.25
       const controls = [...chromeOver(container), ...(way ? [way] : [])]
@@ -1813,8 +1834,8 @@ export const radialDriver = (
         const room = onLeft ? screenX - start : stop - screenX
         const rows =
           lines === 1
-            ? [fitted(node.label, width < 2 ? COLUMN : room, font)]
-            : rowsOf(node.label, width < 2 ? COLUMN : room, font, lines)
+            ? [fitted(node.label, width < 2 ? widest() : room, font)]
+            : rowsOf(node.label, width < 2 ? widest() : room, font, lines)
         const top = node.y - ((rows.length - 1) * line) / 2
         const reach = Math.max(...rows.map((row) => widthOf(row, big)))
         const box: Box = {
@@ -1854,7 +1875,7 @@ export const radialDriver = (
         const color = groups.find((one) => one.name === group)?.color ?? current.ink
         /* In line with the names under it, and in the pills' own words. */
         const x = node.x + (radiusOf(node.size) + 11) / view.scale
-        const tag = TAG / view.scale
+        const tag = (TAG * textScale()) / view.scale
         const y = node.y - (GUEST_GAP / 2 + 0.5) + tag * 0.35
         marks.push(
           `<text data-guest-group="" x="${x}" y="${y}" font-size="${tag}" font-weight="600" fill="${color}">${escaped(group)}</text>`,
@@ -1944,7 +1965,7 @@ export const radialDriver = (
         const roomRight = (edges.right - node.x - gap) * view.scale
         const roomLeft = (node.x - gap - edges.left) * view.scale
         const outward = node.x >= hub.x
-        const want = pixelsOf(node.label, NAME)
+        const want = pixelsOf(node.label, nameSize())
         const first =
           width < 2
             ? outward
@@ -1952,7 +1973,7 @@ export const radialDriver = (
               ? outward
               : roomRight >= roomLeft
         const forced = look.selected || look.label === 'always' || node.id === hovered
-        const limit = look.selected ? COLUMN * 1.6 : COLUMN
+        const limit = look.selected ? widest() * 1.6 : widest()
         /* Tried in order until one is clear: beside the dot on its better side, then the other side, then a line above or below, then each cut shorter. A name is dropped only when none is clear. */
         const tries: { right: boolean; dy: number; cut: number; shift: number }[] = []
         for (const cut of [1, 0.6]) {
@@ -1975,7 +1996,11 @@ export const radialDriver = (
         /* **A dot straight above or below its hub is named over or under it**, centered, where that is clear: beside it, its name crowded its neighbors'. */
         const out = { x: node.x - hub.x, y: node.y - hub.y }
         if (Math.abs(out.y) > Math.abs(out.x) * 3) {
-          const text = fitted(node.label, Math.min(limit, width < 2 ? Infinity : width - 24), NAME)
+          const text = fitted(
+            node.label,
+            Math.min(limit, width < 2 ? Infinity : width - 24),
+            nameSize(),
+          )
           const wide = widthOf(text, size)
           const down = out.y > 0
           const reach = (radiusOf(node.size) + 6) / view.scale
@@ -2038,11 +2063,11 @@ export const radialDriver = (
           const across = Math.min(limit, room) * attempt.cut
           /* Whole where it fits, else in two rows broken between words, and only then cut. */
           const rows =
-            pixelsOf(node.label, NAME) <= across || width < 2
+            pixelsOf(node.label, nameSize()) <= across || width < 2
               ? [node.label]
               : attempt.cut === 1
-                ? rowsOf(node.label, across, NAME, narrow ? 3 : 2)
-                : [fitted(node.label, across, NAME)]
+                ? rowsOf(node.label, across, nameSize(), narrow ? 3 : 2)
+                : [fitted(node.label, across, nameSize())]
           if ((rows[0] ?? '').length < 6 && !forced) {
             continue
           }
@@ -2213,7 +2238,7 @@ export const radialDriver = (
         const xs = points.map(([, hub]) => hub.x)
         const ys = points.map(([, hub]) => hub.y)
         const widest = Math.max(
-          ...points.map(([name]) => pillOf(name, countOf(name), false, shrink()).width),
+          ...points.map(([name]) => pillOf(name, countOf(name), false, pillScale()).width),
         )
         go(
           framing(
@@ -2253,13 +2278,10 @@ export const radialDriver = (
     const rows = sides ? Math.ceil(ids.length / 2) : ids.length + (extra ? extra + GUEST_GAP : 0)
     const scale = rowOf(rows)
     const clear = clearing()
-    const pill = pillOf(group, countOf(group), false, shrink()).width
+    const pill = pillOf(group, countOf(group), false, pillScale()).width
     const named = Math.min(
-      COLUMN,
-      Math.max(
-        0,
-        ...ids.map((id) => pixelsOf(nodes.get(id)?.label ?? '', width >= 900 ? OPENED_NAME : NAME)),
-      ),
+      widest(),
+      Math.max(0, ...ids.map((id) => pixelsOf(nodes.get(id)?.label ?? '', openedSize()))),
     )
     const atY = clear.top + (height - clear.top - clear.bottom) / 2
     /* Either side of the hub, the hub in the middle; in one column, the hub
@@ -2632,8 +2654,19 @@ export const radialDriver = (
     },
     highlighted: () => lit,
     look: (next) => {
+      const resized = (next.textScale ?? 1) !== textScale()
       looks = remembered(next)
       looksVersion += 1
+      /* The pills and rows are as large as their words, so names of another size lay them out again. */
+      if (resized) {
+        layout()
+        const aimed = focus === undefined ? undefined : focusView(focus)
+        if (aimed) {
+          go(aimed, false, false, 2)
+        } else if (framed) {
+          fitAll(false)
+        }
+      }
       /* On a phone a selection opens its note's group, where it is named. */
       if (isNarrow()) {
         const chosen = [...nodes.keys()].find((id) => next.node(id).selected)

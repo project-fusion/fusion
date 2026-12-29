@@ -444,7 +444,8 @@ export const isometricDriver = (
       return
     }
     const current = looks
-    const size = NAME / view.scale
+    const text = current.textScale ?? 1
+    const size = (NAME * text) / view.scale
     const taken: Box[] = []
     const marks: string[] = []
     const order = solids()
@@ -492,7 +493,7 @@ export const isometricDriver = (
         if (!drawn) {
           continue
         }
-        const small = GROUP / view.scale
+        const small = (GROUP * text) / view.scale
         /* Clear of every name drawn, or left out: two plates that meet
            would write their names into each other, and the legend still
            names the group. */
