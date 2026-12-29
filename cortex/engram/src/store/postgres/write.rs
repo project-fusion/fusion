@@ -377,19 +377,22 @@ impl Postgres {
         let sql = if self.shared {
             "SELECT id FROM facts
              WHERE id IN (SELECT fact FROM sources WHERE episode = ANY($1::uuid[]))
-               AND id NOT IN (
-                   SELECT sources.fact FROM sources
+               AND NOT EXISTS (
+                   SELECT 1 FROM sources
                    JOIN episodes ON episodes.id = sources.episode
-                   WHERE NOT (sources.episode = ANY($1::uuid[])) AND episodes.trust IS DISTINCT FROM 'person'
+                   WHERE sources.fact = facts.id
+                     AND NOT (sources.episode = ANY($1::uuid[]))
+                     AND episodes.trust IS DISTINCT FROM 'person'
                )
              ORDER BY seq"
         } else {
             "SELECT id FROM facts
              WHERE id IN (SELECT fact FROM sources WHERE episode = ANY($1::uuid[]))
-               AND id NOT IN (
-                   SELECT sources.fact FROM sources
+               AND NOT EXISTS (
+                   SELECT 1 FROM sources
                    JOIN episodes ON episodes.id = sources.episode
-                   WHERE NOT (sources.episode = ANY($1::uuid[]))
+                   WHERE sources.fact = facts.id
+                     AND NOT (sources.episode = ANY($1::uuid[]))
                )
              ORDER BY seq"
         };
