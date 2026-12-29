@@ -358,8 +358,12 @@ impl Memory {
             .facts
             .values()
             .filter(|fact| {
-                !fact.derived_from.is_empty()
-                    && fact.derived_from.iter().all(|id| episodes.contains(id))
+                // As the store does: a source it does not hold supports nothing.
+                fact.derived_from.iter().any(|id| episodes.contains(id))
+                    && !fact
+                        .derived_from
+                        .iter()
+                        .any(|id| before.episodes.contains_key(id) && !episodes.contains(id))
             })
             .map(|fact| (fact.id, fact.superseded_by))
             .collect();

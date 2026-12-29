@@ -613,6 +613,34 @@ async fn noted(notes: &[(&str, &str, Trust)]) -> (Memory, Vec<Id>) {
 }
 
 #[tokio::test]
+async fn a_dry_run_names_a_fact_whose_other_source_is_not_held() {
+    let (memory, facts) = noted(&[(
+        "Backups are off.",
+        "https://forum.example.net/t/1",
+        Trust::Untrusted,
+    )])
+    .await;
+    let noted = memory.engram.fact(facts[0]).await.unwrap().unwrap();
+    let sources = vec![noted.derived_from[0], Id::new()];
+    let half = Fact::new("Backups stopped in May.", sources, 0.9);
+    memory.engram.assert_fact(&half, None).await.unwrap();
+    let went = |facts: &[super::FactView]| {
+        let mut ids: Vec<Id> = facts.iter().map(|fact| fact.id).collect();
+        ids.sort();
+        ids
+    };
+
+    let target = "https://forum.example.net/";
+    let preview = memory.forget(target, true, true).await.unwrap();
+    let forgot = memory.forget(target, true, false).await.unwrap();
+
+    let mut both = vec![facts[0], half.id];
+    both.sort();
+    assert_eq!(went(&preview.facts), both);
+    assert_eq!(went(&forgot.facts), both, "the preview names what goes");
+}
+
+#[tokio::test]
 async fn forgetting_a_host_removes_its_facts_and_answers_and_a_dry_run_changes_nothing() {
     let (memory, facts) = noted(&[
         (
