@@ -85,8 +85,8 @@ Without it, a note is for the whole organization.
 ## After You Approve
 
 A fact is ready once the service has read your text. Give it a minute, then
-recall it. Until then, `cortex recall` does not find it, or lists it as
-`unchecked`.
+recall it. Until then, `cortex recall` does not find it, or lists it as not
+yet checked.
 
 The service sends the text, with the workspace's current facts, to Anthropic's
 Claude, which draws new facts from it. Every member of the workspace can read
@@ -118,8 +118,8 @@ cortex recall "When do we deploy?"
 ```
 
 `recall` prints the facts nearest your question, with the source of each. A fact
-that is not ready to use is listed under Left Out by its id and the reason,
-without its text:
+that is not ready to use is listed after them, under "Left out", by its id and
+the reason, without its text. With `--json`, each fact has a `status`:
 
 | Status | Meaning |
 | --- | --- |
@@ -131,9 +131,10 @@ without its text:
 
 `--quarantine` leaves out `unverified` facts too.
 
-`recall` reads your organization's facts only. To ask your own notes, use
-`cortex ask`. To answer from your own facts and your team's together, add
-`--shared`:
+`recall` reads the facts shared with the whole organization. To read a project's
+facts too, add `--read project:checkout`. It never reads your own notes. For
+those, use `cortex ask`. To answer from your own facts and your team's together,
+add `--shared`:
 
 ```bash
 cortex ask --shared "When do we deploy?"
