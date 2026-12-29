@@ -333,9 +333,10 @@
       "persistent": true
     },
     // The site keeps its specs beside the code they test, under `app/` and
-    // `utils/`, and they import nothing built: TypeScript run as it stands.
+    // `utils/`, and they import nothing built: TypeScript run as it stands. One
+    // reads the built frame, for the Helix version it reports.
     "@fusion.dev/site#test": {
-      "dependsOn": [],
+      "dependsOn": ["frame"],
       "inputs": ["$TURBO_DEFAULT$"],
       "outputs": []
     },
@@ -625,6 +626,7 @@
         "public/fonts/**",
         "$TURBO_ROOT$/helix/styles/src/*.css",
         "$TURBO_ROOT$/helix/styles/src/elements.css",
+        "utils/frame-version/frame-version.ts",
         "$TURBO_ROOT$/fusion/site/scripts/build-frame.mjs",
         "$TURBO_ROOT$/node_modules/maplibre-gl/package.json",
         "$TURBO_ROOT$/node_modules/sigma/package.json",

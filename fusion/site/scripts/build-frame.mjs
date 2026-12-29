@@ -21,6 +21,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { bootstrap } from '../preview/preview-bootstrap.ts'
+import { VERSION_PLACEHOLDER } from '../utils/frame-version/frame-version.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -338,17 +339,22 @@ await writeFile(
   `(${dressFloating})(document.body, 'glass', ${JSON.stringify(floating)})\n`,
 )
 
-/* **Helix's version, kept out of the script.** `frame.js` is named by a hash of
-   its contents and kept for a year, and the version was in it, so a release
-   that changed nothing a preview draws was still a new 821 KB for every
-   visitor: two of eight releases on December 28, 2026. `frame.html` says it,
-   which is asked for on every visit. */
+/* **Helix's version, in the script and not in its name.** `frame.js` is named by
+   a hash of its contents and kept for a year, and with the version in the hash a
+   release that changed nothing a preview draws was still a new 821 KB for every
+   visitor: two of eight releases on December 28, 2026. So the bundle is hashed
+   with a placeholder, and the version is written over it.
+
+   A browser may keep the script of an earlier release under the same name, so
+   `frame.html`, which is asked for on every visit, says the version too and is
+   believed first. A page with `frame.js` and its own HTML, as the visual check
+   writes, reads the one in the script. */
 const core = JSON.parse(await readFile(join(root, 'helix/core/package.json'), 'utf8')).version
-const versionFromDocument = {
-  name: 'version-from-document',
+const versionPlaceholder = {
+  name: 'version-placeholder',
   setup(build) {
     build.onLoad({ filter: /[\\/]helix[\\/]core[\\/](?:dist|src)[\\/]version\.[jt]s$/ }, () => ({
-      contents: "export const VERSION = globalThis.helixPreviewVersion ?? 'preview'",
+      contents: `export const VERSION = globalThis.helixPreviewVersion ?? '${VERSION_PLACEHOLDER}'`,
       loader: 'js',
     }))
   },
@@ -372,7 +378,7 @@ const built = await Bun.build({
   entrypoints: [entry],
   format: 'iife',
   minify: true,
-  plugins: [versionFromDocument],
+  plugins: [versionPlaceholder],
   target: 'browser',
 })
 
@@ -384,11 +390,11 @@ if (!built.success) {
 }
 
 const script = await built.outputs[0].text()
-if (!script.includes('helixPreviewVersion')) {
-  console.error("frame.js does not read Helix's version from the document: its module has moved")
+if (script.split(VERSION_PLACEHOLDER).length !== 2) {
+  console.error("frame.js does not hold Helix's version once: core's version module has moved")
   process.exit(1)
 }
-await writeFile(join(out, 'frame.js'), script)
+await writeFile(join(out, 'frame.js'), script.replace(VERSION_PLACEHOLDER, core))
 
 const css = await Promise.all(layers.map((layer) => readFile(layer, 'utf8')))
 
