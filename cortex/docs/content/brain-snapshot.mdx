@@ -68,8 +68,8 @@ it from that log.
 Each entry in `why` is `{fact, sources, supersedes, superseded_by, contested_by}`:
 
 - `fact` is the fact.
-- `sources` adds each episode's `summary` and `trust`. A member reads these
-  summaries, never the raw episodes.
+- `sources` adds each episode's `summary` and `trust`. The whole text of an
+  episode is in `GET facts/{id}/why`, for anyone who may read the fact.
 - `supersedes` lists the facts this one replaced.
 - `contested_by` lists the ids of the facts that contest it.
 
@@ -161,8 +161,8 @@ as `GET requests` returns it:
 
 Each episode is `{id, author, at, scope, trust, summary, pending}`:
 
-- `summary` is the first 200 characters of its content. A view never
-  receives an episode's text in full.
+- `summary` is the first 200 characters of its content, so a shorter episode
+  is there in full.
 - `pending` is whether it waits for a consolidation pass: no fact rests on
   it and no pass has read it.
 
