@@ -158,7 +158,10 @@ describe('the builds main keeps', () => {
   test('the jobs that may delete a cache build nothing', () => {
     const writes = (all) =>
       Object.keys(all).filter((name) => all[name].permissions?.actions === 'write')
-    expect(writes(jobs)).toEqual([])
+    expect(writes(jobs)).toEqual(['older-caches'])
+    expect(jobs['older-caches'].steps.map(({ run }) => run).filter(Boolean)).toEqual([
+      '.github/scripts/older-caches.sh',
+    ])
     expect(writes(seed.jobs)).toEqual(['ask', 'drop-old-builds'])
     expect(seed.permissions).toEqual({ contents: 'read' })
     expect(JSON.stringify(seed)).not.toContain('secrets.')

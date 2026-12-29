@@ -327,14 +327,14 @@ jobs:
           key: cargo-progress-${{ matrix.cache }}-${{ matrix.prefix }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.PROGRESS_PATHS }}
 
-  # **One Cargo cache for each job, on `main`.** After the jobs that save, it
+  # **One build cache for each job, on `main`.** After the jobs that save, it
   # deletes each one a newer cache of the same job replaced
-  # (`.github/scripts/older-caches.sh`), the binaries' among them. The token
-  # that may delete a cache may also start and cancel workflows, so it is here
-  # alone, on `main` alone, in a job that builds nothing. Not in the gate's
-  # `needs`, as `seed` is not.
+  # (`.github/scripts/older-caches.sh`), the binaries' and the site's among
+  # them. The token that may delete a cache may also start and cancel
+  # workflows, so it is here alone, on `main` alone, in a job that builds
+  # nothing. Not in the gate's `needs`, as `seed` is not.
   older-caches:
-    needs: [seed, seed-cargo, warm, rust, clippy, cli]
+    needs: [seed, seed-cargo, warm, rust, clippy, cli, site]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
     timeout-minutes: 5
