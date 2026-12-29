@@ -48,9 +48,9 @@ Type a new one to replace it.**
 
 In Folio's **Settings**, open **Sources**. Under **Shopify**:
 
-- **Store** names your store, or says **None**.
+- **Store** names your store, once Folio knows it.
 - **Status** says whether your store is connected, and when Folio last read it.
-- **Products** counts the products Folio has read.
+- **Products** counts the products Folio has read, once your store is connected.
 
 If your store does not connect, write to
 [support@fusion.dev](mailto:support@fusion.dev) with your workspace's name and
