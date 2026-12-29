@@ -1,5 +1,5 @@
 import '@fusion.dev/helix-testing/dom/register'
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test'
+import { beforeAll, describe, expect, test } from 'bun:test'
 import {
   formValue,
   hasState,
@@ -342,11 +342,16 @@ describe('a time input with seconds and a clock of its own', () => {
     await host.updateComplete
     const list = part(host, 'picker') as HTMLElement & { updateComplete: Promise<unknown> }
     await list.updateComplete
-    setSystemTime(new Date(2026, 0, 5, 14, 7, 33))
+    const Clock = globalThis.Date
+    globalThis.Date = class extends Clock {
+      constructor() {
+        super(2026, 0, 5, 14, 7, 33)
+      }
+    } as DateConstructor
     try {
       ;(part(list, 'now') as HTMLButtonElement).click()
     } finally {
-      setSystemTime()
+      globalThis.Date = Clock
     }
     await host.updateComplete
     expect(host.value).toBe('14:07:30')
