@@ -114,6 +114,45 @@ describe('opening', () => {
     expect(list.open).toBe(true)
   })
 
+  test('each word starts on the first option, whatever was highlighted before', async () => {
+    const { control, list } = await message('trigger="/"', COMMANDS)
+    const stop = async (): Promise<void> => {
+      await type(control, '/s')
+      expect(lit(list)).toBe('/stop')
+    }
+    await stop()
+    await type(control, '/')
+    expect(lit(list)).toBe('/feedback')
+
+    await stop()
+    await type(control, '')
+    expect(list.open).toBe(false)
+    await type(control, '/')
+    expect(lit(list)).toBe('/feedback')
+
+    await stop()
+    await press(control, 'Escape')
+    await type(control, '')
+    await type(control, '/')
+    expect(lit(list)).toBe('/feedback')
+
+    await stop()
+    await press(control, 'Enter')
+    expect(list.open).toBe(false)
+    await type(control, `${control.value} /`)
+    expect(lit(list)).toBe('/feedback')
+  })
+
+  test('a page that filters for itself has its first option highlighted for each word', async () => {
+    const { control, list } = await message()
+    list.addEventListener('helix-before-filter', (event) => event.preventDefault())
+    await type(control, '@')
+    await press(control, 'ArrowDown')
+    expect(lit(list)).toBe('Daniel Cho')
+    await type(control, '@d')
+    expect(lit(list)).toBe('Dana Reyes')
+  })
+
   test('an email address and a pasted or dictated mention open nothing', async () => {
     const { composer, control, list } = await message()
     await type(control, 'dana@')
@@ -351,6 +390,17 @@ describe('options from a server', () => {
     list.innerHTML = ''
     await settle()
     expect(list.open).toBe(false)
+  })
+
+  test('Enter during filter-delay writes the first option of a word cut back to its trigger', async () => {
+    const { control, list, sent } = await message('trigger="/" filter-delay="40"', COMMANDS)
+    await type(control, '/s')
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    expect(lit(list)).toBe('/stop')
+    await type(control, '/')
+    await press(control, 'Enter')
+    expect(sent).toEqual([])
+    expect(control.value.trim()).toBe('/feedback')
   })
 
   test('filter-delay waits for typing to rest, and Enter does not', async () => {
