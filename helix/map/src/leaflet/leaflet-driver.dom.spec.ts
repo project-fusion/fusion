@@ -501,6 +501,34 @@ describe('leafletDriver', () => {
   })
 })
 
+describe('leafletDriver, a raster layer with a lowest zoom, in Leaflet itself', () => {
+  test('leaves the view, and how far out the map goes, as they were', async () => {
+    const leaflet = await import('leaflet')
+    const box = document.createElement('div')
+    document.body.append(box)
+    const map = leaflet.map(box, { fadeAnimation: false, zoomAnimation: false })
+    map.setView([40, -74], 10)
+    const layers = leafletDriver(map as never, leaflet as never).layers?.(() => [
+      {
+        color: 'red',
+        frame: 0,
+        frames: ['a/{z}/{x}/{y}'],
+        id: 'p',
+        kind: 'raster',
+        label: 'Aerial photographs',
+        minZoom: 15,
+        points: [],
+      },
+    ])
+    expect(map.getZoom()).toBe(10)
+    map.setZoom(8, { animate: false })
+    expect(map.getZoom()).toBe(8)
+    layers?.stop()
+    map.remove()
+    box.remove()
+  })
+})
+
 describe('leafletDriver, a padded show', () => {
   test('centers the place in the box the padding leaves, Leaflet having no camera padding', () => {
     const views: [number, number][] = []

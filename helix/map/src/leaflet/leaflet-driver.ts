@@ -69,6 +69,10 @@ export interface LeafletMap {
   zoomControl?: { remove(): unknown } | undefined
   /** How far the view is zoomed in. */
   getZoom?(): number
+  /** The farthest out the map goes: its own limit, or its layers' where it has none. */
+  getMinZoom?(): number
+  setMinZoom?(zoom: number): unknown
+  options?: { minZoom?: number | undefined } | undefined
   /** The wheel's zoom, one of the handlers a frame's `gestures` switches. */
   scrollWheelZoom?: LeafletHandler | undefined
   /** Dragging the map, by a mouse or one finger. */
@@ -409,6 +413,12 @@ export const leafletDriver = (map: LeafletMap, shapes?: LeafletShapes): MapDrive
                       ...(spec.minZoom === undefined ? {} : { minZoom: spec.minZoom }),
                       opacity: 0,
                     })
+                    /* **Leaflet takes a layer's lowest zoom for the map's own**,
+                       and moves the map in to it, where the map has none. The
+                       limit it has now is given to it first. */
+                    if (spec.minZoom !== undefined && map.options?.minZoom === undefined) {
+                      map.setMinZoom?.(map.getMinZoom?.() ?? 0)
+                    }
                     tiles.addTo(map as never)
                     return tiles
                   }),
