@@ -99,6 +99,12 @@ describe('tools on editorPlugins', () => {
       ['marks', ['<strong', '<em', '<s>', '<code'], ['<h2', '<a ', '<ul', '<blockquote', '<pre']],
       ['link', ['<a '], ['<strong', '<h2', '<ul']],
       ['lists', ['<ul', '<ol'], ['<strong', '<h2', '<blockquote']],
+      ['bold link', ['<strong', '<a '], ['<em', '<s>', '<code', '<h2', '<ul']],
+      ['italic', ['<em'], ['<strong', '<a ']],
+      ['heading-2', ['<h2'], ['<pre', '<ul']],
+      ['heading-1', [], ['<h2', '<li']],
+      ['ordered-list', ['<ol><li><p>two'], ['<ul']],
+      ['bullet-list', ['<ul><li><p>one</p><p>two'], ['<ol']],
       ['block quote', ['<h2', '<pre', '<blockquote'], ['<strong', '<ul', '<a ']],
     ] as const) {
       const view = editor('<p></p>', tools)
@@ -144,6 +150,28 @@ describe('tools on editorPlugins', () => {
     all(view)
     expect(press(view, 'b')).toBe(true)
     expect(html(view)).toBe('<p><strong>word</strong></p>')
+  })
+
+  test('a single tool is allowed without the rest of its group', () => {
+    const view = editor('<p>word</p>', 'bold heading-2')
+    all(view)
+    press(view, 'i')
+    expect(html(view)).toBe('<p>word</p>')
+    press(view, 'b')
+    expect(html(view)).toBe('<p><strong>word</strong></p>')
+
+    for (const [typed, made] of [
+      ['# ', '<p># word</p>'],
+      ['## ', '<h2>word</h2>'],
+      ['#### ', '<p>#### word</p>'],
+    ] as const) {
+      const one = editor('<p>word</p>', 'bold heading-2')
+      one.dispatch(one.state.tr.setSelection(pm.TextSelection.create(one.state.doc, 1)))
+      for (const letter of typed) {
+        type(one, letter)
+      }
+      expect(html(one)).toBe(made)
+    }
   })
 
   test("the browser's own Bold is refused, and allowed where marks are", () => {

@@ -716,6 +716,11 @@ export class HelixHeadlessEditor extends HelixElement {
    * Which groups of tools the toolbar draws, as a list of `history`, `block`,
    * `marks`, `link`, `lists`, and `quote`, or `none`. They are drawn in that
    * order, whatever order the list is in. Absent is all six.
+   *
+   * A single tool can be named in place of its group: `bold`, `italic`,
+   * `strike`, `code`, `bullet-list`, `ordered-list`, `undo`, `redo`,
+   * `paragraph`, `heading-1` to `heading-3`, or `code-block`, such as
+   * `bold link` for those two buttons alone.
    */
   @property()
   tools?: string
@@ -837,19 +842,19 @@ export class HelixHeadlessEditor extends HelixElement {
     }
   }
 
-  /** The groups `tools` names. */
+  /** The groups and the single tools `tools` names. */
   private get groups(): Set<string> {
     return new Set((this.tools ?? RESTING_TOOLS).split(/\s+/).filter(Boolean))
   }
 
   /**
-   * Whether a tool is drawn: its group named by `tools`, and, once a renderer
+   * Whether a tool is drawn: it or its group named by `tools`, and, once a renderer
    * is attached, a tool it can run. Drawn by the list alone until then, so a
    * server's toolbar has the buttons a connected one will.
    */
   private draws(tool: EditorTool): boolean {
     const group = GROUPS.find(([, tools]) => (tools as readonly EditorTool[]).includes(tool))
-    if (!group || !this.groups.has(group[0])) {
+    if (!(group && (this.groups.has(group[0]) || this.groups.has(tool)))) {
       return false
     }
     const runs = this.renderer?.tools?.()
