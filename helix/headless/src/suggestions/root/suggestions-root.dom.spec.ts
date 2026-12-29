@@ -392,6 +392,32 @@ describe('options from a server', () => {
     expect(list.open).toBe(false)
   })
 
+  test('an answer with a new first option takes the highlight, unless the reader moved it', async () => {
+    const { control, list } = await message()
+    list.addEventListener('helix-before-filter', (event) => {
+      event.preventDefault()
+      list.loading = true
+    })
+    const answer = async (html: string): Promise<void> => {
+      list.innerHTML = html
+      list.loading = false
+      await settle()
+    }
+    await type(control, '@d')
+    await answer(PEOPLE)
+    expect(lit(list)).toBe('Dana Reyes')
+    await type(control, '@da')
+    await answer(`<helix-headless-option value="@Dagny">Dagny</helix-headless-option>${PEOPLE}`)
+    expect(lit(list)).toBe('Dagny')
+    await press(control, 'ArrowDown')
+    list.insertAdjacentHTML(
+      'afterbegin',
+      '<helix-headless-option value="@Dacia">Dacia</helix-headless-option>',
+    )
+    await settle()
+    expect(lit(list)).toBe('Dana Reyes')
+  })
+
   test('Enter during filter-delay writes the first option of a word cut back to its trigger', async () => {
     const { control, list, sent } = await message('trigger="/" filter-delay="40"', COMMANDS)
     await type(control, '/s')

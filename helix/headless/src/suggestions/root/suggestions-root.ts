@@ -559,9 +559,23 @@ export class HelixHeadlessSuggestions extends MixinControllerOpen(HelixElement) 
     this.light()
   }
 
-  /** Highlights the first option where nothing is, so Enter has one to write. */
+  /** The option `light` highlighted, by its value. */
+  private placed?: string
+
+  /**
+   * Highlights the first option where nothing is, so Enter has one to write.
+   * It stays on the first as a server's answer comes in above it, until the
+   * reader moves it.
+   */
   private light(): void {
-    if (this.open && !this.active && this.reachable.length > 0) {
+    const { active } = this
+    const [first] = this.reachable
+    if (
+      this.open &&
+      first &&
+      (!active || (active.value === this.placed && active.value !== first.value))
+    ) {
+      this.placed = first.value
       this.listbox?.highlight('first')
       void this.listbox?.updateComplete.then(() => this.linkActive())
       return
