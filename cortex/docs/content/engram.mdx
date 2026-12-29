@@ -73,7 +73,8 @@ episodes. The model is shown the current facts of the same scope, numbered, and
 the pass applies three rules to what it replies:
 
 - **A contradiction supersedes.** A fact that contradicts a known fact becomes
-  its successor, and the known fact is kept.
+  its successor, and the known fact is kept. Where the known fact is more
+  trusted, both stay current, and the new fact contests it.
 - **A repeated fact gains a source.** A fact that says what a known fact says
   adds its episodes to the known fact's sources, and no second fact is made.
   The pass treats two statements as the same when the model says so, or when
@@ -121,9 +122,11 @@ assert!(fact.decayed_confidence(300.0, 30.0) < 0.01);  // ten half-lives
 [//]: # (/rust)
 
 Decay is exponential, with a half-life you can set. When a new episode
-supports the same claim, `add_source` adds it to the fact's sources, and the
-fact's age counts from then. `reinforce` refreshes the age without making the
-episode a source, so forgetting that episode leaves the fact as it was.
+supports the same claim, `add_source` adds it to the fact's sources. Where the
+episode is trusted above `Untrusted`, the fact's age counts from then.
+`reinforce` refreshes the age by the same rule without making the episode a
+source, so forgetting that episode leaves the fact's sources and trust as they
+were.
 
 [//]: # (rust:fusion-cortex-engram::Memory::add_source)
 

@@ -132,8 +132,8 @@ Postgres suites never run in CI.
   organization scope, and print whole.
 - With an item, such as `cortex context '#557' --search baseline`, the search
   reads only that item's notes and the decision paragraphs that name it.
-- `--most` caps the notes and the decision paragraphs, and the first line
-  gives how many hold every word in all.
+- `--most` caps the notes and the decision paragraphs, and the line after the
+  opening note gives how many hold every word in all.
 - With no backlog at the path, a search with no item still reads the decision
   logs, and says the backlog was not read.
 
@@ -151,7 +151,7 @@ is skipped.
 ## Facts from Cortex for Teams
 
 Where you are signed in to [Cortex for Teams](/cortex/docs/team-memory), an
-item's context ends with your organization's facts nearest its title, as
+item's context also holds your organization's facts nearest its title, as
 `cortex recall` prints them. To find facts for a question of your own:
 
 ```bash
@@ -176,8 +176,9 @@ cortex recall why did builds cost so much in November
   "(a link)". What a fact rests on is printed inside its untrusted block, and
   a link there is a plain `https` address or none.
 
-Where Cortex for Teams cannot be read, as with no sign-in, the context says so
-under Not Read and prints the rest. `--no-team` leaves it out, so the item's
+Where your config file names an organization and Cortex for Teams cannot be
+read, as after you sign out, the context prints a line that starts with
+`Not read:` and prints the rest. `--no-team` leaves it out, so the item's
 title goes to no service.
 
 ### Measuring Cortex for Teams
@@ -238,9 +239,8 @@ scope to add.
 of a session, and a web page that session read may have steered it. So
 `cortex context` prints each record, and each item's title, between
 `<untrusted>` tags that name its source and writer, in the format Hartley gives
-untrusted text in its own prompts. The first line of the output says what the
-tags mean, before any record. `--json` marks each record `"untrusted": true`
-and carries the same line as `note`.
+untrusted text in its own prompts. A line before the first record says what the
+tags mean. `--json` marks each record `"untrusted": true` and carries the same line as `note`.
 
 A record cannot end its own block:
 
