@@ -30,6 +30,7 @@ import {
   sideOf,
   typesCharacter,
   UpgradeController,
+  withoutRemoved,
   words,
   wordsLocale,
 } from '@fusion.dev/helix-core'
@@ -964,13 +965,11 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
       }
     }
     const present = new Set(options.map((option) => option.value))
-    /* Read against the options that were there as well, so a removed option
-       whose value holds a comma is still read as one value. */
-    const held = chosenValues(this.value, new Set([...present, ...this.seen]), this.multiple)
-    const gone = held.filter((value) => this.seen.has(value) && !present.has(value))
+    const kept = withoutRemoved(this.value, present, this.seen, this.multiple)
     this.seen = present
-    if (gone.length > 0) {
-      this.value = held.filter((value) => !gone.includes(value)).join(',')
+    /* Written only where an option left, since a write ends what `default-value` says. */
+    if (kept !== this.value) {
+      this.value = kept
     }
   }
 

@@ -27,6 +27,7 @@ import {
   type MonthSystem,
   monthSystem,
   numberConverter,
+  pressField,
   readWrittenDate,
   repeat,
   words,
@@ -1240,20 +1241,8 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
     />`
   }
 
-  /**
-   * A press on the field's own box, beside the text, puts focus in the text,
-   * as a press on a native field's padding does. Without it a field drawn
-   * narrower than its box, as a field sized to its value is, took no focus
-   * from most of its box.
-   */
-  private readonly handleFieldPress = (event: MouseEvent): void => {
-    const control = this.partNamed('control')
-    if (event.composedPath()[0] !== event.currentTarget || !control || this.disabled) {
-      return
-    }
-    event.preventDefault()
-    control.focus()
-  }
+  private readonly handleFieldPress = (event: MouseEvent): void =>
+    pressField(event, this.disabled ? null : this.partNamed('control'))
 
   protected override render(): TemplateResult {
     return html`${this.renderLabel()}

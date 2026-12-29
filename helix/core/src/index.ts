@@ -466,7 +466,7 @@ export {
   selectsAll,
 } from './utils/chord/chord.js'
 export { type KeyNames, keyNames } from './utils/chord/key-names.js'
-export { chosenValues } from './utils/chosen-values/chosen-values.js'
+export { chosenValues, withoutRemoved } from './utils/chosen-values/chosen-values.js'
 export { clamp } from './utils/clamp/clamp.js'
 export {
   clockLocale,
@@ -692,6 +692,7 @@ export {
   onWebKit,
   type Platform,
 } from './utils/platform/platform.js'
+export { pressField } from './utils/press-field/press-field.js'
 export { pressType, type RecentPress } from './utils/press-type/press-type.js'
 export {
   type Camera,
