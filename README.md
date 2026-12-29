@@ -97,7 +97,7 @@ is the whole hook installation, and it is why there is no husky or lefthook.
 
 `bun run build` runs `turbo run styles` and `bun run analyze` before compiling.
 **`analyze` is the step a fresh clone cannot skip.** The custom elements
-manifests are four files per tier and nine megabytes, so they are not committed,
+manifests are four files per tier, about 46 MB in all, so they are not committed,
 and until they exist every rule that reads one says so rather than reporting a
 clean tree it never looked at.
 

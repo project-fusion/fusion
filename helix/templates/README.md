@@ -40,11 +40,12 @@ the page never requests.
 
 **There is no build-free HTML template**, and that is a fact about the packages
 rather than an omission. `@fusion.dev/helix`'s published entry re-exports bare
-specifiers (`@fusion.dev/helix-core`, ninety-odd `@fusion.dev/helix-headless/*`
-subpaths, `lit` and its own graph) none of which a browser resolves without an
-import map covering all of it, and an import map that large is a build artifact
-wearing a template's clothes. A page with no build step loads the elements from
-a CDN that rewrites the graph, as the Without a Bundler docs page shows.
+specifiers (`@fusion.dev/helix-core`, more than a hundred
+`@fusion.dev/helix-headless/*` subpaths, `lit` and its own graph) none of which
+a browser resolves without an import map covering all of it, and an import map
+that large is a build artifact wearing a template's clothes. A page with no
+build step loads the elements from a CDN that rewrites the graph, as the Without
+a Bundler docs page shows.
 
 ## Reading it yourself
 

@@ -400,6 +400,7 @@ diagnostics counts it by kind and tag. None fails a CI job.
 | --- | --- |
 | `body-color-mode` | The page's color mode changed and its `body` kept a background that text cannot be read on. Development builds only (the `development` export condition) |
 | `cite-not-url` | A blockquote's `cite` holds words, where it takes the URL of the source |
+| `clear-on-text` | A surface that holds text was given `material="clear"`, and is drawn as glass. Development builds only (the `development` export condition) |
 | `deprecated` | A deprecated property, attribute or slot was used; the message names what replaces it |
 | `duplicate-name` | Two navigation landmarks on the page share a name, so a screen reader lists them alike |
 | `duplicate-registration` | Two copies of Helix are on the page. Also the finding of the same name |
@@ -422,6 +423,7 @@ diagnostics counts it by kind and tag. None fails a CI job.
 | `not-a-graph` | `connectGraph` was given an element that is not a graph frame |
 | `not-a-number` | A numeric attribute holds something that is not a number, such as `page-size="1O"`, or an attribute in milliseconds something that is not a time, such as `delay="soon"`, so the property keeps its default. Development builds only (the `development` export condition) |
 | `not-a-plot` | `connectSpatialScatterChart` or `connectSpatialSurfaceChart` was given an element that is not the chart it connects |
+| `padding-taken` | The page set a map's camera padding itself, so the connector no longer pads it by the safe area |
 | `picture-in-picture-refused` | The browser refused picture in picture |
 | `primary-contrast` | Primary text measures under 4.5:1 or a filled control under 3:1 against the page, in light or dark. Development builds only (the `development` export condition) |
 | `primary-status` | The primary color sits under 0.08 in OKLab from a status color, so a warning or a success reads as the brand. Development builds only (the `development` export condition) |
