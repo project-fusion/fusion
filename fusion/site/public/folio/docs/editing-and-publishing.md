@@ -19,11 +19,10 @@ block, open its menu, and choose **Move Up** or **Move Down**.
 **Changes** in the sidebar lists every change that is not on your site yet:
 
 - **Drafts**, still being edited;
-- **Waiting for Review**, sent to an approver;
+- **In Review**, sent to an approver;
 - **Scheduled**, set to publish at a later time.
 
-Open a change to see what it holds. In its menu, the **More for this change**
-button with three dots:
+Open a change to see what it holds. Choose its name at the top for its menu:
 
 - **Differences** shows each edit beside what is on your site.
 - **Discard** throws the draft away.
@@ -64,11 +63,12 @@ Folio's **Settings** is the last row of Folio's sidebar.
 Where **Allow scheduled changes** is on in **Workflow**, you can choose when
 a change goes out.
 
-1. In the change's menu, choose **Schedule**, and pick the date and time.
+1. Open the change. Choose the arrow beside **Publish**, then **Schedule**, and
+   pick the date and time.
 2. The change moves to **Scheduled**.
 
-To send it now, choose **Publish Now**. To stop it, choose
-**Unschedule** in its menu.
+To send it now, choose **Publish Now**. To stop it, choose the arrow beside
+**Publish Now**, then **Unschedule**.
 
 ## Delete a File
 
