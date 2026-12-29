@@ -27,6 +27,32 @@ export const initialsOf = (name: string): string => {
   return (first + last).toUpperCase()
 }
 
+const letters = new Intl.Segmenter()
+
+/**
+ * About how wide `text` is, in ems, so a tier can set it small enough to fit.
+ *
+ * By kind of letter and not measured, so a server writes the same number, a
+ * list of people costs no layout, and a face that arrives later moves nothing.
+ * The widths are the widest of each kind in the system faces, spaced as the
+ * initials are, and an emoji's is at a small size, where it is drawn wider.
+ */
+const widthOf = (text: string): number => {
+  let width = 0
+  for (const { segment } of letters.segment(text)) {
+    if (/\p{Emoji_Presentation}/u.test(segment)) {
+      width += 1.5
+    } else if (/[\p{sc=Han}\p{sc=Hangul}\p{sc=Hira}\p{sc=Kana}]/u.test(segment)) {
+      width += 1.05
+    } else {
+      /* A letter under its accent is as wide as the letter. */
+      const [base = ''] = segment.normalize('NFD')
+      width += /[WÆŒШЩЖЮ@]/.test(base) ? 1 : /[Mm]/.test(base) ? 0.9 : 0.75
+    }
+  }
+  return Math.round(width * 100) / 100
+}
+
 /**
  * @summary A person or entity, shown as an image or as their initials.
  *
@@ -281,8 +307,9 @@ export class HelixHeadlessAvatar extends HelixElement {
        tree under it, and Chromium exposed an unnamed image inside the named
        one. With no name the host has no role, so what is slotted is the only
        thing a screen reader can find, and it stays. */
+    const text = this.initials ?? initialsOf(this.name)
     return html`<slot aria-hidden=${this.name === '' ? nothing : 'true'}>
-      <span part="initials" aria-hidden="true">${this.initials ?? initialsOf(this.name)}</span>
+      <span part="initials" aria-hidden="true" style=${`--_avatar-initials-width: ${widthOf(text)}`}>${text}</span>
     </slot>`
   }
 }

@@ -72,18 +72,33 @@
    including a custom `--avatar-size`. **On the slot as well**, so words a page
    slots straight in are set as the initials are; at the page's own 16 pixels
    they ran past the disc. */
-[part="initials"],
 slot {
   /* A proportion, floored at the smallest text the library sets, where the disc
      holds two letters at that size. */
-  font-size: max(
+  --_avatar-text: max(
     calc(var(--_avatar-size) * 0.4),
     min(var(--helix-text-xs), calc(var(--_avatar-size) * 0.5))
   );
+
+  font-size: var(--_avatar-text);
   font-weight: var(--avatar-font-weight, var(--helix-weight-medium));
   letter-spacing: var(--helix-tracking-wide);
   line-height: 1;
   user-select: none;
+  /* One line, whatever the page says of wrapping: two Chinese letters may break
+     anywhere, and so may "WW" under a page's `overflow-wrap: anywhere`. */
+  white-space: nowrap;
+}
+
+/* **Wide initials are set smaller, to nine tenths of the disc**, which is less
+   than its width at the top of the letters. "WW" was cut in a small avatar, and
+   "WWW" in every one. The avatar writes the width, in ems, and initials that
+   fit at the size above keep it. */
+[part="initials"] {
+  font-size: min(
+    var(--_avatar-text),
+    calc(var(--_avatar-size) * 0.9 / var(--_avatar-initials-width))
+  );
 }
 
 /* **The initials at the middle, on their capitals**, as a button's label is.

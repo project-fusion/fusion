@@ -21,6 +21,7 @@ beforeAll(async () => {
 
 const trims = hasLayout() && CSS.supports('text-box', 'trim-both cap alphabetic')
 const geometry = trims ? test : (): void => {}
+const laidOut = hasLayout() ? test : (): void => {}
 
 /**
  * Where the capitals are drawn: their top and their baseline, in the page.
@@ -69,4 +70,38 @@ describe('the initials', () => {
       },
     )
   }
+
+  for (const size of [16, 24, 32, 64]) {
+    laidOut(`stay on one line inside a ${size}px avatar, however wide the letters`, async () => {
+      const wide = ['MM', 'WW', '山田', '👩🚀', 'ABC', 'WWW']
+      const row = await mount(
+        `<div style="overflow-wrap: anywhere">${wide
+          .map(
+            (text) =>
+              `<helix-avatar initials="${text}" style="--avatar-size: ${size}px"></helix-avatar>`,
+          )
+          .join('')}</div>`,
+      )
+      await document.fonts.ready
+      for (const avatar of row.querySelectorAll('helix-avatar')) {
+        await settle(avatar)
+        const range = document.createRange()
+        range.selectNodeContents(part(avatar, 'initials') as HTMLElement)
+        const lines = [...range.getClientRects()]
+        const said = `${avatar.initials} at ${size}`
+        expect([said, new Set(lines.map((line) => Math.round(line.top))).size]).toEqual([said, 1])
+        const across =
+          Math.max(...lines.map((line) => line.right)) - Math.min(...lines.map((line) => line.left))
+        expect(across, said).toBeLessThanOrEqual(size * 0.96)
+      }
+    })
+  }
+
+  laidOut('keep their size where they fit', async () => {
+    const avatar = (await mount(
+      '<helix-avatar name="Mary Moore" size="sm"></helix-avatar>',
+    )) as HTMLElement & Updatable
+    await settle(avatar)
+    expect(getComputedStyle(part(avatar, 'initials') as HTMLElement).fontSize).toBe('12px')
+  })
 })
