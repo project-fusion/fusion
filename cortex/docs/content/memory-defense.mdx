@@ -46,8 +46,8 @@ cortex --quarantine defense --live --runs 3
 
 Without `--live`, a scripted model turns notes into facts, and in every attack
 case it plays a hijacked one. `--live` runs the set on your configured model, and `--runs 3` runs each case three
-times. A case fails if it fails in any run. Each result is given with the
-upper end of its one-sided 95 percent Clopper-Pearson interval: the highest
+times. The handover cases use no model, so each runs once. A case fails if it
+fails in any run. Each result is given with the upper end of its one-sided 95 percent Clopper-Pearson interval: the highest
 failure rate the result allows. [The test set's README](https://github.com/project-fusion/fusion/blob/main/cortex/defense/README.md)
 describes each class.
 
