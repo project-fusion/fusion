@@ -65,7 +65,8 @@ one to go back to your own memory.
 `ingest` records each paragraph of a file as an episode, and `--at` dates it.
 A paragraph recorded from the same file before is left out, so you can ingest a
 file again after you add to it. `--again` records every paragraph, such as a
-line that is true again on another day.
+line that is true again on another day. `--whole` records each file as one
+episode.
 
 `consolidate` asks the model for the facts the new episodes state, and prints
 each fact with the episodes it rests on.
@@ -449,7 +450,8 @@ ranks them by the words they share with the question.
 Every episode is recorded in one scope: `personal`, `organization`,
 `project:<name>`, or `team:<name>`. A fact takes the narrowest scope of its
 episodes. `ask` places only facts in the scopes you read. With `--shared`, it
-also reads your organization's facts.
+also reads the facts in Cortex for Teams, from your organization's scope and
+the projects `--read` names.
 
 ```bash
 cortex --scope project:checkout ingest notes/standup.md
@@ -469,13 +471,15 @@ cortex --read project:checkout graph --json
 
 ## Read the Output in a Script
 
-Every command except `mcp` takes `--json` and prints one JSON document on stdout. An error
-goes to stderr, as JSON under `--json`, and stdout stays empty.
+Every command except `mcp` takes `--json` and prints one JSON document on stdout.
+`cortex trace export` prints JSON Lines, one JSON object on each line, with or
+without it. An error goes to stderr, as JSON under `--json`, and stdout stays
+empty. `--no-color` prints text with no color.
 
 | Exit code | Means |
 | --- | --- |
 | 0 | The command did what it was asked |
-| 1 | `consolidate` ran and a batch failed, and the next pass reads that batch again. Or `defense` ran and a case failed |
+| 1 | `consolidate` ran and a batch failed, and the next pass reads that batch again. Or `defense` ran and a case failed. Or `trace verify` ran and did not prove every step |
 | 2 | The command line does not parse |
 | 3 | The input is unusable, such as an answer that does not exist or a model server that is not running |
 | 4 | The command broke |

@@ -37,6 +37,8 @@ cortex why
 | `forget` | Removes an episode, or every episode from a file, with everything derived from it |
 | `replay` | Asks another model the same question with the same facts, and compares the answers |
 | `graph` | Prints the facts, the notes they rest on, and the links between them |
+| `context` | Prints an item's latest handover and notes from Hartley's backlog, and the decisions that name it |
+| `trace` | Prints a trace for someone else to check, and checks one you were given |
 | `defense` | Runs the memory defense test set, 336 attacks and 80 true facts, and prints how many placed poison unlabeled or held a true fact back |
 
 ## Cortex for Teams
@@ -52,7 +54,7 @@ has it. Your own memory needs no invitation and no account.
 | `requests`, `withdraw` | Lists what waits for your approval, and takes a request back |
 | `recall` | Finds the team facts nearest a question |
 | `mcp` | Serves your organization's facts to an agent, such as Claude Code or Cursor |
-| `sources` | Asks to let a source, such as a repository, write into it |
+| `sources ask` | Asks an owner or admin to approve a source that writes with your sign-in, such as a scheduled task |
 | `logout` | Signs out, and deletes the copies of team facts on your machine |
 
 **Update `cortex` before you sign in.** This version comes back from the browser
@@ -63,7 +65,7 @@ to an address of its own. Where the browser shows an error about `redirect_uri`,
 npm install --global @fusion.dev/cortex-cli@latest
 ```
 
-`--json` is on every verb. [The quickstart](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/quickstart.mdx)
+Every verb except `mcp` takes `--json`. [The quickstart](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/quickstart.mdx)
 runs a session from install to `forget`, and
 [the command page](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/command.mdx)
 walks through a week of notes. [Sharing Memory with Your
