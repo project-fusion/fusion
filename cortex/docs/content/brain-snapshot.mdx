@@ -33,10 +33,10 @@ token.
 | `format` | string | | Always `cortex.brain/1`. A reader refuses another major version. |
 | `org` | string | the route's organization | The organization's id. |
 | `generated` | ISO time | the server | When the server built the document. |
-| `seq` | integer | `GET graph` or `GET facts` | The newest change the document includes. The stream resumes from it with `GET changes?after=<seq>`, which sends each later change as a Server-Sent Event. |
+| `seq` | integer | `GET graph` | The newest change the document includes. The stream resumes from it with `GET changes?after=<seq>`, which sends each later change as a Server-Sent Event. |
 | `projects` | string[] | the reader's project scopes | The projects to draw, in order. The organization scope is always present and is drawn in the middle. |
-| `facts` | Fact[] | `GET facts` | The current and held facts the reader may read. Superseded and forgotten facts are left out. |
-| `why` | object | `GET facts/{id}/why` | The lineage of each fact, by fact id, including the superseded facts a listed fact replaced. |
+| `facts` | Fact[] | `GET graph` | The current and held facts the reader may read. Superseded and forgotten facts are left out. |
+| `why` | object | `GET graph` | The lineage of each fact, by fact id, including the superseded facts a listed fact replaced. |
 | `changes` | Change[] | `GET changes?after=` | The change log in ascending `seq`, from a starting point the server chooses. |
 | `requests` | Request[] | `GET requests` | What waits for this reader's yes. |
 | `episodes` | Episode[] | `GET graph` | Optional. The episodes in the reader's scopes, without their text. |
@@ -52,7 +52,7 @@ token.
 | `trust` | string | `person`, `workspace`, `tool` or `untrusted`. |
 | `confidence` | number | From 0 to 1, after decay. |
 | `held` | boolean | Below the scope's placement bar until a person confirms it. |
-| `contested` | boolean | Whether another fact contests this one. |
+| `contested` | boolean | Whether another fact that is not held contests this one. |
 | `contests` | string or null | The more trusted fact this one contests. |
 | `superseded_by` | string or null | Set only on superseded facts inside `why`. |
 | `updated_at` | ISO time | The fact's last change. |
@@ -75,15 +75,17 @@ Each entry in `why` is `{fact, sources, supersedes, superseded_by, contested_by}
 
 ## A Change
 
-Each change is `{seq, at, kind, fact, episode, author, summary, scope, scope_name, trust, state}`,
+Each change is `{schema, seq, at, kind, fact, episode, author, summary, scope, trust, state}`,
 as `GET changes` returns it:
 
 - `kind` is `episode.recorded`, `fact.asserted`, `fact.superseded`,
-  `fact.reinforced`, `fact.contested`, `fact.confirmed`, `fact.forgotten` or
+  `fact.reinforced`, `fact.contested`, `fact.uncontested`, `fact.resolved`,
+  `fact.confirmed`, `fact.retrusted`, `fact.reinstated`, `fact.forgotten`, or
   `episode.forgotten`.
-- `state` is `current`, `held`, `contested`, `superseded` or `forgotten` for a
-  fact, and `pending` or `recorded` for an episode.
-- The earlier rows of a forgotten item carry an empty `summary`.
+- `scope` is `{kind, name?}`, as on a fact.
+- `state` is `current`, `held`, `contested`, or `superseded` for a fact,
+  `recorded` for an episode, and `forgotten` for either.
+- The earlier rows of a forgotten item carry a null `summary`.
 
 ## A Span of Changes
 
@@ -101,8 +103,8 @@ than now. Every member reads it.
 
 The answer is `{since, until, changes, next, settings}`:
 
-- Each change is as `GET changes` sends it, with `source`. Where a source
-  wrote its episode, `source` is `{kind, url}`, and `kind` is `pr`,
+- Each change is as `GET changes` sends it, without `schema` and with
+  `source`. Where a source wrote its episode, `source` is `{kind, url}`, and `kind` is `pr`,
   `decision` or `queue`. That lets a digest count the pull requests a week
   brought.
 - `next` is set when the page is full.
@@ -125,7 +127,8 @@ The answer is `{since, until, changes, next, settings}`:
 `GET items?kind=decision` lists the items sources wrote of one kind, newest
 first, for a page such as Decisions. Every member reads it. `most` takes 1 to
 500 (100 by default), and `before` takes the `next` of the page before,
-percent-encoded, since a time's `+` reads as a space in a query.
+percent-encoded, since an item's key can hold a character that a query reads
+as its own.
 
 Each item is `{source, key, kind, project, at, by, title, text, url, details, facts}`:
 
@@ -145,10 +148,13 @@ until a person confirms them.
 
 ## A Request
 
-Each request is `{id, kind, author, trust, scope, text, expires_at}`:
+Each request is `{id, author, purpose, via, model, state, created_at, expires_at, decided_at, items}`,
+as `GET requests` returns it:
 
-- `kind` is `share` or `ingest`.
-- `text` is exactly what will be stored when the reader approves it.
+- `purpose` is `share` or `ingest`.
+- `items` lists what the request asks to add, up to 20 items, each
+  `{episode, text, scope, marks}`. `text` is exactly what will be stored when
+  the reader approves it.
 - `expires_at` is 24 hours after the request was made.
 
 ## An Episode
@@ -169,7 +175,7 @@ Each edge is `{from, to, kind}`, between two items the document holds:
 | `derived` | a fact | an episode it was distilled from |
 | `reinforced` | a fact | an episode that said it again |
 | `supersedes` | a fact | the fact it replaced |
-| `contests` | a fact | the more trusted fact it contests |
+| `contests` | a fact that is not held | the more trusted fact it contests |
 
 A reader draws an edge kind it does not know as a plain line.
 
@@ -251,6 +257,7 @@ An author is a string in one of these forms:
   the hosted service has relabeled what they wrote
 - `person:<login>`, or `person` alone: the person at the terminal, as the
   `cortex` command records them in a store of its own
+- `source:<name>`: an approved source, such as `source:fusion-work`
 - `session:<trace>`
 - `tool:<name>@<digest>`
 - a source address, such as a pull request's URL
