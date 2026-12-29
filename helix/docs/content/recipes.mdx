@@ -36,9 +36,9 @@ A button recipe has two axes:
 - `data-button` sets the button's emphasis: `solid`, `outlined`, `ghost`, or
   `subtle`.
 - `data-button-tone` sets what the button means: `primary`, `accent`,
-  `neutral`, or `danger`.
+  `neutral`, `info`, `success`, `warning`, or `danger`.
 
-`data-button-width` takes `auto`, `standard`, or `full`.
+`data-button-width="full"` makes the button as wide as its container.
 
 **Use the button recipe only on elements that Helix does not render**, such as
 an `<a>` styled as a button. For a button, use `helix-button`. The recipe has no
@@ -114,9 +114,9 @@ to apply them to a plain element:
 <div data-separation="elevated">…</div>
 ```
 
-`data-material` takes `glass`, `frosted`, and `transparent`. `data-separation`
-takes `elevated`, `filled`, `outlined`, and `plain`. The values are the same as
-the axes' values, so each word means the same thing here as on a component. A
+`data-material` takes `glass`, `frosted`, `clear`, and `transparent`.
+`data-separation` takes `elevated`, `filled`, `outlined`, and `plain`. The values
+are the same as the axes' values, so each word means the same thing here as on a component. A
 `<section>` that is `glass` and a component with `material="glass"` get the same
 treatment. See [Elevation and material](./elevation-and-material).
 
