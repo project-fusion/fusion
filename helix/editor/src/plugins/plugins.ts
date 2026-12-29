@@ -13,6 +13,7 @@ import { keymap } from 'prosemirror-keymap'
 import type { NodeType, Schema } from 'prosemirror-model'
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list'
 import type { Command, EditorState, Plugin } from 'prosemirror-state'
+import { allowedTools, keepAllowed } from '../allowed/allowed.js'
 import { blockIds } from '../block-ids/block-ids.js'
 import { editorFrame } from '../connect-editor/connect-editor.js'
 import { editorFind } from '../find/find.js'
@@ -36,6 +37,18 @@ export interface EditorPluginsOptions {
    * `# ` a heading and `- ` a list. On by default.
    */
   markdown?: boolean | undefined
+  /**
+   * What the document allows, as the frame's own `tools` takes it: a list of
+   * `block`, `marks`, `link`, `lists`, and `quote`, or `none`. Pass the frame
+   * the same list. Absent allows everything.
+   *
+   * A group left out loses its keys and its Markdown, and a paste loses its
+   * marks and blocks and keeps the words. Text already in the document with
+   * one of them stays as it is. Undo and redo keep their keys whether or not
+   * `history` is listed, and a rule between blocks, a line break, and what
+   * your own schema adds have no group and are always allowed.
+   */
+  tools?: string | undefined
 }
 
 /**
@@ -79,13 +92,13 @@ const inList = (state: EditorState, item: NodeType): boolean => {
  * which marks are right depends on the language, German opening a quote with
  * „ and French with «, and inside code a straight quote is the one meant.
  */
-const markdownRules = (schema: Schema): InputRule[] => {
+const markdownRules = (schema: Schema, tools: ReadonlySet<EditorTool>): InputRule[] => {
   const { nodes } = schema
   const rules: InputRule[] = []
-  if (nodes.blockquote) {
+  if (nodes.blockquote && tools.has('quote')) {
     rules.push(wrappingInputRule(/^\s*>\s$/, nodes.blockquote))
   }
-  if (nodes.ordered_list) {
+  if (nodes.ordered_list && tools.has('ordered-list')) {
     rules.push(
       wrappingInputRule(
         /^(\d+)\.\s$/,
@@ -95,13 +108,13 @@ const markdownRules = (schema: Schema): InputRule[] => {
       ),
     )
   }
-  if (nodes.bullet_list) {
+  if (nodes.bullet_list && tools.has('bullet-list')) {
     rules.push(wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list))
   }
-  if (nodes.code_block) {
+  if (nodes.code_block && tools.has('code-block')) {
     rules.push(textblockTypeInputRule(/^```$/, nodes.code_block))
   }
-  if (nodes.heading) {
+  if (nodes.heading && tools.has('heading-1')) {
     rules.push(
       textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (match) => ({
         level: match[1]?.length ?? 1,
@@ -123,10 +136,11 @@ const markdownRules = (schema: Schema): InputRule[] => {
  */
 export const editorPlugins = (schema: Schema, options: EditorPluginsOptions = {}): Plugin[] => {
   const commands = toolCommands(schema, options.commands)
+  const tools = allowedTools(options.tools)
   const keys: Record<string, Command> = {}
   for (const [key, tool] of KEYS) {
     const command = commands[tool]
-    if (command) {
+    if (command && tools.has(tool)) {
       keys[key] = command
     }
   }
@@ -156,7 +170,8 @@ export const editorPlugins = (schema: Schema, options: EditorPluginsOptions = {}
   }
   keys.Backspace = undoInputRule
   return [
-    ...(options.markdown === false ? [] : [inputRules({ rules: markdownRules(schema) })]),
+    ...(options.markdown === false ? [] : [inputRules({ rules: markdownRules(schema, tools) })]),
+    ...(options.tools === undefined ? [] : [keepAllowed(schema, tools)]),
     keymap(keys),
     keymap(baseKeymap),
     dropCursor({ class: 'helix-editor-drop-cursor', color: false }),

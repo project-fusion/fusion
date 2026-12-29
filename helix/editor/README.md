@@ -62,6 +62,7 @@ package uses yours.
 | `connectEditor(frame, view, options)` | Connects a frame to a view, and returns a connection with `disconnect()` |
 | `editorSchema(options)` | The schema: Helix's blocks and marks, with your own added through `nodes` and `marks` |
 | `editorPlugins(schema, options)` | The keys, Markdown typed at the start of a line, history, the drop and gap cursors, `blockIds`, `editorFind`, and `editorFrame` |
+| `replaceDocument(view, doc)` | Shows a new document and keeps the reader's place. Its transaction carries `replaceDocumentKey` |
 | `blockIds(options)` | Keeps every block's id its own |
 | `findBlock(doc, id)` | Where a block stands, by its id |
 | `withBlockId(spec)` | A block of your own that keeps an id as Helix's do |
@@ -81,8 +82,69 @@ package uses yours.
 | `commands` | `connectEditor`, `editorPlugins` | Runs your commands in place of Helix's, by tool, such as undo and redo from y-prosemirror |
 | `history` | `editorPlugins` | `false` leaves the undo history to another plugin |
 | `markdown` | `editorPlugins` | `false` turns off `# `, `- `, `1. `, `> `, and three backticks at the start of a line |
+| `tools` | `editorPlugins` | What the document allows, as the frame's `tools` lists it. Everything by default |
 | `marks`, `nodes` | `editorSchema` | Marks and nodes of your own, or one of Helix's replaced by its name |
 | `generate` | `blockIds` | Makes a new id. Twelve letters and digits by default |
+
+## What a document allows
+
+The frame's `tools` chooses the buttons. Give `editorPlugins` the same list, and
+the keys, the Markdown, and a paste follow it:
+
+```js
+const tools = 'marks link'
+frame.tools = tools
+const plugins = editorPlugins(schema, { tools })
+```
+
+A paste then loses the marks and blocks that are not listed and keeps every
+word: a heading becomes a paragraph, and a list becomes the paragraphs in it.
+Text already in the document stays as it is, and so does what is typed in it.
+Undo and redo keep their keys. A rule between blocks, a line break, and what
+your own schema adds have no group and are always allowed.
+
+For a rule of your own, such as which addresses a link may have, put a plugin
+with `transformPasted` after these. ProseMirror runs plugins in order, and runs
+a `transformPasted` given to the view itself before all of them:
+
+```js
+const plugins = [
+  ...editorPlugins(schema, { tools }),
+  new Plugin({ props: { transformPasted: (slice) => withoutBadLinks(slice) } }),
+]
+```
+
+## A new value from elsewhere
+
+`replaceDocument(view, doc)` shows a document that changed somewhere else. Only
+what differs is changed, so a selection in a block that is the same stays where
+it is, and one in a block that changed moves with the text around it. Make
+`doc` with `view.state.schema`.
+
+It returns `false`, and changes nothing, while an input method is composing a
+word. Try again after the word is done:
+
+```js
+const show = (doc) => {
+  if (!replaceDocument(view, doc) && !view.isDestroyed) {
+    view.dom.addEventListener('compositionend', () => setTimeout(() => show(latest()), 50), {
+      once: true,
+    })
+  }
+}
+```
+
+The change stays out of undo, and the person's own edits can still be undone.
+Its transaction carries a key, so you save only what the person wrote:
+
+```js
+dispatchTransaction(tr) {
+  view.updateState(view.state.apply(tr))
+  if (tr.docChanged && !tr.getMeta(replaceDocumentKey)) {
+    save(view.state.doc)
+  }
+}
+```
 
 ## Blocks and their ids
 

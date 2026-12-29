@@ -54,6 +54,16 @@ export const EDITOR_TOOLS: readonly EditorTool[] = [
   'quote',
 ]
 
+/** The toolbar's groups, as the frame's `tools` names them, and the tools in each. A spec holds them to the frame's. */
+export const TOOL_GROUPS = {
+  block: ['paragraph', 'heading-1', 'heading-2', 'heading-3', 'code-block'],
+  history: ['undo', 'redo'],
+  link: ['link'],
+  lists: ['bullet-list', 'ordered-list'],
+  marks: ['bold', 'italic', 'strike', 'code'],
+  quote: ['quote'],
+} as const satisfies Record<string, readonly EditorTool[]>
+
 /** The mark each mark tool toggles, by its name in the schema. */
 const MARKS = { bold: 'strong', code: 'code', italic: 'em', strike: 'strike' } as const
 

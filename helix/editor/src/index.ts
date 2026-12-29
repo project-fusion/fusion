@@ -14,6 +14,7 @@ export {
 } from './find/find.js'
 export type { EditorPluginsOptions } from './plugins/plugins.js'
 export { editorPlugins } from './plugins/plugins.js'
+export { replaceDocument, replaceDocumentKey } from './replace-document/replace-document.js'
 export type { EditorSchemaOptions } from './schema/schema.js'
 export {
   BLOCK_ID_ATTRIBUTE,
