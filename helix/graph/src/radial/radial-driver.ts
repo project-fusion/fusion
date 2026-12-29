@@ -173,8 +173,20 @@ const BACK_INSET = 12
 /** The band a phone keeps under the ring for the selected note's name, in pixels. */
 const CAPTION = 24
 
+/** How much of its color the middle group's pill is filled with, in percent, so it stands apart from the ring's. Mixed in sRGB, since the same share in OKLab cannot be seen on a black ground. */
+const MIDDLE_TINT = 16
+
+/** How much of a phone's column fades where it runs past its room, in pixels. */
+const FADE = 24
+
 /** The least height of a row in a phone's opened column, in pixels: two lines of a name and a gap. */
 const PHONE_ROW = 42
+
+/** How tall a name of two lines is in a phone's column, in pixels. */
+const PHONE_NAME = 30
+
+/** The least a phone's rows close to, in pixels: where that lets the whole column fit, or guests join below. */
+const PHONE_TIGHT = 32
 
 /** How much smaller a phone's pills are than a wide drawing's: their type stays at 12 pixels. */
 const PHONE_PILL = 0.92
@@ -747,15 +759,54 @@ export const radialDriver = (
     opened()
   }
 
+  /** Whether a phone's column of `rows`, each `row` pixels tall, shows whole: from the top of its first name to the end of its last, which may stand in the gap the room keeps at its ends. */
+  const fitsPhone = (rows: number, row: number): boolean => {
+    const room = clearing()
+    return (rows - 1) * row + PHONE_NAME <= sizeOfBox().height - room.top - room.bottom + 8
+  }
+
   /** How far apart a focused group's column sets its notes, in pixels, and so how many pixels a unit is there. */
   const rowOf = (count: number): number => {
     const { height, width } = sizeOfBox()
     const room = clearing()
     const tall = height - 36 - room.top - room.bottom
-    /* A phone's names take two lines, so its rows are never closer than two lines and a gap. */
-    /* With guests below, a phone's rows close to two lines alone, so the longer column still fits its drawing. */
-    const least = isNarrow() ? (guests().length > 0 ? 32 : PHONE_ROW) : 28
+    /* A phone's names take two lines, so its rows are two lines and a gap apart. They close where guests join below, and as far as they need where that lets the whole column fit. */
+    const whole = (tall + 36 - PHONE_NAME) / Math.max(count - 1, 1)
+    if (isNarrow() && !fitsPhone(count, PHONE_ROW) && whole >= PHONE_TIGHT) {
+      return Math.min(whole, PHONE_ROW)
+    }
+    const least = isNarrow() ? (guests().length > 0 ? PHONE_TIGHT : PHONE_ROW) : 28
     return Math.max(least, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
+  }
+
+  /** How many rows a phone's opened column of `rows` runs past the room it has: none where it fits. */
+  const pastRoom = (rows: number): number => {
+    if (!isNarrow()) {
+      return 0
+    }
+    const row = rowOf(rows)
+    const room = clearing()
+    return fitsPhone(rows, row)
+      ? 0
+      : Math.max(0, rows - (sizeOfBox().height - room.top - room.bottom) / row)
+  }
+
+  /**
+   * **A phone's column longer than its room fades out above the frame's own
+   * parts**, and moving the view brings the rest in. It ran on under the zoom
+   * controls and the legend, where a name could not be read. The list names
+   * every note meanwhile.
+   */
+  const fadeColumn = (): void => {
+    const extra = guests().length
+    const rows = focus === undefined ? 0 : countOf(focus) + (extra ? extra + GUEST_GAP : 0)
+    if (pastRoom(rows) === 0) {
+      svg.style.maskImage = ''
+      return
+    }
+    const room = clearing()
+    const end = sizeOfBox().height - room.bottom
+    svg.style.maskImage = `linear-gradient(transparent ${room.top - 8}px, #000 ${room.top}px, #000 ${end - FADE}px, transparent ${end}px)`
   }
 
   /**
@@ -801,10 +852,12 @@ export const radialDriver = (
        each name up to two lines, since the controls moved to the bottom. */
     const sides = twoSided(members.length)
     const extra = guests().length
-    const scale = rowOf(
-      sides ? Math.ceil(members.length / 2) : members.length + (extra ? extra + GUEST_GAP : 0),
-    )
-    const across = acrossOf(focus) / scale
+    const rows = sides
+      ? Math.ceil(members.length / 2)
+      : members.length + (extra ? extra + GUEST_GAP : 0)
+    const across = acrossOf(focus) / rowOf(rows)
+    /* A column longer than the room starts at its top, clear of the way back, beside a hub that stays in the middle of what shows. */
+    const top = hub.y + pastRoom(rows) / 2
     const left = sides ? Math.ceil(members.length / 2) : 0
     members.forEach((node, index) => {
       const onLeft = index < left
@@ -813,7 +866,7 @@ export const radialDriver = (
       nodes.set(node.id, {
         ...node,
         x: hub.x + (onLeft ? -across : across),
-        y: hub.y + row - (count - 1) / 2,
+        y: top + row - (count - 1) / 2,
       })
     })
     /* The guests follow the column after a gap that holds their group's name, which sets them apart as another group's. */
@@ -821,7 +874,7 @@ export const radialDriver = (
       nodes.set(node.id, {
         ...node,
         x: hub.x + across,
-        y: hub.y + members.length - (members.length - 1) / 2 + GUEST_GAP + index,
+        y: top + members.length - (members.length - 1) / 2 + GUEST_GAP + index,
       })
     })
   }
@@ -1581,7 +1634,7 @@ export const radialDriver = (
       const font = ((middle ? HUB_NAME + 1 : HUB_NAME) * small) / view.scale
       const y = (box.top + box.bottom) / 2
       marks.push(
-        `<g data-hub="${escaped(name)}" style="cursor:pointer"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : current.ground}" stroke="${color}" stroke-opacity="${group?.faded || dim(name) ? 0.55 : 1}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text fill-opacity="${group?.faded || dim(name) ? 0.68 : 1}" x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
+        `<g data-hub="${escaped(name)}" style="cursor:pointer"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : middle ? `color-mix(in srgb, ${color} ${MIDDLE_TINT}%, ${current.ground})` : current.ground}" stroke="${color}" stroke-opacity="${group?.faded || dim(name) ? 0.55 : 1}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text fill-opacity="${group?.faded || dim(name) ? 0.68 : 1}" x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
       )
     }
     hubs.innerHTML = marks.join('')
@@ -2063,6 +2116,7 @@ export const radialDriver = (
 
   const render = (): void => {
     const rest = resting()
+    fadeColumn()
     markFrame(rest)
     if (rest) {
       /* The list names the notes: the drawing keeps the way back alone. */
@@ -2196,9 +2250,8 @@ export const radialDriver = (
        the hub's pill clear of the start where they do not fit. */
     const sides = twoSided(ids.length)
     const extra = group === focus ? guests().length : 0
-    const scale = rowOf(
-      sides ? Math.ceil(ids.length / 2) : ids.length + (extra ? extra + GUEST_GAP : 0),
-    )
+    const rows = sides ? Math.ceil(ids.length / 2) : ids.length + (extra ? extra + GUEST_GAP : 0)
+    const scale = rowOf(rows)
     const clear = clearing()
     const pill = pillOf(group, countOf(group), false, shrink()).width
     const named = Math.min(
@@ -2214,12 +2267,18 @@ export const radialDriver = (
        do not fit. */
     const across = acrossOf(group)
     const block = pill / 2 + across + 14 + named
+    /* Guests below the column move its middle down by half their rows. */
+    const middle = hub.y + (extra ? (extra + GUEST_GAP) / 2 : 0)
+    /* **A column longer than its room moves up to show the selected note**, clear of where it fades. */
+    const over = pastRoom(rows)
+    const chosen = over > 0 ? ids.find((id) => looks?.node(id).selected) : undefined
+    const lowest = middle + (rows - over) / 2 - 0.5 - FADE / scale
+    const further = Math.max(0, (nodes.get(chosen ?? '')?.y ?? lowest) - lowest)
     const atX = sides ? width / 2 : Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
     return {
       scale,
       x: hub.x - (atX - width / 2) / scale,
-      /* Guests below the column move its middle down by half their rows. */
-      y: hub.y + (extra ? (extra + GUEST_GAP) / 2 : 0) - (atY - height / 2) / scale,
+      y: middle + further - (atY - height / 2) / scale,
     }
   }
 
