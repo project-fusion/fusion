@@ -447,6 +447,81 @@ describe('radialDriver', () => {
     driver.stop?.()
   })
 
+  test('on a phone, a long column closes its rows to fit, and one longer still starts below the way back and fades out', () => {
+    /* Where each note's dot is down the drawing, in pixels, once a group of `count` is opened. */
+    const downOf = (
+      count: number,
+      chosen?: string,
+      height = 480,
+    ): { fades: boolean; first: number; last: number; picked: number; row: number } => {
+      const box = document.createElement('div')
+      document.body.append(box)
+      const driver = radialDriver(box, { center: 'Company' })
+      const svg = box.querySelector('svg') as SVGSVGElement
+      const rect = () => new DOMRect(0, 0, 390, height)
+      svg.getBoundingClientRect = rect
+      box.getBoundingClientRect = rect
+      const many = Array.from({ length: count }, (_, at) => ({
+        id: `note-${at}`,
+        label: `Note ${at}`,
+        size: 1,
+        x: 0,
+        y: 0,
+      }))
+      driver.groups?.([
+        { color: 'rgb(200, 60, 60)', faded: false, ids: many.map(({ id }) => id), name: 'Cortex' },
+      ])
+      driver.draw({ links: [], nodes: many })
+      driver.look(looksOf(chosen ? { [chosen]: { selected: true } } : {}))
+      driver.focus('Cortex', false)
+      const [, top = 0, , tall = 1] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number)
+      const at = [...svg.querySelectorAll('[data-layer="notes"] [data-id]')]
+        .map((note) => Number(note.querySelector('circle')?.getAttribute('cy')))
+        .map((y) => ((y - top) / tall) * height)
+        .sort((one, other) => one - other)
+      const fades = svg.style.maskImage !== ''
+      driver.stop?.()
+      box.remove()
+      const ring = svg.querySelector(`[data-layer="notes"] [data-id="${chosen}"] circle`)
+      const picked = ((Number(ring?.getAttribute('cy')) - top) / tall) * height
+      return {
+        fades,
+        first: at[0] ?? 0,
+        last: at.at(-1) ?? 0,
+        picked,
+        row: (at[1] ?? 0) - (at[0] ?? 0),
+      }
+    }
+    /* The way back ends 44 pixels down, and a two-line name reaches 16 above its dot. */
+    const fitted = downOf(11)
+    expect(fitted.row).toBeLessThan(42)
+    expect(fitted.row).toBeGreaterThanOrEqual(32)
+    expect(fitted.first).toBeGreaterThanOrEqual(60)
+    expect(fitted.last).toBeLessThanOrEqual(464)
+    expect(fitted.fades).toBe(false)
+    /* Four in a short drawing, the last name's end above the band kept at the bottom. */
+    const four = downOf(4, undefined, 230)
+    expect(four.fades).toBe(false)
+    expect(four.row).toBeCloseTo(42, 1)
+    expect(four.last).toBeLessThanOrEqual(230 - 24 - 12)
+    const longer = downOf(30)
+    expect(longer.row).toBeCloseTo(42, 1)
+    expect(longer.fades).toBe(true)
+    /* A note picked in the list far down the column is brought into the part that shows. */
+    const { picked } = downOf(30, 'note-29')
+    expect(picked).toBeGreaterThanOrEqual(60)
+    expect(picked).toBeLessThanOrEqual(456)
+    expect(longer.first).toBeGreaterThanOrEqual(60)
+  })
+
+  test('tints the middle group’s pill in its color, and fills the ring’s with the ground', () => {
+    const { layer } = drawn()
+    const fill = (name: string) =>
+      layer('hubs').querySelector(`[data-hub="${name}"] rect`)?.getAttribute('fill')
+    expect(fill('Company')).toContain('color-mix(in srgb, rgb(10, 10, 10)')
+    expect(fill('Cortex')).toBe('rgb(250, 250, 250)')
+  })
+
   test('past namesUpTo notes, names at rest only the selection and what it links to', () => {
     const box = document.createElement('div')
     document.body.append(box)
