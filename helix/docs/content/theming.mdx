@@ -210,6 +210,34 @@ import '@fusion.dev/helix-styles/helix.css'
 import './theme.css'
 ```
 
+## Use the Colors in an Email
+
+An email reads no custom properties, so its colors have to be plain values.
+`plainColors` gives the ones you name, from a theme you derived:
+
+```ts
+import { initTheme, plainColors } from '@fusion.dev/helix-theme'
+
+const engine = await initTheme(bytes)
+const { dark, light } = engine.deriveModes({ brand: '#0b3d91' })
+const names = ['color-foreground', 'color-background', 'color-primary'] as const
+const day = plainColors(light, names)
+const night = plainColors(dark, names)
+
+const html = `
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .page { background: ${night['color-background']} !important; }
+      .text { color: ${night['color-foreground']} !important; }
+    }
+  </style>
+  <div class="page" style="background: ${day['color-background']}">
+    <p class="text" style="color: ${day['color-foreground']}">Your order is on its way.</p>
+  </div>`
+```
+
+A name the theme does not have throws an error that lists the names it has.
+
 ## Color One Section
 
 A section in a color of its own, such as a deep teal band on a cream page, is a

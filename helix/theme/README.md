@@ -67,6 +67,18 @@ mode. Each mode's theme comes back as well, as `light` and `dark`, with its own
 `violations`. `derive` derives one mode, for a theme that has only one, such as
 a section in a color of its own.
 
+## Use the colors in an email
+
+An email reads no custom properties. `plainColors` gives the colors you name as
+hex, from a theme you derived, and throws on a name the theme does not have:
+
+```js
+import { plainColors } from '@fusion.dev/helix-theme'
+
+const { light } = engine.deriveModes({ brand: '#3b82f6' })
+const colors = plainColors(light, ['color-foreground', 'color-primary'])
+```
+
 The derivation is Rust and ships as WASM, so the same arithmetic runs in a
 browser, in a build step and in the CLI, rather than two implementations
 disagreeing by construction.
