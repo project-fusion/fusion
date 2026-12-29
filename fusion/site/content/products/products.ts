@@ -229,10 +229,9 @@ export const PRODUCTS: Product[] = [
     mark: 'folio',
     name: 'Folio',
     role: 'The CMS',
-    /* Invitation-only from mid-January (launch plan D4); no later date is
-       promised here. */
+    /* Invitation only (launch plan D4), and no date is promised here. */
     state: 'Beta',
-    stateNote: 'Invitation-only from mid-January',
+    stateNote: 'By invitation',
     summary: 'A smart, easy CMS for your website.',
   },
   {

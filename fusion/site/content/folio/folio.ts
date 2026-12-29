@@ -62,7 +62,7 @@ export const FOLIO_HERO = {
   accent: 'for your website.',
   lede: 'Edit your site in forms, publish when it is ready, and see every change.',
   /** The line under the actions. */
-  note: 'Invitation-only from mid-January.',
+  note: 'In beta, by invitation.',
   title: 'A smart, easy CMS',
 }
 
