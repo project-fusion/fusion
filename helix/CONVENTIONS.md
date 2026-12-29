@@ -345,7 +345,7 @@ So it warns, once per tag, and **only in a browser**. Lit's SSR shim provides
 from the render pass the guard was written for. A diagnostic that fires during a
 build is one somebody turns off.
 
-`helix component --only composed` enforces all three: no literal tag in a template with a
+`helix component check --only composed` enforces all three: no literal tag in a template with a
 tier below it, `tier` overridden wherever a base template interpolates, and the
 family imported by both tiers.
 
@@ -994,7 +994,7 @@ tokens are the scale and never move; the unsuffixed ones are the current step.
 **A dense scope declares every step a control reads.** A sheet that moves
 `--helix-size-control` moves the checkbox, icon, switch, and tag sizes, the
 control text and inset, and the field text and inset in the same block, and
-`helix component --only derived-steps` holds it. A control in a Toolbar then
+`helix component check --only derived-steps` holds it. A control in a Toolbar then
 matches the same control under `data-density="sm"`.
 
 **A field has its own text and inset, a step from a button's.** Label 12 and
@@ -1007,8 +1007,8 @@ step larger, up to 14. Heights do not move.
 derived at the root.** A custom property is substituted where it is declared, so
 a scope that moves a base step has to move the steps derived from it in the same
 block, as `[data-density]` does. Leave them out and everything under the scope
-reads the root's `-tight` rather than its own. `helix component --only
-derived-steps` holds every such scope to the layer's formulas. A reader that
+reads the root's `-tight` rather than its own. `helix component check
+--only derived-steps` holds every such scope to the layer's formulas. A reader that
 means a fixed size writes the fixed step: the pair agreed with `-sm` and `-lg`
 only where the root's step was the current one.
 
@@ -1017,7 +1017,7 @@ typography, and it follows the text around it.
 
 **A `[part=]` selector for a part nothing renders fails silently.** It is valid
 CSS that matches nothing, so there is no error, no warning, and no clue beyond
-the feature quietly not happening. `helix component --only selectors` catches it, and it
+the feature quietly not happening. `helix component check --only selectors` catches it, and it
 found two: Card's `orientation="horizontal"` had done nothing since the refactor
 that moved its container onto the host, and the Accordion had no border, no
 corner radius, and a dead `appearance="plain"` for the same reason.
@@ -1119,7 +1119,7 @@ Every token sits in exactly one category: `color` `space` `radii` `font`
 `duration` `easing` `size` `layer`.
 `easing` `size` `layer`.
 
-`helix component --only tokens` enforces three rules: no raw values where a token exists,
+`helix component check --only tokens` enforces three rules: no raw values where a token exists,
 no primitive access from outside `helix/styles`, and **no references to tokens
 that do not exist**. The third earns its keep: a renamed token resolves to
 nothing and the property silently falls back to a browser default, so the code
@@ -1304,7 +1304,7 @@ a document rule using one is the mechanism rather than a collision. And a rule
 undoing the *reset* stays: `helix-card > [slot="media"]` lifts the image clamp,
 which is global by necessity.
 
-`helix component --only overruled` enforces it, per declaration. It was written against
+`helix component check --only overruled` enforces it, per declaration. It was written against
 the two failures above and fails on both when they are put back.
 
 **Apps use components, not native elements.** The base layer styles `h1` to
