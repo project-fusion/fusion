@@ -54,7 +54,8 @@ the cause is deeper, the fix still goes deeper.
 
 There is a skill for it: `.agents/skills/add-component`. A component
 is not one file. It is both tiers, tokens, specs on every part, manifest
-metadata and an example, and `helix component --only stable` knows the difference.
+metadata and an example, and `helix component check --only stable` knows the
+difference.
 
 The skill lives under `.agents/` because its content is agent-facing and only
 the directory is one vendor's. `.claude/skills/<name>` is a symlink into it, so

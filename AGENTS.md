@@ -164,7 +164,7 @@ Rust for backend and substrate cores. TypeScript for frontend.
   stands, which Node below 22.18 cannot. **Node still has a floor**, because what carries a Node shebang and is
   not run with `--bun` runs under it: Next's `bin` in `build` and `dev`, and
   npm in the release. `engines.node` states the floor,
-  `fusion x workspace --only node` holds `@types/node` to it, and the release
+  `fusion x workspace check --only node` holds `@types/node` to it, and the release
   workflows pin it.
 
 ## Layout
@@ -345,10 +345,10 @@ directions, so the day the flag changes is the day the workflow has to.
   manifest once `helix` has written it and `@fusion.dev/helix-workbench` the spec runner, both
   Helix byproducts and both build tooling for this repository. Naming them
   `@fusion.dev/*` to say "does not publish" would claim they are general Fusion
-  tooling, which is the one thing they are not. `fusion x workspace --only publishable`
-  enforces the rest: `@fusion.dev/*` is always private, a published package may
-  never depend on an unpublished one, and every published package agrees on
-  visibility.
+  tooling, which is the one thing they are not.
+  `fusion x workspace check --only publishable` enforces the rest:
+  `@fusion.dev/*` is always private, a published package may never depend on an
+  unpublished one, and every published package agrees on visibility.
 - **CLI binaries drop `-cli`**: the crate `cortex-cli` ships `cortex`.
 
 ## Code style
