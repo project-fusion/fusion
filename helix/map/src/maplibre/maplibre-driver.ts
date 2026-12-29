@@ -2020,7 +2020,9 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
           pixelRatio: 2,
           preserveDrawingBuffer: true,
           style: { ...base, layers, sources },
-          zoom: Math.max(0, zoom - 1.5),
+          /* A wider view than the map's, down to the farthest out the imagery
+             has tiles for, which are asked for one and a half zooms before. */
+          zoom: Math.min(zoom, Math.max(0, zoom - 1.5, (imagery?.minZoom ?? 0) - 1.5)),
         })
         answerImages(picture)
         await new Promise<void>((done) => {
