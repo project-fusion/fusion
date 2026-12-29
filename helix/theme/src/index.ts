@@ -42,6 +42,40 @@ export type {
   ThemeIntent,
 } from './types.js'
 
+/**
+ * A derived theme's colors as plain hex values, by token name, for a place that
+ * reads no custom properties, such as an email.
+ *
+ * ```ts
+ * const { dark, light } = engine.deriveModes({ brand: '#0b3d91' })
+ * const ink = plainColors(light, ['color-foreground', 'color-primary'])
+ * // ink['color-primary'] is '#0b3d91'
+ * ```
+ *
+ * Read `violations` on the theme first: a color you pinned may miss its
+ * contrast target.
+ *
+ * @throws when the theme has no color by one of the names, which a template
+ * would otherwise write out as `undefined`.
+ */
+export function plainColors<Name extends string>(
+  theme: DerivedTheme,
+  names: readonly Name[],
+): Record<Name, string> {
+  const colors = new Map(theme.tokens.map((token) => [token.name, token.hex]))
+  return Object.fromEntries(
+    names.map((name) => {
+      const hex = colors.get(name)
+      if (hex === undefined) {
+        throw new Error(
+          `${name} is not a color this theme has. It has ${[...colors.keys()].join(', ')}`,
+        )
+      }
+      return [name, hex]
+    }),
+  ) as Record<Name, string>
+}
+
 /** A loaded engine. */
 export interface ThemeEngine {
   /**

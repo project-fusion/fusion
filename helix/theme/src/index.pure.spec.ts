@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { initTheme, type ThemeIntent } from './index.js'
+import { initTheme, plainColors, type ThemeIntent } from './index.js'
 
 /** The tracked module, read as Node reads it: as bytes. */
 const module = readFileSync(new URL('../wasm/fusion_helix_theme_bg.wasm', import.meta.url))
@@ -91,4 +91,38 @@ test('the engine refuses a status hue outside its band, and names the band', asy
   const crimson = engine.derive({ status: { allowance: 0, danger: { hue: 20 } } })
   const danger = crimson.tokens.find((token) => token.name === 'color-danger')
   expect(Math.abs((danger?.value.hue ?? 0) - 20)).toBeLessThan(1)
+})
+
+test('a theme gives its colors as plain hex values by name, in each mode', async () => {
+  const engine = await initTheme(module)
+  const { dark, light } = engine.deriveModes({ brand: '#0b3d91' })
+  const names = ['color-background', 'color-foreground', 'color-primary'] as const
+  expect(plainColors(light, names)).toEqual({
+    'color-background': '#ffffff',
+    'color-foreground': '#000000',
+    'color-primary': '#0b3d91',
+  })
+  const night = plainColors(dark, names)
+  expect(night['color-background']).toBe('#000000')
+  expect(night['color-foreground']).toBe('#ffffff')
+  expect(night['color-primary']).not.toBe('#0b3d91')
+  /* Every color the engine gives is one an email can hold. */
+  for (const theme of [dark, light]) {
+    const every = Object.values(
+      plainColors(
+        theme,
+        theme.tokens.map((token) => token.name),
+      ),
+    )
+    expect(every.length).toBe(theme.tokens.length)
+    expect(every.filter((hex) => !/^#[0-9a-f]{6}$/.test(hex))).toEqual([])
+  }
+})
+
+test('a color the theme does not have is refused by its name, with the names it has', async () => {
+  const engine = await initTheme(module)
+  const theme = engine.derive({})
+  expect(refusal(() => plainColors(theme, ['color-text']))).toStartWith(
+    'color-text is not a color this theme has. It has color-background, ',
+  )
 })
