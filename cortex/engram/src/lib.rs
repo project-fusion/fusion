@@ -715,12 +715,19 @@ impl Memory {
     }
 
     fn forget_episodes(&mut self, episodes: &HashSet<Id>) -> Vec<Id> {
+        // A source this memory does not hold supports nothing.
+        let left: HashSet<Id> = self
+            .episodes
+            .iter()
+            .map(|episode| episode.id)
+            .filter(|id| !episodes.contains(id))
+            .collect();
         let doomed: HashMap<Id, Option<Id>> = self
             .facts
             .iter()
             .filter(|fact| {
-                !fact.derived_from.is_empty()
-                    && fact.derived_from.iter().all(|id| episodes.contains(id))
+                fact.derived_from.iter().any(|id| episodes.contains(id))
+                    && !fact.derived_from.iter().any(|id| left.contains(id))
             })
             .map(|fact| (fact.id, fact.superseded_by))
             .collect();
