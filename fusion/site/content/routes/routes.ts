@@ -345,10 +345,6 @@ export const routes = (): Route[] => [
   ...insights(),
 ]
 
-/** The route at a given path, if this site serves one. */
-export const findRoute = (path: string): Route | undefined =>
-  routes().find((route) => route.path === path)
-
 /** Routes grouped by section, in first-seen order, for `llms.txt`. */
 export const routeSections = (): Array<{ routes: Route[]; section: string }> => {
   const grouped = new Map<string, Route[]>()
