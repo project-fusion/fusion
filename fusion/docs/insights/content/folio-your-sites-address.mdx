@@ -39,5 +39,4 @@ write to [support@fusion.dev](mailto:support@fusion.dev) with the domain's name.
 ## Remove a Domain
 
 Choose **Remove…** beside the domain, then **Remove**. Your site stops
-answering at that domain, and your free address keeps working. Your main
-domain cannot be removed here.
+answering at that domain, and your free address keeps working.
