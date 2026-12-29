@@ -429,7 +429,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
   /**
    * How far apart the offered times are, in minutes, or in seconds with
    * `seconds`. Left out, the list offers a time every 15 minutes, with
-   * `seconds` or without, and the wheels turn by 15 of the unit.
+   * `seconds` or without. The wheels and `show-now` then keep to 15 of the unit.
    */
   @property({ converter: numberConverter('step', undefined) })
   step?: number
@@ -874,6 +874,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
       max=${this.max}
       min=${this.min}
       now-label=${this.nowLabel}
+      .nowStep=${this.step ?? 15}
       ?seconds=${this.seconds}
       ?show-now=${this.showNow}
       step=${step}

@@ -559,7 +559,9 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
     }
     const clock = new Date()
     const at = clock.getHours() * 3600 + clock.getMinutes() * 60 + clock.getSeconds()
-    const open = this.times.filter((time) => !this.barredAt(time))
+    const open = offeredTimes(this.min, this.max, this.nowStep ?? this.step, this.seconds).filter(
+      (time) => !this.barredAt(time),
+    )
     if (open.length === 0) {
       return false
     }
@@ -844,6 +846,13 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
    */
   @property({ converter: numberConverter('step', 15) })
   step = 15
+
+  /**
+   * @internal The step `selectNow` falls on, where a Time Input lists its times
+   * farther apart than its value may stand. The list's own `step`, where unset.
+   */
+  @property({ attribute: false })
+  nowStep?: number | undefined
 
   /**
    * The validation message for a time that `step` skips.
