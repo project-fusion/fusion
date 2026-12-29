@@ -386,7 +386,11 @@ impl Postgres {
         } else {
             "SELECT id FROM facts
              WHERE id IN (SELECT fact FROM sources WHERE episode = ANY($1::uuid[]))
-               AND id NOT IN (SELECT fact FROM sources WHERE NOT (episode = ANY($1::uuid[])))
+               AND id NOT IN (
+                   SELECT sources.fact FROM sources
+                   JOIN episodes ON episodes.id = sources.episode
+                   WHERE NOT (sources.episode = ANY($1::uuid[]))
+               )
              ORDER BY seq"
         };
         let doomed: Vec<uuid::Uuid> = self

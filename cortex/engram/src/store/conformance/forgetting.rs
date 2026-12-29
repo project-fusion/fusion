@@ -2,8 +2,8 @@
 
 use fusion_cortex_core::Id;
 
-use super::{held, record};
-use crate::{store::Store, Fact};
+use super::{held, record, trust::record_trusted};
+use crate::{store::Store, Fact, Trust};
 
 pub(super) async fn a_fact_another_episode_supports_outlives_forgetting_one(store: &dyn Store) {
     let trace = Id::new();
@@ -294,4 +294,21 @@ pub(super) async fn forgetting_a_trace_removes_its_episodes_and_the_facts_they_t
         .collect();
     assert!(episodes.contains(&kept.id) && !episodes.contains(&doomed.id));
     store.forget(monday).await.unwrap();
+}
+
+/// A source the store does not hold supports nothing: the last one it holds
+/// takes the fact with it.
+pub(super) async fn a_fact_goes_with_the_last_source_the_store_holds(store: &dyn Store) {
+    let (monday, tuesday) = (Id::new(), Id::new());
+    let first = record_trusted(store, "last held: first", monday, Trust::Workspace).await;
+    let second = record_trusted(store, "last held: second", tuesday, Trust::Workspace).await;
+    let sources = vec![first.id, second.id, Id::new()];
+    let fact = Fact::new("last held", sources, 0.9);
+    store.assert_fact(&fact, None).await.unwrap();
+
+    assert_eq!(store.forget(monday).await.unwrap(), [first.id]);
+    assert!(held(store, fact.id).await.is_some(), "the second holds it");
+
+    assert_eq!(store.forget(tuesday).await.unwrap(), [second.id, fact.id]);
+    assert!(held(store, fact.id).await.is_none());
 }

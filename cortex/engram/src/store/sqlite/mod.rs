@@ -499,7 +499,7 @@ impl Sqlite {
 
     /// Forgets the episodes `episodes` names, every fact that rests on
     /// them alone, and their edges, and returns the ids removed, episodes
-    /// first.
+    /// first. A source the store does not hold supports nothing.
     async fn forget_all(&self, episodes: Vec<String>) -> Result<Vec<Id>> {
         let mut transaction = self
             .pool
@@ -512,7 +512,8 @@ impl Sqlite {
                  WHERE id IN (SELECT fact FROM sources
                               WHERE episode IN (SELECT value FROM json_each(?)))
                    AND id NOT IN (SELECT fact FROM sources
-                                  WHERE episode NOT IN (SELECT value FROM json_each(?)))
+                                  WHERE episode NOT IN (SELECT value FROM json_each(?))
+                                    AND episode IN (SELECT id FROM episodes))
                  ORDER BY rowid",
         )
         .bind(&set)

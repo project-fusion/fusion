@@ -41,8 +41,8 @@ spine, not a module.
   too, or it grows across a session.
 - **A fact goes with its last source.** Engram's `derived_from` is a fact's
   support: forgetting an episode removes the edge, in the store's `sources`
-  rows as well, and removes a fact only when no source is left. A fact another
-  episode still supports stays. Trace's cascade is by derivation and goes
+  rows as well, and removes a fact only when no source the store holds is
+  left. A fact another episode still supports stays. Trace's cascade is by derivation and goes
   further: deleting an episode's node removes every node computed after it,
   so a consolidation pass's extraction goes with any episode it read.
 - **What a model reads out of an episode is written by `derive_fact` and
