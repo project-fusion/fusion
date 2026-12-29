@@ -115,6 +115,23 @@ export const graphColorsFrom = (element: Element): GraphColors | null => {
   }
 }
 
+/** The size a note's name at rest is drawn at, in pixels, where the theme's smallest text is as it comes. */
+const NAME = 12
+
+/**
+ * How much larger than their own sizes the names in the drawing are drawn,
+ * from the `--helix-text-xs` that reaches `element`. 1 where it is no size.
+ */
+export const textScaleFrom = (element: Element): number => {
+  const probe = document.createElement('span')
+  probe.setAttribute('aria-hidden', 'true')
+  probe.style.cssText = `display:none;font-size:var(--helix-text-xs, ${NAME}px)`
+  element.append(probe)
+  const size = Number.parseFloat(getComputedStyle(probe).fontSize)
+  probe.remove()
+  return size > 0 ? size / NAME : 1
+}
+
 /** An `rgb()` color's red, green and blue, from 0 to 255, each `missing` where the color does not say. */
 export const rgbOf = (color: string, missing = 128): [number, number, number] => {
   const [red = missing, green = missing, blue = missing] = color.match(/[\d.]+/g)?.map(Number) ?? []
@@ -217,6 +234,11 @@ export interface GraphLooks {
    * in it would not stand out. Where absent, the ink.
    */
   mark?: string | undefined
+  /**
+   * How much larger than their own sizes the names are drawn, which are 12
+   * pixels for a note's at rest, from the theme's smallest text. Where absent, 1.
+   */
+  textScale?: number | undefined
   /** What a name is drawn on while the pointer is over its note. */
   overlay: string
   /** The quieter ink a name at rest is drawn in, beside the selected note's and its neighbors'. */
@@ -301,6 +323,8 @@ export const looksOf = (options: {
   palette?: GraphPalette | undefined
   selected: string | undefined
   shown: ReadonlySet<string> | undefined
+  /** How much larger than their own sizes the names are drawn. */
+  textScale?: number | undefined
 }): GraphLooks => {
   const { colors, keyed, near, noteOf, selected, shown } = options
   const inked = options.palette === 'ink'
@@ -409,5 +433,6 @@ export const looksOf = (options: {
     },
     overlay: colors.overlay,
     quiet: colors.muted,
+    textScale: options.textScale,
   }
 }

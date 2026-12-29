@@ -65,7 +65,9 @@ thousands of notes written as markup would be thousands of elements.
 
 - It draws the notes and links, and lays out the notes that have no place.
 - It colors each group from your theme's series colors, and the names in your
-  theme's typeface. It recolors the graph when your theme or mode changes.
+  theme's typeface and at the size of its smallest text. It redraws them
+  when your theme or mode changes. For larger names in one graph, set
+  `--helix-text-xs` on its frame, which sizes its legend too.
   After you replace a stylesheet, which changes no attribute, call
   `connection.restyle()`.
 - The note you select in the list is the note selected in the drawing, and the
@@ -575,7 +577,8 @@ drawing that replaces it:
 middle. Every note needs an `x` and a `y`, since only a layout run in the
 browser could place one without. The snapshot is an empty string where a note
 has no place, so it is whole or absent. Its colors are your theme's tokens, so
-it is light or dark with the page and follows a theme change.
+it is light or dark with the page and follows a theme change. Its names are 12
+and 13 pixels, whatever your theme's text sizes say.
 
 In a framework that renders the markup for you, such as React, put the snapshot
 in an element that is a direct child of the frame and has the

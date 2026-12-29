@@ -217,7 +217,8 @@ const nameGroups = (
   /* **Named as a map names a region**: a small sentence-case label, lit in the
      group's color, over a soft fall of the ground's color in place of a hard
      ring, so the name sits in the drawing and not on it. */
-  context.font = `650 11px ${looks.font}`
+  const text = looks.textScale ?? 1
+  context.font = `650 ${11 * text}px ${looks.font}`
   context.letterSpacing = '0.02em'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
@@ -261,10 +262,10 @@ const nameGroups = (
     const name = group.name
     const half = context.measureText(name).width / 2 + 4
     const boxAt = (middle: number): Box => ({
-      bottom: middle + 9,
+      bottom: middle + 9 * text,
       left: x - half,
       right: x + half,
-      top: middle - 9,
+      top: middle - 9 * text,
     })
     const clear = (box: Box): boolean =>
       taken.every(
@@ -275,7 +276,7 @@ const nameGroups = (
           box.top > other.bottom,
       )
     /* Where it falls, or a line below or above it, and not at all where none is clear. */
-    const line = [0, 18, -18].map((step) => y + step).find((middle) => clear(boxAt(middle)))
+    const line = [0, 18, -18].map((step) => y + step * text).find((middle) => clear(boxAt(middle)))
     if (line === undefined) {
       continue
     }
@@ -549,20 +550,21 @@ export const namesOver = (container: HTMLElement, onScreen: OnScreen) => {
       /* The frame's controls first, so no name is drawn under them. */
       taken = chromeOver(container)
       const rightToLeft = isRtl(container)
+      const text = looks.textScale ?? 1
       context.textAlign = 'left'
       for (const { id, must, name, strong } of named) {
         const at = onScreen(id)
         if (!at || looks.node(id).hidden) {
           continue
         }
-        context.font = `${strong ? 600 : 500} ${strong ? 13 : 12}px ${looks.font}`
+        context.font = `${strong ? 600 : 500} ${(strong ? 13 : 12) * text}px ${looks.font}`
         const width = context.measureText(name).width
-        const y = at.y + 4
+        const y = at.y + 4 * text
         const boxAt = (start: number): Box => ({
-          bottom: y + 4,
+          bottom: y + 4 * text,
           left: start - 2,
           right: start + width + 2,
-          top: y - 13,
+          top: y - 13 * text,
         })
         const x = nameStart(at, width, boxAt, taken, container.clientWidth, rightToLeft)
         const box = boxAt(x)
