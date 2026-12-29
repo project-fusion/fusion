@@ -173,6 +173,7 @@ That is expected.
 | `Tab` | The tab becomes the anchor and carries `tab`. Takes `target` and `rel`. `helix-before-select` comes first, and canceling it keeps the browser from following. |
 | `Option` | The option follows the link and stays an option. See [`Option` takes an `href`](#option-takes-an-href). |
 | `Breadcrumb`, `Drilldown.Item`, `List.Item`, `Megamenu.Item`, `Navigation.Item`, `SpeedDial.Item`, `Tag` | The item is a link when `href` is set. |
+| `ProductCard` | The product's name is a link when `href` is set, and a press anywhere on the card follows it. Takes `target` and `rel`. |
 | `Table.Row` | A press on the row follows the link. |
 | `Pagination` | Each page is a link. `{page}` in the `href` is replaced with the page number. |
 | `SkipLink` | Moves focus to the element the fragment names, `#main` by default. |
