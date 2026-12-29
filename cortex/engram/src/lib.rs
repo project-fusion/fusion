@@ -344,6 +344,10 @@ impl Memory {
     /// **A less trusted fact never supersedes a more trusted one.** Where the
     /// lineage's head is more trusted than the new fact, both stay current and
     /// the new fact names the head in [`Fact::contests`].
+    ///
+    /// **A fact none of whose sources this memory holds** keeps the scope and
+    /// trust it was given. No forgetting reaches it: only
+    /// [`Memory::delete_fact`] removes it.
     pub fn assert_fact(&mut self, mut fact: Fact, supersedes: Option<Id>) -> Id {
         let id = fact.id;
         if let Some(scope) = self.scope_of(&fact.derived_from) {
@@ -414,6 +418,10 @@ impl Memory {
     /// **An untrusted episode leaves the fact's age as it was**, as one this
     /// memory does not hold does, so untrusted pages that repeat a claim do
     /// not keep it from decaying.
+    ///
+    /// **A fact that had no source this memory holds** rests on `episode`
+    /// from then on, and goes when it is forgotten, since the memory cannot
+    /// tell what the fact's text came from.
     ///
     /// Returns `false` where no fact has the id.
     ///
