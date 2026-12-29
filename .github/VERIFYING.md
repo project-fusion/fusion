@@ -215,6 +215,8 @@ and saves none of its own, since that entry could evict one of `main`'s from the
 toolchain saves an entry beside the old one, and on December 26, 2026 the
 `cortex` binaries' five were there twice, 1.4 GB more than they need. After the
 jobs that save, it deletes each entry that a newer one of the same job replaced.
+It does the same for the site's build cache, and deletes a `cargo-progress-`
+entry once its job has saved a whole cache after it.
 
 **A compile that stops short keeps what it compiled.** `rust-cache` saves only
 on `main` and only when a job passes, so a cold compile that ran out of time

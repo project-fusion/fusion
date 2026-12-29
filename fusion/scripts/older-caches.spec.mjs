@@ -9,7 +9,7 @@ const workflow = readFileSync(join(ROOT, '.github/workflows/verify.yml'), 'utf8'
 
 /* Answers the list from a file, one page, and writes down each delete. */
 const GH = `#!/usr/bin/env bash
-if [ "$2" = -X ]; then echo "\${4##*/}" >> "$FOLDER/deleted"; else cat "$FOLDER/caches"; fi
+if [ "$2" = -X ]; then echo "\${4##*/}" >> "$FOLDER/deleted"; [ "\${4##*/}" != 404 ]; else cat "$FOLDER/caches"; fi
 `
 
 const cache = (id, key, day, ref = 'refs/heads/main') => ({
@@ -71,6 +71,30 @@ describe('the older Cargo caches on main', () => {
         cache(2, 'v2-rust-1.99-cli-Linux-x64-0a0b0c0d-916b436b', 5),
       ),
     ).toEqual([1])
+  })
+
+  test("the site's build cache of an older lockfile goes", () => {
+    expect(
+      deleted(
+        cache(1, `next-turbopack-Linux-${'a'.repeat(64)}`, 3),
+        cache(2, `next-turbopack-Linux-${'b'.repeat(64)}`, 5),
+        cache(3, `next-turbopack-Linux-${'c'.repeat(64)}`, 4),
+      ).sort(),
+    ).toEqual([1, 3])
+  })
+
+  test('what a stopped run compiled goes once its job saves a whole cache', () => {
+    const progress = (id, day, job = 'cli') =>
+      cache(id, `cargo-progress-${job}-v1-rust-1.98-Linux-X64-${'a'.repeat(64)}-4${id}-1`, day)
+    const whole = (id, day) => cache(id, `v1-rust-1.98-cli-Linux-x64-06ef00ad-0a0b0c0${id}`, day)
+    expect(deleted(progress(1, 3), whole(2, 4))).toEqual([1])
+    expect(deleted(whole(1, 3), progress(2, 4), progress(3, 5))).toEqual([2])
+    expect(deleted(progress(1, 3, 'example-plugin-rust'), whole(2, 4))).toEqual([])
+  })
+
+  test('one that is already gone does not keep the others', () => {
+    const site = (id, day) => cache(id, `next-turbopack-Linux-${`${day}`.repeat(64)}`, day)
+    expect(deleted(site(404, 3), site(1, 4), site(2, 5))).toEqual([404, 1])
   })
 
   test('a pull request and every other kind of cache are left alone', () => {
