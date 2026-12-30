@@ -373,6 +373,41 @@ describe('radialDriver', () => {
     expect(back.hidden).toBe(true)
   })
 
+  /* At a larger text size the controls reach past the drawing's middle, and the lowest pill stood under them. */
+  test('on a phone, frames the ring clear of the zoom controls however wide they are', () => {
+    const lowest = (controlsWide: number): number => {
+      const frame = document.createElement('helix-headless-graph')
+      const chrome = frame.shadowRoot ?? frame.attachShadow({ mode: 'open' })
+      const controls = document.createElement('div')
+      controls.setAttribute('part', 'controls')
+      controls.getBoundingClientRect = () =>
+        new DOMRect(330 - 12 - controlsWide, 310, controlsWide, 58)
+      chrome.replaceChildren(controls)
+      const box = document.createElement('div')
+      frame.append(box)
+      document.body.append(frame)
+      const driver = radialDriver(box, { center: 'Company' })
+      const svg = box.querySelector('svg') as SVGSVGElement
+      const rect = () => new DOMRect(0, 0, 330, 380)
+      svg.getBoundingClientRect = rect
+      box.getBoundingClientRect = rect
+      driver.groups?.(groups)
+      driver.draw({ links, nodes })
+      driver.look({ ...looksOf(), textScale: 1.25 })
+      const [, top = 0, , tall = 1] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number)
+      const ends = [...svg.querySelectorAll('[data-hub] rect')].map(
+        (pill) =>
+          ((Number(pill.getAttribute('y')) + Number(pill.getAttribute('height')) - top) / tall) *
+          380,
+      )
+      driver.stop?.()
+      frame.remove()
+      return Math.max(...ends)
+    }
+    expect(lowest(140)).toBeLessThanOrEqual(310)
+    expect(lowest(200)).toBeCloseTo(lowest(140), 1)
+  })
+
   /* A touch sends its click to what is under the finger once it lifts, and at a
      larger text size the way back is drawn there. */
   test('keeps a group open through the click of the tap that opened it', () => {
