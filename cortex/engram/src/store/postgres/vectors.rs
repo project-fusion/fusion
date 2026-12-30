@@ -189,6 +189,13 @@ impl Postgres {
     }
 
     /// The facts embedded by `query`'s model, ordered by `<=>`.
+    ///
+    /// **An answer shorter than `most` is asked for again without the
+    /// index.** The index holds every scope's facts, and its scan stops after
+    /// so many (`hnsw.max_scan_tuples`, or `hnsw.ef_search` before pgvector
+    /// 0.8), so the facts of a small scope may lie past where it stops. The
+    /// second question scores each readable fact, which a small scope has few
+    /// of.
     pub(super) async fn nearest_by_pgvector(
         &self,
         schema: &str,
@@ -200,12 +207,17 @@ impl Postgres {
         let dimensions = query.values.len();
         // The model and length are written into the statement, so the
         // planner matches it with the partial index for them.
-        let sql = format!(
-            concat!(
-                "SELECT ",
-                fact_columns!(),
-                ", (embedding_vector::{schema}.vector({dimensions}))
-                     OPERATOR({schema}.<=>) $1::real[]::{schema}.vector({dimensions}) AS distance
+        let distance = format!(
+            "(embedding_vector::{schema}.vector({dimensions}))
+                 OPERATOR({schema}.<=>) $1::real[]::{schema}.vector({dimensions})"
+        );
+        let model = literal(&query.model)?;
+        let asking = |order: &str| {
+            format!(
+                concat!(
+                    "SELECT ",
+                    fact_columns!(),
+                    ", {distance} AS distance
                  FROM facts
                  WHERE superseded_by IS NULL
                    AND embedding_model = {model}
@@ -215,13 +227,18 @@ impl Postgres {
                        WHERE readable.kind = facts.scope
                          AND readable.name IS NOT DISTINCT FROM facts.scope_name
                    )
-                 ORDER BY distance
+                 ORDER BY {order}
                  LIMIT $4"
-            ),
-            dimensions = dimensions,
-            model = literal(&query.model)?,
-            schema = schema,
-        );
+                ),
+                distance = distance,
+                dimensions = dimensions,
+                model = model,
+                schema = schema,
+                order = order,
+            )
+        };
+        // The index orders by the distance alone, never by a sum of it.
+        let exact = format!("({distance}) + 0");
         let mut transaction = self.database.snapshot().await?;
         if self.iterative {
             sqlx::raw_sql("SET LOCAL hnsw.iterative_scan = strict_order")
@@ -229,16 +246,22 @@ impl Postgres {
                 .await
                 .map_err(storage_error)?;
         }
-        let rows = self
-            .database
-            .query(sqlx::AssertSqlSafe(sql))
-            .bind(&query.values)
-            .bind(scopes.iter().map(Scope::kind).collect::<Vec<_>>())
-            .bind(scopes.iter().map(Scope::name).collect::<Vec<_>>())
-            .bind(i64::try_from(most).unwrap_or(i64::MAX))
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
+        let mut rows = Vec::new();
+        for order in ["distance", exact.as_str()] {
+            rows = self
+                .database
+                .query(sqlx::AssertSqlSafe(asking(order)))
+                .bind(&query.values)
+                .bind(scopes.iter().map(Scope::kind).collect::<Vec<_>>())
+                .bind(scopes.iter().map(Scope::name).collect::<Vec<_>>())
+                .bind(i64::try_from(most).unwrap_or(i64::MAX))
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            if rows.len() >= most {
+                break;
+            }
+        }
         let distances: Vec<f64> = rows
             .iter()
             .map(|row| row.try_get("distance").map_err(storage_error))
