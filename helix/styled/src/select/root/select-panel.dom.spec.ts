@@ -137,6 +137,27 @@ if (hasLayout()) {
       expect(await across('auto')).toEqual([120, 8])
     })
 
+    test('and the trigger fills it, whatever the answer', async () => {
+      document.body.innerHTML =
+        '<helix-select aria-label="Role" style="inline-size: 300px" value="a"><helix-option value="a">A</helix-option></helix-select>'
+      const host = document.body.firstElementChild as HTMLElement
+      await settle(host as unknown as Updatable)
+      expect(part(host, 'trigger')?.getBoundingClientRect().width).toBe(300)
+    })
+
+    test('with a picture before a short answer in it, as without one', async () => {
+      const wide = async (start: string): Promise<number> => {
+        document.body.innerHTML = `<helix-select aria-label="Theme" style="inline-size: max-content" value="a">${start}<helix-option value="a">A</helix-option></helix-select>`
+        const host = document.body.firstElementChild as HTMLElement
+        await settle(host as unknown as Updatable)
+        return host.offsetWidth
+      }
+      expect(await wide('')).toBe(120)
+      expect(
+        await wide('<span slot="start" style="block-size: 18px; inline-size: 18px"></span>'),
+      ).toBe(120)
+    })
+
     test('and nothing above the trigger, whatever gap the page sets', async () => {
       document.body.innerHTML =
         '<helix-select aria-label="Role" style="gap: 20px"><helix-option value="a">A</helix-option></helix-select>'
