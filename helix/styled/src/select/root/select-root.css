@@ -144,25 +144,20 @@
    field to press. It is what the field asks for and not a `min-inline-size`,
    which holds even where the page says the column may be any size: in a
    `minmax(0, 1fr)` track the trigger drew over whatever stood next to it.
-   Asked for inside the trigger, less the padding, the gap, the caret, and the
-   edges around it, so no `gap` a page sets on the Select stands beside it. */
-[part="value"]::before {
+   Asked for around the trigger, so a picture before a short answer is part of
+   it: asked for in the answer, Account's Theme grew from 126 to 152. And in a
+   box with the trigger, so no `gap` a page sets on the Select stands beside it. */
+.field {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.field::before {
   block-size: 0;
   content: "";
   display: block;
-  inline-size: var(
-    --_select-asks,
-    calc(
-      var(--helix-size-control) *
-      3 -
-      var(--helix-space-field) *
-      2 -
-      var(--helix-space-xs) -
-      var(--helix-size-icon-tight) -
-      var(--helix-border-thin) *
-      2
-    )
-  );
+  inline-size: var(--_select-asks, calc(var(--helix-size-control) * 3));
   max-inline-size: 100%;
 }
 

@@ -1161,7 +1161,8 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
     return this.labeled ? `${this.labelId} value` : 'value'
   }
 
-  protected override render(): TemplateResult {
+  /** The button that holds the answer and opens the list. A tier above can draw a box around it. */
+  protected renderTrigger(): TemplateResult {
     /* `end` before the indicator, not after it. The caret is the affordance
        saying the control opens, so it stays the last thing in the trigger
        whatever else is put in front of it.
@@ -1170,8 +1171,7 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
        a hand-slotted icon draws no mark at all saying it opens. A caret is the
        mark, and slotting anything replaces it, which is this library's rule
        for a content property. */
-    return html`${this.renderLabel()}
-      <button
+    return html`<button
         part="trigger"
         id=${this.controlId}
         type="button"
@@ -1195,7 +1195,12 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
         <span part="value" id="value" dir="auto" ?data-placeholder=${this.chosen.length === 0}>${this.renderValue()}</span>
         <slot name="end"></slot>
         ${this.renderIndicator()}
-      </button>
+      </button>`
+  }
+
+  protected override render(): TemplateResult {
+    return html`${this.renderLabel()}
+      ${this.renderTrigger()}
 
       ${this.sheeter?.drawSheet('backdrop') ?? nothing}
       <div part="surface" popover="manual" ?hidden=${!this.open}>
