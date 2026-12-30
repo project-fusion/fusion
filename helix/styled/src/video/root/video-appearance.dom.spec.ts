@@ -47,6 +47,23 @@ if (hasLayout()) {
       expect(getComputedStyle(video).aspectRatio).toBe('4 / 3')
     })
 
+    for (const separation of ['', 'separation="filled"', 'separation="plain"']) {
+      test(`filling a screen wider than the picture, the controls stay on it ${separation}`, async () => {
+        const host = await player(
+          `<helix-video label="A clip" ${separation} src="/clip.mp4" style="block-size: 390px; inline-size: 844px"></helix-video>`,
+        )
+        /* A browser gives the player the screen only on a person's own press, so
+           the state it sets then is set here. */
+        const filling = host as unknown as { full: boolean; requestUpdate(): void }
+        filling.full = true
+        filling.requestUpdate()
+        await host.updateComplete
+        const bottom = host.getBoundingClientRect().bottom
+        expect(part(host, 'video')?.getBoundingClientRect().height).toBe(390)
+        expect(part(host, 'controls')?.getBoundingClientRect().bottom).toBe(bottom)
+      })
+    }
+
     test('and whatever fills it is fitted the same way', async () => {
       // So a poster and a frame cannot disagree, even where a consumer's ratio
       // and their file's do.
