@@ -1046,7 +1046,8 @@ export const radialDriver = (
        13, 2026). */
     if (origin.width < LINKS_FROM) {
       const controls = chromeOver(container).filter(
-        (box) => box.left > origin.width / 2 && box.top < origin.height,
+        /* The corner's by their middle: at a larger text size they start before the drawing's. */
+        (box) => box.left + box.right > origin.width + 1 && box.top < origin.height,
       )
       const below = controls.filter((box) => box.top > origin.height / 2)
       if (below.length > 0) {
