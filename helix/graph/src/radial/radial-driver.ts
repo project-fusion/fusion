@@ -166,7 +166,8 @@ const LINKS_FROM = 480
 /** How wide a focused group's names run at most, in pixels. */
 const COLUMN = 300
 
-/** The way back from a focused group: its height and its inset from the drawing's corner, in pixels. */
+/** The way back from a focused group: its text, its height, and its inset from the drawing's corner, in pixels. */
+const BACK_TEXT = 13
 const BACK_HEIGHT = 32
 const BACK_INSET = 12
 
@@ -504,16 +505,13 @@ export const radialDriver = (
   back.hidden = true
   back.dataset.radialBack = ''
   Object.assign(back.style, {
-    blockSize: `${BACK_HEIGHT}px`,
     borderRadius: '999px',
     borderStyle: 'solid',
     borderWidth: '1px',
     cursor: 'pointer',
-    fontSize: '13px',
     fontWeight: '500',
     insetBlockStart: `${BACK_INSET}px`,
     insetInlineStart: `${BACK_INSET}px`,
-    paddingInline: '12px',
     position: 'absolute',
   })
   back.addEventListener('click', () => driver.focus(undefined))
@@ -542,9 +540,13 @@ export const radialDriver = (
       }
     }
     return {
-      bottom: BACK_INSET + BACK_HEIGHT,
+      bottom: BACK_INSET + backHeight(),
       left: BACK_INSET,
-      right: BACK_INSET + pixelsOf(back.textContent ?? '', 13) + 26,
+      right:
+        BACK_INSET +
+        pixelsOf(back.textContent ?? '', BACK_TEXT * textScale()) +
+        24 * textScale() +
+        2,
       top: BACK_INSET,
     }
   }
@@ -599,6 +601,17 @@ export const radialDriver = (
 
   /** How much larger than their own sizes the names are drawn, as the theme's text is. */
   const textScale = (): number => looks?.textScale ?? 1
+
+  /** How tall the way back is: it grows with the names, and stays as easy to press where they are smaller. */
+  const backHeight = (): number => BACK_HEIGHT * Math.max(1, textScale())
+
+  /** Draws the way back as large as the names, before anything asks where it stands. */
+  const sizeBack = (): void => {
+    back.style.blockSize = `${backHeight()}px`
+    back.style.fontSize = `${BACK_TEXT * textScale()}px`
+    back.style.paddingInline = `${12 * textScale()}px`
+  }
+  sizeBack()
 
   /** How large a hub's pill is drawn against its own size. */
   const pillScale = (): number => shrink() * textScale()
@@ -994,7 +1007,7 @@ export const radialDriver = (
     const room = { bottom: 0, left: 0, right: 0, top: 0 }
     /* The way back from a focused group takes the top corner. */
     if (focus !== undefined) {
-      room.top = BACK_INSET + BACK_HEIGHT + 8
+      room.top = BACK_INSET + backHeight() + 8
     }
     const frame = container.closest('helix-graph, helix-headless-graph')
     const origin = container.getBoundingClientRect()
@@ -2657,6 +2670,7 @@ export const radialDriver = (
       const resized = (next.textScale ?? 1) !== textScale()
       looks = remembered(next)
       looksVersion += 1
+      sizeBack()
       /* The pills and rows are as large as their words, so names of another size lay them out again. */
       if (resized) {
         layout()
