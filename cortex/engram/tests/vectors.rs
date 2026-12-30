@@ -252,3 +252,49 @@ async fn vectors_in_postgres() {
         .await;
     }
 }
+
+#[tokio::test]
+async fn a_small_projects_facts_are_found_past_where_the_index_stops() {
+    use fusion_cortex_core::{embed::Embedding, postgres::in_scratch_schema};
+    use fusion_cortex_engram::store::{Postgres, Vectors};
+
+    in_scratch_schema(|location| async move {
+        // The index is always used, and stops after the least it may read.
+        let settings = "options[hnsw.max_scan_tuples]=1&options[enable_seqscan]=off\
+                        &options[enable_bitmapscan]=off&options[enable_sort]=off";
+        let store = Postgres::connect(&fusion_cortex_core::storage::Postgres {
+            pooled: location.pooled,
+            url: format!("{}&{settings}", location.url),
+        })
+        .await
+        .unwrap();
+        if !matches!(store.vectors(), Vectors::Pgvector(_)) {
+            eprintln!("skipped: the server has no pgvector");
+            return;
+        }
+        let said = Episode::new("What each project knows.", Id::new());
+        store.record(&said).await.unwrap();
+        let large = Scope::Project("large".to_owned());
+        let small = Scope::Project("small".to_owned());
+        let near = (0..200_u8).map(|one| (&large, [1.0, f32::from(one) / 1_000.0, 0.0]));
+        let far = (0..5_u8).map(|one| (&small, [0.0, 1.0, f32::from(one) / 10.0]));
+        for (at, (scope, values)) in near.chain(far).enumerate() {
+            let mut fact =
+                Fact::new(format!("Fact {at}."), vec![said.id], 0.9).within(scope.clone());
+            fact.embedding = Some(Embedding::new("scripted/embed", values.to_vec()));
+            store.assert_fact(&fact, None).await.unwrap();
+        }
+
+        let question = Embedding::new("scripted/embed", vec![1.0, 0.0, 0.0]);
+        let found = store.nearest(&question, &[small], 10).await.unwrap();
+        assert_eq!(found.len(), 5, "every fact the small project has");
+        assert!(
+            found.windows(2).all(|pair| pair[0].1 >= pair[1].1),
+            "nearest first"
+        );
+        let found = store.nearest(&question, &[large], 10).await.unwrap();
+        assert_eq!(found.len(), 10);
+        assert_eq!(found[0].0.content, "Fact 0.");
+    })
+    .await;
+}
