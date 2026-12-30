@@ -52,8 +52,16 @@ const html = (view: EditorView): string => {
   return out.innerHTML.replace(/ (?:data-block-id|dir)="[^"]*"/g, '')
 }
 
+/* The keymap's Mod is Command on a Mac and Ctrl elsewhere, by the platform it reads. */
+const MAC = () => /Mac|iP(hone|[oa]d)/.test(navigator.platform)
+
 const press = (view: EditorView, key: string, more: KeyboardEventInit = {}): boolean => {
-  const event = new KeyboardEvent('keydown', { ctrlKey: true, key, ...more })
+  const event = new KeyboardEvent('keydown', {
+    ctrlKey: !MAC(),
+    key,
+    metaKey: MAC(),
+    ...more,
+  })
   return view.someProp('handleKeyDown', (handle) => handle(view, event)) ?? false
 }
 
