@@ -30,6 +30,7 @@ const stand = (): {
       | 'load'
       | 'mousemove'
       | 'move'
+      | 'remove'
       | 'render'
       | 'resize'
       | 'sourcedata'
@@ -445,6 +446,19 @@ describe('mapLibreDriver', () => {
       'zoomIn false undefined',
       'zoomOut undefined 250',
     ])
+  })
+
+  test('says once the page removes the map, until told to stop', () => {
+    const { fire, map } = stand()
+    let removed = 0
+    const stop = maplibre.mapLibreDriver(map).onRemove?.(() => {
+      removed += 1
+    })
+    fire('remove')
+    expect(removed).toBe(1)
+    stop?.()
+    fire('remove')
+    expect(removed).toBe(1)
   })
 
   test('a place is behind only past a globe’s horizon, and never on a flat map', () => {

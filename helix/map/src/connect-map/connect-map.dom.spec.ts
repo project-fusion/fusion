@@ -1184,6 +1184,46 @@ describe('connectMap with a frame that gathers its markers', () => {
     expect(placedAt(depot, '--_map-marker-x')).toBe('100px')
   })
 
+  test('a renderer taken off with the connection still standing is asked for nothing more', async () => {
+    const { host, places } = await gathering()
+    const { driver, zoom } = zooming()
+    let removed = (): void => undefined
+    let gone = false
+    let after = 0
+    const asked = (): void => {
+      after += gone ? 1 : 0
+    }
+    const connection = connectMap(host, {
+      ...driver,
+      behind: () => {
+        asked()
+        return false
+      },
+      layers: () => ({
+        inView: () => {
+          asked()
+          return []
+        },
+        stop: () => undefined,
+        update: asked,
+      }),
+      onRemove: (done) => {
+        removed = done
+        return () => undefined
+      },
+    })
+    /* A move leaves the walk's timer running, and a marker moved after the
+       removal asks to be placed. */
+    zoom(20)
+    removed()
+    gone = true
+    ;(places[0] as Gathered & { lat: number }).lat = 2
+    host.append(document.createElement('helix-headless-map-marker'))
+    await new Promise((next) => setTimeout(next, 350))
+    expect(after).toBe(0)
+    expect(() => connection.disconnect()).not.toThrow()
+  })
+
   test('a place on the far side of a globe is hidden, in no cluster, and still placed', async () => {
     const { host, places } = await gathering()
     const [depot, ferry, mission] = places as [

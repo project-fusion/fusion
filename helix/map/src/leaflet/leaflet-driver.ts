@@ -51,8 +51,14 @@ export interface LeafletMap {
   keyboard?: { disable(): unknown; enable(): unknown; enabled(): boolean } | undefined
   /** Where a place falls in the map's box, in pixels. */
   latLngToContainerPoint(latLng: [number, number]): { x: number; y: number }
-  off(type: 'layeradd layerremove' | 'move zoom resize' | 'moveend', listener: () => void): unknown
-  on(type: 'layeradd layerremove' | 'move zoom resize' | 'moveend', listener: () => void): unknown
+  off(
+    type: 'layeradd layerremove' | 'move zoom resize' | 'moveend' | 'unload',
+    listener: () => void,
+  ): unknown
+  on(
+    type: 'layeradd layerremove' | 'move zoom resize' | 'moveend' | 'unload',
+    listener: () => void,
+  ): unknown
   fitBounds(
     bounds: [[number, number], [number, number]],
     options?: LeafletAnimation & {
@@ -281,6 +287,13 @@ export const leafletDriver = (map: LeafletMap, shapes?: LeafletShapes): MapDrive
         }
       }
       box.addEventListener('wheel', state.wheel, { passive: false })
+    }
+  },
+  /* Leaflet says `unload` at the start of its `remove`. */
+  onRemove: (removed) => {
+    map.on('unload', removed)
+    return () => {
+      map.off('unload', removed)
     }
   },
   onView: (moved) => {

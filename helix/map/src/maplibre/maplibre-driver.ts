@@ -551,6 +551,7 @@ export interface MapLibreMap {
       | 'resize'
       | 'sourcedata'
       | 'moveend'
+      | 'remove'
       | 'render'
       | 'styledata'
       | 'styleimagemissing',
@@ -567,6 +568,7 @@ export interface MapLibreMap {
       | 'resize'
       | 'sourcedata'
       | 'moveend'
+      | 'remove'
       | 'render'
       | 'styledata'
       | 'styleimagemissing',
@@ -1904,6 +1906,12 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
     return () => {
       waiting = false
       map.off('moveend', ended)
+    }
+  },
+  onRemove: (removed) => {
+    map.on('remove', removed)
+    return () => {
+      map.off('remove', removed)
     }
   },
   onView: (moved) => {
