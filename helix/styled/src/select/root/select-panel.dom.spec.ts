@@ -137,6 +137,16 @@ if (hasLayout()) {
       expect(await across('auto')).toEqual([120, 8])
     })
 
+    test('and nothing above the trigger, whatever gap the page sets', async () => {
+      document.body.innerHTML =
+        '<helix-select aria-label="Role" style="gap: 20px"><helix-option value="a">A</helix-option></helix-select>'
+      const host = document.body.firstElementChild as HTMLElement
+      await settle(host as unknown as Updatable)
+      expect(part(host, 'trigger')?.getBoundingClientRect().top).toBe(
+        host.getBoundingClientRect().top,
+      )
+    })
+
     test('the column, where the column may be any size', async () => {
       expect(await across('minmax(0, 1fr)')).toEqual([62, 8])
     })

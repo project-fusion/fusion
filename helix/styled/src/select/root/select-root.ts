@@ -133,7 +133,7 @@ export class HelixSelect extends HelixHeadlessSelect {
 
   /** The answer in a box of its own, which is what ends in an ellipsis. */
   protected override renderValue(): unknown {
-    return html`<span class="answer">${super.renderValue()}</span>`
+    return html`<span class="room"><span class="answer">${super.renderValue()}</span></span>`
   }
 }
 

@@ -6,22 +6,6 @@
   position: relative;
 }
 
-/* **The field asks for three control heights**, 120 at `md`, and no more, so a
-   long answer gives way in a row and a Select beside a long Tag is still a
-   field to press. It is what the field asks for and not a `min-inline-size`,
-   which holds even where the page says the column may be any size: in a
-   `minmax(0, 1fr)` track the trigger drew over whatever stood next to it.
-   With no basis it takes no room in a Select a page lays out as a row. */
-:host::before {
-  block-size: 0;
-  content: "";
-  flex: none;
-  flex-basis: 0;
-  inline-size: calc(var(--helix-size-control) * 3);
-  margin-block-end: calc(var(--helix-space-2xs) * -1);
-  max-inline-size: 100%;
-}
-
 /* The same frame an input wears, because in a form this stands in a row with
    them: a control that looks like a button among fields reads as an action
    rather than an answer. */
@@ -43,6 +27,7 @@
   font-weight: var(--helix-weight-medium);
   gap: var(--helix-space-xs);
   justify-content: space-between;
+  min-inline-size: 0;
   padding-inline: var(--helix-space-field);
   transition:
     background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
@@ -107,9 +92,13 @@
    own, and it is the same one `Button` and `IconButton` take: no fill, no edge,
    and a wash of the foreground the moment a pointer is on it. And the step comes
    down, because a control drawn without a frame beside 32 pixel neighbors is 40
-   pixels of empty air. */
+   pixels of empty air. Its value is as wide as its words, so the least it asks
+   for is the host's. */
 :host([emphasis="ghost"]) {
+  --_select-asks: 0;
+
   inline-size: fit-content;
+  min-inline-size: calc(var(--helix-size-control) * 3);
 }
 
 :host([emphasis="ghost"]) [part="trigger"] {
@@ -139,11 +128,7 @@
 /* One line, cut rather than wrapped, so a long answer does not make the closed
    control taller than the fields beside it. */
 [part="value"] {
-  /* A column that may be nothing, so the smallest width the field asks for
-     leaves the answer out: a line that does not wrap asks for all of it. */
-  display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   /* **The part takes its own direction from its first letter**, `dir="auto"` in
      the template, so a Latin answer in a right-to-left page keeps its start and
@@ -152,6 +137,40 @@
      over the first letter in WebKit, which places it by the box's direction.
      The shared words sheet lines it up with the page's start. */
   white-space: nowrap;
+}
+
+/* **The field asks for three control heights**, 120 at `md`, and no more, so a
+   long answer gives way in a row and a Select beside a long Tag is still a
+   field to press. It is what the field asks for and not a `min-inline-size`,
+   which holds even where the page says the column may be any size: in a
+   `minmax(0, 1fr)` track the trigger drew over whatever stood next to it.
+   Asked for inside the trigger, less the padding, the gap, the caret, and the
+   edges around it, so no `gap` a page sets on the Select stands beside it. */
+[part="value"]::before {
+  block-size: 0;
+  content: "";
+  display: block;
+  inline-size: var(
+    --_select-asks,
+    calc(
+      var(--helix-size-control) *
+      3 -
+      var(--helix-space-field) *
+      2 -
+      var(--helix-space-xs) -
+      var(--helix-size-icon-tight) -
+      var(--helix-border-thin) *
+      2
+    )
+  );
+  max-inline-size: 100%;
+}
+
+/* A column that may be nothing, so what the field asks for leaves the answer
+   out: a line that does not wrap asks for all of it. */
+.room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .answer {
