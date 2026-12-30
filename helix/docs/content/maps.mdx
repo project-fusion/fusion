@@ -220,6 +220,49 @@ its links are focused, and then it shows in full. That compact form is the one
 OpenStreetMap's attribution guidance accepts for a small credit. Most tile
 licenses require the credit to stay visible, so Helix never hides it.
 
+## Dock Panels over a Map
+
+Use Stage for a map that fills its box with toolbars, lists, or a legend over
+it. The map goes in the default slot, and each panel names an edge or a corner:
+
+```html
+<helix-stage presentation="auto">
+  <helix-map
+    credit-placement="bottom-end"
+    fill
+    label="Delivery vans"
+  >
+    <div id="map"></div>
+  </helix-map>
+  <helix-stage-panel
+    label="Vans"
+    slot="start"
+  >
+    <helix-text>5 vans on the road</helix-text>
+  </helix-stage-panel>
+</helix-stage>
+```
+
+```js
+import '@fusion.dev/helix/map'
+import '@fusion.dev/helix/stage'
+import '@fusion.dev/helix/text'
+```
+
+A stage is 32rem tall. Set `--stage-block-size` to change that, such as
+`100dvh` to fill the window.
+
+Connect the map with `connectMap` as usual. Three things then follow the
+panels:
+
+- `connection.fit()` frames your places in the space the panels leave.
+- The map's buttons and its credit move clear of a panel that would cover them.
+- With `presentation="auto"`, a stage narrower than 640 pixels puts its lower and
+  side panels in a sheet that you drag up from the bottom.
+
+The connector sets the map's camera padding for this, so do not set padding of
+your own. Pass `safeArea: false` to `connectMap` to turn it off.
+
 ## Draw the Map Before It Loads
 
 `mapSnapshot(view)` draws the map on your server as an SVG, from the same tiles
