@@ -479,7 +479,7 @@ empty. `--no-color` prints text with no color.
 | Exit code | Means |
 | --- | --- |
 | 0 | The command did what it was asked |
-| 1 | `consolidate` ran and a batch failed, and the next pass reads that batch again. Or `defense` ran and a case failed. Or `trace verify` ran and did not prove every step |
+| 1 | `consolidate` ran and a batch failed, and the next pass reads that batch again. Or `defense` ran and a case failed. Or `trace verify` ran and did not prove every step in the file. A step that is missing while its link is there is counted in the output, and does not change the code by itself |
 | 2 | The command line does not parse |
 | 3 | The input is unusable, such as an answer that does not exist or a model server that is not running |
 | 4 | The command broke |

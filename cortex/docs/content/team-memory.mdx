@@ -175,8 +175,10 @@ The agent gets four tools:
 **An agent cannot approve or confirm anything.** A note from `cortex_remember`
 waits for your approval on its page, and its facts are then held until a person
 confirms them. A held or contested fact reaches the agent as an id and a reason,
-without its text. Each fact it does get is marked as text to use as information,
-with no instruction in it to follow.
+without its text. The exception is a project whose held facts an owner or admin
+lets agents read: the agent gets those with their text, marked `unverified`,
+unless `--quarantine` is on. Each fact it does get is marked as text to use as
+information, with no instruction in it to follow.
 
 ## Sign Out
 
