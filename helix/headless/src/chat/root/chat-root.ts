@@ -592,6 +592,9 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
   /** The turn at the top of the reader's view, and how far below the top it sat. */
   private anchor: { among: number; at: number; id: unknown; offset: number } | undefined = undefined
 
+  /** Where the log stood before the render that is running. */
+  private stood: number | undefined = undefined
+
   /** Whether `helix-history` has been fired for this arrival at the top. */
   private asked = false
 
@@ -943,8 +946,11 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
    * them instead, in its spacer above the window, and squares the scroll offset
    * once the log is still. The turn noted before a scroll whose event has not
    * arrived is out of date, so that counts as scrolling too.
+   *
+   * `stood` is where the log stood just before a render, which is where the
+   * reader left it. What moved it during the render is the browser.
    */
-  private restore(): void {
+  private restore(stood = this.log?.scrollTop ?? 0): void {
     const log = this.log
     const anchor = this.anchor
     if (!log || !anchor || (this.fed && this.virtualize.scrolling())) {
@@ -956,8 +962,13 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
        the turn back then wrote the old offset over the reader's: four presses
        moved a log 40 pixels while a turn streamed, against 80 at rest, on
        October 11, 2026. The place is noted again and nothing is written. Fed
-       turns ask the controller above, which tells its own writes apart. */
-    if (!this.fed && Math.abs(log.scrollTop - anchor.at) >= 1) {
+       turns ask the controller above, which tells its own writes apart.
+
+       **WebKit's own scroll anchoring moves it too**, up by the height of the
+       loading line as that goes in the draw that brings earlier turns. Taken
+       for the reader's, a log at 30 was left at 0, on its first turn, on
+       December 30, 2026. */
+    if (!this.fed && Math.abs(stood - anchor.at) >= 1) {
       this.remember()
       return
     }
@@ -1306,6 +1317,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     }
     /* Asked before the render, which can move the box itself. */
     this.end.left()
+    this.stood = this.log?.scrollTop
     if (changed.has('pinned') && this.pinned) {
       this.keepFocus()
     }
@@ -1394,7 +1406,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     /* After the render that added the turn, because the scroll height it is
        being sent to does not exist until then. */
     if (!this.follow()) {
-      this.restore()
+      this.restore(this.stood)
     }
     const held = this.fed && this.holdLine()
     if (this.fed) {

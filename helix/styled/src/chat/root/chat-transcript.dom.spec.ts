@@ -122,6 +122,38 @@ describe('history loading above the reader', () => {
     expect(box.scrollTop).toBeGreaterThan(100)
   })
 
+  /* Away from the top, where a browser holds a reader's place by itself too, and
+     the loading line goes in the same draw as the earlier turns come. */
+  for (const at of [40, 300]) {
+    geometry(`leaves a reader ${at} pixels down where they were as the line goes`, async () => {
+      const element = await conversation(12, 'history="loading"')
+      const box = log(element)
+      box.scrollTop = at
+      await frames(element)
+      const reading = [...element.querySelectorAll('helix-chat-message')].find(
+        (turn) => turn.getBoundingClientRect().bottom > box.getBoundingClientRect().top,
+      )
+      const before = top(reading)
+
+      const older = Array.from({ length: 5 }, (_, index) => {
+        const turn = document.createElement('helix-chat-message')
+        turn.setAttribute('author', 'them')
+        turn.textContent = `Older ${index}. ${LINE}`
+        return turn
+      })
+      element.prepend(...older)
+      /* A page that reads a box between the turns and the line, as one that
+         draws them in two steps does: WebKit then moves the log up by the
+         line's height, and a log at 40 went to its first turn. */
+      await null
+      top(reading)
+      element.history = 'more'
+      await frames(element)
+      expect(Math.abs(top(reading) - before)).toBeLessThan(2)
+      expect(box.scrollTop).toBeGreaterThan(at)
+    })
+  }
+
   geometry('asks once the reader reaches the top, and not before', async () => {
     const element = await conversation(12, 'history="more"')
     let asked = 0
