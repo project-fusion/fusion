@@ -151,6 +151,29 @@ describe('a frame on a MapLibre map', () => {
     }),
   )
 
+  drawn('leaves a map alone once the page removes it, with the connection still standing', () =>
+    onMap(async ({ map, markers }) => {
+      expect(await until(() => markers.every((marker) => hasState(marker, 'placed')))).toBe(true)
+      const errors: string[] = []
+      const heard = (event: ErrorEvent): void => {
+        errors.push(event.message)
+      }
+      window.addEventListener('error', heard)
+      try {
+        /* The move starts the walk's timer, which ends after the removal. */
+        map.jumpTo({ center: [-0.095, 51.505] })
+        const remove = map.remove.bind(map)
+        map.remove = () => undefined
+        remove()
+        ;(markers[0] as HTMLElement & { lat: number }).lat = 51.506
+        await new Promise((next) => setTimeout(next, 400))
+      } finally {
+        window.removeEventListener('error', heard)
+      }
+      expect(errors).toEqual([])
+    }),
+  )
+
   drawn('pans the camera on an arrow key, and says so once it stops', () =>
     onMap(async ({ host, map }) => {
       const region = part(host, 'region') as HTMLElement

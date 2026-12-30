@@ -786,6 +786,7 @@ nothing fails.
 | Method | When `connectMap` calls it | What it must do | Turns on |
 |---|---|---|---|
 | `onView(moved)` | Once, at connect | Call `moved` on every frame the view moves, and return a function that stops | Markers that follow the map, and the announcements after a move |
+| `onRemove(removed)` | Once, at connect | Call `removed` when the page takes the renderer off, and return a function that stops | A connection that asks nothing more of a renderer that is gone |
 | `project(place)` | On every view change, for each marker | Return where `place` falls, in CSS pixels | Placing markers and positions. Without it, markers stay hidden |
 | `zoom()` | After each view change | Return the zoom | Saying "Zoom level 14" after a zoom |
 | `bearing()`, `pitch()` | After each view change | Return the bearing and the tilt | The compass needle, the 3D button's pressed state, and arrows that stay correct on a turned map |

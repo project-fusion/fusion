@@ -529,6 +529,26 @@ describe('leafletDriver, a raster layer with a lowest zoom, in Leaflet itself', 
   })
 })
 
+describe('leafletDriver, a map the page removes, in Leaflet itself', () => {
+  test('is said as it starts, before Leaflet can no longer place anything', async () => {
+    const leaflet = await import('leaflet')
+    const box = document.createElement('div')
+    document.body.append(box)
+    const map = leaflet.map(box, { fadeAnimation: false, zoomAnimation: false })
+    map.setView([40, -74], 10)
+    const driver = leafletDriver(map as never, leaflet as never)
+    let removed = 0
+    driver.onRemove?.(() => {
+      removed += 1
+      expect(driver.project?.({ lat: 40, lng: -74 })).toBeDefined()
+    })
+    map.remove()
+    box.remove()
+    expect(removed).toBe(1)
+    expect(() => driver.project?.({ lat: 40, lng: -74 })).toThrow()
+  })
+})
+
 describe('leafletDriver, a padded show', () => {
   test('centers the place in the box the padding leaves, Leaflet having no camera padding', () => {
     const views: [number, number][] = []

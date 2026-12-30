@@ -120,6 +120,12 @@ export interface MapDriver {
    */
   onView?(moved: () => void): () => void
   /**
+   * Calls `removed` when the page takes the renderer off, and returns what
+   * stops the listening. The connector then asks the driver for nothing more
+   * of its own accord, since a renderer taken off can no longer answer.
+   */
+  onRemove?(removed: () => void): () => void
+  /**
    * Moves the view by this many CSS pixels, right and down positive, over the
    * page's own motion, or at once where it is `null`.
    */
@@ -1414,7 +1420,7 @@ export const connectMap = (
     settled: () => (starting ? queueMicrotask(look) : look()),
   })
   const place = (): void => {
-    if (!driver.project) {
+    if (!live || !driver.project) {
       return
     }
     const project = driver.project
@@ -1674,6 +1680,13 @@ export const connectMap = (
     clearTimeout(looking)
     looking = setTimeout(look, WALK_SETTLES)
   })
+  /* **A page that takes its map off and never disconnects** leaves the walk's
+     timer and the frame's own changes to reach a renderer that is gone, and
+     MapLibre and Leaflet both throw when asked about a place then. */
+  const stopRemoving = driver.onRemove?.(() => {
+    live = false
+    clearTimeout(looking)
+  })
   /* **A snapshot drawn on the server is taken away once the renderer has
      drawn over it**, faded at the page's pace for a step, or at once for a
      reader who asked for less motion. Until then it is the map, which is the
@@ -1814,8 +1827,10 @@ export const connectMap = (
      brand painted on anything above the frame draws them again. */
   const stopTheming = drawn
     ? watchTheme(frame, () => {
-        captionTheme = undefined
-        drawn.update()
+        if (live) {
+          captionTheme = undefined
+          drawn.update()
+        }
       })
     : undefined
   place()
@@ -2031,6 +2046,7 @@ export const connectMap = (
       live = false
       drawn?.stop()
       stopViewing?.()
+      stopRemoving?.()
       clearTimeout(looking)
       stopWaiting?.()
       /* No longer drawn by anything, so no longer ready: a page that shows
