@@ -21,9 +21,9 @@ export interface Step {
 
 /** The app's words for a call that waits. */
 export const APPROVAL = {
-  allow: 'Allow once',
+  allow: 'Allow Once',
   question: 'Allow the tool call?',
-  refuse: 'Do not run the call',
+  refuse: 'Do Not Run',
 } as const
 
 /** The request the home page follows through the three products. */
