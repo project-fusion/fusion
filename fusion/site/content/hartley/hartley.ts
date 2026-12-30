@@ -109,8 +109,8 @@ export const PROOFS: readonly Proof[] = [
         width: 1440,
       },
       {
-        alt: 'An approval in Hartley. A shell command that creates a GitHub release waits under the question Allow the tool call, with the buttons Allow once, Allow shell for the session, and Do not run the call.',
-        height: 1015,
+        alt: 'An approval in Hartley. A shell command that creates a GitHub release waits under the question Allow the tool call, with the buttons Allow Once, Allow Shell for This Session, and Do Not Run.',
+        height: 1019,
         name: 'approval',
         width: 1440,
       },
