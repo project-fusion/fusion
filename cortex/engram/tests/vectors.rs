@@ -269,6 +269,9 @@ async fn a_small_projects_facts_are_found_past_where_the_index_stops() {
         .await
         .unwrap();
         if !matches!(store.vectors(), Vectors::Pgvector(_)) {
+            // The pull request's checks have pgvector, and print nothing a
+            // passing test wrote, so a skip there would go unseen.
+            assert!(std::env::var_os("CI").is_none(), "the checks have pgvector");
             eprintln!("skipped: the server has no pgvector");
             return;
         }
