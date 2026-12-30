@@ -171,6 +171,9 @@ const BACK_TEXT = 13
 const BACK_HEIGHT = 32
 const BACK_INSET = 12
 
+/** How long after a press on the drawing its own click can still come, in milliseconds. */
+const PRESS_CLICK = 500
+
 /** The band a phone keeps under the ring for the selected note's name, in pixels. */
 const CAPTION = 24
 
@@ -514,7 +517,21 @@ export const radialDriver = (
     insetInlineStart: `${BACK_INSET}px`,
     position: 'absolute',
   })
-  back.addEventListener('click', () => driver.focus(undefined))
+  /* When a press on the drawing ended, until one starts on the way back. */
+  let lifted: number | undefined
+  back.addEventListener('pointerdown', () => {
+    lifted = undefined
+  })
+  back.addEventListener('click', (event) => {
+    /* **The click of the tap that opened the group is not a press here.** A
+       touch sends it to whatever is under the finger once the finger lifts,
+       and at a larger text size that is this button, so the group closed as it
+       opened, in Chromium on December 30, 2026. A key's click has no `detail`. */
+    if (event.detail > 0 && lifted !== undefined && event.timeStamp - lifted < PRESS_CLICK) {
+      return
+    }
+    driver.focus(undefined)
+  })
   if (getComputedStyle(container).position === 'static') {
     container.style.position = 'relative'
   }
@@ -2378,6 +2395,7 @@ export const radialDriver = (
     if (!was || was.moved || was.id !== event.pointerId) {
       return
     }
+    lifted = event.timeStamp
     const target = event.target as Element | null
     const source = target?.closest?.('[data-source]')?.getAttribute('data-source')
     if (source) {

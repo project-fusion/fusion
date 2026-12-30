@@ -373,6 +373,23 @@ describe('radialDriver', () => {
     expect(back.hidden).toBe(true)
   })
 
+  /* A touch sends its click to what is under the finger once it lifts, and at a
+     larger text size the way back is drawn there. */
+  test('keeps a group open through the click of the tap that opened it', () => {
+    const { box, driver, layer } = drawn()
+    const back = box.querySelector('[data-radial-back]') as HTMLButtonElement
+    const click = () => back.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    press(layer('hubs').querySelector('[data-hub="Cortex"] rect'))
+    click()
+    expect(driver.focused()).toBe('Cortex')
+    back.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 2 }))
+    click()
+    expect(driver.focused()).toBeUndefined()
+    press(layer('hubs').querySelector('[data-hub="Cortex"] rect'))
+    back.click()
+    expect(driver.focused()).toBeUndefined()
+  })
+
   test('on a phone, a selection opens its group with its links from other groups below it', () => {
     const box = document.createElement('div')
     document.body.append(box)
