@@ -453,6 +453,7 @@ describe('radialDriver', () => {
       count: number,
       chosen?: string,
       height = 480,
+      textScale = 1,
     ): { fades: boolean; first: number; last: number; picked: number; row: number } => {
       const box = document.createElement('div')
       document.body.append(box)
@@ -472,7 +473,7 @@ describe('radialDriver', () => {
         { color: 'rgb(200, 60, 60)', faded: false, ids: many.map(({ id }) => id), name: 'Cortex' },
       ])
       driver.draw({ links: [], nodes: many })
-      driver.look(looksOf(chosen ? { [chosen]: { selected: true } } : {}))
+      driver.look({ ...looksOf(chosen ? { [chosen]: { selected: true } } : {}), textScale })
       driver.focus('Cortex', false)
       const [, top = 0, , tall = 1] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number)
       const at = [...svg.querySelectorAll('[data-layer="notes"] [data-id]')]
@@ -504,6 +505,12 @@ describe('radialDriver', () => {
     expect(four.fades).toBe(false)
     expect(four.row).toBeCloseTo(42, 1)
     expect(four.last).toBeLessThanOrEqual(230 - 24 - 12)
+    /* Names half as large again take rows half as tall again, and close no nearer than their two lines. */
+    const large = downOf(8, undefined, 480, 1.5)
+    expect(large.row).toBeLessThan(63)
+    expect(large.row).toBeGreaterThanOrEqual(48)
+    expect(large.fades).toBe(false)
+    expect(downOf(30, undefined, 480, 1.5).row).toBeCloseTo(63, 1)
     const longer = downOf(30)
     expect(longer.row).toBeCloseTo(42, 1)
     expect(longer.fades).toBe(true)
