@@ -41,7 +41,7 @@
 - text: Status harmony
 - slider "Status harmony": "50"
 - text: Status hue allowance
-- slider "Status hue allowance": "20"
+- slider "Status hue allowance": "45"
 - text: Body size
 - slider "Body size": "14"
 - text: Type scale
