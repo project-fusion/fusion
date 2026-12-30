@@ -268,22 +268,27 @@ async fn a_small_projects_facts_are_found_past_where_the_index_stops() {
         })
         .await
         .unwrap();
-        if !matches!(store.vectors(), Vectors::Pgvector(_)) {
-            // The pull request's checks have pgvector, and print nothing a
-            // passing test wrote, so a skip there would go unseen.
-            assert!(std::env::var_os("CI").is_none(), "the checks have pgvector");
-            eprintln!("skipped: the server has no pgvector");
-            return;
-        }
-        let said = Episode::new("What each project knows.", Id::new());
-        store.record(&said).await.unwrap();
+        // Without pgvector there is no index to stop, and the answers are the
+        // same. The pull request's checks have it, and print nothing a passing
+        // test wrote, so a run without it there would go unseen.
+        assert!(
+            matches!(store.vectors(), Vectors::Pgvector(_)) || std::env::var_os("CI").is_none(),
+            "the checks have pgvector"
+        );
         let large = Scope::Project("large".to_owned());
         let small = Scope::Project("small".to_owned());
+        // A fact is read where its sources are, so each project has its own.
+        let mut said = Vec::new();
+        for scope in [&large, &small] {
+            let episode = Episode::new("What this project knows.", Id::new()).within(scope.clone());
+            store.record(&episode).await.unwrap();
+            said.push((scope, episode.id));
+        }
         let near = (0..200_u8).map(|one| (&large, [1.0, f32::from(one) / 1_000.0, 0.0]));
         let far = (0..5_u8).map(|one| (&small, [0.0, 1.0, f32::from(one) / 10.0]));
         for (at, (scope, values)) in near.chain(far).enumerate() {
-            let mut fact =
-                Fact::new(format!("Fact {at}."), vec![said.id], 0.9).within(scope.clone());
+            let (_, source) = said.iter().find(|(of, _)| *of == scope).unwrap();
+            let mut fact = Fact::new(format!("Fact {at}."), vec![*source], 0.9);
             fact.embedding = Some(Embedding::new("scripted/embed", values.to_vec()));
             store.assert_fact(&fact, None).await.unwrap();
         }
