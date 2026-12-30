@@ -1,0 +1,159 @@
+---
+description: How apps that are built and released separately share one copy of Helix on a page, with an import map or module federation.
+section: Essentials
+title: Separate Apps on One Page
+---
+
+# Separate Apps on One Page
+
+A page can hold several apps that different teams build and release: one app
+draws the frame, and it loads the others while it runs. This is often called a
+microfrontend architecture. **Such a page needs one copy of Helix, which every
+app shares.**
+
+A browser gives each tag name to one class for the life of the page. When two
+apps each bundle Helix, the first one to load defines `helix-button`, and both
+apps get that button. The second app's own version never runs. Its page still
+draws, so the fault is easy to miss: a fix that it installed is absent, and
+`instanceof` against its own class is `false`.
+
+There are two ways to share one copy. Pick by how your apps are loaded:
+
+| Your apps | Use |
+|---|---|
+| Are loaded as JavaScript modules | [An import map](#share-helix-with-an-import-map) |
+| Use module federation, with webpack or Rspack | [Module federation](#share-helix-with-module-federation) |
+
+With either one, the frame loads the stylesheet, `helix.css`, once. The other
+apps do not import it.
+
+## Share Helix with an Import Map
+
+Build Helix once, with one file for each component the apps use. Then leave
+Helix out of every app's own bundle, and an import map tells the browser where
+each import is.
+
+This script builds the shared files with esbuild. `splitting` puts the code that
+two components share in a file of its own, so each class exists once:
+
+```js
+// build-helix.mjs
+import { writeFile } from 'node:fs/promises'
+import { build } from 'esbuild'
+
+const imports = {
+  button: '@fusion.dev/helix/button',
+  dialog: '@fusion.dev/helix/dialog',
+  'helix-core': '@fusion.dev/helix-core',
+  select: '@fusion.dev/helix/select',
+}
+
+await build({
+  bundle: true,
+  entryPoints: imports,
+  format: 'esm',
+  minify: true,
+  outdir: 'public/helix',
+  splitting: true,
+})
+
+const map = Object.fromEntries(
+  Object.entries(imports).map(([file, name]) => [name, `/helix/${file}.js`]),
+)
+await writeFile('import-map.json', JSON.stringify({ imports: map }, null, 2))
+```
+
+Put the map in the frame's HTML, above the first module script:
+
+```html
+<script type="importmap">
+  {
+    "imports": {
+      "@fusion.dev/helix/button": "/helix/button.js",
+      "@fusion.dev/helix/dialog": "/helix/dialog.js",
+      "@fusion.dev/helix-core": "/helix/helix-core.js",
+      "@fusion.dev/helix/select": "/helix/select.js"
+    }
+  }
+</script>
+<script
+  src="/frame.js"
+  type="module"
+></script>
+```
+
+In each app's build, mark Helix as external. In esbuild that is
+`external: ['@fusion.dev/*']`. The app's code imports components as usual:
+
+```ts
+import '@fusion.dev/helix/select'
+```
+
+List every Helix import that any app makes. An import that is missing from the
+map stops the module that makes it, with an error in the console.
+
+## Share Helix with Module Federation
+
+Share the whole package, under its own name, in the frame and in every app:
+
+```js
+// rspack.config.mjs, in the frame and in each app
+new ModuleFederationPlugin({
+  // …the name, and the remotes or what the app exposes
+  shared: {
+    '@fusion.dev/helix': { singleton: true },
+    '@fusion.dev/helix-core': { singleton: true },
+  },
+})
+```
+
+Import components from the package's own name in every app, which registers
+every element:
+
+```ts
+import '@fusion.dev/helix'
+```
+
+**Do not import one component at a time here**, as in
+`@fusion.dev/helix/select`. Select contains Listbox and loads it by a relative
+path, which module federation does not share. An app that imports Select and an
+app that imports Listbox then each bring a Listbox, even with both paths shared.
+
+The whole package is larger: the frame, one app, and all of Helix came to about
+885 KB compressed in our test. With an import map, a page loads only the
+components it uses.
+
+## Keep the Apps on One Version
+
+One copy means one version for the whole page, so the apps move to a new Helix
+version together.
+
+- **With an import map**, the page runs the version you built. An app's own
+  `package.json` changes nothing on the page. Keep it on the same version, so
+  its types and tests match.
+- **With module federation**, the page runs the newest version that any app
+  brings, and the console names each app that asked for another. Add
+  `strictVersion: true` beside `singleton` to stop that app from loading.
+
+Helix does not support two versions on one page.
+
+## Check for a Second Copy
+
+When a second copy loads, the console warns once for each tag: "`<helix-select>`
+is already registered by a different class, so this page holds two copies of
+Helix."
+
+A test can read the same list. In an app that shares `@fusion.dev/helix-core`:
+
+```ts
+import { duplicateRegistrations } from '@fusion.dev/helix-core'
+
+const twice = duplicateRegistrations() // [] when the page holds one copy
+```
+
+Call it after every app has loaded. [Diagnostics](./diagnostics) reports the same
+fault as `duplicate-registration`, and its report lists each Helix version on
+the page under `versions.helix`.
+
+We checked both setups in Chromium and WebKit on December 30, 2026, with Helix
+0.326.0, esbuild, and Rspack.
