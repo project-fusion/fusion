@@ -510,6 +510,8 @@ describe('radialDriver', () => {
     expect(large.row).toBeLessThan(63)
     expect(large.row).toBeGreaterThanOrEqual(48)
     expect(large.fades).toBe(false)
+    /* The way back is half as large again too, so it ends 60 pixels down, and a name reaches 24 above its dot. */
+    expect(large.first).toBeGreaterThanOrEqual(84)
     expect(downOf(30, undefined, 480, 1.5).row).toBeCloseTo(63, 1)
     const longer = downOf(30)
     expect(longer.row).toBeCloseTo(42, 1)
@@ -894,7 +896,10 @@ describe('radialDriver', () => {
     expect(at(1.5)).toEqual([18, 39])
     driver.focus?.('Cortex', false)
     expect(at(1.5)).toEqual([23, 39])
+    const back = box.querySelector('[data-radial-back]') as HTMLButtonElement
+    expect([back.style.fontSize, back.style.blockSize]).toEqual(['19.5px', '48px'])
     expect(at(1)).toEqual([15, 26])
+    expect([back.style.fontSize, back.style.blockSize]).toEqual(['13px', '32px'])
     driver.stop?.()
     box.remove()
   })
