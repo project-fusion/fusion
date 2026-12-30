@@ -130,6 +130,27 @@ describe('holding the caret across an update somebody else makes', () => {
     expect(control.selectionStart).toBe(3)
   })
 
+  /* Chromium ends a run of typing at any `setSelectionRange`, so one that moves
+     nothing costs the reader their undo, a letter for each press. */
+  test('and leaves a caret that is already there alone', () => {
+    const control = field('Ada', 3)
+    let asked = 0
+    control.setSelectionRange = () => {
+      asked += 1
+    }
+    holdCaret(control)()
+    expect(asked).toBe(0)
+  })
+
+  test('and puts back the direction a selection was made in', () => {
+    const control = field('abcdef', 2)
+    control.setSelectionRange(2, 4, 'backward')
+    const put = holdCaret(control)
+    control.setSelectionRange(2, 4, 'forward')
+    put()
+    expect(control.selectionDirection).toBe('backward')
+  })
+
   test('and asks nothing of a control that has no selection', () => {
     const control = document.createElement('input')
     control.type = 'range'
