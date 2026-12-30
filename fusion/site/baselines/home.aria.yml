@@ -58,7 +58,7 @@
         - code: refunds.tsx
     - paragraph: Allow the tool call?
     - paragraph: bun test
-    - text: Allow once Do not run the call
+    - text: Allow Once Do Not Run
   - link "Explore Hartley":
     - /url: /hartley
   - heading "2 Helix Draws the Screen" [level=3]

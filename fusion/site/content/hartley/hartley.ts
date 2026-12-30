@@ -103,7 +103,7 @@ export const PROOFS: readonly Proof[] = [
     name: 'Voice and approvals',
     shots: [
       {
-        alt: 'Voice mode in Hartley. Under the last reply, the voice panel says Catching that and shows the words as they are recognized: Run the cart tests and tell me whether they pass.',
+        alt: 'Voice mode in Hartley. Under the last reply, the words appear as they are recognized: Run the cart tests and tell me whether they pass.',
         height: 802,
         name: 'voice',
         width: 1440,
