@@ -1,6 +1,27 @@
 /** A control whose text the element may have to put back. */
 type TextControl = HTMLInputElement | HTMLTextAreaElement
 
+/**
+ * Selects from `start` to `end`, unless the control already does.
+ *
+ * **Chromium ends a run of typing at any `setSelectionRange`**, one that moves
+ * nothing included, so asking after every key made undo take back one letter
+ * for each press where a plain field takes back the run.
+ */
+const select = (
+  control: TextControl,
+  start: number,
+  end: number,
+  direction: HTMLInputElement['selectionDirection'],
+): void => {
+  const placed = control.selectionStart === start && control.selectionEnd === end
+  /* A caret has no direction to keep. */
+  if (placed && (start === end || control.selectionDirection === direction)) {
+    return
+  }
+  control.setSelectionRange(start, end, direction ?? undefined)
+}
+
 /*
  * Puts a value back into a text control without moving the reader's caret.
  *
@@ -59,7 +80,7 @@ export const holdCaret = (control: TextControl): (() => void) => {
     }
     const delta = control.value.length - held
     const at = (point: number): number => Math.max(0, Math.min(control.value.length, point + delta))
-    control.setSelectionRange(at(selectionStart), at(selectionEnd), selectionDirection ?? undefined)
+    select(control, at(selectionStart), at(selectionEnd), selectionDirection)
   }
 }
 
@@ -79,5 +100,5 @@ export const restoreValue = (control: TextControl, next: string): void => {
     return
   }
   const at = (point: number): number => Math.max(0, Math.min(next.length, point + delta))
-  control.setSelectionRange(at(selectionStart), at(selectionEnd), selectionDirection ?? undefined)
+  select(control, at(selectionStart), at(selectionEnd), selectionDirection)
 }
