@@ -678,6 +678,24 @@ slot[name$="-icon"]::slotted(*) {
   translate: -50% 0;
 }
 
+/* **The player is the screen's size there, and the picture fits inside it.** At
+   its own ratio a picture taller than the screen's shape, such as 16:9 on a
+   phone on its side, ran past the bottom with the controls and the captions. */
+:host(:state(fullscreen)) {
+  background-color: var(--video-well-background-color, var(--helix-color-surface-media));
+}
+
+:host(:state(fullscreen)) [part="stage"] {
+  block-size: 100%;
+  border-radius: var(--helix-radii-none);
+  outline: none;
+}
+
+:host(:state(fullscreen)) [part="video"] {
+  aspect-ratio: auto;
+  block-size: 100%;
+}
+
 /* **Larger where the picture fills the screen**, which is watched from farther
    away. A phone on its side takes the first step, and a screen with room for
    it takes the second, still under the twentieth of the picture's height that
