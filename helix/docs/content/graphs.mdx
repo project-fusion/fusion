@@ -523,6 +523,46 @@ controls opens them over the drawing:
 Set the frame's height with `--graph-block-size`, and the list's width with
 `--graph-panel-size`.
 
+## Dock Panels over a Graph
+
+Put the frame in a Stage to dock toolbars, filters, or a legend over the
+drawing. The graph goes in the default slot, and each panel names an edge or a
+corner:
+
+```html
+<helix-stage>
+  <helix-graph
+    label="Research notes"
+    no-panel
+  >
+    <div></div>
+  </helix-graph>
+  <helix-stage-panel
+    label="Filters"
+    slot="top-start"
+  >
+    <helix-checkbox label="Only notes with links"></helix-checkbox>
+  </helix-stage-panel>
+</helix-stage>
+```
+
+Set the stage's height, and have the graph fill it:
+
+```css
+helix-stage {
+  --stage-block-size: 40rem;
+}
+
+helix-stage helix-graph {
+  --graph-block-size: 100%;
+}
+```
+
+The stage moves the graph's buttons clear of a panel that would cover them. It
+does not move the drawing. To center the notes in the space the panels leave,
+listen for `helix-stage-insets` on the stage, whose detail holds the space taken
+at each edge, in pixels.
+
 ## Show the Graph Once It Is Drawn
 
 When the layout settles, the frame sends `helix-graph-ready` and matches
