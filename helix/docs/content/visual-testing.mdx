@@ -175,7 +175,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: project-fusion/fusion/helix/visual/action@helix-v0.325.2
+      - uses: project-fusion/fusion/helix/visual/action@helix-v0.326.0
         with:
           mode: check
 ```
@@ -231,7 +231,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: project-fusion/fusion/helix/visual/action@helix-v0.325.2
+      - uses: project-fusion/fusion/helix/visual/action@helix-v0.326.0
         with:
           args: ${{ inputs.entries }}
           mode: ${{ inputs.run && 'accept' || 'retake' }}
