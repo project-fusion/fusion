@@ -24,15 +24,12 @@
  *    written into the consumer's markup.
  */
 [part="control"] {
+  /* In a row the Select is as wide as its number. */
+  --_select-asks: 0;
+
   align-items: center;
   flex-direction: row;
   gap: var(--pagination-size-gap, var(--helix-space-xs));
-}
-
-/* What a stacked Select asks for as its smallest width. As a row it would stand
-   first, a gap before the label. */
-[part="control"]::before {
-  content: none;
 }
 
 /* The stacked sheet gives a label four pixels of padding under its text, so it
