@@ -5,8 +5,16 @@ import { RUNTIME_LOG, type RuntimeEvent } from '../utils/report-runtime/report-r
 
 const tag = 'missing-probe'
 
-/** Longer than the window and its six ticks, which take 96 ms and at least 96 ms. */
-const pastTheWindow = (): Promise<void> => new Promise((done) => setTimeout(done, 250))
+/**
+ * Twice the bridge's window, counted in ticks as the bridge counts it: six, 16
+ * ms apart. A fixed wait of 250 ms ran out after one tick where the runner
+ * stood still, on December 30, 2026. A stall holds these ticks up as well.
+ */
+const pastTheWindow = async (): Promise<void> => {
+  for (let tick = 0; tick < 12; tick++) {
+    await new Promise((done) => setTimeout(done, 16))
+  }
+}
 
 beforeAll(async () => {
   registerDom()
@@ -172,22 +180,20 @@ describe('an element React does not render', () => {
    since React compares a node's attributes as it begins hydrating it and holds
    its props once it has finished it. */
 describe('waiting for React to hydrate an element', () => {
-  /** How long `untilReactHydrated` took to resolve, or `undefined` if it had not by `within`. */
-  const resolvedIn = async (element: Element, within: number): Promise<number | undefined> => {
+  /** How long `untilReactHydrated` took to resolve, or `undefined` if it had not past the window. */
+  const resolvedIn = async (element: Element): Promise<number | undefined> => {
     const { untilReactHydrated } = await import('./react-bridge.js')
     const since = performance.now()
-    let at: number | undefined
-    void untilReactHydrated(element).then(() => {
-      at = performance.now() - since
-    })
-    await new Promise((done) => setTimeout(done, within))
-    return at
+    return Promise.race([
+      untilReactHydrated(element).then(() => performance.now() - since),
+      pastTheWindow().then(() => undefined),
+    ])
   }
 
   test('lets go after the window on a page React never marks', async () => {
     const element = document.createElement('div')
     document.body.append(element)
-    const at = await resolvedIn(element, 250)
+    const at = await resolvedIn(element)
     expect(at).toBeGreaterThanOrEqual(90)
   })
 
@@ -196,7 +202,7 @@ describe('waiting for React to hydrate an element', () => {
     container(document.body)
     const element = document.createElement('div')
     document.body.append(element)
-    expect(await resolvedIn(element, 250)).toBeUndefined()
+    expect(await resolvedIn(element)).toBeUndefined()
   })
 
   test('lets go once React holds the element’s props', async () => {
@@ -204,7 +210,7 @@ describe('waiting for React to hydrate an element', () => {
     container(document.body)
     const element = document.createElement('div')
     document.body.append(element)
-    const waiting = resolvedIn(element, 250)
+    const waiting = resolvedIn(element)
     setTimeout(() => Object.assign(element, { __reactProps$k9x2: {} }), 60)
     expect(await waiting).toBeGreaterThanOrEqual(55)
   })
@@ -215,6 +221,6 @@ describe('waiting for React to hydrate an element', () => {
     container(island)
     const element = document.createElement('div')
     document.body.append(island, element)
-    expect(await resolvedIn(element, 50)).toBeLessThan(10)
+    expect(await resolvedIn(element)).toBeLessThan(10)
   })
 })
