@@ -164,7 +164,7 @@ yourself:
 
 ```sh
 npm install --save-dev @fusion.dev/helix-icons svgo@4
-npx helix-icons build --source ./brand-icons --out src/icons.ts
+npx @fusion.dev/helix-icons build --source ./brand-icons --out src/icons.ts
 ```
 
 ```tsx
@@ -179,7 +179,7 @@ directory of SVG files and writes the module that
 library's, or the Phosphor glyphs this set does not include:
 
 ```sh
-npx helix-icons build \
+npx @fusion.dev/helix-icons build \
   --source node_modules/@phosphor-icons/core/assets/regular \
   --list mine.txt --out src/icons.ts
 ```

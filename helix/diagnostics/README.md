@@ -134,7 +134,7 @@ command in the project's directory:
 
 ```sh
 npm install --save-dev @fusion.dev/helix-cli
-npx helix diagnostics
+npx @fusion.dev/helix-cli diagnostics
 ```
 
 Then turn the relay on where you call `initDiagnostics()`:
@@ -173,8 +173,8 @@ lint data of each installed `@fusion.dev` package that publishes `./lint.json`
 and is not private, an add-on such as `@fusion.dev/helix-sandbox` among them:
 
 ```sh
-npx helix scan
-npx helix scan --build dist --out reports/helix-diagnostics.json
+npx @fusion.dev/helix-cli scan
+npx @fusion.dev/helix-cli scan --build dist --out reports/helix-diagnostics.json
 ```
 
 - **Each finding has its file and line**, and the kind and fingerprint a page
@@ -230,7 +230,7 @@ command serves the installed package on the page's own origin. Repeat
 `--once` for each page.
 
 ```sh
-npx helix diagnostics --once http://localhost:5173/ --once http://localhost:5173/settings
+npx @fusion.dev/helix-cli diagnostics --once http://localhost:5173/ --once http://localhost:5173/settings
 ```
 
 It needs `@fusion.dev/helix-cli` and Playwright installed beside this package.

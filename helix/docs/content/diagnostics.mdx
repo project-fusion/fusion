@@ -112,7 +112,7 @@ initDiagnostics({
 Then run the relay in your project's directory, beside the dev server:
 
 ```sh
-npx helix diagnostics
+npx @fusion.dev/helix-cli diagnostics
 ```
 
 Each Helix template has the script for it, so `npm run diagnostics` starts it
@@ -123,7 +123,7 @@ on `127.0.0.1:7417`, takes runs only from pages on a local host, and serves the
 ## Scan Your Code
 
 ```sh
-npx helix scan
+npx @fusion.dev/helix-cli scan
 ```
 
 `helix scan` judges your code against the lint data of every Helix package you
@@ -166,8 +166,8 @@ installed Helix package has lint data.
 wrote there, so one file holds your code's run and your pages' runs:
 
 ```sh
-npx helix scan --out reports/helix-diagnostics.json
-npx helix diagnostics --once http://localhost:4173/ --out reports/helix-diagnostics.json
+npx @fusion.dev/helix-cli scan --out reports/helix-diagnostics.json
+npx @fusion.dev/helix-cli diagnostics --once http://localhost:4173/ --out reports/helix-diagnostics.json
 ```
 
 `helix diagnostics --once <url>` opens a page headless, runs diagnostics on it

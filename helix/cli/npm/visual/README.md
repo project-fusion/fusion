@@ -117,7 +117,7 @@ export default defineConfig({
 
 ```sh
 npm run build
-npx helix visual update
+npx @fusion.dev/helix-cli visual update
 ```
 
 `update` writes the baselines and the fingerprint, and its report shows each
@@ -166,7 +166,7 @@ on x86-64:
 ```sh
 docker run --rm -v "$PWD":/work -v /work/node_modules -w /work \
   mcr.microsoft.com/playwright:v1.64.1-noble \
-  sh -c 'npm ci && npm run build && npx helix visual update'
+  sh -c 'npm ci && npm run build && npx @fusion.dev/helix-cli visual update'
 ```
 
 The fingerprint records the image's browser and fonts, so CI has to run in the same

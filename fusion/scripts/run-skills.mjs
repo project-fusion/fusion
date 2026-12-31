@@ -277,7 +277,7 @@ const CONSUMER_TOOLS = [
   'Glob',
   'Grep',
   'Skill',
-  'Bash(npx helix:*)',
+  'Bash(npx @fusion.dev/helix-cli:*)',
   'Bash(node:*)',
   'Bash(npm run dev:*)',
   'Bash(npx vite:*)',

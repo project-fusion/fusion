@@ -273,7 +273,14 @@
         "$TURBO_ROOT$/.github/workflows/release.yml",
         "$TURBO_ROOT$/.github/workflows/seed-build.yml",
         "$TURBO_ROOT$/.github/workflows/verify.yml",
-        "$TURBO_ROOT$/fusion.json"
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/cortex/**/*.md",
+        "$TURBO_ROOT$/cortex/**/*.mdx",
+        "$TURBO_ROOT$/fusion.json",
+        "$TURBO_ROOT$/helix/**/*.md",
+        "$TURBO_ROOT$/helix/**/*.mdx",
+        "$TURBO_ROOT$/helix/cli/src/**",
+        "!$TURBO_ROOT$/**/node_modules/**"
       ],
       "outputs": []
     },

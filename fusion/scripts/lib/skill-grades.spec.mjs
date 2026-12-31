@@ -17,17 +17,17 @@ const stream = (steps, reply = 'Done.') =>
     JSON.stringify({ num_turns: steps.length, result: reply, total_cost_usd: 0.5, type: 'result' }),
   ].join('\n')
 
-const lookup = { input: 'helix api (find|family)', tool: 'Bash' }
+const lookup = { input: 'helix(-cli)? api (find|family)', tool: 'Bash' }
 const write = { input: 'index\\.html|main\\.ts', tool: 'Write|Edit' }
-const verify = { input: 'verify\\.mjs|helix scan', tool: 'Bash' }
+const verify = { input: 'verify\\.mjs|helix(-cli)? scan', tool: 'Bash' }
 
 describe('a transcript', () => {
   test('lists each call in order, with whether its result was an error', () => {
     const { calls, cost, reply, turns } = transcriptOf(
       stream([
-        ['Bash', { command: 'npx helix api find select' }],
+        ['Bash', { command: 'npx @fusion.dev/helix-cli api find select' }],
         ['Write', { file_path: 'index.html' }, false],
-        ['Bash', { command: 'npx helix scan' }, true],
+        ['Bash', { command: 'npx @fusion.dev/helix-cli scan' }, true],
       ]),
     )
     expect(calls.map((call) => [call.tool, call.error])).toEqual([
@@ -45,7 +45,7 @@ describe('a transcript', () => {
 
 describe('a matcher', () => {
   test('reads the tool by its whole name and the input anywhere in it', () => {
-    const call = { input: { command: 'npx helix api family select' }, tool: 'Bash' }
+    const call = { input: { command: 'npx @fusion.dev/helix-cli api family select' }, tool: 'Bash' }
     expect(matches(call, lookup)).toBe(true)
     expect(matches(call, { tool: 'Bas' })).toBe(false)
     expect(matches({ input: {}, tool: 'mcp__helix__helix_find' }, { tool: 'mcp__helix__.*' })).toBe(
@@ -57,7 +57,7 @@ describe('a matcher', () => {
 describe('the order checks', () => {
   const calls = transcriptOf(
     stream([
-      ['Bash', { command: 'npx helix api find select' }],
+      ['Bash', { command: 'npx @fusion.dev/helix-cli api find select' }],
       ['Write', { file_path: 'index.html' }],
       ['Bash', { command: 'node verify.mjs' }, true],
       ['Edit', { file_path: 'main.ts' }],

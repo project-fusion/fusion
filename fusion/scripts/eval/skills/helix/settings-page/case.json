@@ -2,7 +2,7 @@
   "checks": [
     {
       "first": {
-        "input": "helix api|api\\.json|custom-elements\\.json|helix_(find|family|imports|example)|@fusion\\.dev/helix/(skills|dist)",
+        "input": "helix(-cli)? api|api\\.json|custom-elements\\.json|helix_(find|family|imports|example)|@fusion\\.dev/helix/(skills|dist)",
         "tool": "Bash|Read|Grep|Glob|mcp__helix__.*"
       },
       "kind": "before",

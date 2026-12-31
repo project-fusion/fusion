@@ -15,10 +15,11 @@ this checklist into your notes and tick each line as you finish it:
 - [ ] 4. Verify: scripts/verify.mjs exits 0, and the four pictures meet the bar
 ```
 
-Run every `helix` command from the project's root with `npx helix`, which runs
-the version the project installed. Each answers from the installed packages, so
-it is right for this project. Where the Helix MCP server is connected, each
-lookup has an MCP tool, named beside it below.
+Run every `helix` command from the project's root with
+`npx @fusion.dev/helix-cli`, which runs the version the project installed. Write
+the package's full name each time. Each command answers from the installed
+packages, so it is right for this project. Where the Helix MCP server is
+connected, each lookup has an MCP tool, named beside it below.
 
 `guide.md` explains each rule below and the
 mistakes that look like Helix bugs. Read it when a rule here does not settle
@@ -28,14 +29,16 @@ your case.
 
 1. List each region of the page and each control in it: a header, a form, a
    table, a dialog, a button.
-2. Find the family for each: `npx helix api find <word>` (`helix_find`), with
-   a purpose, a name, or a native tag such as `button` or `h1`.
+2. Find the family for each: `npx @fusion.dev/helix-cli api find <word>`
+   (`helix_find`), with a purpose, a name, or a native tag such as `button` or
+   `h1`.
    - A family exists: use it.
    - None exists and the element is page structure (`main`, `section`,
      `article`, `header`, `footer`, `nav`, `form`, `label`, `div`, `span`,
      `a`): write the native element.
    - None exists otherwise: write the native element, and say so in the plan.
-3. Read each family: `npx helix api family <family>` (`helix_family`).
+3. Read each family: `npx @fusion.dev/helix-cli api family <family>`
+   (`helix_family`).
    - Under `instead`, if a line describes your case better, switch to that
      family and read it.
    - Copy its import lines and keep its `practice` rules.
@@ -55,10 +58,11 @@ tag in the plan is in its family's file.
    any element.
 2. **Imports.** Import the entry of every family whose tag you write, children
    included: a Select needs `@fusion.dev/helix/select` and
-   `@fusion.dev/helix/option`. `npx helix api imports <tag> <tag>`
-   (`helix_imports`) prints the lines for a set of tags.
+   `@fusion.dev/helix/option`.
+   `npx @fusion.dev/helix-cli api imports <tag> <tag>` (`helix_imports`) prints
+   the lines for a set of tags.
 3. **Markup.** Copy the shape of the closest example:
-   `npx helix api example <family> <slug>` (`helix_example`).
+   `npx @fusion.dev/helix-cli api example <family> <slug>` (`helix_example`).
 4. **State.** Set `value`, `open`, `checked`, or `active` to set the starting
    state. To refuse a change, call `event.preventDefault()` on the matching
    `helix-before-*` event. In React, set the state inside `flushSync`.
@@ -72,10 +76,11 @@ tag in the plan is in its family's file.
 7. **Size.** A control has no `size`. Set `data-density` (`sm`, `md`, `lg`) on
    a region to change the height of every control in it.
 8. **Theme.** For a brand color, write the intent with
-   `npx helix theme init --brand <hex>`, then the CSS with
-   `npx helix theme build --out theme.css` (`helix_derive_theme`), and import
-   it after `helix.css`. `npx helix theme check` exits 1 when a pair misses its
-   contrast target. Never write color tokens by hand.
+   `npx @fusion.dev/helix-cli theme init --brand <hex>`, then the CSS with
+   `npx @fusion.dev/helix-cli theme build --out theme.css`
+   (`helix_derive_theme`), and import it after `helix.css`.
+   `npx @fusion.dev/helix-cli theme check` exits 1 when a pair misses its contrast
+   target. Never write color tokens by hand.
 
 ## 3. Review
 
@@ -84,7 +89,7 @@ change included. Fix what it finds, and then go to Verify. Each line names what 
 
 | # | Search for | Right |
 |---|---|---|
-| 1 | each `helix-` tag | its family's entry is imported; `npx helix api imports` lists the lines |
+| 1 | each `helix-` tag | its family's entry is imported; `npx @fusion.dev/helix-cli api imports` lists the lines |
 | 2 | `button`, `input`, `select`, `textarea`, `dialog`, `details`, `h1` to `h6`, `p`, `img`, `hr`, `ul`, `ol`, `table`, `progress` | a Helix family, unless the plan says none exists |
 | 3 | `--_helix-` | never read; read the semantic token instead |
 | 4 | `[disabled]` on a Helix control | `:disabled`, which also matches a disabled `fieldset` |
