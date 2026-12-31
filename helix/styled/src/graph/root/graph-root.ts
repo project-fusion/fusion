@@ -4,6 +4,7 @@ import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
 import { styles as viewportStyles } from '../../shared/viewport/viewport.css.js'
+import { styles as listStyles } from '../notes/list.css.js'
 import { styles } from './graph-root.css.js'
 /* The panel `legend-overflow="more"` opens composes these. */
 import '../../button/index.js'
@@ -101,7 +102,7 @@ export class HelixGraph extends HelixHeadlessGraph {
 
   /* The live region's clip first, as that sheet asks, then the surface's,
      then this family's, so a graph's own rules win where they meet. */
-  static override styles: CSSResultGroup = [liveStyles, viewportStyles, styles]
+  static override styles: CSSResultGroup = [liveStyles, viewportStyles, listStyles, styles]
 }
 
 declare global {

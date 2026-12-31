@@ -88,23 +88,6 @@
   margin-inline-end: var(--viewport-inset-top-end-inline, var(--viewport-inset-end, 0px));
 }
 
-[part="minimap-node"] {
-  fill: var(--helix-color-foreground-subtle);
-}
-
-[part="minimap-node"][data-group] {
-  fill: none;
-  stroke: var(--helix-color-foreground-subtle);
-  vector-effect: non-scaling-stroke;
-}
-
-[part="minimap-view"] {
-  fill: color-mix(in oklab, var(--helix-color-primary) 12%, transparent);
-  stroke: var(--helix-color-primary);
-  stroke-width: var(--helix-border-thick);
-  vector-effect: non-scaling-stroke;
-}
-
 /* What a consumer slots for an empty board, shown only when it is one: the
    markup is always there, because the shape of the template cannot depend on
    what the server could not count. */

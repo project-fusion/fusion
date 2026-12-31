@@ -12,4 +12,5 @@ export {
   HelixGraphSignalEvent,
   HelixGraphZoomEvent,
 } from '@fusion.dev/helix-headless/graph/events'
+export { HelixGraphNotes } from './notes/graph-notes.js'
 export { HelixGraph } from './root/graph-root.js'

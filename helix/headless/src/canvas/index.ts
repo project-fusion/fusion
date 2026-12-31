@@ -1,5 +1,6 @@
 export { HelixHeadlessCanvasEdge } from './edge/canvas-edge.js'
 export * from './events/index.js'
+export { HelixHeadlessCanvasMinimap } from './minimap/canvas-minimap.js'
 export { HelixHeadlessCanvasNode } from './node/canvas-node.js'
 export type {
   CanvasDocument,

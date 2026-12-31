@@ -121,7 +121,8 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * | Shift+F6 | Moves focus to the panel before, from the first round to the last. |
  *
  * F6 moves to the first control in a panel, or to the panel itself where it
- * holds none. Name each panel with a Stage Panel's `label`, so a screen
+ * holds none, and passes over a Canvas Minimap, which is a picture for a
+ * pointer. Name each panel with a Stage Panel's `label`, so a screen
  * reader lists it among the page's regions.
  *
  * @since 0.254.0
@@ -534,6 +535,9 @@ export class HelixHeadlessStage extends HelixElement {
       regions
         .flatMap((region) => this.panelsOf(region))
         .filter((one) => one.getClientRects().length > 0)
+        /* Nor is one that is a picture for a pointer, as a Canvas's minimap
+           is, which holds nothing to press and says nothing. */
+        .filter((one) => (one as { pointerOnly?: boolean }).pointerOnly !== true)
     const canvas = (
       this.renderRoot.querySelector?.<HTMLSlotElement>('slot:not([name])')?.assignedElements({
         flatten: true,

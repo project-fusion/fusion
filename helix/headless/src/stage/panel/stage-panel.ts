@@ -28,6 +28,8 @@ import { html } from 'lit/static-html.js'
  * @slot - The panel's content.
  *
  * @csspart surface - The panel's box, named by `label`.
+ *
+ * @cssstate filled - The panel holds a Graph's notes, whose list scrolls in place of the panel.
  */
 @customElement('helix-headless-stage-panel')
 export class HelixHeadlessStagePanel extends HelixElement {
@@ -58,13 +60,26 @@ export class HelixHeadlessStagePanel extends HelixElement {
     )
   }
 
+  /**
+   * **A Graph's notes scroll themselves**, their search staying above their
+   * list, so the panel gives up its own scroll while it holds them. By tag,
+   * since a panel hears of what it holds before that is defined.
+   */
+  private readonly handleSlotChange = (event: Event): void => {
+    const held = (event.target as HTMLSlotElement).assignedElements({ flatten: true })
+    this.toggleState(
+      'filled',
+      held.some((one) => one.localName.endsWith('graph-notes')),
+    )
+  }
+
   protected override render(): TemplateResult {
     return html`<div
       part="surface"
       role=${this.label ? 'region' : nothing}
       aria-label=${this.label || nothing}
     >
-      <slot></slot>
+      <slot @slotchange=${this.handleSlotChange}></slot>
     </div>`
   }
 }

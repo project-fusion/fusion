@@ -1,12 +1,16 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { example, hasLayout, idle, registerDom, settled } from '@fusion.dev/helix-testing/dom'
+import canvas from '../.examples/canvas.html' with { type: 'text' }
+import graph from '../.examples/graph.html' with { type: 'text' }
 import map from '../.examples/map.html' with { type: 'text' }
 import preview from '../.examples/preview.html' with { type: 'text' }
 
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  await import('../../canvas/index.js')
+  await import('../../graph/index.js')
   await import('../../map/index.js')
   await import('../../tag/index.js')
   await import('../../text/index.js')
@@ -161,6 +165,94 @@ describe('the map example', () => {
     expect((frame.safeArea?.top ?? 0) + (frame.safeArea?.bottom ?? 0)).toBeLessThanOrEqual(320)
     expect((frame.safeArea?.left ?? 0) + (frame.safeArea?.right ?? 0)).toBeLessThanOrEqual(512)
     expect(sent.at(-1)?.corners).toBeDefined()
+  })
+})
+
+/** The rows of a Graph's notes, by name, in the order drawn. */
+const noteNames = (notes: Element): string[] =>
+  [...(notes.shadowRoot?.querySelectorAll('[part~="note-name"]') ?? [])].map(
+    (name) => name.textContent ?? '',
+  )
+
+describe('the graph example', () => {
+  for (const width of [1440, 390]) {
+    run(`a press on a note selects it at ${width} pixels, and the list alone scrolls`, async () => {
+      await example(graph)
+      const stage = document.querySelector('helix-stage') as HTMLElement
+      await layOut(stage, width, 'ltr')
+      const notes = stage.querySelector('helix-graph-notes') as HTMLElement
+      const frame = stage.querySelector('helix-graph') as HTMLElement & { active: string }
+      expect(noteNames(notes)[0]).toBe('Roadmap')
+      expect(frame.shadowRoot?.querySelector('[part="list"]')).toBeNull()
+      const row = [
+        ...(notes.shadowRoot?.querySelectorAll<HTMLElement>('[role="option"]') ?? []),
+      ].find((option) => option.textContent?.includes('Pricing'))
+      row?.click()
+      await idle()
+      expect(frame.active).toBe('pricing')
+      const surface = stage
+        .querySelector('helix-stage-panel[slot="end"]')
+        ?.shadowRoot?.querySelector('[part="surface"]') as HTMLElement
+      expect(surface.scrollHeight).toBeLessThanOrEqual(surface.clientHeight + 1)
+      const list = notes.shadowRoot?.querySelector('[part="list"]') as HTMLElement
+      expect(list.clientHeight).toBeGreaterThan(80)
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
+    })
+  }
+
+  run('F6 from the search field goes on to the next stop', async () => {
+    await example(graph)
+    const stage = document.querySelector('helix-stage') as HTMLElement
+    await layOut(stage, 1440, 'ltr')
+    const notes = stage.querySelector('helix-graph-notes') as HTMLElement
+    const field = notes.shadowRoot?.querySelector('[part="search-field"]') as HTMLElement
+    field.focus()
+    expect(document.activeElement).toBe(notes)
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, key: 'F6' }),
+    )
+    expect(document.activeElement).not.toBe(notes)
+  })
+})
+
+describe('the canvas example', () => {
+  for (const width of [1440, 390]) {
+    run(`the minimap lies over no panel and no button at ${width} pixels`, async () => {
+      await example(canvas)
+      const stage = document.querySelector('helix-stage') as HTMLElement
+      await layOut(stage, width, 'ltr')
+      const minimap = stage.querySelector('helix-canvas-minimap') as HTMLElement
+      const box = minimap.getBoundingClientRect()
+      expect(box.width).toBeGreaterThan(0)
+      const controls = stage
+        .querySelector('helix-canvas')
+        ?.shadowRoot?.querySelector('[part="controls"]') as HTMLElement
+      await settled(controls)
+      for (const other of [...panelBoxes(stage), controls.getBoundingClientRect()]) {
+        expect(overlap(box, other)).toBe(false)
+      }
+    })
+  }
+
+  run('F6 passes over the minimap', async () => {
+    await example(canvas)
+    const stage = document.querySelector('helix-stage') as HTMLElement
+    await layOut(stage, 1440, 'ltr')
+    const reached = new Set<Element | null>()
+    for (let press = 0; press < 5; press += 1) {
+      const from = stage.contains(document.activeElement) ? document.activeElement : stage
+      from?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          key: 'F6',
+        }),
+      )
+      reached.add(document.activeElement)
+    }
+    expect(reached.size).toBeGreaterThan(1)
+    expect(reached.has(stage.querySelector('helix-canvas-minimap'))).toBe(false)
   })
 })
 
