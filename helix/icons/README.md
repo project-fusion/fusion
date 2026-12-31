@@ -45,7 +45,7 @@ SVG files becomes a module the element draws from:
 
 ```sh
 npm install --save-dev @fusion.dev/helix-icons svgo@4
-npx helix-icons build --source ./brand-icons --out src/icons.ts
+npx @fusion.dev/helix-icons build --source ./brand-icons --out src/icons.ts
 ```
 
 ```tsx
@@ -60,7 +60,7 @@ carries is the same command against the package it resolves from, and
 `--suffix` is for a set that spells a weight into the file name:
 
 ```sh
-npx helix-icons build \
+npx @fusion.dev/helix-icons build \
   --source node_modules/@phosphor-icons/core/assets/bold --suffix -bold \
   --list mine.txt --out src/icons.ts
 ```

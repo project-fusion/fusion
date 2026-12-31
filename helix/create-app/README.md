@@ -46,7 +46,7 @@ the CLI, in `@fusion.dev/helix-templates`, so a project that has the CLI can run
 `helix new` directly:
 
 ```sh
-npx helix new my-app --template react-vite
+npx @fusion.dev/helix-cli new my-app --template react-vite
 ```
 
 **It says when a newer Helix is out.** Without `@latest`, npm can run a copy it
