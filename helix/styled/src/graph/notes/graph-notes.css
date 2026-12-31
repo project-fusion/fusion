@@ -1,0 +1,22 @@
+/* **A height of its own**, since the list draws only the rows in view and has
+   to know how many that is, and it gives way where a panel is shorter. **The
+   width it asks for is a figure**, or a long name on one line would set the
+   width of the panel, and change it as the list scrolled. */
+:host {
+  block-size: var(--graph-notes-block-size, 24rem);
+  box-sizing: border-box;
+  contain: inline-size;
+  contain-intrinsic-inline-size: var(--graph-panel-size, 18rem);
+  display: block;
+  font-family: var(--helix-font-sans);
+  max-block-size: 100%;
+  min-block-size: 0;
+}
+
+[part="panel"] {
+  block-size: 100%;
+  color: var(--graph-panel-color, var(--helix-color-foreground));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}

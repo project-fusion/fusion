@@ -523,6 +523,32 @@ controls opens them over the drawing:
 Set the frame's height with `--graph-block-size`, and the list's width with
 `--graph-panel-size`.
 
+To keep the list open over the drawing, put the graph in a
+[Stage](/design/components/stage) and its notes in a panel. Give `GraphNotes`
+the graph's `id` in `for`:
+
+```html
+<helix-stage presentation="auto">
+  <helix-graph
+    id="notes"
+    label="Research notes"
+    no-panel
+  >
+    <div></div>
+  </helix-graph>
+
+  <helix-stage-panel
+    label="Notes"
+    slot="end"
+  >
+    <helix-graph-notes for="notes"></helix-graph-notes>
+  </helix-stage-panel>
+</helix-stage>
+```
+
+The frame then leaves out its Notes button. Set the list's height with
+`--graph-notes-block-size`. On a phone, the panel moves into the stage's sheet.
+
 ## Dock Panels over a Graph
 
 Put the frame in a Stage to dock toolbars, filters, or a legend over the

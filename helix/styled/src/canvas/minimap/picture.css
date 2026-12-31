@@ -1,0 +1,18 @@
+/* **The minimap's own ink**, alike in a corner of the board and in a
+   `CanvasMinimap` elsewhere on the page. */
+[part="minimap-node"] {
+  fill: var(--helix-color-foreground-subtle);
+}
+
+[part="minimap-node"][data-group] {
+  fill: none;
+  stroke: var(--helix-color-foreground-subtle);
+  vector-effect: non-scaling-stroke;
+}
+
+[part="minimap-view"] {
+  fill: color-mix(in oklab, var(--helix-color-primary) 12%, transparent);
+  stroke: var(--helix-color-primary);
+  stroke-width: var(--helix-border-thick);
+  vector-effect: non-scaling-stroke;
+}

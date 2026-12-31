@@ -10,7 +10,6 @@ import {
   MixinViewport,
   numberConverter,
   PopoverController,
-  repeat,
   SCROLLER_RULE,
   type SheetController,
   scrollRoom,
@@ -25,7 +24,7 @@ import {
   words,
   wordsLocale,
 } from '@fusion.dev/helix-core'
-import { list, magnifyingGlass } from '@fusion.dev/helix-icons'
+import { list } from '@fusion.dev/helix-icons'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { type StaticValue, html as staticHtml } from 'lit/static-html.js'
@@ -46,6 +45,7 @@ import '../../icon-button/index.js'
 import '../../tooltip/index.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { drawMoreList, fitEntries } from '../../legend/overflow.js'
+import { drawGraphNotes, filterMark, type GraphNotesView } from '../notes/draw-notes.js'
 import {
   type Adjacency,
   adjacencyOf,
@@ -64,6 +64,17 @@ import {
 
 /** How long a layout runs before the frame offers to stop it, in milliseconds: WCAG 2.2.2's five seconds. */
 const LONG_LAYOUT = 5000
+
+/**
+ * @internal A place outside the frame that the search and the list are drawn
+ * in: `GraphNotes`, which a page puts in a Stage's panel.
+ */
+export interface GraphNotesPlace extends HTMLElement {
+  /** Draws the search and the list now, in the frame's own update. */
+  draw(): void
+  requestUpdate(): void
+  readonly renderRoot: HTMLElement | DocumentFragment
+}
 
 /**
  * @summary A frame around a graph of notes drawn by another library, and the list that makes it readable.
@@ -286,6 +297,7 @@ const LONG_LAYOUT = 5000
  * @cssstate idle - The user has been still long enough for the header and footer to fade.
  * @cssstate loading - While `loading` is set.
  * @cssstate local - The drawing shows the selected note's local graph, with `depth`.
+ * @cssstate notes-placed - A `GraphNotes` elsewhere on the page holds the search and the list, and the drawing takes the whole frame.
  * @cssstate panel-open - A graph with `no-panel` has the search and the list open over the drawing.
  * @cssstate ready - The graph has been drawn whole, after `helix-graph-ready`.
  * @cssstate searching - The search field holds words, and the list holds only the notes they find.
@@ -642,6 +654,10 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @state()
   private panelOpen = false
 
+  /** The place outside the frame that holds the search and the list, or `undefined` while the frame does. */
+  @state()
+  private notesPlace: GraphNotesPlace | undefined
+
   /**
    * Whether the search field's arrow keys have moved onto a note, which the
    * field then names as its `aria-activedescendant` while the focus stays in
@@ -779,15 +795,68 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   })
 
   private readonly virtualize = new VirtualizeController(this, {
-    container: () => this.partNamed('list'),
+    container: () => this.notesPart('list'),
     count: () => this.entries.length,
     estimate: () => 32,
     rows: () =>
-      [...(this.renderRoot.querySelectorAll?.('[data-index]') ?? [])].map((element) => ({
+      [...(this.notesRoot.querySelectorAll?.('[data-index]') ?? [])].map((element) => ({
         element: element as HTMLElement,
         index: Number((element as HTMLElement).dataset.index),
       })),
   })
+
+  /** The tree the search and the list are drawn in. */
+  private get notesRoot(): HTMLElement | DocumentFragment {
+    return this.notesPlace?.renderRoot ?? this.renderRoot
+  }
+
+  /** A part of the search or the list, wherever they are drawn. */
+  private notesPart(name: string): HTMLElement | null {
+    return this.notesPlace
+      ? (this.notesRoot.querySelector?.<HTMLElement>(`[part="${name}"]`) ?? null)
+      : (this.partNamed(name) as HTMLElement | null)
+  }
+
+  /**
+   * @internal Draws the search and the list in `place` and leaves them out of
+   * the frame, or takes them back where `place` held them and `held` is false.
+   * The first place to ask has them, and a second draws nothing.
+   *
+   * **The frame keeps what they are**: the search, the rows, the keys and the
+   * words are read here, and the place is where they are drawn. A list with a
+   * state of its own would be a second one to keep in step with the drawing.
+   */
+  placeNotes(place: GraphNotesPlace, held = true): void {
+    const next = held ? (this.notesPlace ?? place) : undefined
+    if (next === this.notesPlace || (!held && this.notesPlace !== place)) {
+      return
+    }
+    /* The window lets go of the box it was following, and takes the next one
+       once it is drawn. */
+    this.virtualize.hostDisconnected()
+    this.notesPlace = next
+    this.panelOpen = false
+    this.fieldKeys = false
+    this.listKeys = false
+    if (this.isConnected) {
+      this.virtualize.hostConnected()
+    }
+  }
+
+  /** @internal What the search and the list show, for the place that holds them, and nothing for another. */
+  notesFor(place: GraphNotesPlace): GraphNotesView | undefined {
+    return this.notesPlace === place ? this.notesView : undefined
+  }
+
+  /**
+   * **A place outside the frame is drawn in the frame's own update**, right
+   * after the frame, so everything that runs once an update is done, the
+   * window that measures the rows first, finds them drawn.
+   */
+  protected override update(changed: PropertyValues): void {
+    super.update(changed)
+    this.notesPlace?.draw()
+  }
 
   /**
    * The notes the list holds: those the drawing shows, and of them only the
@@ -925,6 +994,8 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
+    /* A place that finds the frame gone lets go of its list. */
+    this.notesPlace?.requestUpdate()
     clearTimeout(this.stopping)
     this.stopping = undefined
   }
@@ -997,6 +1068,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     this.toggleState('idle', this.resting)
     this.toggleState('loading', this.loading)
     this.toggleState('panel-open', this.noPanel && this.panelOpen)
+    this.toggleState('notes-placed', this.notesPlace !== undefined)
     this.toggleState('searching', this.query.trim() !== '')
     this.toggleState('selected', this.active !== '')
     if (changed.has('links')) {
@@ -1036,7 +1108,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
       const was = this.entries[this.cursor]?.node.id
       this.entries = entriesOf(this.sorted, this.adjacency, this.active, this.query, this.listed())
       this.toggleState('empty', this.entries.length === 0)
-      const list = this.partNamed('list')
+      const list = this.notesPart('list')
       if (
         ['active', 'depth', 'hiddenGroups', 'query', 'focusedGroup'].some((name) =>
           changed.has(name),
@@ -1053,7 +1125,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
       } else {
         /* New notes or links keep the reader on the note they were on. */
         this.cursor = cursorAfter(this.entries, was, this.cursor)
-        if (list && this.shadowRoot?.activeElement === list) {
+        if (list && (list.getRootNode() as ShadowRoot).activeElement === list) {
           void this.updateComplete.then(() => this.revealCursor())
         }
       }
@@ -1428,13 +1500,13 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    * measured, and the next try starts from there, a few times at most.
    */
   private revealCursor(attempts = 8): void {
-    const list = this.partNamed('list')
+    const list = this.notesPart('list')
     if (!list) {
       return
     }
     const { first, last } = this.virtualize.window
     if (this.cursor >= first && this.cursor < last) {
-      const row = this.renderRoot.querySelector?.<HTMLElement>(`[data-index="${this.cursor}"]`)
+      const row = this.notesRoot.querySelector?.<HTMLElement>(`[data-index="${this.cursor}"]`)
       if (row) {
         scrollWithin(row, list)
       }
@@ -1649,7 +1721,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    * row at one edge lands at the other.
    */
   private pageRows(): number {
-    const room = scrollRoom(this.partNamed('list'))
+    const room = scrollRoom(this.notesPart('list'))
     const tall = this.virtualize.sizeOf(this.cursor) || 32
     return Math.max(1, Math.floor(room / tall) - 1)
   }
@@ -1707,7 +1779,10 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     } else if (['ArrowLeft', 'ArrowRight', 'End', 'Home'].includes(event.key)) {
       this.fieldKeys = false
     }
-    event.stopPropagation()
+    /* F6 goes on to a Stage, which moves between its panels by it. */
+    if (event.key !== 'F6') {
+      event.stopPropagation()
+    }
   }
 
   /** Leaving the field lets go of the note its keys were on. */
@@ -1748,7 +1823,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    * the controls after zoom, where the frame leaves them out with `no-panel`.
    */
   protected override renderMoreControls(): TemplateResult | typeof nothing {
-    if (!this.noPanel) {
+    if (!this.noPanel || this.notesPlace) {
       return nothing
     }
     const button = this.controlTag
@@ -1783,20 +1858,20 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    * method for the tier above, as the listbox's filter has.
    */
   protected renderFilterIcon(): TemplateResult {
-    return html`<slot name="filter-icon">
-      <svg part="filter-mark" fill="currentColor" viewBox=${magnifyingGlass.viewBox}>
-        ${unsafeSVG(magnifyingGlass.content)}
-      </svg>
-    </slot>`
+    return html`<slot name="filter-icon">${filterMark()}</slot>`
   }
 
-  private renderRows(): TemplateResult {
-    const { first, last } = this.virtualize.window
+  /** What the search field and the list show and answer, for `drawGraphNotes`. */
+  private get notesView(): GraphNotesView {
+    const window = this.virtualize.window
+    const { first, last } = window
     const total = this.entries.length
     const indices = Array.from(
       { length: Math.max(0, Math.min(last, total) - first) },
       (_, at) => first + at,
     )
+    /* The cursor's row, drawn beside the window, takes its room out of the
+       spacer on its side so the rows in the window stay where they were. */
     const kept = this.keptRow
     if (kept !== undefined && kept < total) {
       if (kept < first) {
@@ -1805,56 +1880,46 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
         indices.push(kept)
       }
     }
-    /* **Keyed by the row's place in the list.** Drawn by position, a window
-       that moved one row reused every element and wrote the next row into it,
-       so the browser's scroll anchoring held the reused element still and
-       moved the offset a row further, which moved the window again: the
-       offset ran on a row per pass until the controller gave up. Keyed, the
-       row leaving is removed and the spacer takes its room, so nothing
-       under the reader moves. */
-    return html`${repeat(
+    const room = kept === undefined ? 0 : this.virtualize.sizeOf(kept)
+    return {
+      after: Math.max(0, window.after - (kept !== undefined && kept >= last ? room : 0)),
+      before: Math.max(0, window.before - (kept !== undefined && kept < first ? room : 0)),
+      count: this.countText(),
+      cursor: this.cursor,
+      emptyText: this.emptyLabel ?? this.emptyText,
+      entries: this.entries,
+      fieldKeys: this.fieldKeys,
       indices,
-      (index) => index,
-      (index) => {
-        const entry = this.entries[index] as Entry
-        const relation = this.relationText(entry)
-        const chosen = entry.relation === 'selected'
-        /* The part names written into the attribute and not built apart from
-         it, so the manifest sees each one. */
-        return html`<div
-        part="note${chosen ? ' note-selected' : entry.relation ? ' note-linked' : ''}${index === this.cursor ? ' note-cursor' : ''}"
-        role="option"
-        id=${`note-${index}`}
-        data-index=${index}
-        aria-selected=${chosen ? 'true' : 'false'}
-        aria-posinset=${index + 1}
-        aria-setsize=${total}
-        aria-describedby=${relation ? `note-${index}-relation` : nothing}
-        aria-label=${this.noteContent ? nameOf(entry.node) : nothing}
-        @click=${() => {
-          this.cursor = index
-          this.choose(index)
-        }}
-      >
-        <span part="note-name">${this.noteContent ? this.noteContent(entry.node) : nameOf(entry.node)}</span>
-        ${relation ? html`<span part="note-relation" id=${`note-${index}-relation`} aria-hidden="true">${relation}</span>` : nothing}
-      </div>`
-      },
-    )}`
+      loading: this.loading,
+      loadingText: this.loadingLabel ?? this.loadingText,
+      noteContent: this.noteContent,
+      notesLabel: this.notesLabel,
+      onChoose: this.handleRowClick,
+      onListFocus: this.handleListFocus,
+      onListKeydown: this.handleListKeydown,
+      onListScroll: this.handleListScroll,
+      onSearch: this.handleSearch,
+      onSearchBlur: this.handleSearchBlur,
+      onSearchKeydown: this.handleSearchKeydown,
+      query: this.query,
+      relation: (entry) => this.relationText(entry),
+      searchLabel: this.searchLabel,
+    }
   }
 
+  /** A press on a row puts the keys on it and selects it. */
+  private readonly handleRowClick = (index: number): void => {
+    this.cursor = index
+    this.choose(index)
+  }
+
+  private readonly handleListFocus = (focused: boolean): void => {
+    this.listKeys = focused
+  }
+
+  private readonly handleListScroll = (): void => this.virtualize.measure()
+
   protected override render(): TemplateResult {
-    const window = this.virtualize.window
-    /* The cursor's row, drawn beside the window, takes its room out of the
-       spacer on its side so the rows in the window stay where they were. */
-    const kept = this.keptRow
-    const room = kept === undefined ? 0 : this.virtualize.sizeOf(kept)
-    const before = Math.max(
-      0,
-      window.before - (kept !== undefined && kept < window.first ? room : 0),
-    )
-    const after = Math.max(0, window.after - (kept !== undefined && kept >= window.last ? room : 0))
-    const cursor = this.entries.length > 0 ? `note-${this.cursor}` : nothing
     return html`<div
       part="region"
       role="group"
@@ -1890,67 +1955,18 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
           </div>
           ${this.renderControls()} ${this.renderLegend()}${this.renderLegendPanel()}
         </div>
-        <div
-          part="panel"
-          id="panel"
-          ?hidden=${this.noPanel && !this.panelOpen}
-          @keydown=${this.handlePanelKeydown}
-        >
-          <div part="search">
-            <span part="filter-icon" aria-hidden="true">${this.renderFilterIcon()}</span>
-            <input
-              part="search-field"
-              type="text"
-              role="combobox"
-              autocomplete="off"
-              spellcheck="false"
-              aria-label=${this.searchLabel}
-              aria-autocomplete="list"
-              aria-controls="note-list"
-              aria-expanded=${this.entries.length > 0 ? 'true' : 'false'}
-              aria-activedescendant=${this.fieldKeys ? cursor : nothing}
-              placeholder=${this.searchLabel}
-              .value=${this.query}
-              @blur=${this.handleSearchBlur}
-              @input=${this.handleSearch}
-              @keydown=${this.handleSearchKeydown}
-            />
-            <span part="count" aria-hidden="true">${this.countText()}</span>
-          </div>
-          <div
-            part="list"
-            id="note-list"
-            role="listbox"
-            tabindex="0"
-            data-scroller
-            aria-label=${this.notesLabel}
-            aria-activedescendant=${cursor}
-            aria-busy=${this.loading ? 'true' : nothing}
-            aria-keyshortcuts="Alt+ArrowRight Alt+ArrowLeft Alt+ArrowDown Alt+ArrowUp"
-            @blur=${() => {
-              this.listKeys = false
-            }}
-            @focus=${() => {
-              this.listKeys = true
-            }}
-            @keydown=${this.handleListKeydown}
-            @scroll=${() => this.virtualize.measure()}
-          >
-            <div part="before" role="presentation" style="block-size: ${before}px"></div>
-            ${this.renderRows()}
-            <div part="after" role="presentation" style="block-size: ${after}px"></div>
-          </div>
-          ${
-            /* Beside the list and never in it: a listbox holds options, and
-               words in one would be read as a note. The live region already
-               says the count, so this is for the eye. */
-            this.entries.length === 0
-              ? this.loading
-                ? html`<div part="loading"><slot name="loading">${this.loadingLabel ?? this.loadingText}</slot></div>`
-                : html`<div part="empty"><slot name="empty">${this.emptyLabel ?? this.emptyText}</slot></div>`
-              : nothing
-          }
-        </div>
+        ${
+          this.notesPlace
+            ? nothing
+            : html`<div
+                part="panel"
+                id="panel"
+                ?hidden=${this.noPanel && !this.panelOpen}
+                @keydown=${this.handlePanelKeydown}
+              >
+                ${drawGraphNotes(this.notesView, this.renderFilterIcon())}
+              </div>`
+        }
       </div>
       <div part="footer">
         <slot name="footer"></slot>

@@ -1,0 +1,9 @@
+helix-stage {
+  --stage-block-size: 36rem;
+
+  border-radius: var(--helix-radii-md);
+}
+
+helix-graph {
+  --graph-block-size: 100%;
+}

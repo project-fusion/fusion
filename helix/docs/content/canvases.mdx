@@ -138,6 +138,34 @@ helix-stage helix-canvas {
 The stage moves the board's buttons clear of a panel that would cover them. It
 does not move the cards.
 
+## Show a Minimap
+
+Add `minimap` to `controls` to draw a small picture of the whole board in its
+corner. A press or a drag on the picture moves the view there.
+
+When the board fills a [Stage](/design/components/stage), put a
+`CanvasMinimap` in a region, where it stacks with the panels beside it. Give it
+the board's `id` in `for`, and leave `minimap` out of the board's `controls`:
+
+```html
+<helix-stage>
+  <helix-canvas
+    controls="zoom"
+    id="plan"
+    label="Release plan"
+  ></helix-canvas>
+
+  <helix-canvas-minimap
+    for="plan"
+    slot="bottom-end"
+  ></helix-canvas-minimap>
+</helix-stage>
+```
+
+Set its size with `--canvas-minimap-inline-size` and
+`--canvas-minimap-block-size`. Inside a Stage Panel, set `separation="plain"`
+so that only the panel draws a box.
+
 ## Keyboard and Screen Readers
 
 The board is one tab stop. A card holds it, and Tab leaves the board.

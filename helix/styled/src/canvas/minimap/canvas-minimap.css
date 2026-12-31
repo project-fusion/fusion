@@ -1,0 +1,34 @@
+:host {
+  block-size: var(--canvas-minimap-block-size, 7.5rem);
+  box-sizing: border-box;
+  display: block;
+  flex: none;
+  min-inline-size: min(var(--canvas-minimap-inline-size, 10rem), 100%);
+}
+
+/* A board with no cards has no picture, so there is no empty box over it. */
+:host(:state(empty)) {
+  display: none;
+}
+
+/* **The box a Stage Panel draws**. A stage clears it in its sheet. */
+[part="minimap"] {
+  background-color: var(--canvas-minimap-background-color, var(--helix-color-surface-overlay));
+  block-size: 100%;
+  border: var(--helix-border-floating) solid
+    var(--canvas-minimap-border-color, var(--helix-color-border-floating));
+  border-radius: var(--helix-radii-floating);
+  box-shadow: var(--canvas-minimap-shadow, var(--helix-shadow-floating));
+  box-sizing: border-box;
+  cursor: pointer;
+  display: block;
+  inline-size: 100%;
+  touch-action: none;
+}
+
+:host([separation="plain"]) [part="minimap"] {
+  background-color: transparent;
+  border: none;
+  border-radius: var(--helix-radii-none);
+  box-shadow: none;
+}

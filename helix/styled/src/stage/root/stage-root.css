@@ -139,6 +139,9 @@
    surface there, so each panel draws no box of its own, stretches to the
    sheet's width, and they stack as the regions did. */
 [part="sheet"] {
+  --canvas-minimap-background-color: transparent;
+  --canvas-minimap-border-color: transparent;
+  --canvas-minimap-shadow: none;
   --drawer-padding: var(--helix-space-md);
   --drawer-padding-block-start: var(--helix-space-lg);
   --drawer-size: min(70%, 32rem);

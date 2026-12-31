@@ -49,6 +49,32 @@
   }
 }
 
+/* **A Graph's notes fill the panel to its edges**, as they fill the panel a
+   Graph opens over itself, and their list is the one thing in it that
+   scrolls: the search stays above it, and the panel gives its own scroll up. */
+:host(:state(filled)) {
+  display: flex;
+  flex-direction: column;
+}
+
+:host(:state(filled)) [part="surface"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+::slotted(helix-graph-notes) {
+  margin-inline: calc(var(--stage-panel-padding, var(--helix-space-sm)) * -1);
+}
+
+::slotted(helix-graph-notes:first-child) {
+  margin-block-start: calc(var(--stage-panel-padding, var(--helix-space-sm)) * -1);
+}
+
+::slotted(helix-graph-notes:last-child) {
+  margin-block-end: calc(var(--stage-panel-padding, var(--helix-space-sm)) * -1);
+}
+
 /* **Glass is drawn under the panel, in two layers.** The first is the rim:
    the canvas a little blurred, more saturated, and brighter, which is how the
    edge of a lens reads in CSS. The second is the ground and its blur, over the

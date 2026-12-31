@@ -89,6 +89,9 @@ export type {
   CanvasSide,
   CanvasTone,
 } from './canvas-document.js'
+
+import { drawMinimap, type MinimapView } from '../minimap/draw-minimap.js'
+
 export { fromJsonCanvas } from './canvas-document.js'
 
 /**
@@ -4691,31 +4694,25 @@ export class HelixHeadlessCanvas extends MixinViewport(HelixElement) {
    * use would be a stop that does nothing.
    */
   private renderMinimap(): TemplateResult | typeof nothing {
+    const view = this.drawsControls('minimap') ? this.minimapView() : undefined
+    return view ? drawMinimap(view) : nothing
+  }
+
+  /**
+   * @internal What the picture of the whole board shows, for this board's own
+   * corner and for a `CanvasMinimap` elsewhere on the page. Nothing on a board
+   * with no cards.
+   */
+  minimapView(): MinimapView | undefined {
     const nodes = this.nodes
-    if (!this.drawsControls('minimap') || nodes.length === 0) {
-      return nothing
-    }
-    const area = this.minimapArea
-    const view = this.onScreen
-    /* A size of its own, which a sheet overrides: one drawn from the viewBox
-       alone took its height from the area's shape, and in the flow of a
-       headless region that moved the box the area is measured from. */
-    return html`<svg
-      part="minimap"
-      aria-hidden="true"
-      height="120"
-      preserveAspectRatio="xMidYMid meet"
-      viewBox=${`${area.x} ${area.y} ${area.width} ${area.height}`}
-      width="160"
-      @pointerdown=${this.handleMinimapPointer}
-      @pointermove=${this.handleMinimapPointer}
-    >
-      ${nodes.map(
-        (node) =>
-          svg`<rect part="minimap-node" data-group=${node.type === 'group' ? '' : nothing} x=${node.x} y=${node.y} width=${node.width} height=${node.height} />`,
-      )}
-      ${svg`<rect part="minimap-view" x=${view.x} y=${view.y} width=${view.width} height=${view.height} />`}
-    </svg>`
+    return nodes.length === 0
+      ? undefined
+      : {
+          area: this.minimapArea,
+          nodes,
+          onPointer: this.handleMinimapPointer,
+          screen: this.onScreen,
+        }
   }
 
   protected override render(): TemplateResult {

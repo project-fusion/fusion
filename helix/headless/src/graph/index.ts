@@ -1,4 +1,5 @@
 export * from './events/index.js'
+export { HelixHeadlessGraphNotes } from './notes/graph-notes.js'
 export type {
   Adjacency,
   Entry,
