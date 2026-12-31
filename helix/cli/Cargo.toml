@@ -19,7 +19,7 @@ path = "src/main.rs"
 # projects is not the home of color math, so `fusion-helix-theme` stays its own crate
 # and keeps its WASM wrapper buildable without dragging the command surface into
 # `@fusion.dev/helix-theme`.
-fusion-helix-theme = { path = "../theme", features = ["serde"] }
+fusion-helix-theme = { workspace = true, features = ["serde"] }
 # **The visual tests, a library with this binary as its one caller.** Its own
 # crate so the config, the codecs, the diff and the report keep the boundary
 # they had as a command of their own, and `helix visual` is one noun here.
