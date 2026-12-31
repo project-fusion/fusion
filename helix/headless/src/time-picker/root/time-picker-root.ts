@@ -1379,6 +1379,8 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
    * from the same template.
    */
   protected renderList(): TemplateResult {
+    /* Read once rather than for every row. */
+    const { clock, held, timeContent: drawn } = this
     return html`<${this.tag('listbox')}
       part="list"
       aria-describedby=${this.describedBy}
@@ -1404,8 +1406,7 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
       ${this.times.map((seconds) => {
         const at = this.valueFor(seconds)
         const between = this.between(at)
-        const written = writeClock(at, this.clock, this.seconds)
-        const drawn = this.timeContent
+        const written = writeClock(at, clock, this.seconds)
         return html`<${this.tag('option')}
           part="option${between ? ' option-between' : ''}"
           exportparts="description: option-description, item: option-item,
@@ -1413,7 +1414,7 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
             label: option-label, text: option-text"
           value=${at}
           ?disabled=${this.barred(at)}
-          ?selected=${this.held.includes(at)}
+          ?selected=${held.includes(at)}
           data-between=${between ? '' : nothing}
           aria-label=${drawn ? written : nothing}
           text-value=${drawn ? written : nothing}

@@ -1,6 +1,24 @@
 import { valueAsMinutes, valueAsSeconds } from '../value-as/value-as.js'
 
 /**
+ * The formatters built so far, by precision and locale. One is expensive to
+ * build and cheap to call, and a list of times writes every row on every
+ * update.
+ */
+const held = new Map<string, Intl.DateTimeFormat>()
+
+/** The formatter for a locale. An empty locale is the runtime's. */
+const formatter = (locale: string, timeStyle: 'medium' | 'short'): Intl.DateTimeFormat => {
+  const key = `${timeStyle}|${locale}`
+  let found = held.get(key)
+  if (!found) {
+    found = new Intl.DateTimeFormat(locale || undefined, { timeStyle, timeZone: 'UTC' })
+    held.set(key, found)
+  }
+  return found
+}
+
+/**
  * A time written the way the reader's locale writes one.
  *
  * `Intl` decides between a twelve and a twenty-four hour clock, because that is
@@ -35,8 +53,5 @@ export const writeClock = (value: string, locale: string, seconds = false): stri
      how a twenty-four hour clock is written, while `hour: '2-digit'` gives
      `09:00 AM` for `en-US`, which is not how a twelve hour one is. `short` and
      `medium` are each locale's own answer: `09:00` and `9:00 AM`. */
-  return new Intl.DateTimeFormat(locale || undefined, {
-    timeStyle: seconds ? 'medium' : 'short',
-    timeZone: 'UTC',
-  }).format(new Date(at * 1000))
+  return formatter(locale, seconds ? 'medium' : 'short').format(new Date(at * 1000))
 }

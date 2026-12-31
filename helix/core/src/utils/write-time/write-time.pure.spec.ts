@@ -21,6 +21,25 @@ describe('a time written the way the locale writes one', () => {
     expect(writeClock('half past', 'en-US')).toBe('half past')
   })
 
+  test('builds one formatter for a whole list of times', () => {
+    const Format = Intl.DateTimeFormat
+    let built = 0
+    Intl.DateTimeFormat = new Proxy(Format, {
+      construct: (target, args) => {
+        built += 1
+        return Reflect.construct(target, args)
+      },
+    })
+    try {
+      for (let minute = 10; minute < 60; minute += 1) {
+        writeClock(`09:${minute}`, 'pt-PT', true)
+      }
+    } finally {
+      Intl.DateTimeFormat = Format
+    }
+    expect(built).toBe(1)
+  })
+
   test('on the clock a locale is given', () => {
     expect(writeClock('14:05', clockLocale('en-US', 'h23'))).toBe('14:05')
   })

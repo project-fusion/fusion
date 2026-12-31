@@ -331,7 +331,8 @@ describe('a time input with seconds and a clock of its own', () => {
     const step = async (attributes: string) =>
       (part(await field(attributes), 'picker') as HTMLElement & { step: number }).step
     expect(await step('seconds')).toBe(900)
-    expect(await step('seconds step="15"')).toBe(15)
+    /* An hour, whose list is 241 rows. A day of them is 5,757. */
+    expect(await step('seconds step="15" min="09:00" max="10:00"')).toBe(15)
     expect(await step('seconds picker="wheels"')).toBe(15)
     expect(await step('')).toBe(15)
   })
