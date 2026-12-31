@@ -137,21 +137,29 @@ export default async function Home() {
                 </Link>
 
                 {/*
-                 * *The two tools, under the reference rather than beside
-                 *                         it.** Both are the same claim as the panel above carried
+                 * *The two tools and a guide, under the reference rather than beside
+                 *                         it.** The tools are the same claim as the panel above carried
                  *                         one step further: the controls are real, and these are
                  *                         where you get to change them. They are quiet links
                  *                         because the reference is the thing a reader came for and
                  *                         three buttons of equal weight is a menu rather than an
                  *                         invitation.
                  */}
-                <helix-flex data-density="sm" gap="lg" wrap>
+                <helix-flex data-density="sm" gap="lg" row-gap="md" wrap>
                   <Link className={styles.onward} data-link="quiet" href="/design/sandbox">
                     Open the sandbox
                     <helix-icon name="arrow-right"></helix-icon>
                   </Link>
                   <Link className={styles.onward} data-link="quiet" href="/design/theme">
                     Build a theme
+                    <helix-icon name="arrow-right"></helix-icon>
+                  </Link>
+                  <Link
+                    className={styles.onward}
+                    data-link="quiet"
+                    href="/design/docs/separate-apps-on-one-page"
+                  >
+                    Share Helix across apps
                     <helix-icon name="arrow-right"></helix-icon>
                   </Link>
                 </helix-flex>

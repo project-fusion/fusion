@@ -73,7 +73,10 @@ export const LANDING: PageCopy = {
       title: 'One Theme for Every Component',
     },
     {
-      body: ['Each control in it is a custom element from the Helix package.'],
+      body: [
+        'Each control in it is a custom element from the Helix package.',
+        'Share Helix across apps: /design/docs/separate-apps-on-one-page',
+      ],
       kicker: 'Components',
       title: 'The Panel Runs in Your Browser',
     },
