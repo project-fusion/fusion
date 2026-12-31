@@ -99,6 +99,8 @@
     - /url: /design/sandbox
   - link "Build a theme":
     - /url: /design/theme
+  - link "Share Helix across apps":
+    - /url: /design/docs/separate-apps-on-one-page
   - switch "Outline the Helix elements"
   - text: Outline the Helix elements
   - status
