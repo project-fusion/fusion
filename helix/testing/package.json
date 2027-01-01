@@ -23,6 +23,10 @@
       "types": "./dist/register.d.ts",
       "default": "./dist/register.js"
     },
+    "./most-arguments": {
+      "types": "./dist/most-arguments.d.ts",
+      "default": "./dist/most-arguments.js"
+    },
     "./ssr": {
       "types": "./dist/ssr.d.ts",
       "default": "./dist/ssr.js"

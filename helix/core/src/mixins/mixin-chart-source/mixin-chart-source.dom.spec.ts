@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { registerDom } from '@fusion.dev/helix-testing/dom'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 
 /**
  * The half of a chart that is about finding its numbers rather than drawing.
@@ -286,4 +287,20 @@ describe('the heading of a column', () => {
     expect(one.sourceRows[0]?.cells[last]).toBeUndefined()
     expect(one.columnName(last)).toBe('Note')
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long table plays as sound without passing its readings as arguments', async () => {
+  const rows = Array.from(
+    { length: 400 },
+    (_, at) => `<tr><th scope="row">${at}</th><td data-value="${at}">${at}</td><td></td></tr>`,
+  )
+  const one = (await chart(
+    `${TABLE('long', 'Readings', rows.join(''))}<${tag} for="long"></${tag}>`,
+  )) as Chart & { playReadings(): Promise<void>; stopReadings(): void }
+  const most = await mostArguments(() => {
+    void one.playReadings()
+  })
+  one.stopReadings()
+  expect(most).toBeLessThan(100)
 })
