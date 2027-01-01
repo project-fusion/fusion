@@ -12,6 +12,8 @@
  * random decides where a note lands.
  */
 
+import { extent } from '@fusion.dev/helix-core'
+
 /** A link, as the frame takes it. */
 interface Link {
   source: string
@@ -159,7 +161,7 @@ export const communitiesOf = (
       break
     }
     const numbered = renumber(community)
-    const count = Math.max(...numbered) + 1
+    const count = extent(numbered)[1] + 1
     placed = placed.map((at) => numbered[at] as number)
     if (count === level.degree.length) {
       break

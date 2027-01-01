@@ -326,7 +326,11 @@ const paint = (owner: object, ranges: readonly Range[], current: Range | undefin
     if (ranges.length === 0) {
       registry.delete(name)
     } else {
-      const highlight = new Highlight(...ranges)
+      /* Added one at a time: a long list is more arguments than a call can take. */
+      const highlight = new Highlight()
+      for (const range of ranges) {
+        highlight.add(range)
+      }
       highlight.priority = priority
       registry.set(name, highlight)
     }

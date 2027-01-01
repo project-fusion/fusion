@@ -18,6 +18,7 @@
 import {
   type Camera,
   depthOrder,
+  extent,
   hullOf,
   ISOMETRIC,
   type PagePoint,
@@ -240,10 +241,9 @@ export const reliefOf = (
   const slab = boxFaces(projection, low, high, -THICKNESS, 0)
   const base: Base = { left: slab.sides[0] ?? '', right: slab.sides[1] ?? '', top: slab.top }
   points.push(...slab.points)
-  const xs = points.map((point) => point.x)
-  const ys = points.map((point) => point.y)
-  const [left, top] = [Math.min(...xs), Math.min(...ys)]
-  const tallest = Math.max(0, ...heights)
+  const [left, right] = extent(points.map((point) => point.x))
+  const [top, bottom] = extent(points.map((point) => point.y))
+  const tallest = extent([0, ...heights])[1]
   /* The long edge nearer the reader: under the last row from the isometric
      camera, and under the first once the strip is turned round. */
   const [lastRow, firstRow] = [-(deep + MARGIN), MARGIN]
@@ -259,7 +259,7 @@ export const reliefOf = (
   }
   return {
     base,
-    box: { height: Math.max(...ys) - top, width: Math.max(...xs) - left, x: left, y: top },
+    box: { height: bottom - top, width: right - left, x: left, y: top },
     corners: {
       end: projection.at(columns + MARGIN, front, -THICKNESS),
       start: projection.at(-MARGIN, front, -THICKNESS),

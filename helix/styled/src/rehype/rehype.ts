@@ -207,7 +207,10 @@ const tableOf = (node: HastNode): HastNode | undefined => {
     ) {
       return undefined
     }
-    ;(group.tagName === 'thead' ? head : body).push(...rows)
+    const into = group.tagName === 'thead' ? head : body
+    for (const row of rows) {
+      into.push(row)
+    }
   }
   const [heading] = head
   const headings = heading ? elements(heading) : []

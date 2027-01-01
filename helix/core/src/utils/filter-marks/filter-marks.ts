@@ -101,7 +101,12 @@ export const markMatches = (owner: Element, elements: Iterable<Element>, needle:
   if (all.length === 0) {
     registry.delete(FILTER_MARK)
   } else {
-    registry.set(FILTER_MARK, new Highlight(...all))
+    /* Added one at a time: a long list is more arguments than a call can take. */
+    const highlight = new Highlight()
+    for (const range of all) {
+      highlight.add(range)
+    }
+    registry.set(FILTER_MARK, highlight)
   }
 }
 

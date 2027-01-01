@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { projectionOf } from '@fusion.dev/helix-core'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import { ribbonsBetween, ribbonsDrawn, ribbonsOf } from './ribbons.js'
 
 const row = (label: string, ...values: Array<number | undefined>) => ({
@@ -68,4 +69,18 @@ describe('moving between two tables', () => {
     expect(half.cells[1]?.depth).toBe(0)
     expect(half.cells[1]?.value).toBe(4)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long ribbon is not passed as arguments', async () => {
+  const many = ribbonsOf(
+    Array.from({ length: 400 }, (_, at) => row(String(at), at)),
+    [0],
+  )
+  let faces = 0
+  const most = await mostArguments(() => {
+    faces = ribbonsDrawn(many, projectionOf({ tilt: 25, turn: 42 }))[0]?.faces.length ?? 0
+  })
+  expect(faces).toBe(401)
+  expect(most).toBeLessThan(100)
 })

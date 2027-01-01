@@ -7,6 +7,7 @@
  */
 
 import {
+  extent,
   keysOf,
   type MotionItem,
   type MotionShares,
@@ -126,7 +127,7 @@ export const fieldOf = (
   })
   const axis = (column: number | undefined, read: (point: PlotPoint) => number): PlotAxis => {
     const values = points.map(read)
-    const range = niceRange(Math.min(...values), Math.max(...values))
+    const range = niceRange(...extent(values))
     return { name: nameOf(column), range, ticks: ticks(range) }
   }
   return {

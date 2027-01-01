@@ -10,6 +10,7 @@
 import {
   type Drawn,
   depthOrder,
+  extent,
   keysOf,
   type MotionItem,
   type MotionShares,
@@ -179,7 +180,7 @@ export const barsOf = (
     })
   })
   const lanes = stacked ? 1 : series.length
-  const [low, high] = [Math.min(0, ...reached), Math.max(0, ...reached)]
+  const [low, high] = extent([0, ...reached])
   const range: [number, number] = low === high ? [0, 1] : niceRange(low, high)
   const longest = Math.max(rows.length, lanes, 1)
   return {
@@ -303,7 +304,7 @@ export const tallestTimes = (
 ): number => {
   const first = bars[0]
   const fall = Math.abs(projection.at(0, 0, 1).y - projection.at(0, 0, 0).y)
-  const tallest = Math.max(0, ...bars.map((bar) => bar.height)) * fall
+  const tallest = extent([0, ...bars.map((bar) => bar.height)])[1] * fall
   if (!first || tallest <= 0) {
     return Number.POSITIVE_INFINITY
   }

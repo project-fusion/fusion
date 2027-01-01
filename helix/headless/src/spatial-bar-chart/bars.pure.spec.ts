@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import { boxView, SPATIAL_VIEW } from '../spatial-scatter-chart/view.js'
 import {
   barItems,
@@ -392,4 +393,17 @@ describe('moving between two tables', () => {
     expect(half[1]?.height).toBeCloseTo((full[1]?.height ?? 0) / 2, 6)
     expect(half[1]?.base).toBeCloseTo(((full[1]?.base ?? 0) + (full[0]?.base ?? 0)) / 2, 6)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long table is not passed as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, at) => row(String(at), at))
+  let times = 0
+  const most = await mostArguments(() => {
+    const field = barsOf(many, [0])
+    const { projection } = boxView(field.axes, SPATIAL_VIEW)
+    times = tallestTimes(field, projection, barsDrawn(field, projection))
+  })
+  expect(Number.isFinite(times)).toBe(true)
+  expect(most).toBeLessThan(100)
 })

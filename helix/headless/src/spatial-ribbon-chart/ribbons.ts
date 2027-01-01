@@ -153,7 +153,6 @@ export const ribbonsDrawn = (field: RibbonField, projection: Projection): DrawnR
       }
     })
     points.sort((one, other) => one.x - other.x)
-    const faces: RibbonFace[] = []
     /* The side facing the reader, front or back, drawn last, and the other left out. */
     const front = toward.z >= 0 ? near : far
     const curtain = (depth: number): string =>
@@ -200,7 +199,7 @@ export const ribbonsDrawn = (field: RibbonField, projection: Projection): DrawnR
     if (toward.x < 0) {
       tops.reverse()
     }
-    faces.push(...ends, ...tops, { d: curtain(front), shade: 0.12 })
+    const faces: RibbonFace[] = [...ends, ...tops, { d: curtain(front), shade: 0.12 }]
     const outline = points.flatMap((point) =>
       [near, far].flatMap((depth) => [on(point.x, point.value, depth), on(point.x, zero, depth)]),
     )

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import { pixelsOf } from '../connect-graph/sizes.js'
 import { graphSnapshot } from './snapshot.js'
 
@@ -111,4 +112,15 @@ describe('graphSnapshot', () => {
     expect(elements(svg, 'rect')).toHaveLength(1)
     expect(elements(svg, 'path')).toHaveLength(1)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a large graph is drawn without passing its notes as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, at) => ({ id: `n${at}`, label: '', x: at, y: at }))
+  let svg = ''
+  const most = await mostArguments(() => {
+    svg = graphSnapshot(many, [])
+  })
+  expect(svg).not.toBe('')
+  expect(most).toBeLessThan(100)
 })

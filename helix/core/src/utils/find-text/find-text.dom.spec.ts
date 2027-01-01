@@ -128,6 +128,23 @@ describe('a finder over the text', () => {
   const painted = (name: string): string[] =>
     [...(registry.get(name) ?? [])].map((range) => range.toString())
 
+  test('a long list of matches is added to the highlight, not passed to it', () => {
+    install()
+    const given: number[] = []
+    const Had = global.Highlight as new (...ranges: Range[]) => Set<Range>
+    global.Highlight = class extends Had {
+      constructor(...ranges: Range[]) {
+        super(...ranges)
+        given.push(ranges.length)
+      }
+    }
+    const finder = find.textFinder(content(`<p>${'word '.repeat(50)}</p>`))
+    finder.find(query('word'), 'first')
+    expect(painted(find.FIND_MATCH)).toHaveLength(49)
+    expect(Math.max(...given)).toBe(0)
+    finder.end()
+  })
+
   test('makes the first match current, and moves around the ends either way', () => {
     const finder = find.textFinder(content('<p>Alpha alpha ALPHA</p>'))
     expect(finder.find(query('alpha'), 'first')).toEqual({ count: 3, index: 0 })

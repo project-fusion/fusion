@@ -17,6 +17,7 @@ import {
   type BoxAxisText,
   boxLabels,
   type Camera,
+  extent,
   formatNumbers,
   type PagePoint,
   type Projection,
@@ -182,12 +183,11 @@ export const boxView = (
     const half = (one.text.length * size * WIDE) / 2
     corners.push({ x: one.x - half, y: one.y - size }, { x: one.x + half, y: one.y + size })
   }
-  corners.push(...extra)
-  const xs = corners.map((point) => point.x)
-  const ys = corners.map((point) => point.y)
-  const [left, top] = [Math.min(...xs), Math.min(...ys)]
+  const seen = [...corners, ...extra]
+  const [left, right] = extent(seen.map((point) => point.x))
+  const [top, bottom] = extent(seen.map((point) => point.y))
   return {
-    bounds: { height: Math.max(...ys) - top, width: Math.max(...xs) - left, x: left, y: top },
+    bounds: { height: bottom - top, width: right - left, x: left, y: top },
     depth,
     grid: bare ? '' : lines.join(''),
     labels,
@@ -305,14 +305,13 @@ export const boundsOf = (points: readonly PagePoint[], pad: number): BoxView['bo
   if (points.length === 0) {
     return { height: 2 * pad, width: 2 * pad, x: -pad, y: -pad }
   }
-  const xs = points.map((point) => point.x)
-  const ys = points.map((point) => point.y)
-  const [left, top] = [Math.min(...xs) - pad, Math.min(...ys) - pad]
+  const [left, right] = extent(points.map((point) => point.x))
+  const [top, bottom] = extent(points.map((point) => point.y))
   return {
-    height: Math.max(...ys) + pad - top,
-    width: Math.max(...xs) + pad - left,
-    x: left,
-    y: top,
+    height: bottom - top + 2 * pad,
+    width: right - left + 2 * pad,
+    x: left - pad,
+    y: top - pad,
   }
 }
 

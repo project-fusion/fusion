@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import { along, type FieldRow, fieldOf, niceRange, pointItems, pointsBetween } from './field.js'
 
 const row = (label: string, cells: Array<[string, string, number?]>): FieldRow => ({
@@ -122,4 +123,17 @@ describe('moving between two tables', () => {
     expect(half.points[1]?.y).toBeLessThan(80)
     expect(pointsBetween(from, to, at(1)).points).toHaveLength(1)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long table is not passed as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, at) =>
+    row(String(at), [
+      ['X', String(at), at],
+      ['Y', String(at), at],
+      ['Z', String(at), at],
+    ]),
+  )
+  const most = await mostArguments(() => fieldOf(many, [0, 1, 2]))
+  expect(most).toBeLessThan(100)
 })

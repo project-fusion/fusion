@@ -1,4 +1,4 @@
-import type { ViewportGestureMode } from '@fusion.dev/helix-core'
+import { extent, type ViewportGestureMode } from '@fusion.dev/helix-core'
 import type { GraphDriver, GraphGroup } from '../connect-graph/connect-graph.js'
 import { type DrawnLink, type DrawnNode, linkKey } from '../connect-graph/diff.js'
 import { type GraphLooks, mixRgb, type NodeLook } from '../connect-graph/looks.js'
@@ -274,23 +274,18 @@ export const isometricDriver = (
           continue
         }
         const reach = MARGIN + FOOTPRINT / 2
-        const xs = members.map((node) => node.x)
-        const ys = members.map((node) => node.y)
-        for (const x of [Math.min(...xs) - reach, Math.max(...xs) + reach]) {
-          for (const y of [Math.min(...ys) - reach, Math.max(...ys) + reach]) {
+        const [left, right] = extent(members.map((node) => node.x))
+        const [low, high] = extent(members.map((node) => node.y))
+        for (const x of [left - reach, right + reach]) {
+          for (const y of [low - reach, high + reach]) {
             points.push(projection.at(x, y))
           }
         }
       }
     }
-    const xs = points.map((point) => point.x)
-    const ys = points.map((point) => point.y)
-    return {
-      bottom: Math.max(...ys),
-      left: Math.min(...xs),
-      right: Math.max(...xs),
-      top: Math.min(...ys),
-    }
+    const [left, right] = extent(points.map((point) => point.x))
+    const [top, bottom] = extent(points.map((point) => point.y))
+    return { bottom, left, right, top }
   }
 
   /** Puts the view's box on the drawing, and draws the names, which keep their size in pixels. */

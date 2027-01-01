@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { registerDom } from '@fusion.dev/helix-testing/dom'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import type { GraphLooks, NodeLook } from '../connect-graph/looks.js'
 
 let radialDriver: typeof import('./radial-driver.js').radialDriver
@@ -981,4 +982,28 @@ describe('rowsOf', () => {
     expect(rows).toHaveLength(2)
     expect(rows[1]?.endsWith('…')).toBe(true)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a large graph, and a large group opened, are not passed as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, at) => ({
+    id: `n${at}`,
+    label: 'Note',
+    size: 1,
+    x: 0,
+    y: 0,
+  }))
+  const box = document.createElement('div')
+  box.style.cssText = 'width: 640px; height: 480px'
+  document.body.append(box)
+  const most = await mostArguments(() => {
+    const driver = radialDriver(box, { center: 'Company' })
+    driver.groups?.([
+      { color: 'rgb(0, 0, 0)', faded: false, ids: many.map(({ id }) => id), name: 'All' },
+    ])
+    driver.draw({ links: [], nodes: many })
+    driver.look(looksOf())
+    driver.focus('All', false)
+  })
+  expect(most).toBeLessThan(100)
 })

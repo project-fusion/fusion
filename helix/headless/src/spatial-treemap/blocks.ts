@@ -9,6 +9,7 @@
 
 import {
   type Drawn,
+  extent,
   keysOf,
   type MotionItem,
   type MotionShares,
@@ -231,7 +232,7 @@ export const treemapOf = (
   })
   const heights = blocks.flatMap((block) => (block.height === undefined ? [] : [block.height]))
   const tall = heightAt !== undefined
-  const [low, high] = [Math.min(0, ...heights), Math.max(0, ...heights)]
+  const [low, high] = extent([0, ...heights])
   const range: [number, number] = !tall || low === high ? [0, 1] : niceRange(low, high)
   return {
     axes: {

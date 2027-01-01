@@ -127,7 +127,9 @@ export const allowedSlice = (
         out.start = made.start
       }
       out.end = made.end
-      out.nodes.push(...made.nodes)
+      for (const one of made.nodes) {
+        out.nodes.push(one)
+      }
     })
     return out
   }

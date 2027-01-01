@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { hasLayout, registerDom } from '@fusion.dev/helix-testing/dom'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import type { GraphLooks, NodeLook } from '../connect-graph/looks.js'
 
 let isometricDriver: typeof import('./isometric-driver.js').isometricDriver
@@ -286,4 +287,20 @@ describe('a box with no height of its own', () => {
     }
     expect(loops).toEqual([])
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a large diagram is not passed as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, x) => ({ id: `n${x}`, label: '', size: 1, x, y: 0 }))
+  const box = document.createElement('div')
+  document.body.append(box)
+  const most = await mostArguments(() => {
+    const driver = isometricDriver(box)
+    driver.groups?.([
+      { color: 'rgb(0, 0, 0)', faded: false, ids: many.map(({ id }) => id), name: 'All' },
+    ])
+    driver.draw({ links: [], nodes: many })
+    driver.look(looksOf())
+  })
+  expect(most).toBeLessThan(100)
 })

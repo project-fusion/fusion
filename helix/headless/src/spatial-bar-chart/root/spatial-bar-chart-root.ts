@@ -5,6 +5,7 @@ import {
   CHART_PLOT,
   customElement,
   drawTooltip,
+  extent,
   formatWords,
   HelixElement,
   HelixPlotChangeEvent,
@@ -113,10 +114,9 @@ const scaledAs = (shown: BarField, read: BarField, sized: BarField): BarField =>
 
 /** The frame that holds `frame` and every one of `points`. */
 const around = (frame: Frame, points: readonly { x: number; y: number }[]): Frame => {
-  const xs = [frame.x, frame.x + frame.width, ...points.map((point) => point.x)]
-  const ys = [frame.y, frame.y + frame.height, ...points.map((point) => point.y)]
-  const [left, top] = [Math.min(...xs), Math.min(...ys)]
-  return { height: Math.max(...ys) - top, width: Math.max(...xs) - left, x: left, y: top }
+  const [left, right] = extent([frame.x, frame.x + frame.width, ...points.map((point) => point.x)])
+  const [top, bottom] = extent([frame.y, frame.y + frame.height, ...points.map((point) => point.y)])
+  return { height: bottom - top, width: right - left, x: left, y: top }
 }
 
 /**
@@ -1011,12 +1011,14 @@ export class HelixHeadlessSpatialBarChart extends MixinChartStatus(MixinChartSou
 
   /** What the plot shows, in a sentence, which describes the plot. */
   private renderSummary(field: BarField): TemplateResult {
-    const values = field.cells.flatMap((cell) => (cell.value === undefined ? [] : [cell.value]))
+    const [low, high] = extent(
+      field.cells.flatMap((cell) => (cell.value === undefined ? [] : [cell.value])),
+    )
     const said = formatWords(this, 'summaryLabel', {
       categories: field.categories.length,
       count: field.readings,
-      high: Math.max(...values),
-      low: Math.min(...values),
+      high,
+      low,
       series: field.series.length,
     })
     return html`<p id="helix-chart-summary" part="summary">${said}</p>`

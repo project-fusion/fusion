@@ -5,6 +5,7 @@ import {
   CHART_PLOT,
   customElement,
   drawTooltip,
+  extent,
   formatWords,
   HelixElement,
   HelixPlotChangeEvent,
@@ -655,12 +656,12 @@ export class HelixHeadlessSpatialTreemap extends MixinChartStatus(MixinChartSour
 
   /** What the plot shows, in a sentence, which describes the plot. */
   private renderSummary(field: TreemapField): TemplateResult {
-    const sizes = field.blocks.map((block) => block.size)
+    const [low, high] = extent(field.blocks.map((block) => block.size))
     const said = formatWords(this, 'summaryLabel', {
       count: field.blocks.length,
       groups: field.groups.length,
-      high: Math.max(...sizes),
-      low: Math.min(...sizes),
+      high,
+      low,
     })
     return html`<p id="helix-chart-summary" part="summary">${said}</p>`
   }
