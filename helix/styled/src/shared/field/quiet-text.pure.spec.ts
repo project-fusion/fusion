@@ -42,7 +42,7 @@ const QUIET: [sheet: string, selector: string, property: string][] = [
   ['filter-input/root/filter-input-root.css', '[part="field"]', 'color'],
   ['filter-input/root/filter-input-root.css', 'slot[name="start"]', 'color'],
   ['graph/root/graph-root.css', '[part~="legend-item-hidden"]', 'color'],
-  ['graph/root/graph-root.css', '[part="search-field"]::placeholder', 'color'],
+  ['graph/notes/list.css', '[part="search-field"]::placeholder', 'color'],
   ['graph/root/graph-root.css', '[part="settling"]', 'color'],
   ['image/root/image-root.css', '[part="fallback"]', 'color'],
   ['input/root/input-root.css', '[part="field"]', 'color'],
@@ -127,7 +127,7 @@ const PLACEHOLDERS: [sheet: string, selector: string][] = [
   ['shared/field/field.css', '::placeholder'],
   ['shared/field/field-segments.css', '[part~="segment-placeholder"]'],
   ['combobox/root/combobox-root.css', '[part="control"]::placeholder'],
-  ['graph/root/graph-root.css', '[part="search-field"]::placeholder'],
+  ['graph/notes/list.css', '[part="search-field"]::placeholder'],
   ['pin-input/root/pin-input-root.css', '[part="placeholder"]'],
 ]
 
