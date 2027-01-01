@@ -238,10 +238,12 @@ describe('the canvas example', () => {
     await example(canvas)
     const stage = document.querySelector('helix-stage') as HTMLElement
     await layOut(stage, 1440, 'ltr')
-    const reached = new Set<Element | null>()
-    for (let press = 0; press < 5; press += 1) {
-      const from = stage.contains(document.activeElement) ? document.activeElement : stage
-      from?.dispatchEvent(
+    const card = stage.querySelector('helix-canvas-node[name="plan"]') as HTMLElement
+    card.shadowRoot?.querySelector<HTMLElement>('[part~="node"]')?.focus()
+    expect(document.activeElement).toBe(card)
+    const reached: (string | null | undefined)[] = []
+    for (let press = 0; press < 3; press += 1) {
+      document.activeElement?.dispatchEvent(
         new KeyboardEvent('keydown', {
           bubbles: true,
           cancelable: true,
@@ -249,10 +251,11 @@ describe('the canvas example', () => {
           key: 'F6',
         }),
       )
-      reached.add(document.activeElement)
+      reached.push(
+        document.activeElement?.getAttribute('label') ?? document.activeElement?.localName,
+      )
     }
-    expect(reached.size).toBeGreaterThan(1)
-    expect(reached.has(stage.querySelector('helix-canvas-minimap'))).toBe(false)
+    expect(reached).toEqual(['Key', 'Release plan', 'helix-canvas-node'])
   })
 })
 
