@@ -63,8 +63,12 @@
   overflow: hidden;
 }
 
+/* Its own cap is the panel without the padding these margins take back, which
+   left a band that tall under the list. The panel is a column here, and the
+   notes give way in it where it is short. */
 ::slotted(helix-graph-notes) {
   margin-inline: calc(var(--stage-panel-padding, var(--helix-space-sm)) * -1);
+  max-block-size: none;
 }
 
 ::slotted(helix-graph-notes:first-child) {
