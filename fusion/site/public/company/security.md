@@ -68,9 +68,10 @@ The same address is in our [security.txt](https://fusion.dev/.well-known/securit
 
 ## Keeping and Deleting Data
 
-These periods and the notice below come from our draft privacy policy and data
-processing terms. They are drafts, subject to our lawyer's review, and may
-change before they are final.
+These periods are in section 9 of our [Privacy
+Policy](https://app.fusion.dev/privacy), which also lists the shorter ones, such
+as backups and request logs. The notice below is in section 5 of our [Data
+Processing Terms](https://app.fusion.dev/data-processing-terms).
 
 | What | How long |
 |---|---|
