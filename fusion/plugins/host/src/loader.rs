@@ -251,6 +251,12 @@ impl std::fmt::Debug for Loader {
 impl Loader {
     /// A loader whose components run under fuel, a deadline, and a memory cap.
     ///
+    /// **Every component runs in `wasmtime`'s interpreter.** It compiles to
+    /// Pulley's bytecode, so no memory is made executable and no machine code
+    /// made from a plugin reaches this process. Apple's hardened runtime,
+    /// which a notarized app runs under, kills a process that runs code it
+    /// generated.
+    ///
     /// # Errors
     ///
     /// A sentence where the runtime will not start on this machine.
@@ -263,8 +269,10 @@ impl Loader {
             // One memory to a component, so the memory cap is the component's
             // whole.
             .wasm_multi_memory(false);
-        let engine =
-            Engine::new(&config).map_err(|why| format!("the runtime would not start: {why}"))?;
+        let refused = |why: wasmtime::Error| format!("the runtime would not start: {why}");
+        // The 64-bit interpreter, which every platform we build for can run.
+        config.target("pulley64").map_err(refused)?;
+        let engine = Engine::new(&config).map_err(refused)?;
         Ok(Self {
             engine,
             ticker: Arc::new(OnceLock::new()),
@@ -382,7 +390,13 @@ pub fn stopped(why: &wasmtime::Error, limits: Limits, noun: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::digest_of;
+    use super::{digest_of, Loader};
+
+    /// Native code would be killed under the hardened runtime.
+    #[test]
+    fn a_component_runs_in_the_interpreter() {
+        assert!(Loader::new().expect("a loader").engine().is_pulley());
+    }
 
     /// The empty digest, which is the one value every implementation prints.
     #[test]
