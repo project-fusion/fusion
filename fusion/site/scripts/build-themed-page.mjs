@@ -40,7 +40,6 @@
  * read a label would pull three unrendered pages into the browser bundle. What
  * crosses is two short lists and a record of strings.
  */
-import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { emit } from '@fusion.dev/scripts/emit'
@@ -63,17 +62,6 @@ for (const layout of LAYOUTS) {
 }
 
 const check = process.argv.includes('--check')
-
-/* **A new year is not a change of the sources.** Every footer says the year it
-   was rendered in, and turbo keeps the file from an earlier run while nothing
-   it reads has changed. So the check renders with the year the file holds. */
-const YEAR = /(© [^<]* )(\d{4})(?=<)/g
-const held = check && existsSync(OUT) ? YEAR.exec(readFileSync(OUT, 'utf8'))?.[2] : undefined
-if (held) {
-  for (const key of Object.keys(rendered)) {
-    rendered[key] = rendered[key].replace(YEAR, (_, before) => before + held)
-  }
-}
 
 /* **Sorted here, because the formatter this script runs will not do it.** Keys
    come out in layout-major order, which is the order a reader would write the
