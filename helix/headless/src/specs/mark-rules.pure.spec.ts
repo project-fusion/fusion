@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 
 /* `core` ships the rule for a mark only into the shadow root of an element that
    names it in `markRules`, so a family that writes `data-mirror` and leaves
@@ -10,7 +10,9 @@ import { join, relative } from 'node:path'
    in the order `mark-rules.ts` declares them. A family that takes core's
    `MixinVoice` writes `data-spoken` through it, in its dictation status. A
    class that extends another family's inherits both: what the parent writes,
-   and the parent's list where it names none of its own. */
+   and the parent's list where it names none of its own. A module with no class
+   that draws a mark passes it on to the modules that import it, whose shadow
+   root it is drawn into. */
 
 /** The tier's source, which this file sits one folder inside. */
 const SOURCE = join(import.meta.dir, '..')
@@ -33,7 +35,8 @@ const code = (path: string): string =>
 /** Each rule, in declaration order, with what in a module means it is needed. */
 const RULES: ReadonlyArray<readonly [string, RegExp]> = [
   ['SCROLLER_RULE', /data-scroller/],
-  ['VIRTUAL_RULE', /new (?:OptionWindow|Virtualize)Controller\b/],
+  /* A Graph's window marks its list wherever `drawGraphNotes` draws it. */
+  ['VIRTUAL_RULE', /new (?:OptionWindow|Virtualize)Controller\b|\bdrawGraphNotes\(/],
   ['LAYERS_RULE', /data-layers/],
   ['SPOKEN_RULE', /data-spoken|\bMixinVoice\(/],
   ['MIRROR_RULE', /data-mirror/],
@@ -64,12 +67,39 @@ const lineage = (text: string): { name: string | undefined; parent: string | und
   return { name: found?.[1], parent: found?.[2] }
 }
 
+/** The modules of this tier a module imports values from, as paths relative to the source. */
+const imports = (path: string, text: string): string[] =>
+  [...text.matchAll(/^import (?!type\b)[^;]*?from '(\.[^']+)\.js'/gm)].map(([, from]) =>
+    join(dirname(path), `${from}.ts`),
+  )
+
 /** Every module's rules as its class has them, inherited from the class it extends. */
 const resolved = (): Array<{ named: string[]; needed: string[]; path: string }> => {
-  const all = modules().map((path) => {
+  const read = modules().map((path) => {
     const text = code(path)
-    return { own: names(text), path, ...lineage(text), named: named(text), needed: needed(text) }
+    return {
+      imports: imports(path, text),
+      own: names(text),
+      path,
+      ...lineage(text),
+      named: named(text),
+      needed: needed(text),
+    }
   })
+  const drawn = new Map(
+    read.filter((one) => !one.name && one.needed.length > 0).map((one) => [one.path, one.needed]),
+  )
+  const used = new Set(read.flatMap((one) => one.imports))
+  const all = read
+    /* One that nothing imports stays, and fails for want of a list. */
+    .filter((one) => !(drawn.has(one.path) && used.has(one.path)))
+    .map((one) => {
+      const needs = new Set([
+        ...one.needed,
+        ...one.imports.flatMap((from) => drawn.get(from) ?? []),
+      ])
+      return { ...one, needed: RULES.map(([rule]) => rule).filter((rule) => needs.has(rule)) }
+    })
   const byName = new Map(all.flatMap((one) => (one.name ? [[one.name, one] as const] : [])))
   const resolve = (one: (typeof all)[number]): { named: string[]; needed: string[] } => {
     const parent = one.parent ? byName.get(one.parent) : undefined
