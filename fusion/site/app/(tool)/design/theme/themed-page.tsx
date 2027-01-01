@@ -36,9 +36,7 @@ function Footer(context: Context) {
       <helix-flex align-items="center" gap="md" justify-content="between" wrap>
         <helix-flex align-items="center" gap="xs">
           <Mark mark={context.mark} />
-          <helix-text scale="caption">
-            &copy; {company} {new Date().getFullYear()}
-          </helix-text>
+          <helix-text scale="caption">&copy; {company}</helix-text>
         </helix-flex>
         {/* **Quiet, not subtle**, which is the base layer's own distinction: both
             are muted, and only quiet drops the underline. A footer is
@@ -738,7 +736,7 @@ function EditorialPage(context: Context) {
             </a>
           </helix-text>
           <helix-text as="p" scale="caption">
-            &copy; {company} {new Date().getFullYear()}
+            &copy; {company}
           </helix-text>
         </div>
       </footer>
