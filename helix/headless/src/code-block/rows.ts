@@ -28,6 +28,8 @@ export interface FileRows {
   name: string
   /** What the file reads as now, which its copy button takes: every line but the removed ones. */
   now: string
+  /** The longest line the old version has, and the new one, which set how far the file scrolls sideways. */
+  widest: { new: DiffLine | undefined; old: DiffLine | undefined }
   /** How many digits the highest line number has. */
   width: number
 }
@@ -78,6 +80,27 @@ const textNow = (file: DiffFile): string => {
   return lines.join('\n')
 }
 
+/** How many columns a line takes, near enough to tell which line is longest. */
+const columns = ({ text }: DiffLine): number => text.length + 7 * (text.split('\t').length - 1)
+
+/** The longest line on each side of a file, a line both share counted on each. */
+const widestOf = (file: DiffFile): FileRows['widest'] => {
+  const most = { new: -1, old: -1 }
+  const widest: FileRows['widest'] = { new: undefined, old: undefined }
+  for (const { lines } of file.hunks) {
+    for (const line of lines) {
+      const size = columns(line)
+      for (const side of ['new', 'old'] as const) {
+        if (size > most[side] && line.kind !== (side === 'new' ? 'removed' : 'added')) {
+          most[side] = size
+          widest[side] = line
+        }
+      }
+    }
+  }
+  return widest
+}
+
 /**
  * Every file's rows in the groups they are drawn in, and how many of those
  * groups hold the first `FIRST_ROWS` rows.
@@ -110,6 +133,7 @@ export const groupRows = (
       groups,
       name: file.name,
       now: textNow(file),
+      widest: widestOf(file),
       width: String(highestNumber(file)).length,
     }
   })

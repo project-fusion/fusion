@@ -25,6 +25,12 @@ import { type FileRows, groupRows, type Row } from '../rows.js'
 /** How long one step of drawing a long diff may take, in milliseconds. */
 const STEP = 24
 
+/**
+ * The fewest groups a step adds. A step costs something however little it adds,
+ * and more the longer the diff, so steps of one group took twice as long in all.
+ */
+const LEAST = 3
+
 /** Whether an element is a Code Block, of either tier, by its tag. */
 const isBlock = (element: Element | null): element is HelixHeadlessCodeBlock =>
   element?.localName.endsWith('code-block') === true
@@ -221,7 +227,7 @@ const nameOf = (block: Element): string => {
  * @csspart number - In a diff, a line number. In a `wrap` block with `line-numbers`, one line's number in the gutter, which the block makes as tall as the line it numbers through `--code-block-line-size`.
  * @csspart old - In a split diff, the old version's `<pre>`.
  * @csspart removed - In a diff, a line only the old version has, a `<del>`.
- * @csspart rest - In a very long diff, the room kept for the rows still to be drawn. The block writes how many into `--code-block-rest-lines` on it.
+ * @csspart rest - In a very long diff, the room kept for the rows still to be drawn, which holds the longest line unseen, to keep the width. The block writes how many into `--code-block-rest-lines` on it.
  * @csspart split - In a split diff, the two versions side by side.
  * @csspart text - In a diff, a line's code.
  * @csspart wrap-toggle - The button in the header that wraps the lines and unwraps them, drawn when `wrappable` is set.
@@ -231,7 +237,6 @@ const nameOf = (block: Element): string => {
  * @cssproperty --code-block-mark-size - Written by the block on each `mark`: how tall its run of lines is. Do not set it.
  * @cssproperty --code-block-mark-start - Written by the block on each `mark`: how far down the code its run of lines starts. Do not set it.
  *
- * @cssstate drawing - A very long diff is still adding its lines.
  * @cssstate expanded - The expand button has shown every line of a capped block.
  * @cssstate tabbed - The block is one of several files under another block's tabs, which name it, so it draws no name of its own.
  */
@@ -553,7 +558,7 @@ export class HelixHeadlessCodeBlock extends HelixElement {
   private drawn = 0
 
   /** How many groups the next step adds, from how long the last one took. */
-  private pace = 1
+  private pace = LEAST
 
   /** The wait before the next step, and when the step under way began. */
   private step: { began?: number; timer?: ReturnType<typeof setTimeout> } = {}
@@ -608,7 +613,7 @@ export class HelixHeadlessCodeBlock extends HelixElement {
     if (this.step.began !== undefined) {
       const took = performance.now() - this.step.began
       if (took > STEP) {
-        this.pace = Math.max(1, Math.floor(this.pace / 2))
+        this.pace = Math.max(LEAST, Math.floor(this.pace / 2))
       } else if (took < STEP / 2) {
         this.pace += 1
       }
@@ -1002,7 +1007,6 @@ export class HelixHeadlessCodeBlock extends HelixElement {
     super.willUpdate(changed)
     this.toggleState('tabbed', this.tabbed)
     this.readRows()
-    this.toggleState('drawing', this.drawing)
   }
 
   /* Measured after each render, and again whenever the block changes size,
@@ -1370,9 +1374,16 @@ export class HelixHeadlessCodeBlock extends HelixElement {
     for (const group of file.groups.slice(drawn)) {
       rest += group.length
     }
-    return html`<code part="code">${groups}${
+    /* **The widest line stands in the room kept, unseen**, so the code is as
+       wide from the first draw as it will be. Growing when that line arrived,
+       it laid out every line before it again. */
+    const widest = [
+      side === 'new' ? undefined : file.widest.old,
+      side === 'old' ? undefined : file.widest.new,
+    ].filter((line) => line !== undefined)
+    return html`<code part="code" ?data-grouped=${file.groups.length > 1}>${groups}${
       rest > 0
-        ? html`<span part="rest" aria-hidden="true" style=${`--code-block-rest-lines: ${rest}`}></span>`
+        ? html`<span part="rest" aria-hidden="true" style=${`--code-block-rest-lines: ${rest}`}>${widest.map((line) => this.renderLine(line, file.width, side))}</span>`
         : nothing
     }</code>`
   }
