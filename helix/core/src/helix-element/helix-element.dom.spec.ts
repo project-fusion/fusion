@@ -756,3 +756,39 @@ describe('the rules every shadow root gets', () => {
     }
   })
 })
+
+describe('a state', () => {
+  /** An element, and every write its states are given. */
+  const watched = () => {
+    const element = document.createElement(tag) as HTMLElement & {
+      toggleState: (name: string, on: boolean) => void
+    }
+    const { states } = internalsOf(element)
+    const writes: string[] = []
+    for (const write of ['add', 'delete'] as const) {
+      const was = states[write].bind(states) as (name: string) => unknown
+      Object.defineProperty(states, write, {
+        value: (name: string) => {
+          writes.push(`${write} ${name}`)
+          return was(name)
+        },
+      })
+    }
+    return { element, states, writes }
+  }
+
+  test('is not added again while it holds', () => {
+    const { element, writes } = watched()
+    element.toggleState('open', true)
+    element.toggleState('open', true)
+    expect(writes).toEqual(['add open'])
+  })
+
+  test('is taken off even where the set says it is not there, as WebKit does', () => {
+    const { element, states, writes } = watched()
+    element.toggleState('open', true)
+    Object.defineProperty(states, 'has', { value: () => false })
+    element.toggleState('open', false)
+    expect(writes).toEqual(['add open', 'delete open'])
+  })
+})

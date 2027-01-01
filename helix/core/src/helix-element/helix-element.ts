@@ -288,7 +288,14 @@ export class HelixElement extends LitElement {
    */
   protected toggleState(name: string, on: boolean): void {
     const internals = internalsOf(this)
-    if ('states' in internals) {
+    /* Chromium styles the whole shadow tree again for an `add`, a state the
+       element already has included: 67 milliseconds on each update of a Code
+       Block with 10,000 lines.
+
+       **Only an `add` is skipped.** WebKit's `has` answers false for a state
+       the element holds once memory has been collected, so a removal that
+       asked first would leave the state on. */
+    if ('states' in internals && !(on && internals.states.has(name))) {
       internals.states[on ? 'add' : 'delete'](name)
     }
   }
