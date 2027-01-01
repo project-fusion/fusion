@@ -29,9 +29,11 @@ const block = async (content: string, attrs = 'diff'): Promise<Block> => {
   return host
 }
 
-const parts = (host: HTMLElement, name: string): HTMLElement[] => [
-  ...(host.shadowRoot?.querySelectorAll<HTMLElement>(`[part="${name}"]`) ?? []),
-]
+/** The parts drawn for the reader, without the line that only holds the width. */
+const parts = (host: HTMLElement, name: string): HTMLElement[] =>
+  [...(host.shadowRoot?.querySelectorAll<HTMLElement>(`[part="${name}"]`) ?? [])].filter(
+    (one) => !one.parentElement?.closest('[part="rest"]'),
+  )
 
 const text = (host: HTMLElement): string[] =>
   parts(host, 'text').map((line) => (line.textContent ?? '').trimEnd())
@@ -41,7 +43,7 @@ const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve))
 /** Waits until every line is drawn, and counts the turns the page had meanwhile. */
 const whole = async (host: HTMLElement): Promise<number> => {
   let turns = 0
-  while (host.matches(':state(drawing)') || parts(host, 'rest').length > 0) {
+  while (parts(host, 'rest').length > 0) {
     turns += 1
     if (turns > 2000) {
       throw new Error('the diff never finished drawing')
@@ -63,6 +65,7 @@ describe('a very long diff', () => {
     const host = await block(patch('a.ts', lines('line', 999)))
     expect(text(host)).toHaveLength(999)
     expect(parts(host, 'lines')).toHaveLength(0)
+    expect(parts(host, 'code')[0]?.hasAttribute('data-grouped')).toBe(false)
     expect(parts(host, 'rest')).toHaveLength(0)
   })
 
@@ -78,6 +81,15 @@ describe('a very long diff', () => {
     const [rest] = parts(host, 'rest')
     expect(rest?.style.getPropertyValue('--code-block-rest-lines').trim()).toBe('801')
     expect(rest?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  test('holds the width of its longest line from the first draw', async () => {
+    const text = lines('line')
+    text[1500] = 'w'.repeat(300)
+    const host = await block(patch('a.ts', text))
+    expect(parts(host, 'rest')[0]?.querySelector('[part="text"]')?.textContent?.trimEnd()).toBe(
+      text[1500],
+    )
   })
 
   test('pads its first numbers to the widest in the file', async () => {
@@ -121,8 +133,9 @@ describe('a very long diff', () => {
   test('draws both sides of a split diff level', async () => {
     const host = await block(patch('a.ts', lines('line')), 'diff layout="split"')
     const rows = (side: string): number =>
-      parts(host, side)[0]?.querySelectorAll('[part="hunk"], [part="added"], [part="filler"]')
-        .length ?? 0
+      parts(host, side)[0]?.querySelectorAll(
+        ':not([part="rest"]) > :is([part="hunk"], [part="added"], [part="filler"])',
+      ).length ?? 0
     expect(rows('old')).toBe(1000)
     expect(rows('new')).toBe(1000)
     await whole(host)

@@ -633,8 +633,18 @@
   min-block-size: 1lh;
 }
 
+/* **A diff drawn in groups is laid out and painted a group at a time.** As an
+   inline box, the code was laid out whole for each group added, and with no
+   paint boundary, every line was painted again once one was wider than the
+   block. A short diff keeps the inline box, whose line adds half a pixel. */
+:host([diff]) [part="code"][data-grouped] {
+  display: block;
+  inline-size: max-content;
+}
+
 /* A group of a very long diff's rows. */
 [part="lines"] {
+  contain: layout paint;
   display: block;
 }
 
@@ -643,6 +653,8 @@
 [part="rest"] {
   block-size: calc(var(--code-block-rest-lines) * 1lh);
   display: block;
+  user-select: none;
+  visibility: hidden;
 }
 
 /* Muted rather than subtle, being read to find a line, and tabular so a column
@@ -675,6 +687,15 @@
   [part="new"] {
     overflow: visible;
     white-space: pre-wrap;
+  }
+
+  /* The lines wrap on paper, so the code is no wider than the page. */
+  :host([diff]) [part="code"][data-grouped] {
+    inline-size: auto;
+  }
+
+  [part="lines"] {
+    contain: none;
   }
 
   [part="added"],
