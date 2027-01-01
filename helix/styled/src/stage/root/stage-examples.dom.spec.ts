@@ -196,6 +196,9 @@ describe('the graph example', () => {
       expect(surface.scrollHeight).toBeLessThanOrEqual(surface.clientHeight + 1)
       const list = notes.shadowRoot?.querySelector('[part="list"]') as HTMLElement
       expect(list.clientHeight).toBeGreaterThan(80)
+      /* Down to the panel's foot, with no band under it. */
+      const foot = surface.getBoundingClientRect().top + surface.clientTop + surface.clientHeight
+      expect(Math.abs(list.getBoundingClientRect().bottom - foot)).toBeLessThan(2)
       expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
     })
   }
