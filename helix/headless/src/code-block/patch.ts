@@ -76,11 +76,17 @@ const path = (line: string): string => {
  */
 const dedent = (text: string): string => {
   const lines = text.split('\n')
-  const indents = lines
-    .filter((line) => line.trim() !== '')
-    .map((line) => /^[ \t]*/.exec(line)?.[0].length ?? 0)
-  const common = indents.length === 0 ? 0 : Math.min(...indents)
-  return common === 0 ? text : lines.map((line) => line.slice(common)).join('\n')
+  /* Counted in a loop, here and below. Spreading the lines into one call
+     throws for a long diff, and the block then draws nothing. */
+  let common = Number.POSITIVE_INFINITY
+  for (const line of lines) {
+    if (line.trim() !== '') {
+      common = Math.min(common, /^[ \t]*/.exec(line)?.[0].length ?? 0)
+    }
+  }
+  return common === 0 || common === Number.POSITIVE_INFINITY
+    ? text
+    : lines.map((line) => line.slice(common)).join('\n')
 }
 
 /**
@@ -203,6 +209,20 @@ const markWords = (lines: DiffLine[]): void => {
   }
 }
 
+/**
+ * The highest line number a file's hunks hold on either side, which sets the
+ * width of the gutter. 0 without a line.
+ */
+export const highestNumber = (file: DiffFile): number => {
+  let highest = 0
+  for (const { lines } of file.hunks) {
+    for (const line of lines) {
+      highest = Math.max(highest, line.old ?? 0, line.new ?? 0)
+    }
+  }
+  return highest
+}
+
 /** A stretch of a hunk's lines: drawn, or unchanged lines folded behind a control. */
 export interface DiffRun {
   /** Whether the lines are unchanged ones folded away. */
@@ -228,7 +248,9 @@ export const foldContext = (lines: DiffLine[], keep: number): DiffRun[] => {
     }
     const last = runs.at(-1)
     if (last && !last.folded && !folded) {
-      last.lines.push(...lines.slice(start, end))
+      for (let at = start; at < end; at += 1) {
+        last.lines.push(lines[at] as DiffLine)
+      }
     } else {
       runs.push({ folded, lines: lines.slice(start, end), start })
     }

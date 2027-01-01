@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { changedWords, type DiffLine, foldContext, pairLines, parsePatch } from './patch.js'
+import {
+  changedWords,
+  type DiffLine,
+  foldContext,
+  highestNumber,
+  pairLines,
+  parsePatch,
+} from './patch.js'
 
 /* What a unified diff says, read back as the lines a reader sees. Every patch
    here is the shape a real tool writes: `git diff`, `diff -u`, a code host's
@@ -172,5 +179,33 @@ describe('folding unchanged lines', () => {
     expect(shape('-    +', 2)).toEqual(['show 0+6'])
     expect(shape('-     +', 2)).toEqual(['show 0+7'])
     expect(shape('-      +', 2)).toEqual(['show 0+3', 'fold 3+2', 'show 5+3'])
+  })
+})
+
+/* An engine limits how many arguments one call takes: about 125,000 in Chromium
+   and 650,000 in Bun. Reading a diff must not pass its lines as arguments, so
+   these are past both. */
+describe('a very long diff', () => {
+  const LONG = 1_000_000
+
+  test('is read whole', () => {
+    const [file] = parsePatch(`+++ b/a\n@@ -0,0 +1,${LONG} @@\n${'+\n'.repeat(LONG)}`)
+    expect(file?.hunks[0]?.lines.length).toBe(LONG)
+  })
+
+  const added: DiffLine = { kind: 'added', new: 1, text: '' }
+  const lines: DiffLine[] = [
+    { kind: 'context', new: 1, old: 1, text: '' },
+    ...new Array<DiffLine>(LONG).fill(added),
+    { kind: 'removed', old: 7, text: '' },
+  ]
+
+  test('joins a long change to the unchanged line beside it', () => {
+    expect(foldContext(lines, 3).map((run) => run.lines.length)).toEqual([LONG + 2])
+  })
+
+  test('gives the highest number on either side, for the width of the gutter', () => {
+    expect(highestNumber({ hunks: [{ header: '', lines }], name: 'a' })).toBe(7)
+    expect(highestNumber({ hunks: [], name: 'a' })).toBe(0)
   })
 })

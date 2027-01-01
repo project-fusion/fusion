@@ -24,6 +24,7 @@ import {
   type DiffLine,
   type DiffRun,
   foldContext,
+  highestNumber,
   pairLines,
   parsePatch,
 } from '../patch.js'
@@ -1247,13 +1248,7 @@ export class HelixHeadlessCodeBlock extends HelixElement {
   private renderDiff(files: DiffFile[]): TemplateResult {
     return html`${files.map((file, at) => {
       const name = file.name || this.label
-      const widest = Math.max(
-        0,
-        ...file.hunks.flatMap((hunk) =>
-          hunk.lines.map((line) => Math.max(line.old ?? 0, line.new ?? 0)),
-        ),
-      )
-      const width = String(widest).length
+      const width = String(highestNumber(file)).length
       /* What the file reads as now, which is what a reader copying from a review
          takes away: every line but the removed ones. */
       const now = file.hunks
