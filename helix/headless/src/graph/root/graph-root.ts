@@ -658,6 +658,9 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @state()
   private notesPlace: GraphNotesPlace | undefined
 
+  /** The place that asked for the list before the frame had hydrated, which has it after. */
+  private notesAsked: GraphNotesPlace | undefined
+
   /**
    * Whether the search field's arrow keys have moved onto a note, which the
    * field then names as its `aria-activedescendant` while the focus stays in
@@ -825,8 +828,20 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    * **The frame keeps what they are**: the search, the rows, the keys and the
    * words are read here, and the place is where they are drawn. A list with a
    * state of its own would be a second one to keep in step with the drawing.
+   *
+   * **Not while hydrating.** A server cannot see the place, so its frame holds
+   * the list, and the first render has to draw the same. A place that is ready
+   * before the frame waits for the render after that one.
    */
   placeNotes(place: GraphNotesPlace, held = true): void {
+    if (this.hydrating) {
+      if (held) {
+        this.notesAsked ??= place
+      } else if (this.notesAsked === place) {
+        this.notesAsked = undefined
+      }
+      return
+    }
     const next = held ? (this.notesPlace ?? place) : undefined
     if (next === this.notesPlace || (!held && this.notesPlace !== place)) {
       return
@@ -1052,6 +1067,10 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed)
+    if (this.notesAsked) {
+      this.placeNotes(this.notesAsked)
+      this.notesAsked = undefined
+    }
     /* A graph with no name is read as "Graph", which says nothing of what it
        holds. Development builds only. */
     auditName(
