@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import { captionAt } from './caption.js'
 
 /** Whether a place is inside a ring of places, as the caption search asks it. */
@@ -75,4 +76,19 @@ describe('captionAt', () => {
     ]
     expect(captionAt(sector, 'outside')).toEqual({ anchor: 'bottom', at: { lat: 2, lng: 2 } })
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a border of many places is not passed as arguments', async () => {
+  const ring = Array.from({ length: 400 }, (_, at) => ({
+    lat: Math.sin((at * Math.PI) / 200),
+    lng: Math.cos((at * Math.PI) / 200),
+  }))
+  const read: number[] = []
+  const most = await mostArguments(() => {
+    read.push(captionAt(ring, 'inside').at.lat, captionAt(ring, 'outside').at.lat)
+  })
+  expect(read[0]).toBeCloseTo(0, 1)
+  expect(read[1]).toBeCloseTo(1, 5)
+  expect(most).toBeLessThan(100)
 })

@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 
 /* The frame, after hydration. The table's reading is held by
  * `bars.pure.spec.ts`; what is here is what the frame publishes for a
@@ -472,4 +473,23 @@ describe('the plot, to a screen reader', () => {
     expect(drawn.getAttribute('aria-describedby')).toBe('helix-chart-summary helix-chart-keys')
     expect((part(element, 'keys') as HTMLElement).hidden).toBe(true)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long table is not passed as arguments', async () => {
+  const rows = Array.from(
+    { length: 400 },
+    (_, at) => `<tr><th scope="row">${at}</th><td>${at}</td></tr>`,
+  )
+  let element: Plot | undefined
+  const most = await mostArguments(async () => {
+    const host = (await mount(
+      `<div><table id="long"><thead><tr><th>Name</th><th>Q1</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+        <helix-headless-spatial-bar-chart for="long"><div></div></helix-headless-spatial-bar-chart></div>`,
+    )) as HTMLElement
+    element = host.querySelector('helix-headless-spatial-bar-chart') as Plot
+    await element.updateComplete
+  })
+  expect(part(element as Plot, 'summary')?.textContent).toContain('399')
+  expect(most).toBeLessThan(100)
 })

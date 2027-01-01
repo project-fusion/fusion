@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import type { Camera } from '@fusion.dev/helix-core'
-import { boxView, DragTurn, type Frame, TICK_SIZE, wordsFitted } from './view.js'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
+import { boundsOf, boxView, DragTurn, type Frame, TICK_SIZE, wordsFitted } from './view.js'
 
 const press = (x: number, y = 0): PointerEvent =>
   ({
@@ -106,4 +107,18 @@ describe('the words of a box in a narrow plot', () => {
     expect((TICK_SIZE * view.words) / pixel).toBeLessThanOrEqual(12.5)
     expect((TICK_SIZE * view.words) / pixel).toBeGreaterThanOrEqual(11.5)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('the bounds of many points are read without passing them as arguments', async () => {
+  const points = Array.from({ length: 400 }, (_, at) => ({ x: at, y: -at }))
+  const axis = { name: 'A', range: [0, 1] as [number, number], ticks: [] }
+  const read: unknown[] = []
+  const most = await mostArguments(() => {
+    read.push(boundsOf(points, 1))
+    read.push(boxView({ x: axis, y: axis, z: axis }, { tilt: 30, turn: 45 }, points).bounds.width)
+  })
+  expect(read[0]).toEqual({ height: 401, width: 401, x: -1, y: -400 })
+  expect(read[1]).toBeGreaterThan(399)
+  expect(most).toBeLessThan(100)
 })

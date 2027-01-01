@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import type { HelixHeadlessSpatialTreemap } from './spatial-treemap-root.js'
 
 /* The frame, after hydration. The floor's sharing out and the order of
@@ -241,4 +242,23 @@ describe('growing in', () => {
       expect(element.shown.blocks.every((block) => block.grown === 0)).toBe(true)
     },
   )
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long table is not passed as arguments', async () => {
+  const rows = Array.from(
+    { length: 400 },
+    (_, at) => `<tr><th scope="row">${at}</th><td>${at + 1}</td></tr>`,
+  )
+  let element: Plot | undefined
+  const most = await mostArguments(async () => {
+    const host = (await mount(
+      `<div><table id="long"><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+        <helix-headless-spatial-treemap for="long"><div></div></helix-headless-spatial-treemap></div>`,
+    )) as HTMLElement
+    element = host.querySelector('helix-headless-spatial-treemap') as Plot
+    await element.updateComplete
+  })
+  expect(part(element as Plot, 'summary')?.textContent).toContain('400')
+  expect(most).toBeLessThan(100)
 })

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { projectionOf } from '@fusion.dev/helix-core'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import {
   blockItems,
   blocksBetween,
@@ -175,4 +176,15 @@ describe('moving between two tables', () => {
     expect(half.blocks[2]?.grown).toBe(0.5)
     expect(blocksBetween(from, to, at(1)).blocks).toHaveLength(2)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long table is not passed as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, at) => row(String(at), 'A', at + 1, at))
+  let high = 0
+  const most = await mostArguments(() => {
+    high = treemapOf(many, [1, 2]).axes.y.range[1]
+  })
+  expect(high).toBeGreaterThanOrEqual(399)
+  expect(most).toBeLessThan(100)
 })

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { hullOf } from '@fusion.dev/helix-core'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import {
   ACROSS,
   heightsOf,
@@ -269,4 +270,15 @@ describe('the first and last labels', () => {
       })
     }
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a large relief is not passed as arguments', async () => {
+  const heights = Array.from({ length: 400 }, (_, at) => at % 5)
+  let width = 0
+  const most = await mostArguments(() => {
+    width = reliefOf(heights, 7, 1).box.width
+  })
+  expect(width).toBeGreaterThan(0)
+  expect(most).toBeLessThan(100)
 })

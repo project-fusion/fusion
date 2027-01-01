@@ -6,7 +6,14 @@
  * did, and a missing reading drawn as zero digs a pit that is not there.
  */
 
-import { type MotionItem, type MotionShares, mix, mixAxis, ticks } from '@fusion.dev/helix-core'
+import {
+  extent,
+  type MotionItem,
+  type MotionShares,
+  mix,
+  mixAxis,
+  ticks,
+} from '@fusion.dev/helix-core'
 import { type FieldRow, niceRange, type PlotAxis } from '../spatial-scatter-chart/field.js'
 
 /** One place on the grid: where it stands across and in depth, and its reading, where the table has one. */
@@ -72,12 +79,14 @@ export const surfaceOf = (rows: readonly FieldRow[], columns: readonly number[])
     const at = acrosses.indexOf(one.x) * depths.length + depths.indexOf(one.z)
     cells[at] = { label: one.label, row: one.row, value: one.value, x: one.x, z: one.z }
   }
+  const heights = read.map((one) => one.value)
+  const [lowest, highest] = heights.length > 0 ? extent(heights) : [0, 0]
   /* **The floor's two axes run from the grid's first place to its last**, so
      the surface reaches every edge of the box, and the height's is widened to
      round numbers, as a chart's value axis is. A floor of one place is
      widened as the height is, since it has no length of its own. */
   const axis = (column: number | undefined, values: number[], exact: boolean): PlotAxis => {
-    const [low, high] = [Math.min(...values), Math.max(...values)]
+    const [low, high] = extent(values)
     const range: [number, number] = exact && low < high ? [low, high] : niceRange(low, high)
     return { name: nameOf(column), range, ticks: ticks(range) }
   }
@@ -85,18 +94,14 @@ export const surfaceOf = (rows: readonly FieldRow[], columns: readonly number[])
     acrosses,
     axes: {
       x: axis(xAt, acrosses, true),
-      y: axis(
-        yAt,
-        read.map((one) => one.value),
-        false,
-      ),
+      y: axis(yAt, heights, false),
       z: axis(zAt, depths, true),
     },
     cells,
     contours: [],
     depths,
-    highest: read.length > 0 ? Math.max(...read.map((one) => one.value)) : 0,
-    lowest: read.length > 0 ? Math.min(...read.map((one) => one.value)) : 0,
+    highest,
+    lowest,
     readings: read.length,
   }
   /* Found once with the grid, so a renderer and the chart's own drawing draw

@@ -15,6 +15,7 @@ import {
   type Camera,
   type Drawn,
   depthOrder,
+  extent,
   type Face,
   ISOMETRIC,
   LOWEST_TILT,
@@ -69,10 +70,10 @@ export const plate = (
   if (places.length === 0) {
     return undefined
   }
-  const xs = places.map((place) => place.x)
-  const ys = places.map((place) => place.y)
-  const low = { x: Math.min(...xs) - margin, y: Math.min(...ys) - margin }
-  const high = { x: Math.max(...xs) + margin, y: Math.max(...ys) + margin }
+  const [left, right] = extent(places.map((place) => place.x))
+  const [bottom, top] = extent(places.map((place) => place.y))
+  const low = { x: left - margin, y: bottom - margin }
+  const high = { x: right + margin, y: top + margin }
   const corners: Point[] = [
     { x: low.x, y: low.y },
     { x: high.x, y: low.y },

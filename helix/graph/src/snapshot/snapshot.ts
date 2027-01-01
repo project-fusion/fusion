@@ -1,3 +1,4 @@
+import { extent as extentOf } from '@fusion.dev/helix-core'
 import {
   COOL,
   type GraphTone,
@@ -170,8 +171,8 @@ export const graphSnapshot = (
      box, corrected for the proportions of each, and up the page. */
   const xs = nodes.map((node) => node.x as number)
   const ys = nodes.map((node) => node.y as number)
-  const [left, right] = options.bounds?.x ?? [Math.min(...xs), Math.max(...xs)]
-  const [bottom, top] = options.bounds?.y ?? [Math.min(...ys), Math.max(...ys)]
+  const [left, right] = options.bounds?.x ?? extentOf(xs)
+  const [bottom, top] = options.bounds?.y ?? extentOf(ys)
   const extent = Math.max(right - left, top - bottom) || 1
   const scale =
     ((Math.min(width, height) - 2 * padding) *

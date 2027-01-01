@@ -1,3 +1,4 @@
+import { extent } from '@fusion.dev/helix-core'
 import {
   BoxGeometry,
   BufferGeometry,
@@ -180,7 +181,7 @@ export const threeHeatmapDriver = (
          drawing is seen from**, so the drawing does not jump when the
          renderer takes over; later drawings keep the angle the reader has
          turned to. */
-    const tallest = Math.max(TILE, ...next.cells.map((cell) => cell.height)) * unit
+    const tallest = extent([TILE, ...next.cells.map((cell) => cell.height)])[1] * unit
     const wide = (next.columns + 2 * MARGIN) * unit
     const deep = (next.rows + 2 * MARGIN) * unit
     const high = tallest + THICKNESS * unit

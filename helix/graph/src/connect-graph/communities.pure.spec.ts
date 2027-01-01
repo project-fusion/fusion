@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import { communitiesOf, groupByCommunity } from './communities.js'
 
 /** Two rings of five, joined by one link, and a loose note. */
@@ -96,4 +97,16 @@ describe('groupByCommunity', () => {
     expect(grouped.find((node) => node.id === 'a3')?.group).toBe('A0 2')
     expect(grouped.find((node) => node.id === 'loose')?.group).toBe('LOOSE')
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('the notes of a large graph are not passed as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, at) => `n${at}`)
+  const most = await mostArguments(() =>
+    communitiesOf(
+      many,
+      many.slice(1).map((target, at) => ({ source: `n${at}`, target })),
+    ),
+  )
+  expect(most).toBeLessThan(100)
 })

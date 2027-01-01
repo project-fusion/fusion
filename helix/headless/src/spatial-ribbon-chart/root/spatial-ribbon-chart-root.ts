@@ -5,6 +5,7 @@ import {
   CHART_PLOT,
   customElement,
   drawTooltip,
+  extent,
   formatWords,
   HelixElement,
   HelixPlotChangeEvent,
@@ -658,11 +659,13 @@ export class HelixHeadlessSpatialRibbonChart extends MixinChartStatus(
 
   /** What the plot shows, in a sentence, which describes the plot. */
   private renderSummary(field: RibbonField): TemplateResult {
-    const values = field.cells.flatMap((cell) => (cell.value === undefined ? [] : [cell.value]))
+    const [low, high] = extent(
+      field.cells.flatMap((cell) => (cell.value === undefined ? [] : [cell.value])),
+    )
     const said = formatWords(this, 'summaryLabel', {
       count: field.readings,
-      high: Math.max(...values),
-      low: Math.min(...values),
+      high,
+      low,
       places: field.categories.length,
       series: field.series.length,
     })

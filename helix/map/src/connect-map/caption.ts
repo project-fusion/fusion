@@ -1,3 +1,4 @@
+import { extent } from '@fusion.dev/helix-core'
 import type { MapPlace } from './connect-map.js'
 
 /** Where an area's caption stands, and which part of it stands there. */
@@ -70,7 +71,7 @@ export const captionAt = (
   placement: 'inside' | 'outside',
 ): CaptionSpot => {
   if (placement === 'outside') {
-    const north = Math.max(...points.map(({ lat }) => lat))
+    const north = extent(points.map(({ lat }) => lat))[1]
     const top = points.filter(({ lat }) => north - lat < 1e-9)
     const lng = top.reduce((sum, one) => sum + one.lng, 0) / top.length
     return { anchor: 'bottom', at: { lat: north, lng } }
@@ -78,10 +79,8 @@ export const captionAt = (
   const middle = points.reduce((sum, one) => sum + one.lat, 0) / points.length
   const narrow = Math.cos((middle * Math.PI) / 180) || 1
   const ring = points.map(({ lat, lng }) => ({ x: lng * narrow, y: lat }))
-  let west = Math.min(...ring.map(({ x }) => x))
-  let east = Math.max(...ring.map(({ x }) => x))
-  let south = Math.min(...ring.map(({ y }) => y))
-  let north = Math.max(...ring.map(({ y }) => y))
+  let [west, east] = extent(ring.map(({ x }) => x))
+  let [south, north] = extent(ring.map(({ y }) => y))
   /* **Between two places with the same room, the one nearer the middle.** A
      long area has a line of places as far from its sides as any, and its
      caption belongs halfway along it, not wherever the grid met it first. */

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import type { FieldRow } from '../spatial-scatter-chart/field.js'
 import { levelOf, surfaceBetween, surfaceItems, surfaceOf } from './grid.js'
 
@@ -108,4 +109,18 @@ describe('moving between two tables', () => {
     const to = surfaceOf([...rows, row('f', 3, 1, 40)], [0, 1, 2])
     expect(surfaceBetween(from, to, at(0.5))).toBe(to)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a large grid is not passed as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, at) =>
+    row(String(at), at % 20, Math.floor(at / 20), at),
+  )
+  const read: number[] = []
+  const most = await mostArguments(() => {
+    const field = surfaceOf(many, [0, 1, 2])
+    read.push(field.lowest, field.highest)
+  })
+  expect(read).toEqual([0, 399])
+  expect(most).toBeLessThan(100)
 })

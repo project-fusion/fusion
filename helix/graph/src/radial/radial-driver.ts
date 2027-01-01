@@ -1,4 +1,4 @@
-import type { ViewportGestureMode } from '@fusion.dev/helix-core'
+import { extent, type ViewportGestureMode } from '@fusion.dev/helix-core'
 import type { GraphDriver, GraphGroup } from '../connect-graph/connect-graph.js'
 import { type DrawnLink, type DrawnNode, linkKey } from '../connect-graph/diff.js'
 import type { GraphLooks, NodeLook } from '../connect-graph/looks.js'
@@ -971,25 +971,21 @@ export const radialDriver = (
 
   /** The box around the notes in `ids`, every note and hub where none are given, in the drawing's units. */
   const boundsOf = (ids?: readonly string[]): Box | undefined => {
-    const points: Point[] = (
-      ids ? ids.flatMap((id) => nodes.get(id) ?? []) : [...nodes.values()]
-    ).map((node) => ({ x: node.x, y: node.y }))
-    if (!ids) {
-      points.push(...hubAt.values())
-      /* The whole ring, so a sparse graph still sits in its circle. */
-      points.push({ x: -RING, y: -RING }, { x: RING, y: RING })
-    }
+    const points: Point[] = ids
+      ? ids.flatMap((id) => nodes.get(id) ?? [])
+      : [
+          ...nodes.values(),
+          ...hubAt.values(),
+          /* The whole ring, so a sparse graph still sits in its circle. */
+          { x: -RING, y: -RING },
+          { x: RING, y: RING },
+        ]
     if (points.length === 0) {
       return undefined
     }
-    const xs = points.map((point) => point.x)
-    const ys = points.map((point) => point.y)
-    return {
-      bottom: Math.max(...ys),
-      left: Math.min(...xs),
-      right: Math.max(...xs),
-      top: Math.min(...ys),
-    }
+    const [left, right] = extent(points.map((point) => point.x))
+    const [top, bottom] = extent(points.map((point) => point.y))
+    return { bottom, left, right, top }
   }
 
   /** The view that holds `box` in the drawing's box, with `side` pixels kept clear at the left and right. */
@@ -2312,7 +2308,7 @@ export const radialDriver = (
     const pill = pillOf(group, countOf(group), false, pillScale()).width
     const named = Math.min(
       widest(),
-      Math.max(0, ...ids.map((id) => pixelsOf(nodes.get(id)?.label ?? '', openedSize()))),
+      extent([0, ...ids.map((id) => pixelsOf(nodes.get(id)?.label ?? '', openedSize()))])[1],
     )
     const atY = clear.top + (height - clear.top - clear.bottom) / 2
     /* Either side of the hub, the hub in the middle; in one column, the hub

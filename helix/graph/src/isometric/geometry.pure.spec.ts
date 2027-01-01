@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import { ISOMETRIC, layered, plate, projectionOf, snapToCells, solidOf } from './geometry.js'
 
 /** The corners of path data written `Mx yLx y…Z`, as numbers. */
@@ -139,4 +140,15 @@ describe('a layered layout', () => {
       expect(Number.isInteger(at.x) && Number.isInteger(at.y)).toBe(true)
     }
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a plate under many notes is drawn without passing them as arguments', async () => {
+  const places = Array.from({ length: 400 }, (_, at) => ({ x: at, y: 0 }))
+  let start: unknown
+  const most = await mostArguments(() => {
+    start = plate(iso, places, 1)?.start
+  })
+  expect(start).toBeDefined()
+  expect(most).toBeLessThan(100)
 })

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { distanceTo, groupOf } from './canvas-document.js'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
+import { distanceTo, extent, groupOf } from './canvas-document.js'
 
 /**
  * Which group a card sits in, which moving a group moves it with.
@@ -35,4 +36,22 @@ describe('distanceTo', () => {
     expect(distanceTo(card, { x: 50, y: -12 })).toBe(12)
     expect(distanceTo(card, { x: 203, y: 104 })).toBe(5)
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('the extent of a large board is read without passing its cards as arguments', async () => {
+  const cards = Array.from({ length: 400 }, (_, at) => ({
+    height: 10,
+    id: String(at),
+    type: 'text' as const,
+    width: 20,
+    x: at,
+    y: -at,
+  }))
+  let box: unknown
+  const most = await mostArguments(() => {
+    box = extent(cards)
+  })
+  expect(box).toEqual({ height: 409, width: 419, x: 0, y: -399 })
+  expect(most).toBeLessThan(100)
 })

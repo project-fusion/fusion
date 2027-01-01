@@ -9,6 +9,8 @@
  * layout to compute and drawing it is arithmetic.
  */
 
+import { extent as span } from '@fusion.dev/helix-core'
+
 /** Which edge of a card a connector leaves from or arrives at. */
 export type CanvasSide = 'top' | 'right' | 'bottom' | 'left'
 
@@ -111,10 +113,8 @@ export const extent = (nodes: CanvasNode[]): Box => {
   if (nodes.length === 0) {
     return { height: 0, width: 0, x: 0, y: 0 }
   }
-  const x = Math.min(...nodes.map((one) => one.x))
-  const y = Math.min(...nodes.map((one) => one.y))
-  const right = Math.max(...nodes.map((one) => one.x + one.width))
-  const bottom = Math.max(...nodes.map((one) => one.y + one.height))
+  const [x, right] = span(nodes.flatMap((one) => [one.x, one.x + one.width]))
+  const [y, bottom] = span(nodes.flatMap((one) => [one.y, one.y + one.height]))
   return { height: bottom - y, width: right - x, x, y }
 }
 

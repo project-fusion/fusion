@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
@@ -178,4 +179,16 @@ describe('rehypeHelix', () => {
     const [table] = top(await treeOf('| A |\n| - |\n| x |', { tables: false }))
     expect(table?.tagName).toBe('table')
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long table is not passed as arguments', async () => {
+  const markdown = `| A |\n| - |\n${'| b |\n'.repeat(400)}`
+  const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype)
+  const tree = (await processor.run(processor.parse(markdown))) as Parameters<
+    ReturnType<typeof rehypeHelix>
+  >[0]
+  const most = await mostArguments(() => rehypeHelix()(tree))
+  expect(JSON.stringify(tree)).toContain('helix-table')
+  expect(most).toBeLessThan(100)
 })

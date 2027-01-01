@@ -67,6 +67,27 @@ describe('marking matches', () => {
   const marked = (): string[] =>
     [...(registry.get(marks.FILTER_MARK) ?? [])].map((range) => range.toString())
 
+  test('a long list of matches is added to the highlight, not passed to it', () => {
+    install()
+    const given: number[] = []
+    const Had = global.Highlight as new (...ranges: Range[]) => Set<Range>
+    global.Highlight = class extends Had {
+      constructor(...ranges: Range[]) {
+        super(...ranges)
+        given.push(ranges.length)
+      }
+    }
+    const owner = row('x')
+    marks.markMatches(
+      owner,
+      Array.from({ length: 50 }, () => row('Rust')),
+      'ru',
+    )
+    expect(marked()).toHaveLength(50)
+    expect(given).toEqual([0])
+    marks.markMatches(owner, [], '')
+  })
+
   test('marks the match in each element, under one name for the document', () => {
     install()
     const owner = row('x')

@@ -1,6 +1,8 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
 import { registerDom } from '@fusion.dev/helix-testing/dom'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
+import type { Node } from 'prosemirror-model'
 import type { Plugin } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 
@@ -232,4 +234,22 @@ describe('tools on editorPlugins', () => {
     expect(seen).toContain('link("b")')
     expect(seen).not.toContain('strong')
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long quote is taken apart without passing its blocks as arguments', async () => {
+  const { allowedSlice } = await import('./allowed.js')
+  const schema = api.editorSchema()
+  const { blockquote, paragraph } = schema.nodes
+  const quote = blockquote?.create(
+    null,
+    Array.from({ length: 400 }, () => paragraph?.create(null, schema.text('a')) as Node),
+  ) as Node
+  let kept = 0
+  const most = await mostArguments(() => {
+    const slice = new model.Slice(model.Fragment.from(quote), 0, 0)
+    kept = allowedSlice(slice, schema, new Set()).content.childCount
+  })
+  expect(kept).toBe(400)
+  expect(most).toBeLessThan(100)
 })

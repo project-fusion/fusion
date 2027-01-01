@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import type { HelixHeadlessSpatialSurfaceChart } from './spatial-surface-chart-root.js'
 
 /* The frame, after hydration. The table's reading is held by
@@ -395,4 +396,24 @@ describe('growing in', () => {
       ).toBe(true)
     },
   )
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long table is not passed as arguments', async () => {
+  const rows = Array.from(
+    { length: 400 },
+    (_, at) =>
+      `<tr><th scope="row">${at}</th><td>${at % 20}</td><td>${Math.floor(at / 20)}</td><td>${at}</td></tr>`,
+  )
+  let element: Plot | undefined
+  const most = await mostArguments(async () => {
+    const host = (await mount(
+      `<div><table id="long"><thead><tr><th>Name</th><th>X</th><th>Z</th><th>Y</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+        <helix-headless-spatial-surface-chart for="long"><div></div></helix-headless-spatial-surface-chart></div>`,
+    )) as HTMLElement
+    element = host.querySelector('helix-headless-spatial-surface-chart') as Plot
+    await element.updateComplete
+  })
+  expect(part(element as Plot, 'summary')?.textContent).toContain('399')
+  expect(most).toBeLessThan(100)
 })

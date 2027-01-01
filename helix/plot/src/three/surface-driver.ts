@@ -1,3 +1,4 @@
+import { extent } from '@fusion.dev/helix-core'
 import {
   BufferGeometry,
   Color,
@@ -171,7 +172,7 @@ export const threeSurfaceDriver = (
          and `subtle` is drawn in. */
       const ramp: number[] = []
       const values = next.cells.flatMap((cell) => (cell.value === undefined ? [] : [cell.value]))
-      const [least, most] = [Math.min(...values), Math.max(...values)]
+      const [least, most] = extent(values)
       next.cells.forEach((cell, index) => {
         /* A place with no reading still has a corner, on the floor, which
            no face uses. */
