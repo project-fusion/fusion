@@ -12,22 +12,18 @@ import {
 } from '@fusion.dev/helix-core'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
+import { guard } from 'lit/directives/guard.js'
 import { html } from 'lit/static-html.js'
 import '../../copy-button/index.js'
 import { highlightedLines } from '../highlight.js'
 import { HighlighterController, registeredHighlighter } from '../highlighter.js'
 import { keyedLines } from '../keyed-lines.js'
 import { gutterNumbers, lineCount, lineRuns, lineSpans } from '../lines.js'
-import {
-  type DiffFile,
-  type DiffHunk,
-  type DiffLine,
-  type DiffRun,
-  foldContext,
-  highestNumber,
-  pairLines,
-  parsePatch,
-} from '../patch.js'
+import { type DiffFile, type DiffHunk, type DiffLine, type DiffRun, parsePatch } from '../patch.js'
+import { type FileRows, groupRows, type Row } from '../rows.js'
+
+/** How long one step of drawing a long diff may take, in milliseconds. */
+const STEP = 24
 
 /** Whether an element is a Code Block, of either tier, by its tag. */
 const isBlock = (element: Element | null): element is HelixHeadlessCodeBlock =>
@@ -216,6 +212,7 @@ const nameOf = (block: Element): string => {
  * @csspart header - The bar that holds the name and the copy button, shown when there is a name.
  * @csspart hunk - In a diff, a `@@` line saying where the lines under it are.
  * @csspart label - The block's name: its `label`, or its `language` where it has no label.
+ * @csspart lines - In a diff of more than 1,000 rows, a group of the rows after the first ones.
  * @csspart mark - The band behind a run of lines `mark-lines`, `added-lines` or `removed-lines` names. The block writes where the run is laid out into `--code-block-mark-start`, `--code-block-mark-size`, and `--code-block-mark-inline-size` on it. Hidden from the accessibility tree.
  * @csspart mark-added - The band behind a run of lines `added-lines` names. Applied with `mark`.
  * @csspart mark-removed - The band behind a run of lines `removed-lines` names. Applied with `mark`.
@@ -224,6 +221,7 @@ const nameOf = (block: Element): string => {
  * @csspart number - In a diff, a line number. In a `wrap` block with `line-numbers`, one line's number in the gutter, which the block makes as tall as the line it numbers through `--code-block-line-size`.
  * @csspart old - In a split diff, the old version's `<pre>`.
  * @csspart removed - In a diff, a line only the old version has, a `<del>`.
+ * @csspart rest - In a very long diff, the room kept for the rows still to be drawn. The block writes how many into `--code-block-rest-lines` on it.
  * @csspart split - In a split diff, the two versions side by side.
  * @csspart text - In a diff, a line's code.
  * @csspart wrap-toggle - The button in the header that wraps the lines and unwraps them, drawn when `wrappable` is set.
@@ -233,6 +231,7 @@ const nameOf = (block: Element): string => {
  * @cssproperty --code-block-mark-size - Written by the block on each `mark`: how tall its run of lines is. Do not set it.
  * @cssproperty --code-block-mark-start - Written by the block on each `mark`: how far down the code its run of lines starts. Do not set it.
  *
+ * @cssstate drawing - A very long diff is still adding its lines.
  * @cssstate expanded - The expand button has shown every line of a capped block.
  * @cssstate tabbed - The block is one of several files under another block's tabs, which name it, so it draws no name of its own.
  */
@@ -540,12 +539,95 @@ export class HelixHeadlessCodeBlock extends HelixElement {
   /** The folds a reader opened, by file, hunk and the line each starts at. */
   private readonly unfolded = new Set<string>()
 
-  /** A hunk's lines in runs, folded where `context-lines` asks. */
-  private runsOf(hunk: DiffHunk): DiffRun[] {
+  /** The diff's rows in the groups they are drawn in, and what they were read from. */
+  private rows: {
+    files: FileRows[]
+    first: number
+    from: DiffFile[] | undefined
+    keep: number | undefined
+    split: boolean
+    total: number
+  } = { files: [], first: 0, from: undefined, keep: undefined, split: false, total: 0 }
+
+  /** How many groups of rows are drawn. */
+  private drawn = 0
+
+  /** How many groups the next step adds, from how long the last one took. */
+  private pace = 1
+
+  /** The wait before the next step, and when the step under way began. */
+  private step: { began?: number; timer?: ReturnType<typeof setTimeout> } = {}
+
+  /** Whether groups of rows are still to be drawn. */
+  private get drawing(): boolean {
+    return this.drawn < this.rows.total
+  }
+
+  /**
+   * Reads the diff into groups of rows, where it or how it is drawn changed.
+   *
+   * **The same files keep what is drawn**, so a diff edited while it is read
+   * does not go back to its first lines. Other files, another layout, or other
+   * folds start over, since drawing all of them again is the wait the steps
+   * are there to avoid.
+   */
+  private readRows(): void {
+    const files = this.blocks.length > 0 ? [] : this.files
+    const split = this.layout === 'split'
     const keep = this.contextLines
-    return keep === undefined || keep < 0
-      ? [{ folded: false, lines: hunk.lines, start: 0 }]
-      : foldContext(hunk.lines, Math.floor(keep))
+    const before = this.rows
+    if (files === before.from && split === before.split && keep === before.keep) {
+      return
+    }
+    const next = groupRows(files, split, keep)
+    const same =
+      split === before.split &&
+      keep === before.keep &&
+      next.files.length === before.files.length &&
+      next.files.every((file, at) => file.name === before.files[at]?.name)
+    const total = next.files.reduce((sum, file) => sum + file.groups.length, 0)
+    this.rows = { ...next, from: files, keep, split, total }
+    this.drawn = same ? Math.min(Math.max(this.drawn, next.first), total) : next.first
+  }
+
+  /**
+   * Draws the next groups of rows once the page has had a turn, until every
+   * line is there.
+   *
+   * A timer and not an animation frame, which a page in the background does
+   * not get. Each step is sized by the one before it, laid out included, so a
+   * slow machine draws fewer lines at a time and not longer steps.
+   */
+  private drawOn(): void {
+    clearTimeout(this.step.timer)
+    if (!(this.drawing && this.isConnected)) {
+      this.step = {}
+      globalThis.removeEventListener?.('beforeprint', this.drawRest)
+      return
+    }
+    if (this.step.began !== undefined) {
+      const took = performance.now() - this.step.began
+      if (took > STEP) {
+        this.pace = Math.max(1, Math.floor(this.pace / 2))
+      } else if (took < STEP / 2) {
+        this.pace += 1
+      }
+    }
+    globalThis.addEventListener?.('beforeprint', this.drawRest)
+    this.step = {
+      timer: setTimeout(() => {
+        this.step.began = performance.now()
+        this.drawn = Math.min(this.drawn + this.pace, this.rows.total)
+        this.requestUpdate()
+      }),
+    }
+  }
+
+  /** Draws every line that is left at once, because the page is about to be printed. */
+  private readonly drawRest = (): void => {
+    this.drawn = this.rows.total
+    this.requestUpdate()
+    this.performUpdate()
   }
 
   /**
@@ -647,6 +729,22 @@ export class HelixHeadlessCodeBlock extends HelixElement {
   }
 
   /**
+   * The boxes that may scroll. A diff's are reached from its files, since a
+   * search through the tree would pass every line of it.
+   */
+  private scrollers(): HTMLElement[] {
+    if (this.rows.total === 0) {
+      return [...this.renderRoot.querySelectorAll<HTMLElement>('[part="block"], [part="code"]')]
+    }
+    return [...this.renderRoot.children]
+      .filter((file) => file.getAttribute('part') === 'file')
+      .flatMap((file) => [...(file.querySelector('[part="frame"]')?.children ?? [])])
+      .flatMap((box) => (box.getAttribute('part') === 'split' ? [...box.children] : [box]))
+      .filter((box) => box.localName === 'pre')
+      .flatMap((box) => [box, ...box.children]) as HTMLElement[]
+  }
+
+  /**
    * Makes each box that scrolls a tab stop and a region named for its block,
    * and takes both away from a box that fits.
    *
@@ -658,9 +756,7 @@ export class HelixHeadlessCodeBlock extends HelixElement {
    * and a stop on it would scroll nothing.
    */
   private markScrollers(): void {
-    for (const box of this.renderRoot.querySelectorAll<HTMLElement>(
-      '[part="block"], [part="code"], [part="old"], [part="new"]',
-    )) {
+    for (const box of this.scrollers()) {
       const style = getComputedStyle(box)
       const scrolls = (value: string) => value === 'auto' || value === 'scroll'
       const overflows =
@@ -758,6 +854,9 @@ export class HelixHeadlessCodeBlock extends HelixElement {
    * block computed and CSS cannot, and no render follows from them.
    */
   private placeLines(): void {
+    if (this.rows.total > 0) {
+      return
+    }
     const code = this.renderRoot.querySelector<HTMLElement>('[part="code"]')
     const marks = [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="mark"]')]
     const numbers = [
@@ -902,6 +1001,8 @@ export class HelixHeadlessCodeBlock extends HelixElement {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed)
     this.toggleState('tabbed', this.tabbed)
+    this.readRows()
+    this.toggleState('drawing', this.drawing)
   }
 
   /* Measured after each render, and again whenever the block changes size,
@@ -913,8 +1014,14 @@ export class HelixHeadlessCodeBlock extends HelixElement {
       this.sizes ??= new ResizeObserver(this.measure)
       this.sizes.observe(this)
     }
-    this.measure()
+    /* Between steps the layout is only asked for, so the step's time counts it. */
+    if (this.step.began === undefined || !this.drawing) {
+      this.measure()
+    } else {
+      this.getBoundingClientRect()
+    }
     this.showFile()
+    this.drawOn()
   }
 
   override connectedCallback(): void {
@@ -923,6 +1030,10 @@ export class HelixHeadlessCodeBlock extends HelixElement {
       this.observer ??= new MutationObserver(() => this.requestUpdate())
       this.observer.observe(this, { characterData: true, childList: true, subtree: true })
     }
+    /* Moved on the page part way through, it goes on from where it was. */
+    if (this.hasUpdated) {
+      this.drawOn()
+    }
   }
 
   override disconnectedCallback(): void {
@@ -930,6 +1041,9 @@ export class HelixHeadlessCodeBlock extends HelixElement {
     this.sizes?.disconnect()
     this.sizes = undefined
     this.observer?.disconnect()
+    clearTimeout(this.step.timer)
+    this.step = {}
+    globalThis.removeEventListener?.('beforeprint', this.drawRest)
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -952,7 +1066,7 @@ export class HelixHeadlessCodeBlock extends HelixElement {
     }
     const files = this.files
     if (files.length > 0) {
-      return this.renderDiff(files)
+      return this.renderDiff()
     }
     const text = this.text
     /* A throw is the page's fault and must not cost the reader the code, so it
@@ -1207,36 +1321,60 @@ export class HelixHeadlessCodeBlock extends HelixElement {
     return html`<span part="hunk" aria-hidden=${hidden ? 'true' : nothing}>${hunk.header}\n</span>`
   }
 
-  /**
-   * The old version beside the new one, row for row.
-   *
-   * The new side's hunk headers are hidden from the accessibility tree, being
-   * the old side's text again and there only to keep the rows level.
-   */
-  private renderSplit(file: DiffFile, width: number, at: number): TemplateResult {
-    const hunks = file.hunks.map((hunk) => ({ hunk, runs: this.runsOf(hunk) }))
-    const filler = html`<span part="filler" aria-hidden="true">\n</span>`
-    const side = (old: boolean): TemplateResult[] =>
-      hunks.map(
-        ({ hunk, runs }, h) =>
-          html`${this.renderHunk(hunk, !old)}${runs.map((run) =>
-            run.folded
-              ? this.renderFold(
-                  run,
-                  `${at}:${h}:${run.start}`,
-                  (line) => this.renderLine(line, width, old ? 'old' : 'new'),
-                  !old,
-                )
-              : pairLines(run.lines).map(({ left, right }) => {
-                  const line = old ? left : right
-                  return line ? this.renderLine(line, width, old ? 'old' : 'new') : filler
-                }),
-          )}`,
+  /** One row of a diff, on one side of a split or in a unified block. */
+  private renderRow(row: Row, width: number, side?: 'new' | 'old'): TemplateResult {
+    if (row.kind === 'hunk') {
+      return this.renderHunk(row.hunk, side === 'new')
+    }
+    if (row.kind === 'fold') {
+      return this.renderFold(
+        row.fold,
+        row.key,
+        (line) => this.renderLine(line, width, side),
+        side === 'new',
       )
-    return html`<div part="split">
-      <pre part="old" translate="no"><code part="code">${side(true)}</code></pre>
-      <pre part="new" translate="no"><code part="code">${side(false)}</code></pre>
-    </div>`
+    }
+    if (row.kind === 'line') {
+      return this.renderLine(row.line, width, side)
+    }
+    const line = side === 'old' ? row.pair.left : row.pair.right
+    return line
+      ? this.renderLine(line, width, side)
+      : html`<span part="filler" aria-hidden="true">\n</span>`
+  }
+
+  /**
+   * A file's `<code>`: the groups of rows drawn so far, and room for the rest.
+   *
+   * **A group already drawn is passed over**, so a step costs the lines it adds
+   * and not the ones before them. Each group past the first has a box of its
+   * own, which spares the layout the same walk.
+   *
+   * The new side's hunk headers and folds are hidden from the accessibility
+   * tree, being the old side's text again and there to keep the rows level.
+   */
+  private renderRows(file: FileRows, drawn: number, side?: 'new' | 'old'): TemplateResult {
+    const words = ['hideUnchangedLabel', 'showUnchangedLabel'].map((label) =>
+      formatWords(this, label as 'hideUnchangedLabel', { count: 2 }),
+    )
+    const groups = file.groups.slice(0, drawn).map((group, at) => {
+      const open = group.map((row) =>
+        row.kind === 'fold' ? (this.unfolded.has(row.key) ? '1' : '0') : '',
+      )
+      const rows = guard([group, file.width, side, open.join(''), ...words], () =>
+        group.map((row) => this.renderRow(row, file.width, side)),
+      )
+      return at === 0 ? html`${rows}` : html`<span part="lines">${rows}</span>`
+    })
+    let rest = 0
+    for (const group of file.groups.slice(drawn)) {
+      rest += group.length
+    }
+    return html`<code part="code">${groups}${
+      rest > 0
+        ? html`<span part="rest" aria-hidden="true" style=${`--code-block-rest-lines: ${rest}`}></span>`
+        : nothing
+    }</code>`
   }
 
   /**
@@ -1245,34 +1383,24 @@ export class HelixHeadlessCodeBlock extends HelixElement {
    * The slot stays in the tree, hidden, because it is still where the content
    * comes from: a diff edited later arrives by `slotchange` like any other.
    */
-  private renderDiff(files: DiffFile[]): TemplateResult {
-    return html`${files.map((file, at) => {
+  private renderDiff(): TemplateResult {
+    let left = this.drawn
+    return html`${this.rows.files.map((file) => {
       const name = file.name || this.label
-      const width = String(highestNumber(file)).length
-      /* What the file reads as now, which is what a reader copying from a review
-         takes away: every line but the removed ones. */
-      const now = file.hunks
-        .flatMap((hunk) => hunk.lines.filter((line) => line.kind !== 'removed'))
-        .map((line) => line.text)
-        .join('\n')
+      const drawn = Math.min(left, file.groups.length)
+      left -= drawn
       return html`<div part="file">
-        ${this.renderHeader(name, now)}
+        ${this.renderHeader(name, file.now)}
         <div part="frame">
           ${
             this.layout === 'split'
-              ? this.renderSplit(file, width, at)
-              : html`<pre part="block" translate="no"><code part="code">${file.hunks.map(
-                  (hunk, h) =>
-                    html`${this.renderHunk(hunk)}${this.runsOf(hunk).map((run) =>
-                      run.folded
-                        ? this.renderFold(run, `${at}:${h}:${run.start}`, (line) =>
-                            this.renderLine(line, width),
-                          )
-                        : run.lines.map((line) => this.renderLine(line, width)),
-                    )}`,
-                )}</code></pre>`
+              ? html`<div part="split">
+      <pre part="old" translate="no">${this.renderRows(file, drawn, 'old')}</pre>
+      <pre part="new" translate="no">${this.renderRows(file, drawn, 'new')}</pre>
+    </div>`
+              : html`<pre part="block" translate="no">${this.renderRows(file, drawn)}</pre>`
           }
-          ${this.headed(name) ? nothing : this.renderCopy(now)}
+          ${this.headed(name) ? nothing : this.renderCopy(file.now)}
         </div>
       </div>`
     })}<slot hidden @slotchange=${() => this.requestUpdate()}></slot>`

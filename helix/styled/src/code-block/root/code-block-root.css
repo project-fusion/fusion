@@ -633,6 +633,18 @@
   min-block-size: 1lh;
 }
 
+/* A group of a very long diff's rows. */
+[part="lines"] {
+  display: block;
+}
+
+/* The rows still to be drawn, at the height they will take, so nothing under
+   the block moves and a reader can scroll while they arrive. */
+[part="rest"] {
+  block-size: calc(var(--code-block-rest-lines) * 1lh);
+  display: block;
+}
+
 /* Muted rather than subtle, being read to find a line, and tabular so a column
    of them is a column. */
 [part="number"] {
