@@ -40,6 +40,7 @@
  * read a label would pull three unrendered pages into the browser bundle. What
  * crosses is two short lists and a record of strings.
  */
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { emit } from '@fusion.dev/scripts/emit'
@@ -58,6 +59,19 @@ const rendered = {}
 for (const layout of LAYOUTS) {
   for (const context of CONTEXTS) {
     rendered[`${layout.value}:${context.value}`] = renderToStaticMarkup(layout.render(context))
+  }
+}
+
+const check = process.argv.includes('--check')
+
+/* **A new year is not a change of the sources.** Every footer says the year it
+   was rendered in, and turbo keeps the file from an earlier run while nothing
+   it reads has changed. So the check renders with the year the file holds. */
+const YEAR = /(© [^<]* )(\d{4})(?=<)/g
+const held = check && existsSync(OUT) ? YEAR.exec(readFileSync(OUT, 'utf8'))?.[2] : undefined
+if (held) {
+  for (const key of Object.keys(rendered)) {
+    rendered[key] = rendered[key].replace(YEAR, (_, before) => before + held)
   }
 }
 
@@ -93,7 +107,6 @@ const size = pairs.reduce((total, key) => total + markup[key].length, 0)
 const say = (state) =>
   `themed page: ${LAYOUTS.length} layouts by ${CONTEXTS.length} contexts, ${size} characters, ${state}`
 
-const check = process.argv.includes('--check')
 const hint = 'Run `turbo run themed-page`.'
 /* **Absent is not stale**, which `emit` decides for every generated file and
    says which one. This is a build output rather than a tracked file, and a
