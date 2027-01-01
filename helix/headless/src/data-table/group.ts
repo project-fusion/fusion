@@ -115,7 +115,10 @@ export const groupRows = (
       label: label !== undefined && label !== '' ? label : key === '' ? unnamed : key,
       start: flat.length,
     })
-    flat.push(...members)
+    /* One at a time: a long group is more arguments than a call can take. */
+    for (const row of members) {
+      flat.push(row)
+    }
   }
   return { bands, rows: flat }
 }

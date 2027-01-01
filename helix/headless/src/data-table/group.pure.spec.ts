@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { arranged, type DataRow } from '@fusion.dev/helix-core'
+import { mostArguments } from '@fusion.dev/helix-testing/most-arguments'
 import { bandAt, bandsThrough, groupKeyOf, groupRows } from './group.js'
 
 const tasks: DataRow[] = [
@@ -151,4 +152,15 @@ describe('bandAt and bandsThrough', () => {
       0, 1, 1, 2, 3, 4, 4,
     ])
   })
+})
+
+/* A list spread into one call throws past an engine's limit. */
+test('a long group is not passed as arguments', async () => {
+  const many = Array.from({ length: 400 }, (_, size) => ({ size, status: 'todo' }))
+  let rows: readonly DataRow[] = []
+  const most = await mostArguments(() => {
+    ;({ rows } = groupRows(many, 'status', { unnamed }))
+  })
+  expect(rows).toHaveLength(400)
+  expect(most).toBeLessThan(100)
 })

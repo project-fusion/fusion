@@ -10,6 +10,7 @@ import { rowShape } from '../../utils/lazy-rows/lazy-rows.js'
 import { timeConverter } from '../../utils/number-converter/number-converter.js'
 import { type ChartData, columnHeading } from '../../utils/read-data/read-data.js'
 import { type Row, type Series, seriesId, seriesKey } from '../../utils/read-series/read-series.js'
+import { extent } from '../../utils/scale/scale.js'
 import {
   ChartSound,
   panOf,
@@ -429,10 +430,10 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
 
     /** The lowest and highest shown value, which the pitches span. */
     private soundRange(series: SoundSeries[]): { max: number; min: number } {
-      const values = series.flatMap((one) =>
-        one.values.filter((value): value is number => value !== null),
+      const [min, max] = extent(
+        series.flatMap((one) => one.values.filter((value): value is number => value !== null)),
       )
-      return { max: Math.max(...values, 0), min: Math.min(...values, 0) }
+      return { max: Math.max(max, 0), min: Math.min(min, 0) }
     }
 
     /** Plays every shown series as sound, one after another, and resolves when it ends or is stopped. */
