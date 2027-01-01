@@ -46,6 +46,31 @@ const press = (target: Element | null, key: string): boolean =>
   ) ?? false
 
 describe('notes placed outside the frame', () => {
+  /* A server cannot see the notes, so its frame holds the list, and Lit throws
+     where the render that hydrates it holds something else. */
+  test('ready before a server’s frame has hydrated, take the list after that render', async () => {
+    const box = await mount(
+      '<div><helix-headless-graph-notes for="g"></helix-headless-graph-notes></div>',
+    )
+    const place = box.querySelector('helix-headless-graph-notes') as Updatable
+    await settle(place)
+    const graph = document.createElement('helix-headless-graph') as unknown as Graph & {
+      addController: (one: { hostUpdated: () => void }) => void
+      placeNotes: (place: Element) => void
+    }
+    graph.id = 'g'
+    graph.attachShadow({ mode: 'open' })
+    graph.nodes = NODES
+    const frames: boolean[] = []
+    graph.addController({ hostUpdated: () => frames.push(part(graph, 'panel') !== null) })
+    box.append(graph)
+    graph.placeNotes(place)
+    await still(graph, place)
+    expect(frames[0]).toBe(true)
+    expect(part(graph, 'panel')).toBeNull()
+    expect(names(place)).toEqual(['Alpha', 'Beta', 'Gamma'])
+  })
+
   test('hold the list, and the frame leaves out its own and the button', async () => {
     const { graph, places } = await pair()
     expect(names(places[0] as Element)).toEqual(['Alpha', 'Beta', 'Gamma'])
